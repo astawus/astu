@@ -196,9 +196,12 @@ Hardening pass 12 implemented F-26 and closed K-09 (in-app notification inbox):
   internal links; topbar bell/unread badge, view with unread filter and read actions.
 - New `NotificationInboxTest` (4 tests / 81 assertions). Suite is **149 tests / 2462
   assertions** across 33 classes; **297 routes** (248 web + 47 API + 2 callbacks);
-  permissions remain **81**; no migration. K-43 remains deferred; K-44 awaits a GitHub
-  remote. F-26 is now in-app only (no external delivery claim); live SMS/payment/SMTP
-  integration remains blocked on credentials.
+  permissions remain **81**; no migration. K-43 remains deferred. K-44 closed: repository
+  pushed to `https://github.com/astawus/astu` (`main`, SHA-256 object format);
+  `.github/workflows/ci.yml` updated to `actions/checkout@v7` and `actions/cache@v5`,
+  `tests/Unit/.gitkeep` tracked, and GitHub Actions run `49970976489` passed all three jobs
+  (`tests` 149/2462, `lint`, `static`). F-26 is now in-app only (no external delivery
+  claim); live SMS/payment/SMTP integration remains blocked on credentials.
 
 Priority order for remaining work:
 
@@ -207,9 +210,9 @@ Priority order for remaining work:
    documents arrive: verify live delivery/callbacks, align provider payload/signature
    formats (subclass/extend `HandlesSmsCallbacks`/`HttpPaymentGateway` where needed),
    configure `base_url`/`initiate_path`/`verify_path` and register public callback URLs.
-2. **Deferred verification** — K-43 real SMTP/off-site storage checks when credentials exist
-   and K-44 GitHub CI run once a remote exists (`.github/workflows/ci.yml` is validated
-   locally).
+2. **Deferred verification** — K-43 real SMTP/off-site storage checks when credentials
+   exist. K-44 is closed (CI passes on GitHub); optionally add a MariaDB service job and
+   database-service checks to `.github/workflows/ci.yml`.
 3. **Accessibility and UX pass** — keyboard navigation, form labels, empty states, mobile
    tables.
 4. **Performance** — index review for analytics queries, eager-loading audit, pagination on
@@ -237,7 +240,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, CI workflow `.github/workflows/ci.yml` validated locally, signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly — all done; K-43 live SMTP/off-site verification and K-44 GitHub CI run wait on credentials/remote; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu`, run 49970976489), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

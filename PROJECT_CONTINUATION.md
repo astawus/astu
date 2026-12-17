@@ -9,7 +9,7 @@ Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inb
 
 | Item | State |
 | --- | --- |
-| Location | `C:\xampp\htdocs\iems` (not a git repository; all changes are on disk) |
+| Location | `C:\xampp\htdocs\iems` (git repository on `main`, GitHub SHA-256 object format; `origin` = `https://github.com/astawus/astu.git`; synced with `origin/main`) |
 | Framework | Laravel 13.46, PHP 8.3.37 |
 | Database | MariaDB 10.11.19 via XAMPP, database `iems` (seeded); tests use SQLite in-memory |
 | Test suite | **149 passed, 2462 assertions** across 33 classes (`php artisan test --compact`, ~121 s) |
@@ -23,12 +23,12 @@ Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inb
 | Storage link | `public/storage` created (`php artisan storage:link`) |
 | `.env.example` | Updated to IEMS defaults (MariaDB, local URL, database queue/cache/session), email honesty note, database + files backup/off-site variables, and a pass 7 note that SMS/payment credentials live per school in encrypted integrations (not in `.env`) and no extra env is needed for Sanctum |
 | Backups | `db:backup` (MariaDB `mysqldump` / SQLite `VACUUM INTO`, daily 01:30, retention, audit) and `backup:files` (encrypted/checksummed archive of `storage/app/private`, `storage/app/public`, `.env`, daily 01:45, retention, optional off-site disk, audit), plus `backup:verify`, `backup:restore-files` and platform-only Backups screen (`backups.manage`). Real remote off-site storage is not configured/tested (K-43 deferred) |
-| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; YAML parsed with Symfony YAML and all commands run locally; not yet executed on GitHub because this copy has no remote (K-44) |
+| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`, run `49970976489`) with `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
 | Email | School-scoped template + `SendEmailJob` + `email_logs` with honest statuses; default `log` mailer records `unconfigured`, real SMTP credentials are not configured (K-43 deferred) |
 | In-app notifications | Framework `notifications` database inbox via `NotificationService` + 4 notification classes (absences, published announcements, verified/rejected payments); `/notifications` for any authenticated user (unread badge, filter, read/read-all, ownership checks, safe internal links); local in-app only, no external delivery claim (pass 12, F-26/K-09 closed) |
 | REST API | `/api/v1` with Sanctum bearer tokens (login/logout/logout-all/token list/revoke), 12 API Resources, permission middleware, `api` 60/min + `api-auth` 5/min limiters, school context + `X-School-Id` for platform admins, portal endpoints, pending-only payment recording/initiation |
 | Integrations | Per-school `integrations.mode` supports `test`, `sandbox`, `live`; SMS sandbox driver (`sandbox_accepted`) + signed delivery receipts (`SmsWebhookService`) + bulk SMS campaign composer/audience filters/draft/schedule/dispatch/status history (`sms.campaigns` permission, `SendSmsCampaignJob` chunked `sendBulk`) + per-school campaign switch/max-recipients/daily-limit controls (`SmsCampaignLimits`, Settings `settings.manage`) + every-minute `sms:dispatch-scheduled` with honest deferral/failure handling; payment gateway contract/manager/live HTTP/sandbox drivers + pending-only portal web and API initiation + signed callbacks with quarantine/idempotency (`PaymentWebhookService`) + `payments:reconcile` flag-only job; staff attendance register lock/correction workflow (`staff.attendance.lock/correct/approve`); local commands `sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback` and fixtures in `database/fixtures/`. Live provider credentials/official wire specs still blocked |
-| Deferred | K-43 (live SMTP/off-site verification) deferred until credentials exist; K-44 GitHub CI run awaits a git remote (`.github/workflows/ci.yml` validated locally); live Ethio telecom/merchant credentials pending authorization |
+| Deferred | K-43 (live SMTP/off-site verification) deferred until credentials exist; live Ethio telecom/merchant credentials pending authorization (K-44 GitHub CI closed — passing on `astawus/astu`) |
 
 ## 2. How to run
 
@@ -69,8 +69,9 @@ php artisan payments:reconcile --help
 - **MariaDB is not auto-started** in this environment. Start `mysqld.exe` manually.
 - **PowerShell quoting**: avoid `php -r "..."` with nested quotes; write a temp PHP script
   under `C:\Users\OWNER\AppData\Local\Temp\opencode` instead.
-- **Pint**: `vendor/bin/pint --dirty` fails because there is no git repository; run
-  `vendor/bin/pint --format agent` (whole project) or pass file paths.
+- **Pint**: run `vendor/bin/pint --format agent` (whole project) or pass explicit file
+  paths; the project is now a git repository (`origin` on GitHub), so `--dirty` also works
+  when there are uncommitted changes.
 - **Blade pitfall**: `@section('subtitle', '... {{ $x }} ...')` breaks compilation. Use
   concatenation (`'text '.$x`) or block `@section ... @endsection`.
 - **UTF-8**: a few earlier files had corrupted byte sequences; they are clean now. Keep
@@ -315,7 +316,11 @@ php artisan payments:reconcile --help
       in-app note. No new permissions or migration.
     - New `NotificationInboxTest` (4 tests / 81 assertions). Suite is **149 tests / 2462
       assertions** across 33 classes; **297 routes** (248 web + 47 API + 2 callbacks);
-      permissions remain **81**; no migration. K-43/K-44 unchanged.
+      permissions remain **81**; no migration. K-43 remains deferred.
+    - K-44 closed: repository pushed to `https://github.com/astawus/astu` (`main`,
+      SHA-256 object format); `.github/workflows/ci.yml` updated to `actions/checkout@v7`
+      and `actions/cache@v5`, `tests/Unit/.gitkeep` added, and GitHub Actions run
+      `49970976489` passed all three jobs (`tests` 149/2462, `lint`, `static`).
 
 ## 6. What is deliberately NOT done
 
@@ -339,9 +344,6 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
   storage are not exercised here (no credentials); email defaults to the honest
   `unconfigured` log state and off-site upload uses `Storage::fake` in tests/requires
   `BACKUP_OFFSITE_DISK`.
-- K-44 GitHub CI run: `.github/workflows/ci.yml` is defined and its commands/YAML were
-  validated locally, but it has not run on GitHub because this directory is not a git
-  repository with a remote.
 - Native mobile/PWA client (F-24) — API v1 now exists for it — multi-language UI, seeded
   demo data, OpenAPI spec.
 - Database `.sql` dumps are not encrypted at rest by the application (files archives are).
@@ -363,9 +365,9 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
    audited setting; callbacks stay pending-only.
 4. Live bulk SMS delivery (F-18 remaining) waits on K-01 credentials; scheduling and
    per-school opt-in/rate controls are implemented (pass 9).
-5. Deferred verification when ready: K-43 live SMTP/off-site backups and K-44 GitHub CI
-   (push repository, confirm `.github/workflows/ci.yml` passes; optionally add a MariaDB
-   service job and database-service checks).
+5. Deferred verification when ready: K-43 live SMTP/off-site backups. K-44 is closed
+   (GitHub CI passes on `astawus/astu`); optionally add a MariaDB service job and
+   database-service checks to `.github/workflows/ci.yml`.
 6. Optional expansion: mobile/PWA client (F-24) against `/api/v1`, OpenAPI spec, localization,
    accessibility and performance passes.
 7. After seeding on MariaDB, note that `AccessControlSeeder` is idempotent; re-run it after
@@ -391,7 +393,8 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 | `vendor/bin/pint --format agent <changed files>` | Passed |
 | `vendor/bin/pint --test --format agent` | Passed whole project |
 | `php C:\xampp\php\composer.phar validate --strict --no-check-publish` | `./composer.json is valid` (no dependency changes in pass 12) |
-| Symfony YAML parse of `.github/workflows/ci.yml` | Valid (unchanged in pass 12) |
+| Symfony YAML parse of `.github/workflows/ci.yml` | Valid; updated to `actions/checkout@v7` + `actions/cache@v5` for the SHA-256 GitHub repo |
+| GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | All three jobs passed: `tests` 149 passed / 2462 assertions, `lint`, `static` (K-44 closed) |
 | Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
 | `php artisan storage:link` | Link created (earlier session) |
 

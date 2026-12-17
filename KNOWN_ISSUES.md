@@ -52,8 +52,6 @@ The High items below are blocked external integrations, not regressions.
 | K-34 | Low | Windows/XAMPP local environment: MariaDB must be started manually and DDL is very slow | Migrations can take minutes on this machine | Be patient; do not interrupt migrations |
 | K-35 | Low | `public/storage` symlink is required for logos/ID cards | Missing link causes 404 images; link created in this environment | Include `php artisan storage:link` in deployment |
 | K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
-| K-44 | Low | The CI workflow is defined and locally validated but has not run on GitHub yet | `.github/workflows/ci.yml` defines three PHP 8.3 jobs: `tests` (`composer install`, `.env`/key, `php artisan test --compact`), `lint` (`vendor/bin/pint --test --format agent`) and `static` (`composer validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` + `view:cache`). YAML parsed locally with Symfony YAML and every command passed locally. This directory is not a git repository and has no remote, so GitHub has not executed it; the redundant `.github/workflows/tests.yml` was removed | When a GitHub repository is created, push and confirm `.github/workflows/ci.yml` passes (Composer installs `laravel/sanctum` 4.5.0 from `composer.lock`) |
-
 ## 6. Resolved issues (kept for history)
 
 | ID | Was | Resolution |
@@ -96,6 +94,7 @@ The High items below are blocked external integrations, not regressions.
 | K-50 | Staff attendance register had no lock or correction-request workflow | Pass 10: migration `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` adds `staff_attendance_locks` (unique `school_id` + `date`, locker/time) and `staff_attendance_corrections` (old/new status + remarks, reason, requester, reviewer, review remarks, status, reviewed_at); `StaffAttendanceLock`/`StaffAttendanceCorrection` models and permissions `staff.attendance.lock`, `staff.attendance.correct`, `staff.attendance.approve` (catalogue now 81). Locking a marked date (`POST /staff/attendance/lock`, requires lock permission) blocks direct register saves with 423; correction requests are allowed only on locked dates, block duplicates/no-op changes, are reviewed approve/reject (422 on re-review, tenant-scoped 404), and approval updates the record inside a transaction. Approved leave auto-marking skips locked dates and reports the skipped count; staff correction list/forms added and covered in `StaffAttendanceAndLeaveTest` (6 tests / 138 assertions) |
 | K-13 | Unused permission screens | Pass 11: `platform.settings.manage` now guards `/platform/settings` (platform name/support contacts/maintenance notice stored in `system_settings`, audited); `finance.configure` now guards `/finance/settings` (per-school payment instructions and finance contact shown on portal invoice pages, audited; granted to `finance_officer`); `messages.oversight` now guards `/messages/oversight` (school-scoped searchable conversation list, moderator thread access; granted to `principal`). Covered in `AdministrationSurfacesTest` (3 tests / 62 assertions) |
 | K-09 | `system_settings` and framework `notifications` were unused | Pass 11: `SystemSetting::values()` added and the platform settings screen reads/writes `system_settings` (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`); the layout uses the platform name in titles and renders the maintenance notice banner. Pass 12: the framework `notifications` table is now used by the in-app notification inbox (`App\Notifications\*` database notifications fanned out by `NotificationService` for absences, published announcements and verified/rejected payments; `/notifications` list/unread/read/read-all/open with ownership checks and topbar unread badge); covered by `NotificationInboxTest` (4 tests / 81 assertions) |
+| K-44 | CI workflow had only been validated locally | Repository pushed to `https://github.com/astawus/astu` (`main`, SHA-256 object format). `.github/workflows/ci.yml` updated to `actions/checkout@v7` (SHA-256 support) and `actions/cache@v5` (Node 24), and `tests/Unit/.gitkeep` keeps the empty unit-test directory tracked. GitHub Actions run `49970976489` passed all three jobs: `tests` (149 tests / 2462 assertions), `lint` and `static` |
 
 ## 7. Documentation notes
 
@@ -134,7 +133,10 @@ The High items below are blocked external integrations, not regressions.
   migration, topbar bell with unread badge, and `NotificationInboxTest` (4 tests / 81
   assertions; suite 149 tests / 2462 assertions across 33 classes). K-43 (live SMTP/off-site
   verification) remains deferred; `.env.example` remains ready for configuration later.
-  K-44's workflow is locally validated but awaits a GitHub remote to run (K-44).
+  K-44 closed: the repository is pushed to `https://github.com/astawus/astu` (`main`),
+  `.github/workflows/ci.yml` runs with `actions/checkout@v7` (SHA-256 repo support) and
+  `actions/cache@v5`, `tests/Unit/.gitkeep` is tracked, and GitHub Actions run
+  `49970976489` passed all three jobs (`tests` 149/2462, `lint`, `static`).
 
 ## 8. How to report a new issue
 

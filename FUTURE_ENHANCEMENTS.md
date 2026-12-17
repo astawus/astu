@@ -52,9 +52,13 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > attendance absences, published announcements and verified/rejected payments, with a
 > topbar bell/unread badge, inbox list/unread filter, mark read/read-all, ownership-checked
 > safe internal deep links, and `NotificationInboxTest` (4/81; suite 149 tests / 2462
-> assertions / 33 classes). This is in-app only: no external delivery is claimed. The remaining deferred items are live provider delivery (K-01), live
-> gateway wiring (K-03/K-52), live SMTP/off-site verification (K-43) and the GitHub CI run
-> (K-44).
+> assertions / 33 classes). This is in-app only: no external delivery is claimed. K-44
+> closed mid-pass: the repository was pushed to `https://github.com/astawus/astu` (`main`,
+> SHA-256 object format), the workflow was updated to `actions/checkout@v7` and
+> `actions/cache@v5`, `tests/Unit/.gitkeep` was added, and GitHub Actions run `49970976489`
+> passed all three jobs (`tests` 149/2462, `lint`, `static`). The remaining deferred items
+> are live provider delivery (K-01), live gateway wiring (K-03/K-52) and live SMTP/off-site
+> verification (K-43).
 >
 > Completed and removed from this list: F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student

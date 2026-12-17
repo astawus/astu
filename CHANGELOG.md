@@ -51,6 +51,15 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   47 API v1 + 2 callbacks); 17 migrations (14 application + 3 framework); 81 permissions
   (unchanged); `view:cache` and Pint passed.
 
+### CI / repository
+
+- Repository initialized and pushed to `https://github.com/astawus/astu` (`main`, GitHub
+  SHA-256 object format), closing K-44. `.github/workflows/ci.yml` updated to
+  `actions/checkout@v7` (SHA-256 support) and `actions/cache@v5` (Node 24); added
+  `tests/Unit/.gitkeep` so the empty unit-test directory exists in fresh clones. GitHub
+  Actions run `49970976489` passed all three jobs: `tests` (149 tests / 2462 assertions on
+  SQLite), `lint` (Pint) and `static` (Composer validate, `php -l`, route/view compile).
+
 ## [Unreleased] — hardening pass 11 (2026-12-17)
 
 ### Added

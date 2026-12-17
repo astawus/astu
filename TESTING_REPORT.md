@@ -259,11 +259,13 @@ vendor\bin\phpunit --filter=PromotionTest
   `tests` (`composer install`, `.env`/key generation, `php artisan test --compact` with
   SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer
   validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` +
-  `view:cache`). The YAML parsed locally with Symfony YAML and every command was run locally
-  successfully; the repository has no git remote yet, so the workflow has not executed on
-  GitHub from this environment.
+  `view:cache`). The workflow runs on GitHub in `astawus/astu` (`main`); GitHub Actions run
+  `49970976489` passed all three jobs (`tests` 149 tests / 2462 assertions, `lint`, `static`)
+  on 2026-12-17 (K-44 closed). `actions/checkout@v7` and `actions/cache@v5` are required for
+  the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
+  unit-test directory present in fresh clones.
 - **Formatting**: run `vendor/bin/pint --format agent <changed files>` after PHP changes
-  (`--dirty` requires git, which is not present in this environment).
+  (the project is now a git repository, but explicit file paths are the convention).
 - **Sanctum test guard caching**: Sanctum's `RequestGuard` caches the resolved user between
   requests in one test method; tests asserting 401 after token revocation/invalid tokens call
   `Auth::forgetGuards()` before the next request.

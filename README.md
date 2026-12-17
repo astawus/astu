@@ -140,7 +140,7 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; locally validated, not yet run on GitHub — no remote); **149 feature
+  lint, static checks; passing on GitHub in `astawus/astu`, run `49970976489`); **149 feature
   tests** across 33 classes covering tenancy, RBAC, admissions,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables, exams/PDFs, LMS/finance/discussions/certificates,
@@ -174,9 +174,9 @@ absence SMS and email templates, the student number format and an audit row.
   credentials are configured here (K-43 deferred for now); with the default `log` mailer
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
-  (`/api/v1`) is implemented for future clients. The CI workflow (K-44) is defined and its
-  commands were validated locally, but it has not run on GitHub yet because this working
-  copy has no git repository remote.
+  (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
+  GitHub in `astawus/astu` and passes all jobs (`tests` 149/2462, `lint`, `static`; run
+  `49970976489`).
 
 ## Documentation
 
