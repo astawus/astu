@@ -147,6 +147,8 @@ The High items below are blocked external integrations, not regressions.
   temp-state cleanup and `student.imported` audit; the legacy `POST /students/import` uses the
   same service. Covered by `StudentImportWizardTest` (4 tests / 91 assertions; suite 153 tests
   / 2553 assertions across 34 classes). No new permissions (81), roles (17) or migration (17).
+  Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
+  passed all three jobs (`tests` 153/2553, `lint`, `static`).
 
 ## 8. How to report a new issue
 

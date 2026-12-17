@@ -268,7 +268,9 @@ vendor\bin\phpunit --filter=PromotionTest
   validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` +
   `view:cache`). The workflow runs on GitHub in `astawus/astu` (`main`); GitHub Actions run
   `49970976489` passed all three jobs (`tests` 149 tests / 2462 assertions, `lint`, `static`)
-  on 2026-12-17 (K-44 closed). `actions/checkout@v7` and `actions/cache@v5` are required for
+  on 2026-12-17 (pass 12, K-44 closed); pass 13 run `49973652067` on commit `c79c672` passed
+  all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17.
+  `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
 - **Formatting**: run `vendor/bin/pint --format agent <changed files>` after PHP changes

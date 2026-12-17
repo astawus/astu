@@ -293,8 +293,8 @@ CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs on push to main/master, p
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
-runs on GitHub for `https://github.com/astawus/astu` (`main`); latest run `49970976489`
-passed all three jobs. Note: the repository uses GitHub's SHA-256 object format, so the
+runs on GitHub for `https://github.com/astawus/astu` (`main`); latest run `49973652067`
+passed all three jobs (`tests` 153/2553, `lint`, `static`). Note: the repository uses GitHub's SHA-256 object format, so the
 workflow uses `actions/checkout@v7` and `tests/Unit/.gitkeep` is tracked (K-44 closed).
 
 Then in the browser:

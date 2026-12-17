@@ -67,6 +67,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `POST /students/import` endpoint delegates to the same service. Covered by
 > `StudentImportWizardTest` (4 tests / 91 assertions; suite 153 tests / 2553 assertions /
 > 34 classes; 303 routes: 254 web + 47 API v1 + 2 callbacks; no new permission or migration).
+> Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
+> passed all three jobs (`tests` 153/2553, `lint`, `static`).
 >
 > Completed and removed from this list: F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student

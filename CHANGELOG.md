@@ -56,6 +56,12 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   17 roles (unchanged); `view:cache` and Pint passed. Existing
   `StudentRecordsAndAnnouncementsTest` CSV import/export coverage remains green.
 
+### CI / repository
+
+- Pushed commit `c79c672` to `https://github.com/astawus/astu` (`main`); GitHub Actions CI
+  run `49973652067` passed all three jobs: `tests` (153 tests / 2553 assertions on SQLite),
+  `lint` (Pint) and `static` (Composer validate, `php -l`, route/view compile).
+
 ## [Unreleased] — hardening pass 12 (2026-12-17)
 
 ### Added

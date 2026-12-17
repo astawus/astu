@@ -23,7 +23,7 @@ Last updated: 2026-12-17 (hardening pass 13 complete — student CSV import wiza
 | Storage link | `public/storage` created (`php artisan storage:link`) |
 | `.env.example` | Updated to IEMS defaults (MariaDB, local URL, database queue/cache/session), email honesty note, database + files backup/off-site variables, and a pass 7 note that SMS/payment credentials live per school in encrypted integrations (not in `.env`) and no extra env is needed for Sanctum |
 | Backups | `db:backup` (MariaDB `mysqldump` / SQLite `VACUUM INTO`, daily 01:30, retention, audit) and `backup:files` (encrypted/checksummed archive of `storage/app/private`, `storage/app/public`, `.env`, daily 01:45, retention, optional off-site disk, audit), plus `backup:verify`, `backup:restore-files` and platform-only Backups screen (`backups.manage`). Real remote off-site storage is not configured/tested (K-43 deferred) |
-| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`, run `49970976489`) with `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
+| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`, latest run `49973652067`, tests 153/2553) with `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
 | Email | School-scoped template + `SendEmailJob` + `email_logs` with honest statuses; default `log` mailer records `unconfigured`, real SMTP credentials are not configured (K-43 deferred) |
 | In-app notifications | Framework `notifications` database inbox via `NotificationService` + 4 notification classes (absences, published announcements, verified/rejected payments); `/notifications` for any authenticated user (unread badge, filter, read/read-all, ownership checks, safe internal links); local in-app only, no external delivery claim (pass 12, F-26/K-09 closed) |
 | Student CSV import | `students.import`-guarded wizard (F-28, pass 13): upload/template, header alias auto-mapping, column mapping, no-write dry-run preview with row validation and section capacity, CSV error report, preview-gated transactional confirm with guardian linking and `student.imported` audit; private per-school/per-user token storage with 24-hour pruning; legacy `POST /students/import` delegates to the same service |
@@ -339,6 +339,8 @@ php artisan payments:reconcile --help
       assertions** across 34 classes; **303 routes** (254 web + 47 API + 2 callbacks);
       permissions remain **81**; no migration. K-43 and live SMS/payment credentials remain
       deferred.
+    - Pushed commit `c79c672` to `astawus/astu` (`main`); GitHub Actions CI run `49973652067`
+      passed all three jobs (`tests` 153/2553, `lint`, `static`).
 
 ## 6. What is deliberately NOT done
 
@@ -412,7 +414,8 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 | `vendor/bin/pint --format agent <changed files>` | Passed |
 | `php artisan test --compact tests/Feature/StudentImportWizardTest.php` | 4 passed, 91 assertions |
 | `php artisan test --compact tests/Feature/StudentImportWizardTest.php tests/Feature/StudentRecordsAndAnnouncementsTest.php` | 6 passed, 182 assertions (legacy import/export remains green) |
-| GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | Pass 12 CI: all three jobs passed (`tests` 149/2462, `lint`, `static`); pass 13 CI run recorded below after push |
+| GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | Pass 12 CI (historical): all three jobs passed (`tests` 149/2462, `lint`, `static`) |
+| GitHub Actions CI run `49973652067` (`astawus/astu`, `main`, commit `c79c672`) | Pass 13 CI: all three jobs passed (`tests` 153 passed / 2553 assertions, `lint`, `static`) |
 | Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
 | `php artisan storage:link` | Link created (earlier session) |
 
