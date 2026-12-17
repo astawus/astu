@@ -284,6 +284,8 @@ Hardening pass 15 implemented F-30 (physical library catalogue, barcode/QR label
   **158 tests / 2859 assertions** across 36 classes; **320 routes** (271 web + 47 API + 2
   callbacks); 20 migrations (17 app + 3 framework); 91 tables; 76 models; 30 factories.
   K-43 remains deferred; live SMS/payment/SMTP integration remains blocked on credentials.
+  Pushed to `astawus/astu` (`main`, commit `9ec5406`); GitHub Actions CI run `50137574478`
+  passed all three jobs (`tests` 158/2859, `lint`, `static`).
 
 Priority order for remaining work:
 
@@ -323,7 +325,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`, run 50114487091), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`, run 50137574478), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

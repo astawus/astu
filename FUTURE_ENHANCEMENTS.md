@@ -106,7 +106,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Covered by `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions; suite 158 tests /
 > 2859 assertions / 36 classes; 320 routes: 271 web + 47 API v1 + 2 callbacks; 20 migrations;
 > 91 tables; 76 models; 30 factories). Live SMS/payment and SMTP/off-site verification remain
-> deferred on credentials (K-01/K-03/K-43/K-52).
+> deferred on credentials (K-01/K-03/K-43/K-52). Pushed to `astawus/astu` (`main`, commit
+> `9ec5406`); GitHub Actions CI run `50137574478` passed all three jobs (`tests` 158/2859,
+> `lint`, `static`).
 >
 > Completed and removed from this list: F-30 (physical library catalogue, barcode/QR labels,
 > lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation

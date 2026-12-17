@@ -183,7 +183,9 @@ The High items below are blocked external integrations, not regressions.
   `library.catalogue.manage` and `library.loans.manage` granted to `librarian` (catalogue
   83 -> 85; `school_admin` wildcard; roles remain 17). Covered by
   `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions; suite 158 tests / 2859
-  assertions across 36 classes). K-43 and live SMS/payment credentials remain deferred.
+  assertions across 36 classes). Pushed to `astawus/astu` (`main`, commit `9ec5406`);
+  GitHub Actions CI run `50137574478` passed all three jobs (`tests` 158/2859, `lint`,
+  `static`). K-43 and live SMS/payment credentials remain deferred.
 
 ## 8. How to report a new issue
 

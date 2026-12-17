@@ -58,6 +58,12 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   47 API v1 + 2 callbacks); 20 migrations (17 application + 3 framework); 91 tables;
   85 permissions; 17 roles; 76 models; 30 factories; `view:cache` and Pint passed.
 
+### CI / repository
+
+- Pushed commit `9ec5406` to `https://github.com/astawus/astu` (`main`); GitHub Actions CI
+  run `50137574478` passed all three jobs: `tests` (158 tests / 2859 assertions on SQLite),
+  `lint` (Pint) and `static` (Composer validate, `php -l`, route/view compile).
+
 ## [Unreleased] - hardening pass 14 (2026-12-17)
 
 ### Added
