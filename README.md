@@ -8,7 +8,7 @@ analytics.
 
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum). The automated test suite
-> passes (**155 tests / 2690 assertions**, 35 classes). Real SMS delivery and real online
+> passes (**158 tests / 2859 assertions**, 36 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -125,10 +125,17 @@ absence SMS and email templates, the student number format and an audit row.
 - LMS: categories, courses, modules, lessons, progress, materials/library, assignments and
   grading, quizzes, course discussions with moderation, course-completion certificates,
   messaging.
+- Physical library (separate from LMS e-library materials): catalogue browse/search/filter,
+  librarian title/copy management with school-unique or auto-generated barcodes, printed
+  Code 128B barcode and QR labels generated without external packages, circulation with
+  barcode/QR issue to active same-school students (one active loan per title per student),
+  returns with overdue tracking and late fines issued as unpaid `library_fine` invoices that
+  require manual finance verification (`library.catalogue.manage`, `library.loans.manage`).
 - Finance: fee types/structures, invoice generation, payments with finance verification,
-  receipts, refunds/scholarships (records), LMS access fee gating, finance reports. Portal
-  invoice pages show the school's online gateway state (live/sandbox/unconfigured reason)
-  and offer pending-only online payment initiation alongside manual reference submission.
+  receipts, refunds/scholarships (records), LMS access fee gating, library fine invoices,
+  finance reports. Portal invoice pages show the school's online gateway state
+  (live/sandbox/unconfigured reason) and offer pending-only online payment initiation
+  alongside manual reference submission.
 - M&E: dashboards, per-school analytics, OLS regression training with persisted
   predictions, platform-wide reports and CSV exports.
 - Public site: school directory, school pages, announcements and certificate verification.
@@ -152,16 +159,17 @@ absence SMS and email templates, the student number format and an audit row.
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50114487091`
-  with `tests` 155/2690); **155 feature tests** across
-  35 classes covering tenancy, RBAC, admissions, the student CSV import wizard,
+  with `tests` 155/2690); **158 feature tests** across
+  36 classes covering tenancy, RBAC, admissions, the student CSV import wizard,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
-  rosters/PDFs, LMS/finance/discussions/certificates,
-  refunds/scholarships, indicators, messaging, profile/roles, admin/settings/audit, student
-  number format, email channel, throttling, analytics/reports, database and files backups,
-  promotion, regression, public pages, REST API v1, SMS sandbox/callbacks, payment
-  sandbox/callbacks/reconciliation, administration surfaces and the in-app notification
-  inbox (absences, announcements, payment verify/reject, unread/read/ownership rules).
+  rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
+  lending/fines, refunds/scholarships, indicators, messaging, profile/roles,
+  admin/settings/audit, student number format, email channel, throttling,
+  analytics/reports, database and files backups, promotion, regression, public pages,
+  REST API v1, SMS sandbox/callbacks, payment sandbox/callbacks/reconciliation,
+  administration surfaces and the in-app notification inbox (absences, announcements,
+  payment verify/reject, unread/read/ownership rules).
 
 ## What is not live yet
 
@@ -188,8 +196,8 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 155/2690, `lint`, `static`; latest
-  run `50114487091`).
+  GitHub in `astawus/astu` and passes all jobs (`tests` 155/2690 at pass 14, `lint`, `static`;
+  latest verified run `50114487091`; pass 15 CI run pending after push).
 
 ## Documentation
 

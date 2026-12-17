@@ -109,7 +109,7 @@ flipping a payment to `verified` automatically — that would create false finan
 
 | Table | Purpose |
 | --- | --- |
-| `invoices` | Amount due, category (`school_fees`, `lms`, `other`), status, balance |
+| `invoices` | Amount due, category (`school_fees`, `lms`, `library_fine`, `other`), status, balance |
 | `payments` | Submitted payment: amount, method, reference, provider transaction id (unique per school + method when not null), status |
 | `payment_webhooks` | Raw provider callbacks: `school_id`, `provider`, `provider_transaction_id`, `payload`, `signature_valid`, `processed`, `error`; unique `(provider, provider_transaction_id)` |
 | `refunds` | Administrative refund requests/decisions (reserved balance; no ledger mutation) |

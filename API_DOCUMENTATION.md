@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (261 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (271 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **310 routes** (261 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **320 routes** (271 web + 47 API v1 + 2 provider
 callbacks).
 
 ## 2. Authentication model
@@ -376,6 +376,31 @@ certificates are issued automatically (`CRS-` number + 10-char verification code
 student completes all lessons of a course; the show route renders the ownership-checked view
 and the public `/verify/{number}` page confirms it.
 
+### 7.6b Physical library (F-30, pass 15)
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/library` | `library.catalogue.index` | lms.view (browse/search/filter titles and availability; students also see their own active loans) |
+| GET | `/library/manage` | `library.catalogue.manage` | library.catalogue.manage (staff catalogue workspace) |
+| POST | `/library/titles` | `library.titles.store` | library.catalogue.manage |
+| DELETE | `/library/titles/{title}` | `library.titles.destroy` | library.catalogue.manage (blocked while copies exist; cross-school 404) |
+| POST | `/library/titles/{title}/copies` | `library.copies.store` | library.catalogue.manage (auto-generates `LIB-{SCHOOLCODE}-00001` when barcode blank) |
+| DELETE | `/library/copies/{copy}` | `library.copies.destroy` | library.catalogue.manage (blocked when loan history exists; cross-school 404) |
+| GET | `/library/copies/{copy}/label` | `library.copies.label` | library.catalogue.manage (prints Code 128B barcode and QR `IEMS:CP:{copyId}` SVGs) |
+| GET | `/library/circulation` | `library.circulation.index` | library.loans.manage (active loans, overdue days/fine preview, loan history) |
+| POST | `/library/circulation/issue` | `library.circulation.issue` | library.loans.manage (`student_id`, `copy_code` barcode or `IEMS:CP:{id}` payload, `notes?`) |
+| POST | `/library/loans/{loan}/return` | `library.loans.return` | library.loans.manage (returns copy, computes late fine and creates unpaid `library_fine` invoice; duplicate return rejected) |
+
+Title payload: `title` (required), `author?`, `publisher?`, `isbn?`, `category?`,
+`description?`, `loan_days` (integer, default 14), `fine_per_day` (numeric >= 0, default 0).
+Copy payload: `barcode?` (uppercase-normalized, letters/numbers/hyphens, unique per school),
+`shelf_location?`. Issue accepts barcode or QR payload case-insensitively, requires an active
+same-school student and an `available` copy, and rejects a second active loan of the same
+title for the same student. Returns restore the copy to `available`; overdue returns compute
+`fine_per_day * days_late` and create an unpaid `library_fine` invoice (`LIB-` number) that
+must be verified by a finance officer like any other payment. Catalogue reads/status counts
+stay school-scoped; all mutation records are audited.
+
 ### 7.7 Finance
 
 | Method | URI | Name | Permission |
@@ -402,6 +427,11 @@ and the public `/verify/{number}` page confirms it.
 | POST | `/finance/scholarships` | `finance.scholarships.store` | finance.manage |
 | POST | `/finance/scholarships/{scholarship}/toggle` | `finance.scholarships.toggle` | finance.manage |
 | DELETE | `/finance/scholarships/{scholarship}` | `finance.scholarships.destroy` | finance.manage |
+
+Invoice categories: `school_fees`, `lms`, `library_fine`, `other` (manual creation,
+filtering and display). Library late-return fines are created as unpaid `library_fine`
+invoices with `LIB-` numbers and remain pending manual finance verification; returning the
+book does not settle the fine.
 
 Payment payload: `amount` (≤ invoice balance), `method` (one of `Payment::METHODS`),
 `provider_transaction_id?`, `reference?`, `payer_phone?`, `paid_at?` (not future), `notes?`.

@@ -3,6 +3,61 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 15 (2026-12-17)
+
+### Added
+
+- **Physical library catalogue and labels (F-30)**: `LibraryTitle`, `LibraryCopy` and
+  `LibraryLoan` models with `library_titles`, `library_copies` and `library_loans` tables;
+  factories for all three and dependency-free label generators `Code128Barcode` (Code 128B)
+  and `QrCode` (QR byte mode, versions 1-4, ECC M, pure-PHP SVG):
+  - `GET /library` (`library.catalogue.index`, `lms.view`) browses/search/filters titles with
+    copy availability counts and shows the signed-in student's own active loans and due dates.
+  - `GET /library/manage` (`library.catalogue.manage`) is the librarian catalogue workspace
+    with title creation and copy management; `POST /library/titles` and
+    `DELETE /library/titles/{title}` create/delete titles only when no copies exist;
+    `POST /library/titles/{title}/copies` adds copies with normalized uppercase barcodes
+    (validated, unique per school, or auto-generated `LIB-{SCHOOLCODE}-00001`), shelf
+    location and `available` status; `DELETE /library/copies/{copy}` blocks copies with loan
+    history; `GET /library/copies/{copy}/label` prints barcode/QR labels (`IEMS:CP:{copyId}`).
+  - Title/copy mutations are tenant-scoped (cross-school 404s) and audited as
+    `library.title_created`, `library.title_deleted`, `library.copy_added` and
+    `library.copy_deleted`; views under `resources/views/library/` and sidebar links added.
+- **Library circulation and fines (F-30)**: `Library\CirculationController` and
+  `LibraryService` behind `library.loans.manage`:
+  - `GET /library/circulation` lists active loans with borrower, copy, issue/due dates,
+    overdue days and computed fine preview plus returnable loan history.
+  - `POST /library/circulation/issue` accepts a student and barcode or QR payload
+    (`IEMS:CP:{id}`), requires an active same-school student and available copy, rejects a
+    second active loan of the same title for the same student, locks the copy in a
+    transaction, sets due date from `loan_days` and audits `library.loan_issued`.
+  - `POST /library/loans/{loan}/return` (tenant-scoped) restores the copy, records
+    returner/time/status, rejects repeated returns, computes `fine_per_day * days_late` for
+    overdue loans and creates an unpaid `library_fine` invoice with `LIB-` prefix through
+    `FinanceService::nextInvoiceNumber` (audits `library.loan_returned` and
+    `library.fine_invoiced`); no payment is ever auto-verified.
+  - `Finance\InvoiceController` accepts/filters `library_fine` alongside `school_fees`,
+    `lms` and `other`; invoice index/show screens show a Library fine badge and a note that
+    returning the book does not settle the fine.
+- **Permissions (catalogue 83 -> 85, roles remain 17)**: `library.catalogue.manage` and
+  `library.loans.manage` (Library; both granted to `librarian`, `school_admin` via `*`).
+  Catalogue reading remains under `lms.view`.
+
+### Tests
+
+- New `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions): librarian/teacher/student
+  permission boundaries and role grants, guest redirect, tenant-scoped catalogue and
+  cross-school 404s, title/copy creation validation, barcode normalization/duplicate and
+  malformed rejection, auto-generated barcode, copy deletion guard, label rendering,
+  lending lifecycle (invalid copy, cross-school/inactive student, lowercase barcode issue,
+  unavailable copy and duplicate title loan rejection, student loan view, overdue display,
+  cross-tenant return 404, late fine invoice fields/idempotent return, on-time reissue and
+  return with no fine, finance `library_fine` filter/create/show), audits, and
+  dependency-free barcode/QR SVG output with QR finder/timing/alignment checks.
+- Full suite: **158 tests / 2859 assertions** across 36 classes; **320 routes** (271 web +
+  47 API v1 + 2 callbacks); 20 migrations (17 application + 3 framework); 91 tables;
+  85 permissions; 17 roles; 76 models; 30 factories; `view:cache` and Pint passed.
+
 ## [Unreleased] - hardening pass 14 (2026-12-17)
 
 ### Added

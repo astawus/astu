@@ -26,6 +26,14 @@ erDiagram
     SCHOOLS ||--o{ STAFF_ATTENDANCE_LOCKS : locks
     SCHOOLS ||--o{ TIMETABLE_SUBSTITUTIONS : records
     SCHOOLS ||--o{ EXAM_INVIGILATIONS : records
+    SCHOOLS ||--o{ LIBRARY_TITLES : catalogues
+    SCHOOLS ||--o{ LIBRARY_COPIES : holds
+    SCHOOLS ||--o{ LIBRARY_LOANS : lends
+    LIBRARY_TITLES ||--o{ LIBRARY_COPIES : has
+    LIBRARY_COPIES ||--o{ LIBRARY_LOANS : lent_as
+    STUDENTS ||--o{ LIBRARY_LOANS : borrows
+    USERS ||--o{ LIBRARY_LOANS : "issues/returns"
+    INVOICES ||--o{ LIBRARY_LOANS : "fine invoice"
     TIMETABLE_SESSIONS ||--o{ TIMETABLE_SUBSTITUTIONS : covered_by
     TEACHERS ||--o{ TIMETABLE_SUBSTITUTIONS : "absent/substitute"
     EXAMS ||--o{ EXAM_INVIGILATIONS : staffed_by
@@ -144,6 +152,8 @@ erDiagram
 | Timetable session + substitutions | 1:N | Each substitution belongs to one session/date (unique per school/session/date) with its regular teacher as absent teacher and an optional substitute status `pending|assigned` |
 | Exam + invigilations | 1:N | Unique teacher per exam; role `lead_invigilator|invigilator|reliever` with at most one lead per exam and optional same-school classroom |
 | Teacher + substitutions/invigilations | 1:N | A teacher can be the absent regular teacher, a substitute (conflict-checked), or an invigilator; same-date other-exam invigilation is warned, not blocked |
+| Library title ↔ copies ↔ loans | 1:N / 1:N | A title has copies (`(school_id, barcode)` unique); a copy can have many loans but only one active `borrowed` loan; copies with loan history cannot be deleted |
+| Student + library loans | 1:N | Only active same-school students can borrow; one active loan per title per student; overdue returns create an unpaid `library_fine` invoice linked by `fine_invoice_id` |
 
 Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)
 live in the standalone key/value `system_settings` table (no foreign keys) and are managed

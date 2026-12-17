@@ -366,6 +366,28 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 ### `messages`
 `message_thread_id`, `sender_id`, `body`, `read_at`.
 
+### `library_titles` (migration `2026_12_17_183308`)
+`school_id`, `title`, `author` (nullable), `publisher` (nullable), `isbn` (≤40, nullable),
+`category` (≤80, nullable), `description` (nullable text), `loan_days` (unsigned smallint,
+default 14), `fine_per_day` (`decimal(10,2)`, default 5); indexes `(school_id, title)` and
+`(school_id, category)`. A title cannot be deleted while it has copies.
+
+### `library_copies` (migration `2026_12_17_183308`)
+`school_id`, `library_title_id` (FK → `library_titles`, cascade delete), `barcode` (≤60),
+`status` (`available|on_loan|lost|damaged|withdrawn`, default `available`),
+`shelf_location` (≤80, nullable). Unique `(school_id, barcode)`; indexes
+`(school_id, library_title_id, status)` and `(school_id, status)`. Barcodes are stored
+uppercase; labels encode the barcode as Code 128B and a QR payload `IEMS:CP:{copyId}`.
+
+### `library_loans` (migration `2026_12_17_183308`)
+`school_id`, `library_copy_id` (FK → `library_copies`, restrict delete), `student_id`
+(FK → `students`, cascade delete), `issued_by` (nullable FK → users, null on delete),
+`returned_by` (nullable FK → users, null on delete), `borrowed_at`, `due_date`, `returned_at`
+(nullable), `status` (`borrowed|returned`, default `borrowed`), `fine_amount`
+(`decimal(10,2)`, default 0), `fine_invoice_id` (nullable FK → `invoices`, null on delete),
+`notes` (≤500, nullable); indexes `(school_id, status, due_date)`,
+`(school_id, student_id, status)` and `(school_id, library_copy_id, status)`.
+
 ## 9. Finance and analytics (`000008`)
 
 ### `fee_types`
@@ -377,7 +399,7 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 
 ### `invoices`
 `school_id`, `student_id`, `academic_year_id`, `fee_structure_id`, `category`
-(`school_fees|lms|other`), `invoice_number` (unique), `description`, `amount`,
+(`school_fees|lms|library_fine|other`), `invoice_number` (unique), `description`, `amount`,
 `amount_paid`, `balance`, `currency`, `due_date`, `period_start`, `period_end`, `status`
 (`unpaid|partial|paid|cancelled`), `issued_by`; index `(school_id, student_id, status)`.
 
@@ -448,3 +470,6 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Staff attendance corrections | Approval applies status/remarks to the record in a DB transaction; reviewed corrections cannot be re-reviewed (422); cross-school review is tenant-scoped (404); no-op requests are rejected (422) |
 | Timetable substitution uniqueness and conflicts | Unique `(school_id, timetable_session_id, date)`; `TimetableSubstitutionController` requires a teacher on the session, a date inside the academic year matching the session weekday, and a same-school active substitute other than the absent teacher with no overlapping regular session or same-date substitution |
 | Exam invigilation roster rules | Unique `(exam_id, teacher_id)`; application enforces active same-school teachers, same-school classrooms, one `lead_invigilator` per exam, and tenant/wrong-exam 404s on removal |
+| Library barcode uniqueness and deletion guards | Unique `(school_id, barcode)`; application blocks deleting copies that have loan history and titles that have copies; cross-school mutations return 404 |
+| Library circulation integrity | `LibraryService` locks the copy transactionally, requires an `available` copy and active same-school student, and rejects a second active loan of the same title for the same student |
+| Library fine honesty | Late returns compute `fine_per_day * days_late` and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and returning the book does not settle the fine |

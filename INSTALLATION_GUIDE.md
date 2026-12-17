@@ -100,9 +100,9 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 19 migrations in total (16 application plus the 3 framework ones) —
-  88 tables in total including framework/Sanctum tables.
-- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 83 permissions, 17 roles and one
+- `migrate` creates 20 migrations in total (17 application plus the 3 framework ones) —
+  91 tables in total including framework/Sanctum tables.
+- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 85 permissions, 17 roles and one
   platform super administrator.
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
@@ -282,8 +282,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 155 passed / 2690 assertions (35 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 310 routes (261 web + 47 API v1 + 2 callbacks)
+C:\xampp\php\php.exe artisan test --compact        # expect 158 passed / 2859 assertions (36 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 320 routes (271 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
@@ -294,8 +294,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50114487091` passed all three jobs (`tests` 155/2690, `lint`, `static`). Note: the
-repository uses GitHub's SHA-256 object format, so the
+`50114487091` passed all three jobs (`tests` 155/2690, `lint`, `static`; pass 14); pass 15
+run pending after push. Note: the repository uses GitHub's SHA-256 object format, so the
 workflow uses `actions/checkout@v7` and `tests/Unit/.gitkeep` is tracked (K-44 closed).
 
 Then in the browser:

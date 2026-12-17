@@ -89,7 +89,27 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Pushed to `astawus/astu` (`main`, commit `975a775`); GitHub Actions CI run `50114487091`
 > passed all three jobs (`tests` 155/2690, `lint`, `static`).
 >
-> Completed and removed from this list: F-29 (timetable substitutions and exam invigilation
+> Pass 15 implemented F-30 (physical library catalogue, barcode/QR labels, lending and fines):
+> `library_titles`, `library_copies` (school-unique barcodes, statuses, shelf locations) and
+> `library_loans` plus `LibraryTitle`/`LibraryCopy`/`LibraryLoan` models and factories;
+> catalogue browse/search (`library.catalogue.index`, `lms.view`) and staff management
+> (`library.catalogue.manage`) with title/copy CRUD, uppercase validated or auto-generated
+> `LIB-{SCHOOLCODE}-00001` barcodes, deletion guards and dependency-free pure-PHP Code 128B
+> and QR (`IEMS:CP:{copyId}`) SVG labels at `GET /library/copies/{copy}/label`; circulation
+> (`library.loans.manage`) with barcode/QR issue to active same-school students, one active
+> loan per title per student, locked copies, overdue display, idempotent returns, late fine
+> `fine_per_day * days_late` creating an unpaid `library_fine` invoice (`LIB-` prefix) via
+> `FinanceService::nextInvoiceNumber` that still requires manual finance verification;
+> finance invoice filter/create/show support for `library_fine`. New permissions
+> `library.catalogue.manage` and `library.loans.manage` granted to `librarian`
+> (`school_admin` wildcard), catalogue **83 -> 85**, roles remain 17; 10 new web routes.
+> Covered by `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions; suite 158 tests /
+> 2859 assertions / 36 classes; 320 routes: 271 web + 47 API v1 + 2 callbacks; 20 migrations;
+> 91 tables; 76 models; 30 factories). Live SMS/payment and SMTP/off-site verification remain
+> deferred on credentials (K-01/K-03/K-43/K-52).
+>
+> Completed and removed from this list: F-30 (physical library catalogue, barcode/QR labels,
+> lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
@@ -136,7 +156,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |
-| F-30 | Library catalogue with barcode/QR | Materials are course files today | Book copies, lending, fines (finance integration) |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
 | F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |
 | F-33 | Enhanced predictive analytics | Current OLS is a screening tool | Cross-validation, feature selection, per-subject models, explainability, clear disclaimers |

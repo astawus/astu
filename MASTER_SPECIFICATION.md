@@ -30,7 +30,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Teacher / instructor | Assigned sections, attendance, marks, LMS content and grading |
 | Examination officer | Exam lifecycle, approval, publication, item analysis |
 | Finance officer | Fee structures, invoices, payment verification, receipts, finance reports |
-| HR officer / librarian / ICT admin | Staff, library materials, settings/integrations/audit |
+| HR officer / librarian / ICT admin | Staff, library materials and physical library catalogue/circulation, settings/integrations/audit |
 | Student | Portal: courses, results, attendance, invoices, payment submission |
 | Parent / guardian | Portal: children's results, attendance, invoices, payment submission |
 | Public visitor | School directory, school page, certificate verification |
@@ -134,11 +134,26 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
   defaults to 500 ETB and is configurable. Only **verified** payments count.
 
+### 3.8b Physical library (F-30, pass 15)
+
+- Catalogue of titles and physical copies (author, publisher, ISBN, category, shelf location,
+  loan period, daily fine), separate from LMS e-library materials.
+- Barcodes are unique per school and case-normalized, or generated as
+  `LIB-{SCHOOLCODE}-00001`; printable Code 128B barcode and QR (`IEMS:CP:{copyId}`) labels
+  are generated without external packages.
+- Circulation issues an available copy to an active same-school student by barcode or QR
+  payload, allows one active loan per title per student, tracks borrowed/due/returned dates
+  and overdue days, and is tenant-scoped and audited.
+- Late returns create an unpaid `library_fine` invoice (`fine_per_day * days_late`, `LIB-`
+  number) through finance; the fine is never auto-verified and is settled only by normal
+  finance payment verification. Copies with loan history cannot be deleted; titles with
+  copies cannot be deleted.
+
 ### 3.9 Finance
 
 - Fee types and fee structures per year/grade with due dates.
 - Invoice generation for actively enrolled students; invoice categories: school fees, LMS,
-  other.
+  library fines, other.
 - Payments are recorded with method, reference, provider transaction ID, payer phone and
   status `pending`. Only users with `finance.verify` may verify or reject.
 - Verification assigns a receipt number and recalculates the invoice from verified
@@ -229,3 +244,6 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 8. Regression training refuses insufficient data and otherwise persists a labelled model.
 9. The public site lists active schools only and verifies certificates.
 10. The automated suite passes; see `TESTING_REPORT.md`.
+11. A librarian can catalogue physical copies, print barcode/QR labels, issue/return loans
+    with overdue fines invoiced as unpaid `library_fine` records; cross-school records
+    return 404 and no fine is marked paid without finance verification.

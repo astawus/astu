@@ -28,6 +28,7 @@ The High items below are blocked external integrations, not regressions.
 | K-10 | Low | `notification_outbox.status` constant `submitted` is never set | Statuses used: `queued`, `processing`, `accepted`, `sandbox_accepted`, `delivered`, `pending_configuration`, `failed`, `cancelled` | Remove constant or align with a provider flow |
 | K-52 | Medium (feature) | Live payment provider wire formats/signature schemes are generic | `HttpPaymentGateway` speaks a configurable generic contract (initiate/verify paths, bearer key, HMAC `X-IEMS-Signature` callbacks); official Telebirr/CBE Birr/eBirr payload and signature schemes are not yet known, so provider-specific adapters may be required before live use | Obtain official API documents with credentials; subclass/extend `HttpPaymentGateway` per provider; see `PAYMENT_INTEGRATION_GUIDE.md` §5.4 |
 | K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
+| K-55 | Low | Physical library is web-only with no renewal/lost-copy workflow or PDF label-sheet export | Catalogue/circulation/labels (Code 128B + QR SVG in printable HTML) and late fines computed on return work; there are no `/api/v1` library endpoints; copy statuses `lost`/`damaged`/`withdrawn` exist in schema/views but have no dedicated status-transition UI; fines are not renewed/accrued daily while overdue | Add API resources, label PDF sheets, renewal/status transition actions and daily accrual if required |
 
 ## 3. Analytics and reporting limitations
 
@@ -100,12 +101,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (310 routes: 261 web + 47 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (320 routes: 271 web + 47 API v1 + 2 callback
   routes) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 19 migrations (16 application + 3 framework) and
+- `DATABASE_SCHEMA.md` reflects the 20 migrations (17 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (155 tests / 2690 assertions / 35 test classes at last verification).
+  should match it (158 tests / 2859 assertions / 36 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -165,6 +166,24 @@ The High items below are blocked external integrations, not regressions.
   assertions; suite 155 tests / 2690 assertions across 35 classes). Pushed to
   `astawus/astu` (`main`, commit `975a775`); GitHub Actions CI run `50114487091` passed all
   three jobs (`tests` 155/2690, `lint`, `static`).
+- Pass 15 implemented F-30 (physical library catalogue, barcode/QR labels, lending and
+  fines): `LibraryTitle`/`LibraryCopy`/`LibraryLoan` models, `library_titles`/
+  `library_copies`/`library_loans` migration/tables, `LibraryService`, dependency-free
+  `Code128Barcode` and `QrCode`, `Library\CatalogueController` and
+  `Library\CirculationController`, views under `resources/views/library/`, and 10 new web
+  routes (total 320 routes: 271 web + 47 API v1 + 2 callbacks). Catalogue browse/search
+  (`library.catalogue.index`, `lms.view`), staff title/copy management
+  (`library.catalogue.manage`, school-unique uppercase or auto-generated
+  `LIB-{SCHOOLCODE}-00001` barcodes, deletion guards, tenant 404s, audits) and labels
+  (Code 128B + QR `IEMS:CP:{copyId}`); circulation (`library.loans.manage`) issues by
+  barcode/QR to active same-school students with one active loan per title per student,
+  returns idempotently, restores copy availability and creates unpaid `library_fine`
+  invoices (`LIB-` prefix via `FinanceService::nextInvoiceNumber`) for late returns; finance
+  invoice filter/create/show supports `library_fine`. New permissions
+  `library.catalogue.manage` and `library.loans.manage` granted to `librarian` (catalogue
+  83 -> 85; `school_admin` wildcard; roles remain 17). Covered by
+  `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions; suite 158 tests / 2859
+  assertions across 36 classes). K-43 and live SMS/payment credentials remain deferred.
 
 ## 8. How to report a new issue
 

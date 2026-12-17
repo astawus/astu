@@ -17,6 +17,8 @@ use App\Http\Controllers\Finance\RefundController;
 use App\Http\Controllers\Finance\ScholarshipController;
 use App\Http\Controllers\Finance\SettingsController as FinanceSettingsController;
 use App\Http\Controllers\IndicatorController;
+use App\Http\Controllers\Library\CatalogueController as LibraryCatalogueController;
+use App\Http\Controllers\Library\CirculationController as LibraryCirculationController;
 use App\Http\Controllers\Lms\AssignmentController;
 use App\Http\Controllers\Lms\CategoryController;
 use App\Http\Controllers\Lms\CourseCertificateController;
@@ -306,6 +308,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/lms/library', [LibraryController::class, 'index'])->middleware('can:lms.view')->name('lms.library.index');
     Route::post('/lms/library', [LibraryController::class, 'store'])->middleware('can:lms.library.manage')->name('lms.library.store');
     Route::get('/lms/library/{material}/download', [LibraryController::class, 'download'])->middleware('can:lms.view')->name('lms.library.download');
+
+    /*
+    | Physical library catalogue, labels and circulation
+    */
+    Route::get('/library', [LibraryCatalogueController::class, 'index'])->middleware('can:lms.view')->name('library.catalogue.index');
+    Route::get('/library/manage', [LibraryCatalogueController::class, 'manage'])->middleware('can:library.catalogue.manage')->name('library.catalogue.manage');
+    Route::post('/library/titles', [LibraryCatalogueController::class, 'storeTitle'])->middleware('can:library.catalogue.manage')->name('library.titles.store');
+    Route::delete('/library/titles/{title}', [LibraryCatalogueController::class, 'destroyTitle'])->middleware('can:library.catalogue.manage')->name('library.titles.destroy');
+    Route::post('/library/titles/{title}/copies', [LibraryCatalogueController::class, 'storeCopy'])->middleware('can:library.catalogue.manage')->name('library.copies.store');
+    Route::delete('/library/copies/{copy}', [LibraryCatalogueController::class, 'destroyCopy'])->middleware('can:library.catalogue.manage')->name('library.copies.destroy');
+    Route::get('/library/copies/{copy}/label', [LibraryCatalogueController::class, 'label'])->middleware('can:library.catalogue.manage')->name('library.copies.label');
+    Route::get('/library/circulation', [LibraryCirculationController::class, 'index'])->middleware('can:library.loans.manage')->name('library.circulation.index');
+    Route::post('/library/circulation/issue', [LibraryCirculationController::class, 'issue'])->middleware('can:library.loans.manage')->name('library.circulation.issue');
+    Route::post('/library/loans/{loan}/return', [LibraryCirculationController::class, 'returnLoan'])->middleware('can:library.loans.manage')->name('library.loans.return');
 
     Route::get('/lms/categories', [CategoryController::class, 'index'])->middleware('can:lms.manage')->name('lms.categories.index');
     Route::post('/lms/categories', [CategoryController::class, 'store'])->middleware('can:lms.manage')->name('lms.categories.store');

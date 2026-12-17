@@ -81,6 +81,8 @@ class AccessControlSeeder extends Seeder
         'lms.enroll' => ['Enroll students in courses', 'Learning'],
         'lms.grade' => ['Grade LMS work', 'Learning'],
         'lms.library.manage' => ['Manage e-library resources', 'Learning'],
+        'library.catalogue.manage' => ['Manage physical library catalogue and copies', 'Learning'],
+        'library.loans.manage' => ['Issue and return library loans', 'Learning'],
         'lms.quizzes.attempt' => ['Take online quizzes', 'Learning'],
         'discussions.moderate' => ['Moderate discussions', 'Learning'],
 
@@ -186,7 +188,7 @@ class AccessControlSeeder extends Seeder
         ]],
         'librarian' => ['Librarian', 'school', [
             'school.dashboard.view', 'lms.view', 'lms.library.manage', 'students.view',
-            'reports.view', 'messages.use',
+            'library.catalogue.manage', 'library.loans.manage', 'reports.view', 'messages.use',
         ]],
         'ict_admin' => ['ICT Administrator', 'school', [
             'school.dashboard.view', 'school.settings.manage', 'users.view', 'users.manage',

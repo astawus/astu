@@ -282,3 +282,29 @@ flowchart TD
     P -- yes --> Q[Skip locked date + report skipped count]
     P -- no --> D
 ```
+
+## 12. Physical library catalogue, labels and lending (F-30)
+
+```mermaid
+flowchart TD
+    A[Librarian adds title + copies] --> B{Barcode supplied?}
+    B -- yes --> C[Uppercase normalize, validate + unique per school]
+    B -- no --> D[Generate LIB-SCHOOLCODE-00001]
+    C --> E[Copy available + audit library.copy_added]
+    D --> E
+    E --> F[Print Code 128B barcode + QR IEMS:CP:id label]
+    F --> G{Scan/paste barcode or QR at circulation}
+    G --> H[Resolve copy + verify active same-school student]
+    H --> I{Copy available and no active loan for same title?}
+    I -- no --> J[Reject with honest error]
+    I -- yes --> K[Lock copy transactionally, create borrowed loan + audit]
+    K --> L[Student views own active loans/due dates]
+    K --> M{Returned by due date?}
+    M -- no --> N[Show overdue days + fine preview]
+    N --> O[Return: restore available, fine_per_day * days_late, unpaid library_fine invoice LIB- + audit]
+    M -- yes --> P[Return: restore available, no invoice + audit]
+    O --> Q[Fine remains unpaid until finance officer verifies a payment]
+```
+
+Copy statuses `lost`, `damaged` and `withdrawn` exist in the schema and views; no dedicated
+status-transition UI exists yet (K-55).

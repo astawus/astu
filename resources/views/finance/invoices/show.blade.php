@@ -37,6 +37,9 @@
                 @if ($invoice->category === 'lms')
                     <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>This is an LMS access invoice. Paid-course enrolment is unlocked only after this invoice is fully paid with verified payments.</div>
                 @endif
+                @if ($invoice->category === 'library_fine')
+                    <div class="alert alert-warning small mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>This is a library fine invoice. Returning the book does not settle the fine: a finance officer must verify a payment before the balance changes.</div>
+                @endif
             </div>
         </div>
     </div>

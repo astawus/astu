@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-17 (hardening pass 14 - timetable substitutions and exam invigilation, F-29)
+Last run: 2026-12-17 (hardening pass 15 - physical library catalogue, labels, lending and fines, F-30)
 Command: `php artisan test --compact`
-Result: **155 passed, 2690 assertions, 0 failures** (35 classes, ~228 s, in-memory SQLite)
+Result: **158 passed, 2859 assertions, 0 failures** (36 classes, ~132 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -25,7 +25,7 @@ Result: **155 passed, 2690 assertions, 0 failures** (35 classes, ~228 s, in-memo
 
 | Helper | Purpose |
 | --- | --- |
-| `seedAccessControl()` | Runs `AccessControlSeeder` (83 permissions, 17 roles, super admin) |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (85 permissions, 17 roles, super admin) |
 | `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
 | `platformAdmin()` | Creates a user with `super_admin` |
 | `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
@@ -71,7 +71,8 @@ Result: **155 passed, 2690 assertions, 0 failures** (35 classes, ~228 s, in-memo
 | `NotificationInboxTest` | 4 | 81 | Absence register save creates idempotent in-app notifications for linked student/guardian accounts (same school, active only, portal attendance deep links, foreign guardian excluded, school switch suppression); announcement notifications respect audiences (`students`/`staff`/`public`), active/school scope, author exclusion, draft suppression, draft→published transition and no duplicates on edit; payment verify/reject notify linked portal accounts with invoice links and rejection reason while pending payments stay silent; inbox auth redirect, own-notification listing, unread filter/counts, mark read/read-all, cross-user 404 and safe internal `open` redirect (unsafe URLs fall back to inbox) |
 | `StudentImportWizardTest` | 4 | 91 | Import wizard/template permission boundaries; cross-school academic year and empty-file rejection; BOM/export-style headers and auto-suggested mapping; token ownership and tenant 404s; mapping duplicate/missing-required validation; dry-run makes no writes; preview/error-report CSV contents; confirm imports only valid rows with enrollment/guardian/audit and deletes temp state; confirm requires preview; dry-run capacity rejection; confirm-time capacity re-check when the section fills after preview |
 | `TimetableSubstitutionsAndInvigilationTest` | 2 | 137 | Substitutions: permission boundaries, academic-year/weekday/date and session-without-teacher validation, inactive/cross-school/absent/busy substitute rejection, pending and direct-assigned creation, duplicate guard, assign/replace conflict checks including overlapping substitutions, index filtering and invalid-date fallback, tenant 404s, delete permission and audits; invigilation: permission boundaries, active same-school teacher/classroom validation, duplicate teacher and single-lead rules, role validation, wrong-exam/tenant 404s, same-date cross-exam warning, roster/read-only rendering, remove permissions and audits |
-| **Total** | **155** | **2690** | 35 classes |
+| `LibraryCatalogueAndLendingTest` | 3 | 169 | Catalogue permissions/role grants, guest redirect, tenant-scoped catalogue/cross-school 404s, title validation/audit, copy barcode normalization/duplicate/malformed rejection, auto-generated `LIB-{CODE}-00001` barcode, deletion guards and audits, label page with Code 128B barcode and QR (`IEMS:CP:{id}`) SVG; circulation invalid copy/cross-school/inactive student rejection, lowercase barcode issue, locked copy/duplicate active title rejection, student loan view, overdue display/fine preview, cross-tenant return 404, return with 3-day late fine (`7.50`) creating unpaid `library_fine` invoice (`LIB-` prefix, fields, audit), idempotent duplicate return, on-time reissue/return with no invoice, finance `library_fine` filter/create/show support; dependency-free barcode/QR SVG output and matrix finder/timing/alignment checks |
+| **Total** | **158** | **2859** | 36 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -108,6 +109,18 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   enforce active same-school teachers/classrooms, allowed roles, duplicate-teacher rejection,
   a single lead invigilator, wrong-exam/tenant 404s, same-date cross-exam warnings, read-only
   view rendering, permissions and audits.
+- **Physical library catalogue, labels and lending**: catalogue reads use `lms.view` and
+  mutations require `library.catalogue.manage`/`library.loans.manage` (granted to
+  `librarian`); title/copy management normalizes and validates school-unique barcodes
+  (auto-generating `LIB-{CODE}-00001`), blocks deleting copies with loan history or titles
+  with copies, scopes every mutation to the active school (cross-school 404) and records
+  audits; labels render real Code 128B barcode and QR (`IEMS:CP:{id}`) SVG without external
+  packages. Circulation issues by barcode or QR payload only to active same-school students
+  when the copy is available and the student has no active loan for the title, restores copy
+  availability on return, rejects repeated returns, computes `fine_per_day * days_late` and
+  creates an unpaid `library_fine` invoice (`LIB-` number via `FinanceService`) that is never
+  auto-verified; finance screens filter/create/show `library_fine` invoices, and a late
+  fine remains until a finance officer verifies a payment.
 - **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
   locked attendance registers reject re-submission; timetable clashes are rejected; promotion
   refuses invalid target years; regression refuses thin or singular data.
@@ -237,6 +250,7 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | Real SMTP mail delivery | Tests use `Mail::fake()` or the `log` mailer; no SMTP credentials exist here | Configure `MAIL_*` and use Settings → Email delivery → Send test email; check the log status becomes `sent` |
 | Real remote off-site storage bucket | Off-site upload is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan backup:files`, verify the remote object and checksum |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
+| Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
 
 These gaps are reflected in `MODULE_IMPLEMENTATION_STATUS.md`; modules without tests are
 marked **Implemented**, not **Verified**.
@@ -280,7 +294,7 @@ vendor\bin\phpunit --filter=PromotionTest
   on 2026-12-17 (pass 12, K-44 closed); pass 13 run `49973652067` on commit `c79c672` passed
   all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17;
   pass 14 run `50114487091` on commit `975a775` passed all three jobs (`tests` 155 passed /
-  2690 assertions, `lint`, `static`) on 2026-12-17.
+  2690 assertions, `lint`, `static`) on 2026-12-17; pass 15 run pending after push.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -332,6 +346,12 @@ vendor\bin\phpunit --filter=PromotionTest
       course unlocks.
 - [ ] LMS course screen: edit details as course manager; delete as school admin when no
       students are enrolled (delete button disabled / error when enrolled).
+- [ ] Physical library (`/library` as librarian): add a title, add copies (leave one barcode
+      blank to see the generated `LIB-...` code), open a copy label and print/scan its barcode
+      and QR; issue the copy to an active student via barcode or `IEMS:CP:{id}` payload,
+      confirm a second active loan of the same title is rejected, make the loan overdue and
+      return it to create an unpaid `library_fine` invoice; confirm finance sees the invoice
+      and the fine remains unpaid until a finance officer verifies a payment.
 - [ ] Promotion proposal matches the configured thresholds; applying it creates the next-year
       enrolment.
 - [ ] Analytics loads under MariaDB; regression trains with a seeded dataset.

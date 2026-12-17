@@ -2,7 +2,7 @@
 
 @section('title', 'Invoices')
 @section('header', 'Invoices')
-@section('subtitle', 'School fee and LMS invoices. Balances change only when a payment is verified.')
+@section('subtitle', 'School fee, LMS and library fine invoices. Balances change only when a payment is verified.')
 
 @section('actions')
     @can('finance.manage')
@@ -77,7 +77,7 @@
                             <div class="fw-semibold">{{ $invoice->student?->fullName() ?? '—' }}</div>
                             <small class="text-muted">{{ $invoice->student?->student_number }} · {{ $invoice->student?->activeEnrollment?->gradeLevel?->name }} {{ $invoice->student?->activeEnrollment?->section?->name }}</small>
                         </td>
-                        <td><span class="badge-soft {{ $invoice->category === 'lms' ? 'purple' : 'gray' }}">{{ ucfirst(str_replace('_', ' ', $invoice->category)) }}</span></td>
+                        <td><span class="badge-soft {{ $invoice->category === 'lms' ? 'purple' : ($invoice->category === 'library_fine' ? 'amber' : 'gray') }}">{{ ucfirst(str_replace('_', ' ', $invoice->category)) }}</span></td>
                         <td class="text-end">{{ number_format((float) $invoice->amount, 2) }}</td>
                         <td class="text-end text-success">{{ number_format((float) $invoice->amount_paid, 2) }}</td>
                         <td class="text-end {{ (float) $invoice->balance > 0 ? 'text-danger fw-semibold' : '' }}">{{ number_format((float) $invoice->balance, 2) }}</td>

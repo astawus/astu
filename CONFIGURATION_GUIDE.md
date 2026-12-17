@@ -292,8 +292,9 @@ Default grading scale:
 
 | Setting | Where | Default |
 | --- | --- | --- |
-| Fee types | Finance → Fees | Must be created per school (`school_fees`, `lms`, `other` categories) |
+| Fee types | Finance → Fees | Must be created per school; category options include `tuition`, `registration`, `examination`, `transport`, `boarding`, `uniform`, `library`, `lms`, `other` |
 | Fee structures | Finance → Fees | Amount, billing period, due date per year/grade |
+| Invoice categories | Finance → Invoices | `school_fees`, `lms`, `library_fine` (created as unpaid fines on overdue library returns), `other` |
 | LMS access fee | Settings → Operational | 500 ETB |
 | Payment methods | Fixed in `Payment::METHODS` | `manual`, `cash`, `bank_transfer`, `cbe`, `cbe_birr`, `telebirr`, `ebirr_kafi`, `ebirr_coopay`, `other` |
 | Payment instructions / finance contact | Finance → Payment instructions (`/finance/settings`, permission `finance.configure`) | Per-school `payment_instructions` (≤2000) and `payment_contact` (≤150) stored in `schools.settings`; shown on student and parent portal invoice pages above the payment forms; audited as `finance.settings_updated` |

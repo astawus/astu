@@ -18,6 +18,8 @@ use Illuminate\View\View;
 
 class InvoiceController extends Controller
 {
+    private const CATEGORIES = ['school_fees', 'lms', 'library_fine', 'other'];
+
     public function index(Request $request): View
     {
         $this->schoolId();
@@ -63,7 +65,7 @@ class InvoiceController extends Controller
             'invoices' => $query->latest()->paginate(20)->withQueryString(),
             'stats' => $stats,
             'grades' => GradeLevel::query()->orderBy('level')->get(),
-            'categories' => ['school_fees', 'lms', 'other'],
+            'categories' => self::CATEGORIES,
             'collectionRate' => $stats['billed'] > 0 ? round($stats['collected'] / $stats['billed'] * 100, 1) : null,
         ]);
     }
@@ -79,7 +81,7 @@ class InvoiceController extends Controller
             'feeTypes' => FeeType::query()->where('is_active', true)->orderBy('name')->get(),
             'years' => AcademicYear::query()->orderByDesc('start_date')->get(),
             'structures' => FeeStructure::query()->where('is_active', true)->with(['feeType', 'gradeLevel'])->orderBy('name')->get(),
-            'categories' => ['school_fees', 'lms', 'other'],
+            'categories' => self::CATEGORIES,
         ]);
     }
 
@@ -92,7 +94,7 @@ class InvoiceController extends Controller
             'student_id' => ['required', Rule::exists('students', 'id')->where('school_id', $schoolId)],
             'fee_structure_id' => ['nullable', Rule::exists('fee_structures', 'id')->where('school_id', $schoolId)],
             'academic_year_id' => ['nullable', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
-            'category' => ['required', Rule::in(['school_fees', 'lms', 'other'])],
+            'category' => ['required', Rule::in(self::CATEGORIES)],
             'description' => ['required', 'string', 'max:200'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'due_date' => ['nullable', 'date'],
@@ -100,12 +102,13 @@ class InvoiceController extends Controller
             'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
         ]);
 
-        $year = $data['academic_year_id'] ? AcademicYear::query()->find($data['academic_year_id']) : null;
+        $academicYearId = $data['academic_year_id'] ?? null;
+        $year = $academicYearId ? AcademicYear::query()->find($academicYearId) : null;
 
         $invoice = Invoice::query()->create([
             'school_id' => $schoolId,
             'student_id' => $data['student_id'],
-            'academic_year_id' => $data['academic_year_id'] ?? null,
+            'academic_year_id' => $academicYearId,
             'fee_structure_id' => $data['fee_structure_id'] ?? null,
             'category' => $data['category'],
             'invoice_number' => $finance->nextInvoiceNumber($school?->code ?? 'IEMS'),

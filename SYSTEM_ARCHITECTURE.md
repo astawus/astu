@@ -11,16 +11,16 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (261) ── routes/api.php (47) ── callback routes (2) = 310 routes
+Laravel 13 ── routes/web.php (271) ── routes/api.php (47) ── callback routes (2) = 320 routes
         │
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 14 API controllers + 12 API Resources
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
-        ├── Eloquent models (73) + BelongsToSchool global scope
+        ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
         ├── Scheduler: db:backup (01:30) + backup:files (01:45) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
-        └── MariaDB 10.11 (88 tables, incl. Sanctum/framework tables)
+        └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
@@ -41,26 +41,27 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download and platform settings (`system_settings`) |
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships and per-school payment instructions |
 | `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
+| `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`) and circulation/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent` |
-| `app/Services` | Domain services (admission, student CSV import, finance, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 12 API Resources for JSON output |
 | `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
 | `app/Services/Backup` | `BackupFileService` encryption/decryption, checksum sidecars, encrypted/plain ZIP access |
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
-| `app/Support` | `TenantContext`, `Audit` |
+| `app/Support` | `TenantContext`, `Audit`, dependency-free `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 19 migrations total: 16 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations) + 3 framework |
+| `database/migrations` | 20 migrations total: 17 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
-| `database/seeders` | `AccessControlSeeder` (83 permissions, 17 roles, super admin) |
-| `database/factories` | 27 factories used by tests |
+| `database/seeders` | `AccessControlSeeder` (85 permissions, 17 roles, super admin) |
+| `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 35 feature test classes (155 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, latest run `50114487091` with tests 155/2690) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `tests/Feature` | 36 feature test classes (158 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, latest verified run `50114487091` with tests 155/2690 at pass 14; pass 15 run pending after push) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
@@ -159,7 +160,8 @@ account can reach platform routes or platform-wide data.
 | `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate |
 | `ItemAnalysisService` | Classical test theory statistics from marks and responses |
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
-| `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering |
+| `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
+| `LibraryService` | Transactional physical library issue/return, barcode generation, single active title loan guard and overdue fine invoicing |
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
@@ -293,7 +295,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 ## 8. Finance architecture
 
 - Invoices are created manually, generated from fee structures, or automatically for the LMS
-  access fee (`LmsAccessService::ensureFeeInvoice`, default 500 ETB).
+  access fee (`LmsAccessService::ensureFeeInvoice`, default 500 ETB). Physical library late
+  returns create unpaid `library_fine` invoices (`LIB-` prefix) via
+  `FinanceService::nextInvoiceNumber`; they remain subject to the same manual finance
+  verification and are never auto-paid.
 - Payments are always created `pending`. Web and API finance controllers delegate
   verification/rejection to `FinanceService` (`finance.verify`), which assigns a receipt
   number and calls `Invoice::recalculate()`.
@@ -352,7 +357,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest run `50114487091` passed all jobs (K-44 closed).
+  on GitHub for the `astawus/astu` repository; latest verified run `50114487091` passed all
+  jobs (pass 14; pass 15 run pending after push; K-44 closed).
 
 ## 12. Extension points
 
@@ -367,6 +373,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Backups | `db:backup`, `backup:files` (encryption, checksum, off-site via `BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
+| Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 
 ## 13. Security posture summary
 

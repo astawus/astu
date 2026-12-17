@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-17 (hardening pass 14) - Test suite: `php artisan test --compact` → **155 passed, 2690 assertions** across 35 classes; 310 routes (261 web + 47 REST API v1 + 2 provider callbacks); 19 migrations (16 application + 3 framework); 83 permissions
+Last verified: 2026-12-17 (hardening pass 15) - Test suite: `php artisan test --compact` → **158 passed, 2859 assertions** across 36 classes; 320 routes (271 web + 47 REST API v1 + 2 provider callbacks); 20 migrations (17 application + 3 framework); 91 tables; 85 permissions
 
 Status legend:
 
@@ -62,6 +62,7 @@ Status legend:
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
 | 42 | In-app notifications / inbox (F-26) | **Verified** | Framework `notifications` database inbox (K-09 closed): `AbsenceRecordedNotification`, `AnnouncementPublishedNotification`, `PaymentVerifiedNotification`, `PaymentRejectedNotification` + `NotificationService` triggers on register absence save (respects school switch, linked active same-school student/guardian users, dedupe per session/student), published announcements (audience scoping, author excluded, no edit duplicates) and finance verify/reject (linked portal accounts, pending payments silent, dedupe per payment/status); `/notifications` inbox for any authenticated user with unread badge, filter, mark read/read-all, ownership 404s and safe internal deep links tested (`NotificationInboxTest` 4/81). Local in-app only; no external delivery claim and no new permission |
 | 43 | Student CSV import wizard (F-28) | **Verified** | `StudentImportController` + `StudentImportService` behind `students.import` (no new permission/migration): `GET /students/import` upload + academic-year selector, `GET /students/import/template` CSV template, `POST /students/import/analyze` private school/user token storage + BOM stripping + header alias auto-mapping, mapping validation (duplicate/missing required fields), `POST /students/import/preview` dry-run with row validation, capacity check and 25-row sample, `POST /students/import/confirm` preview-gated transactional import of valid rows with guardian linking (unverified primary), confirm-time capacity re-check, temp-state deletion and `student.imported` audit, `GET /students/import/{token}/errors` CSV error report; token ownership/school 404s and legacy `POST /students/import` delegation tested (`StudentImportWizardTest` 4/91) |
+| 44 | Physical library catalogue / lending (F-30) | **Verified** | `LibraryTitle`, `LibraryCopy`, `LibraryLoan` and `library_titles`/`library_copies`/`library_loans` tables; catalogue browse/search/filter (any `lms.view`), staff management (`library.catalogue.manage`: title/copy CRUD, school-unique uppercase or auto-generated barcodes, deletion guards, tenant 404s, audits), dependency-free pure-PHP Code 128B barcode + QR (`IEMS:CP:{copyId}`) SVG labels; circulation (`library.loans.manage`: barcode/QR issue to active same-school students, one active loan per title per student, transactional copy locking, overdue display, idempotent return, late fine `days_late * fine_per_day` creating an unpaid `library_fine` invoice via `FinanceService::nextInvoiceNumber` awaiting manual finance verification); finance invoice filter/create/show support for `library_fine`; tested in `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions) |
 
 ## 2. Detail per module
 
@@ -221,7 +222,9 @@ delete with enrollment guard, file cleanup, audit).
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
-`App\Rules\UniquePaymentReference`.
+`App\Rules\UniquePaymentReference`. Invoice categories are `school_fees`, `lms`,
+`library_fine` (pass 15) and `other`; library late fines create unpaid `library_fine`
+invoices with `LIB-` numbers and remain pending until manual finance verification.
 `Finance\SettingsController` (`/finance/settings`, `finance.configure`) stores per-school
 `payment_instructions` and `payment_contact` in the school `settings` JSON, audits
 `finance.settings_updated`, and the portal invoice view shows the instructions/contact card
@@ -259,6 +262,24 @@ processing, already-final payments untouched, missing provider reference attachm
 sandbox commands + fixtures, reconciliation sandbox honesty and live mocked flagging without
 status change + dry-run). Live merchant credentials and official Telebirr/CBE Birr/eBirr wire
 formats/signature schemes remain pending (K-03).
+
+### Physical library — Verified (pass 15, F-30)
+Separate from LMS e-library materials: `Library\CatalogueController`,
+`Library\CirculationController`, `LibraryService`, `LibraryTitle`, `LibraryCopy`,
+`LibraryLoan`, `Code128Barcode`, `QrCode`, views `library/{index,catalogue,circulation,label}.blade.php`
+and routes `library.*` (10 web routes). Catalogue browse/search/filter (`library.catalogue.index`,
+`lms.view`) includes availability counts and the signed-in student's active loans/staff
+management (`library.catalogue.manage`) provides title/copy CRUD with uppercase validated or
+auto-generated `LIB-{SCHOOLCODE}-00001` barcodes, unique per school, deletion guards for
+copies with loans and titles with copies, cross-school 404s and audits; labels render real
+Code 128B and QR SVGs without external packages. Circulation (`library.loans.manage`) issues
+by barcode or QR payload to active same-school students with one active loan per title per
+student, transactionally locks copies, shows overdue days/fine preview, rejects repeated
+returns, restores copies and creates unpaid `library_fine` invoices for overdue returns;
+fines stay unpaid until a finance officer verifies payment. Tests: `LibraryCatalogueAndLendingTest`
+(3 tests / 169 assertions: RBAC/role grants, tenant isolation, CRUD/validation/generation,
+labels/barcode/QR output, lending lifecycle, overdue fine invoice, idempotent return,
+on-time reissue/return, finance `library_fine` filter/create/show, audits).
 
 ### Analytics and M&E — Verified
 `AnalyticsController`, `IndicatorController`, `RegressionService`, `PlatformReportController`,
@@ -371,7 +392,7 @@ role-without-permission). Off-site upload uses any configured Laravel filesystem
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 310 routes: 261 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 320 routes: 271 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup, backup:files, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help

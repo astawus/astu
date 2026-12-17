@@ -20,7 +20,7 @@ test.
   audit entry.
 - Platform school context switching.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
-- Custom RBAC (83 permissions, 17 roles) with scope-stripping so school roles never hold
+- Custom RBAC (85 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
 - Username/email login, forced password change, suspension handling.
 - Tests: `SchoolRegistrationTest`, `TenantIsolationTest`, `AccessControlTest`.
@@ -54,6 +54,9 @@ test.
 - Course catalogue, modules, lessons, progress; paid/free course types.
 - Assignments with submissions and grading; quizzes with attempts and scoring; library;
   messaging; course discussions with moderation; auto-issued course-completion certificates.
+- Physical library catalogue (titles/copies, search/filter, barcode/QR labels) and lending
+  circulation (barcode/QR issue, returns, overdue tracking, late fines as unpaid `library_fine`
+  invoices) implemented in pass 15 (F-30), separate from LMS e-library materials.
 - Fee types/structures, invoice generation, manual payments, finance verification, receipts,
   finance reports; administrative refund requests/decisions and scholarship records (no
   automatic ledger mutation; refundable balance reserved).
@@ -61,7 +64,7 @@ test.
 - Student/parent portal payment submission (pending) with ownership checks, plus web portal
   invoice gateway state and pending-only online initiation (pass 10).
 - Tests: `LmsFinanceAccessTest`, `LmsModulesTest`, `LmsDiscussionsAndCertificatesTest`,
-  `FinanceWorkflowTest`.
+  `FinanceWorkflowTest`, `LibraryCatalogueAndLendingTest`.
 
 ## Phase 5 — Monitoring, evaluation and reporting (completed core)
 
@@ -250,6 +253,37 @@ Hardening pass 14 implemented F-29 (timetable substitutions and exam invigilatio
   K-43 remains deferred; live SMS/payment/SMTP integration remains blocked on credentials.
   Pushed to `astawus/astu` (`main`, commit `975a775`); GitHub Actions CI run `50114487091`
   passed all three jobs (`tests` 155/2690, `lint`, `static`).
+
+Hardening pass 15 implemented F-30 (physical library catalogue, barcode/QR labels, lending and fines):
+- `LibraryTitle`, `LibraryCopy` and `LibraryLoan` models with `library_titles`,
+  `library_copies` (`barcode` unique per school, statuses `available|on_loan|lost|damaged|
+  withdrawn`, shelf location) and `library_loans` (borrower, issuer/returner, dates, status,
+  fine amount, fine invoice link) tables and factories.
+- `Library\CatalogueController`: `GET /library` (`library.catalogue.index`, `lms.view`)
+  browse/search/filter with availability counts and the student's own loans;
+  `GET /library/manage` (`library.catalogue.manage`) staff workspace with title/copy CRUD,
+  uppercase validated/unique or auto-generated `LIB-{SCHOOLCODE}-00001` barcodes, deletion
+  guards for copies with loan history and titles with copies, cross-school 404s and audits;
+  `GET /library/copies/{copy}/label` prints labels using dependency-free pure-PHP Code 128B
+  barcode and QR SVG (`IEMS:CP:{copyId}`).
+- `Library\CirculationController` + `LibraryService` behind `library.loans.manage`:
+  `GET /library/circulation` shows active loans with overdue days/fine preview;
+  `POST /library/circulation/issue` resolves barcode or QR payload, requires an active
+  same-school student and available copy, enforces one active loan per title per student,
+  locks the copy transactionally and audits `library.loan_issued`;
+  `POST /library/loans/{loan}/return` restores the copy, rejects repeated returns, computes
+  `fine_per_day * days_late` and creates an unpaid `library_fine` invoice (`LIB-` prefix via
+  `FinanceService::nextInvoiceNumber`) that remains pending manual finance verification;
+  audits `library.loan_returned` and `library.fine_invoiced`.
+- `Finance\InvoiceController` accepts/filters `library_fine` alongside `school_fees`, `lms`
+  and `other`; invoice screens show the Library fine badge and note. Sidebar Learning section
+  adds Library catalogue and Circulation links.
+- New permissions `library.catalogue.manage` and `library.loans.manage` (granted to
+  `librarian`; `school_admin` via wildcard), catalogue **83 -> 85**, roles remain 17; 10 new
+  web routes. New `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions). Suite is
+  **158 tests / 2859 assertions** across 36 classes; **320 routes** (271 web + 47 API + 2
+  callbacks); 20 migrations (17 app + 3 framework); 91 tables; 76 models; 30 factories.
+  K-43 remains deferred; live SMS/payment/SMTP integration remains blocked on credentials.
 
 Priority order for remaining work:
 

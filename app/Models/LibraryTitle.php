@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToSchool;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+
+class LibraryTitle extends Model
+{
+    use BelongsToSchool, HasFactory;
+
+    protected $fillable = [
+        'school_id', 'title', 'author', 'publisher', 'isbn', 'category',
+        'description', 'loan_days', 'fine_per_day',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'loan_days' => 'integer',
+            'fine_per_day' => 'decimal:2',
+        ];
+    }
+
+    public function copies(): HasMany
+    {
+        return $this->hasMany(LibraryCopy::class, 'library_title_id');
+    }
+
+    public function loans(): HasManyThrough
+    {
+        return $this->hasManyThrough(LibraryLoan::class, LibraryCopy::class, 'library_title_id', 'library_copy_id');
+    }
+}

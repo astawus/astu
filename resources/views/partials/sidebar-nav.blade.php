@@ -121,6 +121,14 @@
                     <i class="bi bi-book"></i> E-library
                 </a>
             @endcan
+            <a class="nav-link {{ request()->routeIs('library.catalogue.index', 'library.catalogue.manage', 'library.titles.*', 'library.copies.*') ? 'active' : '' }}" href="{{ route('library.catalogue.index') }}">
+                <i class="bi bi-journal-bookmark"></i> Library catalogue
+            </a>
+            @can('library.loans.manage')
+                <a class="nav-link {{ request()->routeIs('library.circulation.*', 'library.loans.*') ? 'active' : '' }}" href="{{ route('library.circulation.index') }}">
+                    <i class="bi bi-arrow-left-right"></i> Circulation
+                </a>
+            @endcan
             @can('lms.manage')
                 <a class="nav-link {{ request()->routeIs('lms.categories.*') ? 'active' : '' }}" href="{{ route('lms.categories.index') }}">
                     <i class="bi bi-tags"></i> Categories

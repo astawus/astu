@@ -36,7 +36,7 @@ one school.
 | `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports, analytics, timetable view |
 | `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
-| `librarian` | Librarian | School | LMS view/library manage, students view, reports, messages |
+| `librarian` | Librarian | School | LMS view/library manage, physical library catalogue manage + loans manage, students view, reports, messages |
 | `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
 | `student` | Student | School | LMS view, quizzes attempt, messages, certificates view |
 | `parent` | Parent / Guardian | School | Messages, certificates view |
@@ -62,7 +62,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (83 entries)
+## 3. Permission catalogue (85 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -125,7 +125,15 @@ via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 ### Learning
 `lms.view`, `lms.manage`, `lms.courses.create`, `lms.courses.publish`, `lms.enroll`,
-`lms.grade`, `lms.library.manage`, `lms.quizzes.attempt`, `discussions.moderate`
+`lms.grade`, `lms.library.manage`, `lms.quizzes.attempt`, `discussions.moderate`,
+`library.catalogue.manage`, `library.loans.manage`
+
+`lms.library.manage` manages e-library materials only. Pass 15 adds
+`library.catalogue.manage` (physical library titles/copies, generated barcodes, labels and
+deletions) and `library.loans.manage` (circulation issue/return and overdue handling); both
+are granted to `librarian` and `school_admin` via wildcard. Physical catalogue browsing
+(`GET /library`) uses `lms.view`; fine invoices remain under `finance.*` and manual
+verification under `finance.verify`.
 
 ### Finance
 `finance.view`, `finance.manage`, `finance.verify`, `finance.refund`, `finance.configure`,
@@ -186,6 +194,9 @@ conversations) and allows opening threads the moderator does not participate in.
 | LMS manage courses | `lms.courses.create/update/publish` | matching `lms.*` (edit form gated by `lms.courses.create` + course-manager check) |
 | Delete LMS course | `lms.courses.destroy` | lms.manage (refused when students are enrolled; removes course files) |
 | Enrol student (staff) | `lms.courses.enroll-student` | `lms.enroll` |
+| Browse/search physical library catalogue | `library.catalogue.index` | `lms.view` |
+| Manage physical library titles/copies, labels | `library.catalogue.manage`, `library.titles.store/destroy`, `library.copies.store/destroy/label` | `library.catalogue.manage` |
+| Physical library circulation | `library.circulation.index/issue`, `library.loans.return` | `library.loans.manage` |
 | Create/generate invoices | `finance.invoices.*` | `finance.manage` |
 | Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices) |
 | Verify/reject payments | `finance.payments.verify/reject` | `finance.verify` |
