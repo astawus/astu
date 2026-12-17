@@ -1,0 +1,247 @@
+# IEMS — User Roles and Permissions
+
+Authorization uses a custom RBAC layer (no third-party package). Roles carry a scope
+(`platform` or `school`) and hold permissions through `permission_role`. Users receive roles
+through `user_roles`, which also stores an optional `school_id` so a grant can be limited to
+one school.
+
+## 1. Enforcement
+
+- `User::hasPermission(string $slug)` unions the permissions of all the user's roles and
+  treats a `*` grant as holding everything **except** permissions of the other scope.
+- `AccessControlSeeder` removes every `platform.*` permission from school-scoped roles, so a
+  school administrator cannot obtain platform access even though its pattern is `*`.
+- `AppServiceProvider` registers `Gate::before`, which authorises a request when the user
+  holds the permission. Controllers/routes use `can:<slug>` middleware; views use `@can`.
+- Route-level permission checks are the primary control. Controller code adds tenant and
+  ownership checks (see `SYSTEM_ARCHITECTURE.md`).
+- The in-app notification inbox (`/notifications`, list/open/mark read/read-all) requires
+  only authentication (any active signed-in user); every query is restricted to the
+  authenticated user's own `notifications` rows and cross-user access returns 404. No new
+  permission was added for it.
+
+## 2. Role catalogue
+
+| Slug | Name | Scope | Effective permissions |
+| --- | --- | --- | --- |
+| `super_admin` | Platform Super Administrator | Platform | All permissions (`*`) |
+| `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `users.view`, `audit.view`, `announcements.manage` |
+| `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
+| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit, timetable view |
+| `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
+| `academic_director` | Academic Director | School | Academic + timetable manage, students/teachers view, exam create/approve/publish/item analysis, question bank, results, promotion view, reports, analytics + indicators manage, LMS view/publish, certificates view, announcements |
+| `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports, LMS enrol, announcements, timetable view |
+| `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
+| `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/publish/grade/library, messages |
+| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/item analysis, question bank, results, promotion view, certificates view, reports, analytics, timetable view |
+| `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export, LMS enrol |
+| `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
+| `librarian` | Librarian | School | LMS view/library manage, students view, reports, messages |
+| `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
+| `student` | Student | School | LMS view, quizzes attempt, messages, certificates view |
+| `parent` | Parent / Guardian | School | Messages, certificates view |
+| `external_instructor` | External Instructor | School | LMS view/create/grade, messages, discussions moderate |
+
+`backups.manage` guards the platform Backups list/download screen
+(`GET /platform/backups*`), which also sits inside the platform permission group requiring
+`platform.schools.view`; in practice only `super_admin` can open it (`school_admin` wildcard
+and `ict_admin` receive 403, and `multi_school_admin` lacks `backups.manage`).
+`messages.oversight`, `finance.configure` and `platform.settings.manage` each guard a
+dedicated screen since pass 11: `/messages/oversight` (school-scoped conversation list and
+moderator thread access), `/finance/settings` (per-school payment instructions shown on
+portal invoices) and `/platform/settings` (platform name, support contacts and maintenance
+notice stored in `system_settings` and rendered in the layout). `principal` holds
+`messages.oversight`; `finance_officer` holds `finance.configure`. Role management
+is available on the Users & roles screen
+(create role, edit permissions, delete unused non-system roles); the deletion is blocked for
+system roles, platform roles for non-platform admins, and roles assigned to users. User-role
+removal is not implemented. Student archive, CSV export and CSV import are implemented behind
+`students.delete`, `students.export` and `students.import`. Users can edit their own
+name/email/phone on the profile page (`profile.update`).
+
+## 3. Permission catalogue (81 entries)
+
+### Platform
+`platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
+`platform.reports.view`, `platform.settings.manage`
+
+`platform.settings.manage` guards `/platform/settings` (platform name, support email/phone
+and maintenance notice in `system_settings`); the route also sits in the platform group
+requiring `platform.schools.view`, so in practice `super_admin` and `multi_school_admin`
+hold it.
+
+### School and academics
+`school.dashboard.view`, `school.settings.manage`, `academic.view`, `academic.manage`,
+`timetable.view`, `timetable.manage`
+
+### Students
+`students.view`, `students.create`, `students.edit`, `students.delete`, `students.import`,
+`students.export`, `guardians.view`, `guardians.manage`
+
+### Staff
+`teachers.view`, `teachers.manage`, `staff.view`, `staff.manage`,
+`staff.attendance.lock`, `staff.attendance.correct`, `staff.attendance.approve`
+
+`staff.view` grants read access to the staff directory, staff attendance register, staff
+correction list and leave list; `staff.manage` is required to add/edit staff, save daily
+attendance on unlocked dates and record/review leave requests (`staff.leave.*`). Approving a
+leave request automatically marks staff attendance as `on_leave` for every unlocked date in
+the range; locked dates are skipped and reported in the flash message and audit description.
+`staff.attendance.lock` locks a marked staff attendance date (blocks later direct register
+saves with 423); `staff.attendance.correct` submits a correction request against a record on
+a locked date; `staff.attendance.approve` approves/rejects pending correction requests
+(approval applies the change in a transaction). `principal` holds lock + approve, `hr_officer`
+holds lock + correct, and `school_admin` receives all three via its school-scoped wildcard.
+
+### Attendance and SMS
+`attendance.view`, `attendance.mark`, `attendance.correct`, `attendance.approve`,
+`attendance.lock`, `attendance.reports`, `sms.view`, `sms.retry`, `sms.configure`,
+`sms.campaigns`
+
+`sms.view` gates the SMS outbox and campaign list/detail screens; `sms.campaigns` gates
+creating/previewing/saving/scheduling/dispatching/deleting SMS campaigns. `principal` and
+`ict_admin` hold `sms.campaigns` (plus `sms.view` for `ict_admin`); `school_admin` receives
+it via its school-scoped wildcard. Per-school bulk campaign switch and rate limits
+(`sms_campaigns_enabled`, `sms_campaign_max_recipients`, `sms_campaign_daily_limit`) are
+edited on the Settings school form and require `settings.manage` (held by `school_admin`
+via wildcard and `ict_admin`); no new permission was added in pass 9.
+
+### Examinations
+`exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,
+`exams.item_analysis`, `question_bank.manage`, `results.view`, `promotion.view`,
+`promotion.approve`, `certificates.view`, `certificates.issue`, `certificates.verify`
+
+### Learning
+`lms.view`, `lms.manage`, `lms.courses.create`, `lms.courses.publish`, `lms.enroll`,
+`lms.grade`, `lms.library.manage`, `lms.quizzes.attempt`, `discussions.moderate`
+
+### Finance
+`finance.view`, `finance.manage`, `finance.verify`, `finance.refund`, `finance.configure`,
+`finance.reports`
+
+`finance.configure` guards `/finance/settings` (per-school `payment_instructions` and
+`payment_contact` stored in the school `settings` JSON, saved with `finance.settings_updated`
+audit and shown on student/parent portal invoice pages). Held by `finance_officer` and
+`school_admin` (wildcard). Payment gateway credentials remain under `integrations.manage`
+on the Settings screen.
+
+### Analytics and reporting
+`analytics.view`, `analytics.predict`, `indicators.manage`, `reports.view`, `reports.export`
+
+`analytics.view` gates the analytics dashboard, indicator listing and report pages;
+`indicators.manage` is required to create/update/delete educational indicators.
+
+### Administration
+`users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,
+`announcements.manage`, `messages.use`, `messages.oversight`, `audit.view`, `backups.manage`,
+`integrations.manage`
+
+`messages.oversight` guards `GET /messages/oversight` (school-scoped searchable list of all
+conversations) and allows opening threads the moderator does not participate in. Held by
+`principal` and `school_admin` (wildcard).
+
+## 4. Route-level matrix (selected)
+
+| Capability | Route(s) | Permission |
+| --- | --- | --- |
+| Register/manage schools | `platform.schools.*` | `platform.schools.manage` / `platform.schools.view` |
+| Enter a school context | `platform.context.*` | platform dashboard permission |
+| View school dashboard | `school.dashboard` | `school.dashboard.view` (or platform) |
+| Admit students | `students.create`, `students.store` | `students.create` |
+| Verify guardian | `students.guardians.verify` | `guardians.manage` |
+| Create student portal account | `students.account` | `students.edit` |
+| Mark attendance | `attendance.mark`, `attendance.store` | `attendance.mark` |
+| Lock register | `attendance.sessions.lock` | `attendance.lock` |
+| Approve correction | `attendance.corrections.review` | `attendance.approve` |
+| Save staff attendance / record and review leave | `staff.attendance.store`, `staff.leave.store/review` | `staff.manage` |
+| Lock staff attendance date | `staff.attendance.lock` | `staff.attendance.lock` |
+| Request staff attendance correction | `staff.attendance.corrections.store` | `staff.attendance.correct` |
+| Review staff attendance correction | `staff.attendance.corrections.review` | `staff.attendance.approve` |
+| View staff correction list | `staff.attendance.corrections` | `staff.view` |
+| SMS logs | `sms.index`, `sms.show` | `sms.view` |
+| SMS campaigns list/detail | `sms.campaigns.index`, `sms.campaigns.show` | `sms.view` |
+| Compose/preview/save/schedule/dispatch/delete SMS campaigns | `sms.campaigns.create/preview/store/dispatch/destroy` | `sms.campaigns` |
+| Create exam | `exams.create`, `exams.store` | `exams.create` |
+| Enter marks | `exams.marks.store` | `exams.marks` |
+| Approve/publish/lock | `exams.approve/publish/lock` | matching `exams.*` |
+| Item analysis | `exams.analysis` | `exams.item_analysis` |
+| Promotion decisions | `promotion.decide` | `promotion.approve` |
+| Certificates | `certificates.*` | `certificates.view/issue` |
+| LMS manage courses | `lms.courses.create/update/publish` | matching `lms.*` (edit form gated by `lms.courses.create` + course-manager check) |
+| Delete LMS course | `lms.courses.destroy` | lms.manage (refused when students are enrolled; removes course files) |
+| Enrol student (staff) | `lms.courses.enroll-student` | `lms.enroll` |
+| Create/generate invoices | `finance.invoices.*` | `finance.manage` |
+| Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices) |
+| Verify/reject payments | `finance.payments.verify/reject` | `finance.verify` |
+| Release rejected payment transaction reference | `finance.payments.release-reference` | `finance.verify` |
+| Request refunds / record scholarships | `finance.refunds.store`, `finance.scholarships.store/toggle/destroy` | `finance.manage` |
+| Approve/reject refunds | `finance.refunds.approve/reject` | `finance.refund` |
+| Course discussions | `lms.discussions.index/store/reply` | `lms.view` + participant/manager rule |
+| Moderate discussions | `lms.discussions.moderate` | `discussions.moderate` |
+| View course certificate | `lms.course-certificates.show` | `lms.view` + owner/manager/instructor rule |
+| Train regression | `analytics.train` | `analytics.predict` |
+| Manage indicators | `indicators.index/store/update/destroy` | `analytics.view` (list) / `indicators.manage` (mutations) |
+| Export reports | `reports.export` | `reports.export` |
+| Edit own profile | `profile.update` | any authenticated user |
+| Manage users | `users.*` | `users.view` / `users.manage` |
+| Create/edit/delete roles | `roles.store`, `roles.permissions`, `roles.destroy` | `roles.manage` |
+| Settings/integrations | `settings.*` | `settings.manage`, `sms.configure`, `integrations.manage` |
+| Bulk SMS campaign switch/limits | `settings.school.update` (`sms_campaigns_enabled`, `sms_campaign_max_recipients`, `sms_campaign_daily_limit`) | `settings.manage` |
+| Send test SMS | `settings.sms.test` (`POST /settings/sms-test`) | sms.configure (active school's resolved live or sandbox provider; records `sms_logs` + audit; honest `accepted`/`sandbox_accepted`/`pending_configuration`/`failed`) |
+| Bulk SMS campaigns | `sms.campaigns.*` (frontend only; no `/api/v1` campaign endpoint) | `sms.view` list/detail; `sms.campaigns` mutations (draft/schedule/send/early dispatch/cancel); per-school switch and limits enforced via `settings.manage`; sandbox dispatch records `sandbox_accepted`, `delivered` only via signed callback; `sms:dispatch-scheduled` queues due campaigns every minute |
+| Email template / test email | `settings.email.update`, `settings.email.test` | `settings.manage` |
+| Backups list/download | `platform.backups.index/download` | platform access + `backups.manage` |
+| Platform settings | `platform.settings.index/update` | platform access (`platform.schools.view`) + `platform.settings.manage` |
+| Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
+| Message oversight list | `messages.oversight` | `messages.oversight` |
+| Audit log | `audit.index` | `audit.view` |
+
+Heavy endpoints carry per-user rate limiters in addition to permissions: student export 10/min
+(`exports`), analytics/index+train 20/min (`analytics`), and reports/attendance reports/finance
+reports/platform reports 30/min (`reports`). Exceeding them returns 429.
+
+Portal routes do not use staff permissions: student routes require an authenticated user
+linked to a `students` record (and `lms.view` for the student group); parent routes require a
+`guardians` record and a verified link to the child. Both add explicit ownership checks.
+Portal invoice pages and their payment/online-initiation routes (`portal.student.invoices.*`,
+`portal.parent.invoices.*`) are limited to the owning student or linked child/invoice;
+`PortalOnlinePaymentRequest` validates `amount` ≤ balance and `payer_phone?`, and initiation
+creates only a pending payment through `PaymentService::initiateOnlinePayment()`.
+
+### REST/JSON API v1 (`/api/v1`)
+
+The API reuses the same permission slugs and school-level RBAC — a Sanctum bearer token
+never grants more than the user's roles. Token routes (`login`, `logout`, `logout-all`,
+`tokens`) require only authentication; `/health` is public. Resource routes use the same
+`can:<permission>` middleware as the table above:
+
+| API area | Permission |
+| --- | --- |
+| `GET /api/v1/school` | Any authenticated tenant user with a resolved school (no `school.view` permission exists) |
+| `/api/v1/academic/*` | `academic.view` |
+| `/api/v1/students`, `/students/{student}` | `students.view`; `/students/{student}/results` also `results.view` |
+| `/api/v1/teachers`, `/api/v1/staff` | `teachers.view`, `staff.view` |
+| `/api/v1/attendance/*` | `attendance.view` |
+| `/api/v1/exams`, `/exams/{exam}` | `exams.view` (teachers limited to taught sections unless holding approve/lock/publish) |
+| `/api/v1/lms/courses`, `/courses/{course}` | `lms.view` (draft visibility requires `lms.manage`/`lms.courses.publish`/ownership/instructor) |
+| `/api/v1/finance/invoices*`, `/finance/payments` | `finance.view` |
+| `POST /api/v1/finance/invoices/{invoice}/payments` | `finance.manage` (records pending payment only) |
+| `POST /api/v1/finance/payments/{payment}/verify`, `/reject`, `/release-reference` | `finance.verify` |
+| `/api/v1/sms/outbox*`, `/sms/logs` | `sms.view` |
+| `GET /api/v1/analytics/overview` | `analytics.view` |
+| `/api/v1/portal/student/*`, `/api/v1/portal/parent/*` | Authentication + ownership checks only (no staff permission required; school context mandatory) |
+
+API rate limits: `api` 60 requests/minute per user/IP on all API routes; login additionally
+uses `api-auth` 5 attempts/minute per `login|ip`. Platform administrators have no implicit
+school context on the API and must send `X-School-Id`; school-linked users resolve their
+own school. Callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`)
+are unauthenticated by design and rely on the signed integration secret (`webhook_secret`).
+See `API_DOCUMENTATION.md` §8-9.
+
+## 5. Adding or changing access
+
+1. Add the permission slug to `AccessControlSeeder::PERMISSIONS`.
+2. Add it to the `ROLES` pattern list for the roles that should have it (or rely on `*`).
+3. Run `php artisan db:seed --class=AccessControlSeeder` (idempotent `updateOrCreate`).
+4. Protect routes with `->middleware('can:<slug>')` and guard UI with `@can('<slug>')`.
+5. Cover the change with a feature test (see `AccessControlTest`).

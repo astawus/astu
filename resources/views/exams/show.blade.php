@@ -1,0 +1,256 @@
+@extends('layouts.app')
+
+@section('title', $exam->title)
+@section('header', $exam->title)
+@section('subtitle', $exam->subject?->name.' · '.$exam->gradeLevel?->name.' '.$exam->section?->name.' · '.ucfirst(str_replace('_', ' ', $exam->type)).' · Max '.(float) $exam->max_marks.' / Pass '.(float) $exam->pass_marks)
+
+@section('actions')
+    <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Examinations</a>
+    @can('exams.item_analysis')
+        <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1"></i>Item analysis</a>
+    @endcan
+    @can('exams.marks')
+        @if ($exam->questions->isNotEmpty())
+            <a href="{{ route('exams.responses', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-ui-checks me-1"></i>Record responses</a>
+        @endif
+    @endcan
+@endsection
+
+@section('content')
+@if ($errors->any())
+    <div class="alert alert-danger"><ul class="mb-0 small">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-info-circle me-1"></i> Examination overview</span>
+                @include('exams._status', ['exam' => $exam])
+            </div>
+            <div class="card-body">
+                <div class="row g-3 small mb-3">
+                    <div class="col-md-3"><div class="text-muted">Exam date</div><div class="fw-semibold">{{ $exam->exam_date?->format('d M Y') ?? 'TBA' }}</div></div>
+                    <div class="col-md-3"><div class="text-muted">Academic period</div><div class="fw-semibold">{{ $exam->academicTerm?->name ?? '—' }} · {{ $exam->academicYear?->name }}</div></div>
+                    <div class="col-md-3"><div class="text-muted">Weight</div><div class="fw-semibold">{{ (float) $exam->weight }}%</div></div>
+                    <div class="col-md-3"><div class="text-muted">Duration</div><div class="fw-semibold">{{ $exam->duration_minutes ? $exam->duration_minutes.' min' : '—' }}</div></div>
+                </div>
+                @if ($exam->instructions)
+                    <div class="alert alert-light border small mb-0"><strong>Instructions:</strong> {{ $exam->instructions }}</div>
+                @endif
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-diagram-2 me-1"></i> Result workflow</div>
+            <div class="card-body d-grid gap-2">
+                @if ($exam->status === 'draft')
+                    @if ($canEditMarks)
+                        <p class="small text-muted mb-1">Enter marks for all active students, then submit for approval.</p>
+                    @endif
+                    @can('exams.marks')
+                        <form method="POST" action="{{ route('exams.submit', $exam) }}">@csrf<button class="btn btn-sm btn-warning w-100" @disabled(! $canEditMarks)><i class="bi bi-send me-1"></i>Submit for approval</button></form>
+                    @endcan
+                @elseif ($exam->status === 'submitted')
+                    <p class="small text-muted mb-1">Submitted by {{ $exam->submitted_at?->format('d M Y H:i') }}. Awaiting reviewer approval.</p>
+                    @can('exams.approve')
+                        <form method="POST" action="{{ route('exams.approve', $exam) }}" class="d-grid gap-2">
+                            @csrf
+                            <input name="remarks" class="form-control form-control-sm" placeholder="Approval remarks (optional)" maxlength="500">
+                            <button class="btn btn-sm btn-primary w-100"><i class="bi bi-check2-circle me-1"></i>Approve results</button>
+                        </form>
+                    @endcan
+                @elseif ($exam->status === 'approved')
+                    <p class="small text-muted mb-1">Approved by {{ $exam->approved_at?->format('d M Y H:i') }}. Publish to release to students and parents.</p>
+                    @can('exams.publish')
+                        <form method="POST" action="{{ route('exams.publish', $exam) }}" onsubmit="return confirm('Publish these results to students and parents?')">@csrf<button class="btn btn-sm btn-success w-100"><i class="bi bi-broadcast me-1"></i>Publish results</button></form>
+                    @endcan
+                @elseif ($exam->published_at !== null && $exam->locked_at === null)
+                    <p class="small text-muted mb-1">Published on {{ $exam->published_at->format('d M Y H:i') }}. Lock to make results permanently read-only.</p>
+                    @can('exams.lock')
+                        <form method="POST" action="{{ route('exams.lock', $exam) }}" onsubmit="return confirm('Lock results permanently?')">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1"></i>Lock results</button></form>
+                    @endcan
+                @else
+                    <p class="small text-muted mb-1">This examination is locked. Results are read-only.</p>
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-pencil-square me-1"></i> Marks entry</span>
+        <span class="small text-muted">{{ $roster->count() }} active student(s) · {{ $marks->count() }} mark record(s)</span>
+    </div>
+    <form method="POST" action="{{ route('exams.marks.store', $exam) }}">
+        @csrf
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>#</th><th>Student</th><th style="width:180px">Marks (max {{ (float) $exam->max_marks }})</th><th style="width:120px">Absent</th><th>Status</th></tr></thead>
+                <tbody>
+                    @forelse ($roster as $index => $student)
+                        @php($mark = $marks[$student->id] ?? null)
+                        <tr>
+                            <td class="text-muted">{{ $index + 1 }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ $student->fullName() }}</div>
+                                <small class="text-muted">{{ $student->student_number }}</small>
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" min="0" max="{{ (float) $exam->max_marks }}"
+                                       name="marks[{{ $student->id }}][marks]"
+                                       value="{{ old('marks.'.$student->id.'.marks', $mark && ! $mark->is_absent ? (float) $mark->marks_obtained : '') }}"
+                                       class="form-control form-control-sm" @disabled(! $canEditMarks)>
+                            </td>
+                            <td>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="absent-{{ $student->id }}" name="marks[{{ $student->id }}][absent]" value="1" @checked(old('marks.'.$student->id.'.absent', $mark?->is_absent)) @disabled(! $canEditMarks)>
+                                    <label class="form-check-label small" for="absent-{{ $student->id }}">Absent</label>
+                                </div>
+                            </td>
+                            <td>
+                                @if ($mark)
+                                    <span class="badge-soft {{ $mark->is_absent ? 'red' : 'green' }}">{{ $mark->is_absent ? 'Absent' : 'Recorded' }}</span>
+                                    <div class="small text-muted">Updated {{ $mark->updated_at?->format('d M H:i') }}</div>
+                                @else
+                                    <span class="badge-soft gray">Not entered</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people"></i>No active students in this section.</div></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if ($canEditMarks && $roster->isNotEmpty())
+            @can('exams.marks')
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <small class="text-muted">Leaving marks blank marks the student absent. Marks cannot exceed {{ (float) $exam->max_marks }}.</small>
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save marks</button>
+                </div>
+            @endcan
+        @endif
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-collection me-1"></i> Item bank ({{ $exam->questions->count() }})</span>
+                @if ($exam->questions->isNotEmpty())
+                    <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary">Item analysis</a>
+                @endif
+            </div>
+            <div class="list-group list-group-flush">
+                @forelse ($exam->questions as $question)
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div>
+                                <div class="fw-semibold small">Q{{ $question->question_no }}. {{ $question->question_text }}</div>
+                                <small class="text-muted">{{ ucfirst(str_replace('_', ' ', $question->question_type)) }} · {{ (float) $question->marks }} mark(s){{ $question->topic ? ' · '.$question->topic : '' }}</small>
+                                @if ($question->options->isNotEmpty())
+                                    <ul class="small mb-0 mt-1 ps-3">
+                                        @foreach ($question->options as $option)
+                                            <li class="{{ $option->is_correct ? 'text-success fw-semibold' : '' }}">{{ $option->label }}. {{ $option->option_text }} @if ($option->is_correct)<i class="bi bi-check2"></i>@endif</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+                            @can('question_bank.manage')
+                                <form method="POST" action="{{ route('exams.questions.destroy', [$exam, $question]) }}" onsubmit="return confirm('Remove this question?')">
+                                    @csrf @method('DELETE')
+                                    <button class="btn btn-sm btn-link text-danger p-0">Remove</button>
+                                </form>
+                            @endcan
+                        </div>
+                    </div>
+                @empty
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection"></i>No questions added. Add questions to enable item analysis and response recording.</div></div>
+                @endforelse
+            </div>
+            @can('question_bank.manage')
+                <div class="card-body border-top">
+                    <h6 class="small fw-bold text-uppercase text-muted">Add question</h6>
+                    <form method="POST" action="{{ route('exams.questions.store', $exam) }}" class="row g-2">
+                        @csrf
+                        <div class="col-md-3">
+                            <label class="form-label">Type</label>
+                            <select name="question_type" class="form-select form-select-sm" required>
+                                @foreach (['mcq' => 'Multiple choice', 'true_false' => 'True / False', 'short_answer' => 'Short answer', 'essay' => 'Essay', 'fill_blank' => 'Fill in the blank'] as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('question_type', 'mcq') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2"><label class="form-label">Marks</label><input type="number" step="0.5" min="0.5" max="100" name="marks" value="{{ old('marks', 1) }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-4"><label class="form-label">Topic</label><input name="topic" value="{{ old('topic') }}" class="form-control form-control-sm" maxlength="120"></div>
+                        <div class="col-md-3">
+                            <label class="form-label">Difficulty</label>
+                            <select name="difficulty_level" class="form-select form-select-sm">
+                                <option value="">Unspecified</option>
+                                @foreach (['easy', 'medium', 'hard'] as $level)
+                                    <option value="{{ $level }}" @selected(old('difficulty_level') === $level)>{{ ucfirst($level) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12"><label class="form-label">Question text *</label><textarea name="question_text" rows="2" class="form-control form-control-sm" required maxlength="3000">{{ old('question_text') }}</textarea></div>
+                        <div class="col-12">
+                            <label class="form-label">Options (for multiple choice) — leave blank for non-objective questions</label>
+                            <div class="row g-1">
+                                @foreach (['A' => 0, 'B' => 1, 'C' => 2, 'D' => 3, 'E' => 4, 'F' => 5] as $label => $index)
+                                    <div class="col-md-6">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text">{{ $label }}</span>
+                                            <input name="options[{{ $index }}][text]" class="form-control" placeholder="Option {{ $label }}" maxlength="500">
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Correct option</label>
+                            <select name="correct_option" class="form-select form-select-sm">
+                                <option value="-1">None / not applicable</option>
+                                <option value="0">A (or True for True/False)</option>
+                                <option value="1">B (or False for True/False)</option>
+                                <option value="2">C</option>
+                                <option value="3">D</option>
+                                <option value="4">E</option>
+                                <option value="5">F</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8 d-flex align-items-end">
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+                        </div>
+                    </form>
+                </div>
+            @endcan
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-clock-history me-1"></i> Approval history</div>
+            <div class="list-group list-group-flush">
+                @forelse ($approvals as $approval)
+                    <div class="list-group-item d-flex justify-content-between gap-2">
+                        <div>
+                            <div class="fw-semibold small">{{ ucfirst($approval->action) }}</div>
+                            <small class="text-muted">{{ $approval->user?->name ?? 'System' }} · {{ $approval->created_at?->format('d M Y H:i') }}</small>
+                            @if ($approval->remarks)
+                                <div class="small text-muted">“{{ $approval->remarks }}”</div>
+                            @endif
+                        </div>
+                        <span class="badge-soft {{ $approval->action === 'submitted' ? 'amber' : ($approval->action === 'approved' ? 'blue' : 'green') }}">{{ ucfirst($approval->action) }}</span>
+                    </div>
+                @empty
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-clock-history"></i>No workflow actions yet.</div></div>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

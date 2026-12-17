@@ -1,0 +1,327 @@
+# IEMS — Installation Guide
+
+This guide installs IEMS on Windows with XAMPP (the environment this build was developed
+and verified in) and documents a Linux/production installation as well.
+
+## 1. Requirements
+
+| Component | Minimum | Verified in this build |
+| --- | --- | --- |
+| PHP | 8.3 | 8.3.37 |
+| Database | MySQL 8 / MariaDB 10.4+ | MariaDB 10.11.19 (XAMPP) |
+| Composer | 2.x | 2.9 |
+| Web server | Apache 2.4 (XAMPP) or `php artisan serve` | Apache via XAMPP |
+| Node.js / npm | **Not required** | — |
+
+Required PHP extensions (all standard in XAMPP except as noted):
+
+`openssl`, `pdo`, `pdo_mysql`, `mbstring`, `tokenizer`, `xml`, `ctype`, `json`, `fileinfo`,
+`curl`, `bcmath`, `gd`, `intl`, `zip`, `sodium`.
+
+Verify with:
+
+```powershell
+C:\xampp\php\php.exe -m
+```
+
+If `intl`, `gd`, `zip` or `sodium` are missing, uncomment them in `C:\xampp\php\php.ini`
+(remove the leading `;`) and restart Apache/PHP.
+
+## 2. Windows / XAMPP installation
+
+### 2.1 Start MariaDB
+
+XAMPP's MariaDB is not started automatically in this environment. Either start it from the
+XAMPP Control Panel or run:
+
+```powershell
+C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+```
+
+Leave that terminal open while working. (First run of the schema on a cold local MariaDB can
+take several minutes; migrations execute slowly on this machine.)
+
+### 2.2 Create the database
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS iems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+The default XAMPP `root` account has no password. If you set one, use it in `.env` below.
+
+### 2.3 Get the code and dependencies
+
+```powershell
+cd C:\xampp\htdocs
+# place the project at C:\xampp\htdocs\iems
+cd iems
+C:\xampp\php\php.exe C:\xampp\php\composer.phar install
+```
+
+### 2.4 Configure the environment
+
+```powershell
+Copy-Item .env.example .env
+C:\xampp\php\php.exe artisan key:generate
+```
+
+Edit `.env` and set at least:
+
+```dotenv
+APP_NAME="Integrated Education Management System"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost/iems/public
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=iems
+DB_USERNAME=root
+DB_PASSWORD=
+
+SESSION_DRIVER=database
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+```
+
+`QUEUE_CONNECTION=database` is required for absence SMS delivery; with `sync` the SMS job runs
+inline (acceptable for development, not for production).
+
+`.env.example` now ships with the IEMS defaults shown above (MariaDB database `iems`,
+`APP_URL=http://localhost/iems/public`, database sessions/cache/queue). Copy it to `.env`, run
+`php artisan key:generate`, and adjust credentials for your environment.
+
+### 2.5 Migrate, seed and link storage
+
+```powershell
+C:\xampp\php\php.exe artisan migrate --force
+C:\xampp\php\php.exe artisan db:seed --force
+C:\xampp\php\php.exe artisan storage:link
+```
+
+- `migrate` creates 17 migrations in total (14 application plus the 3 framework ones) —
+  86 tables in total including framework/Sanctum tables.
+- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 81 permissions, 17 roles and one
+  platform super administrator.
+- `storage:link` is **required**: school logos and ID-card images are served from
+  `public/storage`. Without the link those images return 404.
+
+### 2.6 Serve the application
+
+Option A — Apache (matches `APP_URL=http://localhost/iems/public`):
+
+Open `http://localhost/iems/public`. The project ships with `public/.htaccess`; ensure
+`mod_rewrite` is enabled and `AllowOverride All` is set for `C:\xampp\htdocs` in
+`httpd.conf`. A dedicated virtual host pointing `DocumentRoot` at `C:\xampp\htdocs\iems\public`
+is cleaner for production.
+
+Option B — built-in server:
+
+```powershell
+C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
+```
+
+Then set `APP_URL=http://127.0.0.1:8000` and open that address.
+
+### 2.7 Run the queue worker
+
+In a second terminal:
+
+```powershell
+C:\xampp\php\php.exe artisan queue:work --tries=1
+```
+
+Absence SMS jobs are queued. **Without a worker, messages stay `queued` and never attempt
+delivery.** After configuring a live gateway the worker is what actually submits them.
+
+## 3. First sign-in
+
+| Field | Value |
+| --- | --- |
+| Username | `admin` |
+| Password | `Admin@12345` |
+
+The account is flagged `must_change_password`, so the first sign-in redirects to the profile
+page; set a new password before doing anything else. Then:
+
+1. **Platform → Schools → Register** a school (code, profile, first administrator).
+2. The temporary password for the new school administrator is shown **once** — record it.
+3. Sign in as that administrator (or use **Enter school** from the platform school list) and
+   configure the school: academic year, grade levels 7–12, sections, subjects.
+4. Admit students, assign teachers, and start marking attendance.
+
+## 4. Linux / production installation
+
+```bash
+sudo apt install php8.3-cli php8.3-fpm php8.3-mysql php8.3-mbstring php8.3-xml \
+     php8.3-curl php8.3-gd php8.3-intl php8.3-zip php8.3-bcmath php8.3-sodium \
+     mariadb-server nginx composer
+```
+
+```bash
+cd /var/www
+git clone <repository> iems
+cd iems
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+```
+
+Production `.env` essentials:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://iems.example.org
+DB_CONNECTION=mysql
+DB_DATABASE=iems
+DB_USERNAME=iems
+DB_PASSWORD=<strong-password>
+SESSION_DRIVER=database
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+LOG_LEVEL=warning
+```
+
+```bash
+php artisan migrate --force
+php artisan db:seed --force
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+Nginx server block (document root **must** be `public/`):
+
+```nginx
+server {
+    listen 80;
+    server_name iems.example.org;
+    root /var/www/iems/public;
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.(?!well-known).* { deny all; }
+}
+```
+
+### 4.1 Queue worker (supervisor)
+
+```ini
+[program:iems-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/iems/artisan queue:work --sleep=3 --tries=1 --timeout=60
+autostart=true
+autorestart=true
+user=www-data
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/var/www/iems/storage/logs/worker.log
+stopwaitsecs=30
+```
+
+```bash
+sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl start iems-worker:*
+```
+
+### 4.2 Scheduled tasks and backups
+
+`routes/console.php` schedules `php artisan db:backup` daily at 01:30 (database dump),
+`php artisan payments:reconcile` hourly at minute 15 (flag-only reconciliation of stale
+pending online payments; never changes payment status), `php artisan backup:files` daily at
+01:45 (encrypted/checksummed archive of `storage/app/private`, `storage/app/public` and
+`.env`, with retention and optional off-site upload) and `php artisan sms:dispatch-scheduled`
+every minute (queues due scheduled SMS campaigns subject to per-school limits; temporary
+blockers are deferred to the next run). Set
+`BACKUP_ENCRYPTION_KEY` to a dedicated key and keep a copy outside the backup location; see
+`BACKUP_AND_RECOVERY_GUIDE.md`. For the schedule to run automatically, either run the
+scheduler loop (`php artisan schedule:work` in development) or add the cron entry:
+
+```cron
+* * * * * cd /var/www/iems && php artisan schedule:run >> /dev/null 2>&1
+```
+
+On Windows use Task Scheduler to run `php artisan schedule:run` every minute, or run the
+commands directly from a scheduled task. Verify with `php artisan schedule:list`. If
+`mysqldump` is not on PATH, set `DB_DUMP_BINARY` in `.env` (e.g.
+`C:\xampp\mysql\bin\mysqldump.exe`). Confirm the `storage/app/backups` (and
+`storage/app/backups/files`) directory exists or is creatable by the web/CLI user. Platform
+administrators with `backups.manage` can list/download stored backups at Platform → Backups.
+
+For queued email as well as SMS, keep the queue worker running (`php artisan queue:work`) and
+configure `MAIL_MAILER=smtp` (with host/username/password/from address) for real delivery;
+with the default `log` mailer, queued email is honestly recorded as `unconfigured`.
+
+## 5. Upgrading an existing installation
+
+```powershell
+C:\xampp\php\php.exe composer install
+C:\xampp\php\php.exe artisan migrate --force
+C:\xampp\php\php.exe artisan db:seed --class=AccessControlSeeder --force
+C:\xampp\php\php.exe artisan view:clear
+C:\xampp\php\php.exe artisan config:clear
+```
+
+The access-control seeder is idempotent (`updateOrCreate`), so re-running it after adding
+permissions or roles is safe. Restart the queue worker after a deployment so new code is
+loaded.
+
+## 6. Verification checklist
+
+```powershell
+C:\xampp\php\php.exe artisan test --compact        # expect 149 passed / 2462 assertions (33 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 297 routes (248 web + 47 API v1 + 2 callbacks)
+C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
+C:\xampp\php\php.exe artisan view:cache
+C:\xampp\php\php.exe artisan about
+```
+
+CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs on push to main/master, pull request
+and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
+SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
+--strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
+requires a GitHub remote, which this local copy does not have yet (K-44).
+
+Then in the browser:
+
+1. `GET /` renders the public school directory.
+2. `GET /login` accepts `admin` / `Admin@12345` and forces a password change.
+3. `/dashboard` loads without a 500 and the sidebar matches the account's permissions.
+4. Registering a school shows a temporary administrator password exactly once.
+
+## 7. Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `SQLSTATE[HY000] [2002] Connection refused` | MariaDB not running | Start `mysqld.exe` (section 2.1) |
+| `Unable to locate file in Vite manifest` | Stale cached view from another project | IEMS does not use Vite; run `php artisan view:clear` |
+| `Base table or view not found` | Migrations not run | `php artisan migrate --force` |
+| Logos/ID cards broken | Storage link missing | `php artisan storage:link` |
+| SMS rows stuck at `queued` | No queue worker | `php artisan queue:work` |
+| SMS rows at `pending_configuration` | No live or sandbox gateway configured (or sandbox without `webhook_secret`) | Configure a gateway in Settings → Integrations (`mode=live` with credentials, or `mode=sandbox` locally; see `SMS_INTEGRATION_GUIDE.md`) |
+| SMS rows at `sandbox_accepted` | Sandbox integration enabled | Expected — no real SMS was sent; use `php artisan sms:simulate-delivery` to test the signed receipt path (`SMS_INTEGRATION_GUIDE.md`) |
+| API requests return 401 | Missing/invalid/revoked Sanctum token, suspended user, or forced password change | Sign in via `POST /api/v1/auth/login` (5/min per login + IP), change password via web if forced; see `API_DOCUMENTATION.md` §8 |
+| Payment callback quarantined (202) | Callback didn't match a pending payment or had `failed`/`pending`/unsupported status | Inspect `payment_webhooks.processed/error` and `audit_logs` (`finance.webhook_quarantined`); finance verifies/rejects manually — never auto-verified (`PAYMENT_INTEGRATION_GUIDE.md` §9) |
+| Email logs at `unconfigured` | Mailer is `log`/`array` or SMTP/from settings are incomplete | Configure `MAIL_MAILER=smtp` and full `MAIL_*` credentials; use Settings → Send test email |
+| `backup:files` / `backup:verify` fails to decrypt | Missing or changed `BACKUP_ENCRYPTION_KEY`/`APP_KEY` | Restore the key that was active when the archive was created; archives are not recoverable without it |
+| Platform → Backups returns 403 | Account lacks `backups.manage` or platform access (school roles / `multi_school_admin`) | Sign in as `super_admin` for platform backups |
+| `419 Page Expired` | CSRF token/session expired | Reload the form; check `SESSION_DRIVER` |
+| 403 on every workspace page | Account has no school linked | Link the user to a school or use a school account |
+| `Class "IntlDateFormatter" not found` | `intl` disabled | Enable `extension=intl` in `php.ini` |
+| Very slow migrations | Local MariaDB DDL on XAMPP | Be patient (minutes, not seconds); do not interrupt |
+
+Logs: `storage/logs/laravel.log`. Queue failures: `failed_jobs` table
+(`php artisan queue:failed`).

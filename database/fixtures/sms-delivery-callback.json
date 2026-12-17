@@ -1,0 +1,8 @@
+{
+  "message_id": "{{message_id}}",
+  "status": "{{status}}",
+  "phone": "{{phone}}",
+  "school_id": {{school_id}},
+  "school_code": "{{school_code}}",
+  "outbox_id": {{outbox_id}}
+}

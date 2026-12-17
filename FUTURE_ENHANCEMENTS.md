@@ -1,0 +1,159 @@
+# IEMS — Future Enhancements
+
+Items here are **not implemented**. They are grouped by horizon, with the problem each solves.
+Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
+
+## 1. Next up (hardening the current release)
+
+> Pass 7 completed: F-23 (REST/JSON API v1 with Sanctum tokens, 47 routes, API
+> Resources, rate limiters and `ApiV1Test`), F-16 (signed SMS delivery receipts + sandbox
+> driver + simulation commands/fixtures — live provider formats await credentials), F-19
+> (payment gateway contract + generic live HTTP adapter + sandbox driver + pending-only
+> initiation + signed callbacks/quarantine — live provider credentials/wire specs await
+> authorization), F-20 (`payments:reconcile` scheduled hourly, flag-only, sandbox reports
+> `sandbox_no_ledger`), F-22 (per-school `test|sandbox|live` modes with honest
+> `sandbox_accepted`/`sandbox_initiated` labelling, no network calls).
+>
+> Pass 8 completed F-18 campaign UI and audience filters (composer, audiences
+> parents/teachers/staff/students, grade/section/scope/verified/status filters, dedupe
+> counters, GSM-7/UCS-2 segment counter, recipient preview, draft save/delete, queued
+> `sendBulk` dispatch, sandbox `sandbox_accepted` + signed-receipt `delivered` history,
+> `SmsCampaignTest` 10/184) and replaced the CI workflow with `.github/workflows/ci.yml`
+> (tests + Pint lint + static checks), locally validated.
+>
+> Pass 9 completed F-18 campaign scheduling and per-school opt-in/rate controls
+> (`scheduled` status + `scheduled_at`/`failure_reason`, `sms:dispatch-scheduled` every
+> minute with deferral for disabled/daily-limit blockers, `SmsCampaignLimits` switch/max
+> recipients/daily limit enforced in service/preview/composer and editable in Settings;
+> `SmsCampaignTest` 16/316). F-18 remaining scope is live provider delivery only (K-01).
+> K-43 (live SMTP/off-site verification) remains deferred until credentials exist; K-44
+> (GitHub CI run) waits for a git remote to push to.
+>
+> Pass 10 closed K-53 (student/parent portal invoice pages now show gateway state/mode or
+> the honest unconfigured reason and offer pending-only online payment initiation through
+> `PortalOnlinePaymentRequest` and `portal.*.invoices.initiate`, audited and tested in
+> `PaymentSandboxWebhookTest` 12/218) and K-50 (staff attendance register locking,
+> locked-date correction requests and approve/reject review with 3 new permissions
+> `staff.attendance.lock/correct/approve`, catalogue 81; approved leave skips locked dates
+> and reports the skipped count; tested in `StaffAttendanceAndLeaveTest` 6/138).
+>
+> Pass 11 closed K-09 and K-13 with the administration surfaces: platform settings
+> (`/platform/settings`, stored in `system_settings`, platform name in titles, maintenance
+> notice banner, audited), finance payment instructions (`/finance/settings`, per-school,
+> shown on portal invoices, audited; `finance_officer` granted `finance.configure`) and
+> message oversight (`/messages/oversight`, school-scoped searchable thread list and
+> moderator access; `principal` granted `messages.oversight`), covered by
+> `AdministrationSurfacesTest` 3/62. The remaining deferred items are live provider
+> delivery (K-01), live gateway wiring (K-03/K-52), live SMTP/off-site verification (K-43)
+> and the GitHub CI run (K-44).
+>
+> Pass 12 implemented F-26 (in-app notification inbox): the framework `notifications` table
+> is now used (K-09 closed) by `NotificationService` and four database notifications for
+> attendance absences, published announcements and verified/rejected payments, with a
+> topbar bell/unread badge, inbox list/unread filter, mark read/read-all, ownership-checked
+> safe internal deep links, and `NotificationInboxTest` (4/81; suite 149 tests / 2462
+> assertions / 33 classes). This is in-app only: no external delivery is claimed. The remaining deferred items are live provider delivery (K-01), live
+> gateway wiring (K-03/K-52), live SMTP/off-site verification (K-43) and the GitHub CI run
+> (K-44).
+>
+> Completed and removed from this list: F-01 (driver-aware analytics SQL), F-02 (tests for
+> academic structure CRUD, teacher/staff directory CRUD, assignments, student
+> archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
+> users, settings, audit, reports, PDF smoke tests), F-03 (PDF smoke tests), F-04 (student
+> number format settings UI with preview and lock after issuance), F-05 (staff attendance and
+> leave screens), F-06 (refund/scholarship administrative workflows), F-07 (discussions and
+> course-completion certificates), F-08 (educational indicators management), F-09 (profile
+> editing), F-10 (guarded role deletion), F-11 (email notification channel with templates,
+> queue, retries and Settings test email/log), F-12 (file/`.env` backups with encryption,
+> checksums, off-site upload option, verify/restore commands and platform Backups screen),
+> F-13 (GitHub Actions CI workflow for PHP 8.3 + SQLite; consolidated into
+> `.github/workflows/ci.yml` with tests/lint/static jobs in pass 8), F-14 (per-user throttles for
+> exports, analytics and reports), F-15 (`.env.example` updated), F-17 (SMS "send test
+> message" action on Settings using the outbox/`SendSmsJob`/`sms_logs` pipeline with honest
+> `accepted`/`failed`/`pending_configuration` outcomes; no delivery claim), F-21 (duplicate
+> payment-reference detection via `UniquePaymentReference` validation and unique index
+> `(school_id, method, provider_transaction_id)`, plus the `FinanceService::generateInvoices()`
+> `$year` capture fix with full invoice-generation tests), plus fee type/structure
+> edit/delete screens and LMS course edit/delete with enrollment guard and file cleanup
+> (passes 4-5: `FeeAndCourseCrudTest`, `SmsTestMessageTest`, `FinanceIntegrityTest`).
+> Pass 6 closed K-18 (grade levels validated 7-12), K-38 (approved leave auto-marks staff
+> attendance across its range) and K-47 (rejected payment reference release for reuse,
+> audited). Pass 12 implemented F-26 (in-app notification inbox using framework
+> `notifications`, closing K-09).
+> Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
+> empty; remaining items are integration completion (credentials pending), product expansion
+> and later hardening.
+
+## 2. Integration completion
+
+| # | Enhancement | Why | Notes |
+| --- | --- | --- | --- |
+| F-16 | SMS delivery receipts in production | Callback route, sandbox driver and local simulation are implemented; live provider receipt payload/signature mapping awaits official provider documentation | Signed callback route `POST /sms/callback/{provider}` exists with HMAC `X-IEMS-Signature`, idempotent `delivered` updates and inbound `sms_logs`; override `HandlesSmsCallbacks` in provider-specific adapters when docs arrive |
+| F-18 | Bulk/campaign SMS (live delivery remaining) | Campaign composer/history/detail, audience filters, dedupe counters, SMS segment counter, draft save/delete, queued `sendBulk` dispatch, sandbox `sandbox_accepted` + signed-receipt `delivered` history (pass 8), campaign scheduling (`scheduled` status, `sms:dispatch-scheduled` every minute, early dispatch/cancel, honest `failure_reason`) and per-school opt-in/rate controls (switch, max recipients, daily recipient limit editable in Settings, enforced at queue time and preview) are implemented and tested (`SmsCampaignTest` 16/316) | Remaining: live provider delivery when credentials/wire specs arrive (`KNOWN_ISSUES.md` K-01) |
+| F-19 | Live Telebirr / CBE Birr / eBirr credentials & provider-specific adapters | Gateway contract, generic `HttpPaymentGateway`, sandbox driver, pending-only initiation and signed callback/quarantine service are implemented locally; live payouts remain unverified | Obtain official API docs + merchant credentials; subclass/extend `HttpPaymentGateway` for provider payloads/signatures; register the callback URL |
+| F-20 | Reconciliation against real providers | `payments:reconcile` scheduled hourly (flag-only, no status change) and tested with sandbox + mocked live adapter | Align live `reconcile()` parsing with official provider verify responses and configure `verify_path` |
+| F-22 | Payment gateway sandbox mode | Implemented (`mode=sandbox`, `SandboxPaymentGateway`, `sandbox_initiated`, `SBX-...`, no network); future provider sandbox environments can use the same mode with provider-specific adapters | Never silently treat sandbox as live |
+
+## 3. Product expansion
+
+| # | Enhancement | Why | Notes |
+| --- | --- | --- | --- |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 47 routes, API Resources, per-endpoint permissions and rate limits; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
+| F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
+| F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
+| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |
+| F-28 | Student number/CSV import wizard improvements | Basic import exists | Column mapping UI, dry-run preview, error report download |
+| F-29 | Timetable substitutions and exam invigilation | Current timetable covers regular sessions | Substitution requests, invigilation rosters |
+| F-30 | Library catalogue with barcode/QR | Materials are course files today | Book copies, lending, fines (finance integration) |
+| F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
+| F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |
+| F-33 | Enhanced predictive analytics | Current OLS is a screening tool | Cross-validation, feature selection, per-subject models, explainability, clear disclaimers |
+
+## 4. Security, privacy and compliance
+
+| # | Enhancement | Why |
+| --- | --- | --- |
+| F-34 | Two-factor authentication for privileged roles | Platform and finance accounts are high value |
+| F-35 | SSO / OIDC for schools | Centralised identity management |
+| F-36 | Fine-grained audit retention and export | Long-term auditability; PII minimisation |
+| F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
+| F-38 | File upload scanning and type allow-lists | Library/assignment uploads are stored privately but not malware-scanned |
+| F-39 | Content Security Policy headers | Harden against XSS; requires auditing inline scripts in Blade |
+| F-40 | Encryption-at-rest guidance for database dumps and code archives | Files archives are already encrypted by `backup:files`; database `.sql` dumps remain plain on disk unless the deployment wraps `BACKUP_PATH`/off-site storage with encryption |
+
+## 5. Performance and scale
+
+| # | Enhancement | Why |
+| --- | --- | --- |
+| F-41 | Cache analytics aggregates | Large schools make dashboard queries heavy |
+| F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
+| F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
+| F-44 | Index review with real data volumes | Current indexes cover FK lookups; add composite indexes based on query plans |
+| F-45 | Horizontally scalable queue workers | Database queue is fine for one school; Redis/SQS later |
+
+## 6. UX and accessibility
+
+| # | Enhancement | Why |
+| --- | --- | --- |
+| F-46 | Accessibility audit (WCAG 2.1 AA) | Keyboard, screen reader, contrast for all forms/tables |
+| F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
+| F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
+| F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |
+| F-50 | Dark mode polish | Bootstrap utilities support it; needs testing across views |
+
+## 7. Suggested sequencing
+
+1. **F-16, F-19, F-20 provider-specific wiring** — when Ethio telecom/SMS and
+   Telebirr/CBE Birr/eBirr credentials and official API documents arrive, align live
+   adapter payload formats/signature schemes and verify live delivery/callbacks (sandbox
+   drivers, signed callback endpoints and `payments:reconcile` already exist and are
+   tested locally).
+2. **F-24 mobile/PWA client (against the existing `/api/v1`)** — the REST/JSON API (F-23),
+   campaign composer/audience filters and campaign scheduling/rate controls (F-18) are
+   implemented; a mobile/PWA client can now consume `/api/v1`. Live campaign delivery still
+   waits on K-01 credentials.
+3. Everything else as school demand dictates.
+
+Every enhancement should ship with: permissions if new actions, audit rows for privileged
+mutations, tenant scoping tests, honest failure states, and documentation updates in the same
+change.

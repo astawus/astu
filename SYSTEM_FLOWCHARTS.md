@@ -1,0 +1,284 @@
+# IEMS — System Flowcharts
+
+All flows below describe the implemented behaviour. Failure branches are shown where the
+application intentionally refuses or defers an action.
+
+## 1. Sign-in and tenant resolution
+
+```mermaid
+flowchart TD
+    A[Login form: username or email + password] --> B{Credentials valid?}
+    B -- no --> C[Return error, keep form]
+    B -- yes --> D{User status active?}
+    D -- no --> E[Reject: account suspended]
+    D -- yes --> F{must_change_password?}
+    F -- yes --> G[Force profile password change]
+    F -- no --> H{Platform admin?}
+    H -- yes --> I{active_school_id in session?}
+    I -- yes --> J[TenantScope = selected school]
+    I -- no --> K[Platform-wide context]
+    H -- no --> L[TenantScope = user.school_id or first role school]
+    L --> M{School resolved?}
+    M -- no --> N{Student or parent role?}
+    N -- yes --> O[Portal context without school]
+    N -- no --> P[403: account not linked to a school]
+    J --> Q[Dashboard by role]
+    K --> Q
+    O --> Q
+```
+
+## 2. School registration and provisioning
+
+```mermaid
+flowchart TD
+    A[Platform admin opens Schools > Register] --> B[Submit school profile + admin details]
+    B --> C{Valid unique code/slug?}
+    C -- no --> D[Validation error]
+    C -- yes --> E[Begin DB transaction]
+    E --> F[Create school with default settings]
+    F --> G[Create first school_admin user + temporary password]
+    G --> H[Attach school-scoped role]
+    H --> I[Seed default grading scale + rules]
+    I --> J[Create absence SMS template]
+    J --> K[Write school.registered audit row]
+    K --> L[Commit]
+    L --> M[Show temporary password once to platform admin]
+    M --> N[Administrator signs in and must change password]
+```
+
+## 3. Admission, guardians and portal accounts
+
+```mermaid
+flowchart TD
+    A[Registrar submits admission form] --> B[Validate demographics + guardian phone]
+    B --> C{Name + DOB matches existing student?}
+    C -- yes, not confirmed --> D[Show duplicates, ask for confirm_duplicate]
+    C -- no/confirmed --> E[Generate permanent student number]
+    E --> F[Create student]
+    F --> G[Create active enrolment for year/grade/section]
+    G --> H[Create or reuse guardian by phone]
+    H --> I{Guardian phone verified?}
+    I -- yes --> J[Set phone_verified_at]
+    I -- no --> K[Leave unverified - no automatic SMS]
+    J --> L[Attach guardian with relationship/primary flags]
+    K --> L
+    L --> M[Audit student.admitted]
+    M --> N{Create portal account?}
+    N -- student --> O[Username = student number, must_change_password]
+    N -- guardian --> P[Username from email/phone, must_change_password]
+```
+
+## 4. Attendance and absence SMS
+
+```mermaid
+flowchart TD
+    A[Teacher opens Mark Attendance] --> B[Select section/subject/date]
+    B --> C{Teacher assigned?}
+    C -- no --> D[403 unless attendance.mark-any capability]
+    C -- yes --> E[Submit student statuses]
+    E --> F{Existing session identical?}
+    F -- locked --> G[423: register locked]
+    F -- yes --> H[Update existing records]
+    F -- no --> I[Create session + records]
+    H --> J[AttendanceAlertService.queueForSession]
+    I --> J
+    J --> K[Load school SMS template or default]
+    K --> L[For each absent student]
+    L --> M{Active student + verified guardian phone?}
+    M -- no --> N[skipped++]
+    M -- yes --> O[firstOrCreate outbox row by idempotency key]
+    O --> P{Newly created?}
+    P -- no --> Q[No duplicate, no dispatch]
+    P -- yes --> R[queued++, dispatch SendSmsJob]
+    R --> S[Audit attendance.submitted + flash counts]
+    N --> S
+    Q --> S
+```
+
+### 4.1 SMS job execution
+
+```mermaid
+flowchart TD
+    A[SendSmsJob handles outbox id] --> B{Already delivered/accepted/cancelled?}
+    B -- yes --> C[Return]
+    B -- no --> D[status=processing, attempts++]
+    D --> E{SmsManager resolves live provider?}
+    E -- no --> F[status=pending_configuration + reason + sms_log 'none']
+    E -- yes --> G[provider.send(phone, body)]
+    G --> H{Result accepted?}
+    H -- yes --> I[status=accepted + provider message id + submitted_at]
+    H -- no --> J{attempts < max_attempts?}
+    J -- yes --> K[status=queued, backoff, re-dispatch]
+    J -- no --> L[status=failed + last_error + sms_log]
+```
+
+### 4.2 Bulk SMS campaign dispatch
+
+```mermaid
+flowchart TD
+    A[Compose campaign: audience + filters + message] --> B[Preview recipients + SMS segments]
+    B --> C{Save draft, schedule or send now?}
+    C -- draft --> D[SmsCampaign status=draft]
+    D --> E[Later dispatch]
+    C -- schedule --> S[SmsCampaign status=scheduled + scheduled_at; audit sms.campaign_scheduled]
+    S --> T{Dispatched early, cancelled or due?}
+    T -- cancel --> U[Delete scheduled campaign; audit sms.campaign_deleted]
+    T -- early dispatch --> F
+    T -- due --> V[sms:dispatch-scheduled every minute]
+    V --> W{School switch/limits block?}
+    W -- disabled or daily limit --> X[Defer: stays scheduled, retried next run]
+    W -- permanent limit/no recipients --> Y[Failed + audited failure_reason]
+    W -- allowed --> F
+    C -- send --> F[Check school limits, resolve tenant-scoped audience, dedupe phones]
+    E --> F
+    F --> G[Create SmsCampaign queued + per-recipient outbox rows sms.campaign]
+    G --> H[Dispatch SendSmsCampaignJob]
+    H --> I[Rows processing, attempts++, sendBulk chunks of 50]
+    I --> J{Provider resolved?}
+    J -- no --> K[Rows pending_configuration, provider none, sms_log none]
+    J -- yes sandbox --> L[Rows sandbox_accepted + SBX message id]
+    J -- yes live --> M[Rows accepted/failed from provider results]
+    K --> N{At least one accepted or sandbox_accepted?}
+    L --> N
+    M --> N
+    N -- yes --> O[Campaign dispatched; delivered only via signed callback]
+    N -- no --> P[Campaign failed + failure_reason + warning flash]
+```
+
+## 5. Examination lifecycle
+
+```mermaid
+flowchart TD
+    A[Exam created draft] --> B[Enter marks for roster]
+    B --> C{All active students marked or absent?}
+    C -- no --> D[Refuse submission: list missing]
+    C -- yes --> E[Submit -> status submitted + result_approvals]
+    E --> F{Examiner approves?}
+    F -- reject/return --> B
+    F -- approve --> G[status approved]
+    G --> H[Publish -> published_at set]
+    H --> I[Students/parents can view results]
+    I --> J[Lock -> marks immutable]
+    J --> K[Item analysis available]
+```
+
+## 6. Promotion decision
+
+```mermaid
+flowchart TD
+    A[Open Promotion for a year] --> B[Compute average + attendance rate per student]
+    B --> C{Published results exist?}
+    C -- no --> D[Proposed: pending]
+    C -- yes --> E{Average >= min and attendance >= min?}
+    E -- no --> F[Proposed: repeat]
+    E -- yes --> G{Final grade?}
+    G -- yes --> H[Proposed: graduate]
+    G -- no --> I[Proposed: promote]
+    D --> J[Administrator records decision]
+    F --> J
+    H --> J
+    I --> J
+    J --> K{Apply now?}
+    K -- no --> L[Store decision + criteria snapshot only]
+    K -- yes --> M{Target year differs and exists?}
+    M -- no --> N[Refuse with error]
+    M -- yes --> O{Graduate?}
+    O -- yes --> P[Student graduated, enrolment completed]
+    O -- no --> Q[Old enrolment completed + new enrolment in next grade/year]
+```
+
+## 7. Paid LMS access gate
+
+```mermaid
+flowchart TD
+    A[Student clicks Enrol] --> B{Course free?}
+    B -- yes --> C[Create enrolment]
+    B -- no --> D{School fee required for paid courses?}
+    D -- no --> C
+    D -- yes --> E{Paid LMS invoice exists with status paid?}
+    E -- yes --> C
+    E -- no --> F[Create or reuse LMS invoice: 500 ETB default]
+    F --> G[Redirect to portal invoice page]
+    G --> G2{Online gateway configured?}
+    G2 -- "yes (live/sandbox)" --> G3[Initiate online payment: pending only, no auto-verify]
+    G2 -- no --> H[Show unconfigured reason + manual reference form]
+    H --> H2[Student/guardian submits payment reference]
+    G3 --> I[Payment status pending]
+    H2 --> I
+    I --> J{Finance officer verifies?}
+    J -- reject --> K[Payment rejected, invoice unchanged]
+    J -- verify --> L[Receipt + Invoice::recalculate from verified only]
+    L --> M{Invoice fully paid?}
+    M -- yes --> N[Student can enrol in paid courses]
+    M -- no --> O[Balance remains; access locked]
+```
+
+## 8. Finance invoice and payment lifecycle
+
+```mermaid
+flowchart TD
+    A[Fee structure defined] --> B[Generate invoices for active enrolments]
+    B --> C[Invoice unpaid]
+    C --> D[Payment recorded manually or via portal]
+    D --> E[Payment pending]
+    E --> F{Finance decision}
+    F -- reject --> G[Payment rejected + reason]
+    G -.-> G2[Verifier may release provider transaction ID, keeping rejection]
+    F -- verify --> H[Receipt number assigned + verified_at]
+    H --> I[Invoice recalculated]
+    I --> J{balance = 0?}
+    J -- yes --> K[Invoice paid]
+    J -- no --> L[Invoice partial]
+```
+
+## 9. Regression training (M&E)
+
+```mermaid
+flowchart TD
+    A[Analytics > Train model] --> B[Build dataset from live records]
+    B --> C{Students with attendance + published marks >= 8?}
+    C -- no --> D[Refuse with exact shortfall]
+    C -- yes --> E[Shuffle and split 75/25]
+    E --> F[Fit OLS via normal equations]
+    F --> G{Matrix singular?}
+    G -- yes --> H[Refuse: reduce redundant features / vary data]
+    G -- no --> I[Compute R2, MAE, RMSE]
+    I --> J[Persist model + predictions train/test]
+    J --> K[Display labelled screening signal]
+```
+
+## 10. Certificate issuance and public verification
+
+```mermaid
+flowchart TD
+    A[Staff opens Certificates] --> B[Issue for student/year/type]
+    B --> C[Generate unique verification number]
+    C --> D[Store certificate]
+    D --> E[Public visitor opens /verify/NUMBER]
+    E --> F{Number found?}
+    F -- yes --> G[Show student, school, type, issued date + disclaimer]
+    F -- no --> H[Show not found message]
+```
+
+## 11. Staff attendance lock, leave and correction workflow
+
+```mermaid
+flowchart TD
+    A[HR/staff manager marks daily attendance] --> B{Register date locked?}
+    B -- yes --> C[423: direct save blocked]
+    B -- no --> D[Create/update staff_attendance rows]
+    D --> E{Lock register? staff.attendance.lock}
+    E -- empty or already locked --> F[422 refused]
+    E -- marked date --> G[Create staff_attendance_lock + audit]
+    G --> H[Register read-only]
+    H --> I{Correction needed?}
+    I -- yes --> J{staff.attendance.correct}
+    J -- yes --> K[Request correction on locked date: must change status/remarks, no duplicate pending]
+    K --> L{Approver decision staff.attendance.approve}
+    L -- approve --> M[Apply new status/remarks in transaction + audit]
+    L -- reject --> N[Keep record unchanged + audit]
+    I -- "leave approved" --> O[Auto-mark on_leave for range]
+    O --> P{Date locked?}
+    P -- yes --> Q[Skip locked date + report skipped count]
+    P -- no --> D
+```

@@ -1,0 +1,432 @@
+# IEMS — Database Schema
+
+Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
+Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
+migrations `database/migrations/2026_12_16_*.php`.
+All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
+**SD** use soft deletes.
+
+## 1. Conventions
+
+- Tenant tables carry `school_id` (`foreignId … constrained()->cascadeOnDelete()`), indexed.
+- `user_id` references are nullable where a user account is optional.
+- Enumerations are stored as strings; allowed values are defined in model constants
+  (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
+- Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
+- JSON columns: `settings`, `sociodemographic`, `support_needs`, `config`, `payload`,
+  `criteria_snapshot`, `features`, `coefficients`, `meta`, quiz options/answers.
+- Framework tables: `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`,
+  `job_batches`, `failed_jobs`, `notifications`, `personal_access_tokens` (Sanctum 4.5,
+  migration `2026_12_16_165914`; columns `tokenable_type/id`, `name`, `token` unique
+  SHA-256 hash, `abilities` JSON, `last_used_at`, `expires_at`).
+- `notifications` is Laravel's framework table (UUID `id`, `type`, morphs `notifiable`,
+  `data` JSON/text, nullable `read_at`, timestamps) and is used by the in-app inbox from
+  pass 12: `App\Notifications\AbsenceRecordedNotification`,
+  `AnnouncementPublishedNotification`, `PaymentVerifiedNotification` and
+  `PaymentRejectedNotification` store `title`, `body`, `category`, `url`, `school_id` and
+  optional dedupe identifiers in `data`; `read_at` drives the unread count/read actions.
+
+## 2. Platform tables (`000001`)
+
+### `schools` **SD**
+`name`, `code` (unique, ≤40), `slug` (unique, ≤80), `registration_number`, `type`,
+`description`, `logo_path`, `photo_path`, `banner_path`, `established_year`, `region`,
+`zone`, `woreda`, `city`, `address`, `telephone`, `official_email`, `website`,
+`principal_name`, `status` (indexed), `settings` (JSON).
+
+Default `settings` written at provisioning: `currency=ETB`, `currency_position=before`,
+`lms_access_fee=500`, `lms_billing_period=annual`,
+`lms_fee_required_for_paid_courses=true`, `promotion_min_average=50`,
+`promotion_min_attendance=75`, `attendance_absence_alert=true`,
+`sms_campaigns_enabled=true`, `sms_campaign_max_recipients=2000`,
+`sms_campaign_daily_limit=5000`, `student_number_format`, `student_number_seq=0`, `locale=en`.
+`SmsCampaignLimits` also falls back to those campaign defaults when older school rows lack
+the keys.
+
+### `system_settings`
+`key` (unique), `value` (text), `group`. Stores platform-level settings managed by the
+pass 11 platform settings screen (`/platform/settings`): `platform_name`, `support_email`,
+`support_phone` and `maintenance_notice`, read through `SystemSetting::get()/values()` and
+written with `SystemSetting::put()`.
+
+### `roles`
+`name`, `slug` (unique), `scope` (`platform|school`), `description`, `is_system`.
+
+### `permissions`
+`name`, `slug` (unique), `group`.
+
+### `permission_role`
+`role_id`, `permission_id` (composite unique implicit via seed insert).
+
+### `user_roles`
+`user_id`, `role_id`, `school_id` (nullable), unique `(user_id, role_id, school_id)`.
+
+### `audit_logs`
+`school_id`, `user_id`, `action`, `model_type`, `model_id`, `description`,
+`old_values` (JSON), `new_values` (JSON), `ip_address`; index `(model_type, model_id)`.
+
+### `integrations`
+`school_id`, `type` (`sms|payment`), `provider`, `is_enabled`, `mode`
+(`test|sandbox|live`), `config` (encrypted JSON). Provider credential keys live in
+`config` (`api_key`, `sender_id`, `endpoint`, `method`, `auth_header`, `auth_scheme`,
+`message_id_path`, `merchant_id`, `short_code`, `webhook_secret`, `base_url`,
+`initiate_path`, `verify_path`). Unique `(school_id, type, provider)` at application level;
+`sandbox:configure` writes enabled sandbox rows with generated `webhook_secret` values.
+
+### `notification_templates`
+`school_id`, `slug`, `channel`, `name`, `subject`, `body`, `is_active`; unique
+`(school_id, slug, channel)` enforced at application level.
+
+### `email_logs`
+`school_id`, `to_email`, `subject`, `status`, `error`. Written by `EmailNotifier` and
+`SendEmailJob`; `status` is one of `queued`, `sending`, `sent`, `failed`, `unconfigured`
+(`unconfigured` includes the readable transport reason in `error`). Queued through
+`SendEmailJob` when a school-scoped `notification_templates` row with `channel = email` is
+active.
+
+### `announcements`
+`school_id`, `title`, `body`, `audience`, `publish_at`, `expires_at`, `is_published`,
+`created_by`.
+
+## 3. Academic structure (`000002`)
+
+### `academic_years`
+`school_id`, `name`, `start_date`, `end_date`, `is_current`, `status`; unique
+`(school_id, name)`.
+
+### `academic_terms`
+`school_id`, `academic_year_id`, `name`, `sequence`, `start_date`, `end_date`,
+`is_current`; unique `(academic_year_id, sequence)`.
+
+### `grade_levels`
+`school_id`, `name`, `level`, `status`; unique `(school_id, level)`.
+
+### `classrooms`
+`school_id`, `name`, `capacity`, `location`; unique `(school_id, name)`.
+
+### `teachers`
+`school_id`, `user_id` (nullable, unique), `employee_no`, names, `gender`, `phone`, `email`,
+`address`, `qualification`, `specialization`, `employment_date`, `status`, `photo_path`;
+unique `(school_id, employee_no)`.
+
+### `sections`
+`school_id`, `grade_level_id`, `name`, `capacity`, `class_teacher_id`, `classroom_id`;
+unique `(school_id, grade_level_id, name)`.
+
+### `subjects`
+`school_id`, `grade_level_id`, `name`, `code`, `category`, `description`, `credit`,
+`max_marks`, `pass_marks`, `status`; unique `(school_id, code)`.
+
+## 4. Students (`000003`)
+
+### `students` **SD**
+`school_id`, `user_id` (nullable, unique), `student_number` (unique), names, `gender`,
+`date_of_birth`, `photo_path`, `nationality`, `national_id`, `language`, `region`, `zone`,
+`woreda`, `city`, `address`, `sociodemographic` (JSON), `support_needs` (JSON),
+`admission_date`, `status`, `created_by`; indexes `(school_id, last_name, first_name)` and
+`(school_id, status)`.
+
+### `guardians`
+`user_id` (nullable, unique), `full_name`, `phone`, `alt_phone`, `email`, `address`,
+`language`, `preferred_channel`, `phone_verified_at`.
+
+### `student_guardians`
+`student_id`, `guardian_id`, `relationship`, `is_primary`, `is_emergency`; unique
+`(student_id, guardian_id)`.
+
+### `student_enrollments`
+`student_id`, `school_id`, `academic_year_id`, `grade_level_id`, `section_id`, `roll_number`,
+`status` (`active|completed|transferred|withdrawn`), `enrolled_on`, `left_on`,
+`admission_category`, `previous_school`, `previous_grade`, `transfer_note`; index
+`(school_id, academic_year_id, grade_level_id, section_id)` and `(student_id, status)`.
+
+### `student_transfers`
+`student_id`, `from_school_id`, `to_school_id`, `from_enrollment_id`, `transfer_date`,
+`reason`, `created_by`.
+
+### `promotion_records`
+`school_id`, `student_id`, `academic_year_id`, `from_grade_level_id`,
+`to_grade_level_id`, `decision` (`promote|repeat|graduate`), `average`, `attendance_rate`,
+`criteria_snapshot` (JSON), `decided_by`, `decided_at`, `remarks`; unique
+`(student_id, academic_year_id)`.
+
+### `certificates`
+`school_id`, `student_id`, `type`, `title`, `verification_number` (unique),
+`academic_year_id`, `issued_by`, `issued_at`, `meta` (JSON).
+
+## 5. Staff and assignments (`000004`)
+
+### `staff`
+`school_id`, `user_id` (nullable, unique), `employee_no`, names, `gender`, `date_of_birth`,
+`phone`, `email`, `address`, `department`, `position`, `employment_type`, `employment_date`,
+`salary`, `status`; unique `(school_id, employee_no)`.
+
+### `staff_attendance`
+`school_id`, `staff_id`, `date`, `status`, `remarks`; unique `(staff_id, date)`.
+
+### `staff_attendance_locks` (migration `2026_12_16_184235`)
+`school_id`, `date`, `locked_by` (nullable FK → users, null on delete), `locked_at`
+(nullable timestamp); unique `(school_id, date)`. A lock blocks direct staff attendance
+register saves for that date (HTTP 423) and is required before a correction request is
+accepted. Created by `StaffController@lockAttendance` (requires `staff.attendance.lock` and
+at least one marked staff row; audits `staff.attendance_locked`).
+
+### `staff_attendance_corrections` (migration `2026_12_16_184235`)
+`school_id`, `staff_attendance_id` (FK → `staff_attendance`, cascade delete), `old_status`,
+`new_status` (status values `present|late|half_day|on_leave|absent`), `old_remarks`,
+`new_remarks`, `reason` (text), `requested_by` (nullable FK → users, null on delete),
+`reviewed_by` (nullable FK → users, null on delete), `review_remarks`, `status`
+(`pending|approved|rejected`, default `pending`), `reviewed_at`; index
+`(school_id, status)`. Written by `StaffController@requestAttendanceCorrection`
+(`staff.attendance.correct`; only locked dates, no duplicate pending request, must change
+status/remarks) and reviewed by `StaffController@reviewAttendanceCorrection`
+(`staff.attendance.approve`; approval applies the new status/remarks to the
+`staff_attendance` row in a transaction, rejection leaves it unchanged).
+
+### `leave_records`
+`school_id`, `staff_id`, `type`, `start_date`, `end_date`, `reason`, `status`, `approved_by`.
+
+### `teacher_assignments`
+`school_id`, `teacher_id`, `subject_id`, `grade_level_id`, `section_id`, `academic_year_id`;
+unique `(teacher_id, subject_id, section_id, academic_year_id)`.
+
+### `timetable_periods`
+`school_id`, `name`, `day_of_week`, `start_time`, `end_time`, `is_break`.
+
+### `timetable_sessions`
+`school_id`, `academic_year_id`, `section_id`, `subject_id`, `teacher_id`, `classroom_id`,
+`day_of_week`, `start_time`, `end_time`; indexes `(school_id, teacher_id, day_of_week)` and
+`(school_id, section_id, day_of_week)`.
+
+## 6. Attendance and notifications (`000005`)
+
+### `attendance_sessions`
+`school_id`, `academic_year_id`, `academic_term_id`, `grade_level_id`, `section_id`,
+`subject_id`, `teacher_id`, `date`, `session_label`, `status`, `submitted_by`,
+`submitted_at`, `locked_by`, `locked_at`; index `(school_id, section_id, date)`.
+
+### `attendance_records`
+`attendance_session_id`, `school_id`, `student_id`, `status`
+(`present|absent|late|excused`), `remarks`, `recorded_by`; unique
+`(attendance_session_id, student_id)`; index `(school_id, student_id, status)`.
+
+### `attendance_corrections`
+`attendance_record_id`, `school_id`, `old_status`, `new_status`, `reason`, `requested_by`,
+`reviewed_by`, `status` (`pending|approved|rejected`), `reviewed_at`.
+
+### `notification_outbox`
+`school_id`, `event_type`, `idempotency_key` (unique), `channel`, `recipient_name`,
+`recipient_phone`, `body`, `template_slug`, morph `notifiable_type/notifiable_id`, `status`
+(`queued|processing|submitted|accepted|sandbox_accepted|delivered|failed|cancelled|pending_configuration`),
+`provider`, `provider_message_id`, `attempts`, `max_attempts`, `last_error`, `payload`
+(JSON), `available_at`, `submitted_at`, `delivered_at`; indexes `(school_id, status)` and
+`(status, available_at)`. `provider` can be `sandbox:{provider}` (≤40 chars).
+
+### `sms_logs`
+`notification_outbox_id`, `school_id`, `provider`, `direction` (`outbound|inbound`),
+`phone`, `body`, `status`, `http_status`, `request_payload` (JSON), `response_body`,
+`error`. Inbound callback rows use statuses `delivered`, `duplicate`, `ignored`,
+`invalid_signature`, `unmatched`, `rejected`; `direction` defaults to `outbound`.
+
+### `sms_campaigns` (migrations `2026_12_16_180000`, `2026_12_16_181638`)
+`school_id`, `name` (≤150), `body`, `audience` (`parents|teachers|staff|students`, default
+`parents`), `filters` (JSON), `status` (`draft|scheduled|queued|processing|dispatched|failed`,
+default `draft`, indexed), `scheduled_at` (nullable timestamp, indexed; added by
+`2026_12_16_181638`), `recipient_count` (unsigned int), `created_by` (nullable FK → users,
+null on delete), `dispatched_at`, `failure_reason` (nullable text; added by
+`2026_12_16_181638`); index `(school_id, status)`. Campaign recipient messages are stored in
+`notification_outbox` with morph columns pointing at `SmsCampaign`
+(`notifiable_type = App\Models\SmsCampaign`), `event_type = sms.campaign` and idempotency
+key `campaign:{campaign_id}:{sha1(normalized_phone)}`; `payload` carries campaign id/name,
+recipient type and filter context. `scheduled` campaigns have no outbox rows until queued
+by the every-minute `sms:dispatch-scheduled` command (or early manual dispatch).
+
+## 7. Examinations (`000006`)
+
+### `grading_scales`
+`school_id`, `name`, `is_default`.
+
+### `grading_rules`
+`grading_scale_id`, `min_score`, `max_score`, `grade`, `grade_point`, `remark`.
+Provisioned default: A 90–100 (4.0), B 80–89.99 (3.0), C 70–79.99 (2.0), D 60–69.99 (1.0),
+E 50–59.99 (0.5), F 0–49.99 (0).
+
+### `exams`
+`school_id`, `academic_year_id`, `academic_term_id`, `grade_level_id`, `section_id`,
+`subject_id`, `title`, `type`, `exam_date`, `max_marks`, `pass_marks`, `weight`,
+`duration_minutes`, `instructions`, `status` (`draft|submitted|approved|published|locked`),
+`created_by`, `submitted_by`, `submitted_at`, `approved_by`, `approved_at`, `published_at`,
+`locked_at`; index `(school_id, academic_year_id, section_id)`.
+
+### `exam_marks`
+`exam_id`, `school_id`, `student_id`, `marks_obtained` (nullable when absent), `is_absent`,
+`remarks`, `entered_by`, `updated_by`; unique `(exam_id, student_id)`.
+
+### `exam_questions`
+`exam_id`, `school_id`, `question_no`, `question_type`, `question_text`, `marks`,
+`correct_answer`, `topic`, `difficulty_level`; unique `(exam_id, question_no)`.
+
+### `question_options`
+`exam_question_id`, `label`, `option_text`, `is_correct`.
+
+### `student_responses`
+`exam_question_id`, `exam_id`, `student_id`, `selected_option_id`, `response_text`,
+`is_correct`, `marks_awarded`; unique `(exam_question_id, student_id)`.
+
+### `result_approvals`
+`school_id`, `exam_id`, `user_id`, `action` (`submitted|approved|published|locked`),
+`remarks`.
+
+## 8. LMS (`000007`)
+
+### `lms_categories`
+`school_id`, `parent_id`, `code`, `title`, `description`, `icon`, `position`, `status`.
+
+### `courses`
+`school_id`, `category_id`, `subject_id`, `grade_level_id`, `instructor_id`, `code`,
+`title`, `description`, `objectives`, `prerequisites`, `thumbnail_path`, `price`, `currency`,
+`is_free`, `course_type`, `duration_hours`, `status`, `published_at`, `created_by`; unique
+`(school_id, code)`.
+
+### `course_enrollments`
+`school_id`, `course_id`, `student_id`, `status`, `enrolled_by`, `enrolled_at`,
+`completed_at`; unique `(course_id, student_id)`.
+
+### `course_modules`
+`school_id`, `course_id`, `title`, `position`.
+
+### `lessons`
+`school_id`, `course_id`, `course_module_id`, `title`, `content`, `lesson_type`,
+`video_url`, `file_path`, `position`, `duration_minutes`, `is_published`.
+
+### `lesson_progress`
+`school_id`, `lesson_id`, `student_id`, `is_completed`, `last_position_seconds`,
+`completed_at`; unique `(lesson_id, student_id)`.
+
+### `lms_materials`
+`school_id`, `course_id`, `subject_id`, `grade_level_id`, `uploaded_by`, `title`,
+`description`, `category`, `file_path`, `original_name`, `mime_type`, `size_bytes`,
+`download_count`, `status`.
+
+### `assignments`
+`school_id`, `course_id`, `title`, `description`, `attachment_path`, `due_at`, `max_marks`,
+`is_published`, `created_by`.
+
+### `assignment_submissions`
+`school_id`, `assignment_id`, `student_id`, `content`, `file_path`, `original_name`,
+`submitted_at`, `status`, `marks_obtained`, `feedback`, `graded_by`, `graded_at`; unique
+`(assignment_id, student_id)`.
+
+### `quizzes`
+`school_id`, `course_id`, `title`, `description`, `duration_minutes`, `pass_mark_percent`,
+`attempts_allowed`, `is_published`, `available_from`, `available_until`, `created_by`.
+
+### `quiz_questions`
+`quiz_id`, `question_type`, `question_text`, `options` (JSON), `correct_answer` (JSON),
+`marks`, `position`.
+
+### `quiz_attempts`
+`school_id`, `quiz_id`, `student_id`, `started_at`, `submitted_at`, `status`, `score`,
+`max_score`.
+
+### `quiz_answers`
+`quiz_attempt_id`, `quiz_question_id`, `answer` (JSON), `is_correct`, `marks_awarded`,
+`feedback`; unique `(quiz_attempt_id, quiz_question_id)`.
+
+### `course_certificates`
+`school_id`, `student_id`, `course_id`, `certificate_number` (unique),
+`verification_code` (unique), `issued_at`.
+
+### `discussions`
+`school_id`, `course_id`, `user_id`, `parent_id`, `title`, `body`, `is_announcement`,
+`status`.
+
+### `message_threads`
+`school_id`, `subject`, `created_by`, `last_message_at`.
+
+### `message_participants`
+`message_thread_id`, `user_id`; unique `(message_thread_id, user_id)`.
+
+### `messages`
+`message_thread_id`, `sender_id`, `body`, `read_at`.
+
+## 9. Finance and analytics (`000008`)
+
+### `fee_types`
+`school_id`, `name`, `code`, `category`, `is_active`.
+
+### `fee_structures`
+`school_id`, `fee_type_id`, `academic_year_id`, `grade_level_id`, `name`, `amount`,
+`currency`, `billing_period`, `due_date`, `is_active`.
+
+### `invoices`
+`school_id`, `student_id`, `academic_year_id`, `fee_structure_id`, `category`
+(`school_fees|lms|other`), `invoice_number` (unique), `description`, `amount`,
+`amount_paid`, `balance`, `currency`, `due_date`, `period_start`, `period_end`, `status`
+(`unpaid|partial|paid|cancelled`), `issued_by`; index `(school_id, student_id, status)`.
+
+### `payments`
+`school_id`, `invoice_id`, `student_id`, `amount`, `method`, `provider_transaction_id`,
+`reference`, `payer_phone`, `paid_at`, `status` (`pending|verified|rejected`),
+`verified_by`, `verified_at`, `rejection_reason`, `notes`, `receipt_number` (unique
+nullable), `submitted_by`.
+
+`method` values: `manual`, `cash`, `bank_transfer`, `cbe`, `cbe_birr`, `telebirr`,
+`ebirr_kafi`, `ebirr_coopay`, `other`.
+
+Unique index `payments_school_method_reference_unique` on
+`(school_id, method, provider_transaction_id)` (migration `2026_12_16_161124`); nullable
+transaction IDs are not constrained.
+
+### `payment_webhooks`
+`school_id` (nullable FK → schools, null on delete; added by migration
+`2026_12_16_170000_extend_payment_webhooks_for_callbacks`, stored after `id`), `provider`
+(≤40, e.g. `telebirr` or `sandbox:telebirr`), `provider_transaction_id` (≤120, nullable),
+`payload` (raw text), `signature_valid` (nullable bool), `processed` (bool default false),
+`error` (nullable text). Unique index `payment_webhooks_provider_transaction_unique` on
+`(provider, provider_transaction_id)`. Written by `PaymentWebhookService` for every
+callback: invalid signatures are stored with `signature_valid=false`; duplicate callbacks
+are not inserted; quarantined callbacks keep `processed=false` with an `error` reason;
+matched confirmations keep the payment pending and set `processed=true`.
+
+### `refunds`
+`school_id`, `payment_id`, `amount`, `reason`, `status`, `requested_by`, `approved_by`,
+`approved_at`.
+
+### `scholarships`
+`school_id`, `student_id`, `fee_type_id`, `name`, `discount_percent`, `discount_amount`,
+`academic_year_id`, `is_active`, `approved_by`.
+
+### `predictive_models`
+`school_id`, `name`, `version`, `target`, `features` (JSON), `sample_size`, `train_size`,
+`test_size`, `r_squared`, `mae`, `rmse`, `coefficients` (JSON), `intercept`, `notes`,
+`trained_by`, `trained_at`.
+
+### `predictions`
+`predictive_model_id`, `school_id`, `student_id`, `subject_id`, `predicted_value`,
+`actual_value`, `split` (`training|testing`), `features` (JSON).
+
+### `educational_indicators`
+`school_id`, `code`, `name`, `definition`, `numerator_label`, `denominator_label`, `value`,
+`unit`, `period`, `data_source`, `data_quality`.
+
+## 10. Integrity rules enforced by the application
+
+| Rule | Enforcement |
+| --- | --- |
+| One active academic year per school | Set through academic UI; not a DB constraint |
+| One active enrolment per student per year | Unique `(student_id, academic_year_id)` on promotions; admission logic checks |
+| Idempotent absence alerts | `notification_outbox.idempotency_key` unique |
+| Invoice balances only from verified payments | `Invoice::recalculate()` |
+| Exam marks after publication immutable | Controller guards + `locked_at` |
+| Student number permanence | `StudentNumberGenerator` locked sequence + unique column |
+| Cross-school access | Global scope + `ensureTenant()` + route binding |
+| Duplicate provider payment reference | Unique `(school_id, method, provider_transaction_id)` index + `UniquePaymentReference` validation |
+| Duplicate payment webhook callback | Unique `(provider, provider_transaction_id)` index on `payment_webhooks` + pre-check in `PaymentWebhookService` |
+| Payment verified only by finance | `FinanceService::verifyPayment()` requires `finance.verify`; callbacks/reconciliation never change payment status |
+| SMS delivery only from signed receipt | `SmsWebhookService` requires valid HMAC and transitions only `accepted`/`sandbox_accepted → delivered` |
+| Campaign recipient idempotency | `notification_outbox.idempotency_key` unique (`campaign:{id}:{sha1(phone)}`) + `SmsCampaignService` status guard on draft/processed campaigns |
+| Campaign status honesty | `SmsCampaignService::process()` marks `dispatched` only when at least one message is `accepted`/`sandbox_accepted`; no provider or all failures end `failed` with `failure_reason`; `delivered` still requires a signed callback |
+| Campaign scheduling and per-school limits | `SmsCampaignLimits` enforces `sms_campaigns_enabled`, `sms_campaign_max_recipients` and UTC daily `sms_campaign_daily_limit` (counting `sms.campaign` outbox rows) at queue time; `sms:dispatch-scheduled` defers temporary blockers (`disabled`/`daily_limit`) and fails permanent ones with audit |
+| Staff attendance lock integrity | `staff_attendance_locks` unique `(school_id, date)`; `StaffController@storeAttendance` aborts 423 on a locked date; approved leave auto-marking skips locked dates; corrections are accepted only for locked dates and pending duplicates are rejected |
+| Staff attendance corrections | Approval applies status/remarks to the record in a DB transaction; reviewed corrections cannot be re-reviewed (422); cross-school review is tenant-scoped (404); no-op requests are rejected (422) |

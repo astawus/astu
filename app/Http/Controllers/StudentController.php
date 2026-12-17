@@ -1,0 +1,588 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AcademicYear;
+use App\Models\ExamMark;
+use App\Models\GradeLevel;
+use App\Models\Guardian;
+use App\Models\Section;
+use App\Models\Student;
+use App\Models\StudentEnrollment;
+use App\Services\AccountProvisioner;
+use App\Services\StudentAdmissionService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class StudentController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $schoolId = $this->schoolId();
+        $year = $this->currentAcademicYear();
+
+        $query = Student::query()
+            ->with(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'guardians']);
+
+        if ($search = trim((string) $request->string('q'))) {
+            $query->where(function (Builder $builder) use ($search) {
+                $builder->where('student_number', 'like', "%{$search}%")
+                    ->orWhere('first_name', 'like', "%{$search}%")
+                    ->orWhere('middle_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($gradeId = $request->integer('grade_level_id')) {
+            $query->whereHas('enrollments', fn ($q) => $q->where('grade_level_id', $gradeId)->where('status', 'active'));
+        }
+
+        if ($sectionId = $request->integer('section_id')) {
+            $query->whereHas('enrollments', fn ($q) => $q->where('section_id', $sectionId)->where('status', 'active'));
+        }
+
+        if ($status = $request->string('status')->toString()) {
+            $query->where('status', $status);
+        }
+
+        if ($gender = $request->string('gender')->toString()) {
+            $query->where('gender', $gender);
+        }
+
+        return view('students.index', [
+            'students' => $query->orderBy('last_name')->orderBy('first_name')->paginate(20)->withQueryString(),
+            'grades' => GradeLevel::query()->orderBy('level')->get(),
+            'sections' => Section::query()->with('gradeLevel')->orderBy('name')->get(),
+            'stats' => [
+                'active' => Student::query()->where('status', 'active')->count(),
+                'male' => Student::query()->where('gender', 'male')->where('status', 'active')->count(),
+                'female' => Student::query()->where('gender', 'female')->where('status', 'active')->count(),
+                'new_this_year' => Student::query()->whereYear('admission_date', now()->year)->count(),
+                'without_verified_guardian' => Student::query()->where('status', 'active')
+                    ->whereDoesntHave('guardians', fn ($q) => $q->whereNotNull('phone_verified_at'))->count(),
+            ],
+            'currentYear' => $year,
+        ]);
+    }
+
+    public function create(): View
+    {
+        $this->schoolId();
+
+        return view('students.create', [
+            'years' => AcademicYear::query()->orderByDesc('start_date')->get(),
+            'currentYear' => $this->currentAcademicYear(),
+            'grades' => GradeLevel::query()->with('sections')->orderBy('level')->get(),
+            'duplicates' => session('duplicate_students', []),
+        ]);
+    }
+
+    public function store(Request $request, StudentAdmissionService $service): RedirectResponse
+    {
+        $schoolId = $this->schoolId();
+
+        $data = $this->validateStudent($request, $schoolId);
+
+        $section = $data['section_id'] ? Section::query()->findOrFail($data['section_id']) : null;
+
+        if ($section && (int) $section->grade_level_id !== (int) $data['grade_level_id']) {
+            return back()->withInput()->withErrors(['section_id' => 'The selected section does not belong to the selected grade.']);
+        }
+
+        $duplicates = $service->findDuplicates($data, $schoolId);
+
+        if ($duplicates->isNotEmpty() && ! $request->boolean('confirm_duplicate')) {
+            return back()->withInput()->with('duplicate_students', $duplicates->map(fn (Student $student) => [
+                'id' => $student->id,
+                'name' => $student->fullName(),
+                'number' => $student->student_number,
+                'dob' => $student->date_of_birth?->format('d M Y'),
+            ])->all())->with('warning', 'A student with the same name and date of birth already exists. Review the possible duplicate(s) below, then tick “Confirm duplicate admission” if this is a different student.');
+        }
+
+        if ($request->hasFile('photo')) {
+            $data['photo_path'] = $request->file('photo')->store('students/photos', 'local');
+        }
+
+        try {
+            $student = $service->admit($data, $schoolId);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['section_id' => $e->getMessage()]);
+        }
+
+        $this->storeGuardians($request, $student, $service);
+
+        return redirect()->route('students.show', $student)
+            ->with('success', "Student {$student->fullName()} admitted with ID {$student->student_number}.");
+    }
+
+    public function show(Student $student): View
+    {
+        $this->ensureTenant($student);
+        $student->load(['guardians', 'enrollments.academicYear', 'enrollments.gradeLevel', 'enrollments.section', 'user']);
+
+        $attendance = $student->attendanceRecords()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $attendanceTotal = (int) $attendance->sum();
+        $attendancePresent = (int) ($attendance['present'] ?? 0) + (int) ($attendance['late'] ?? 0);
+
+        $marks = ExamMark::query()
+            ->where('student_id', $student->id)
+            ->whereHas('exam', fn ($q) => $q->whereNotNull('published_at'))
+            ->with(['exam.subject'])
+            ->get();
+
+        $invoices = $student->invoices()->latest()->get();
+
+        return view('students.show', [
+            'student' => $student,
+            'attendance' => $attendance,
+            'attendanceRate' => $attendanceTotal > 0 ? round(($attendancePresent / $attendanceTotal) * 100, 1) : null,
+            'marks' => $marks,
+            'invoices' => $invoices,
+            'balance' => $invoices->sum('balance'),
+            'courseEnrollments' => $student->courseEnrollments()->with('course')->get(),
+            'years' => AcademicYear::query()->orderByDesc('start_date')->get(),
+            'grades' => GradeLevel::query()->with('sections')->orderBy('level')->get(),
+            'guardians' => $student->guardians,
+        ]);
+    }
+
+    public function edit(Student $student): View
+    {
+        $this->ensureTenant($student);
+
+        return view('students.edit', [
+            'student' => $student->load('guardians'),
+        ]);
+    }
+
+    public function update(Request $request, Student $student): RedirectResponse
+    {
+        $this->ensureTenant($student);
+        $schoolId = $this->schoolId();
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(['male', 'female', 'other'])],
+            'date_of_birth' => ['nullable', 'date', 'before:today'],
+            'nationality' => ['nullable', 'string', 'max:60'],
+            'national_id' => ['nullable', 'string', 'max:60'],
+            'language' => ['nullable', 'string', 'max:40'],
+            'region' => ['nullable', 'string', 'max:100'],
+            'zone' => ['nullable', 'string', 'max:100'],
+            'woreda' => ['nullable', 'string', 'max:100'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'living_with' => ['nullable', 'string', 'max:100'],
+            'household_size' => ['nullable', 'integer', 'min:1', 'max:40'],
+            'residence_type' => ['nullable', 'string', 'max:60'],
+            'support_needs' => ['nullable', 'string', 'max:1000'],
+            'status' => ['required', Rule::in(['active', 'transferred', 'graduated', 'archived'])],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if ($request->hasFile('photo')) {
+            if ($student->photo_path) {
+                Storage::disk('local')->delete($student->photo_path);
+            }
+            $data['photo_path'] = $request->file('photo')->store('students/photos', 'local');
+        }
+
+        unset($data['photo'], $data['living_with'], $data['household_size'], $data['residence_type'], $data['support_needs']);
+
+        $data['sociodemographic'] = array_filter([
+            'living_with' => $request->input('living_with'),
+            'household_size' => $request->input('household_size'),
+            'residence_type' => $request->input('residence_type'),
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $data['support_needs'] = $request->filled('support_needs') ? ['notes' => $request->input('support_needs')] : null;
+
+        $old = $student->only(['first_name', 'middle_name', 'last_name', 'status']);
+        $student->update($data);
+
+        $this->audit('student.updated', $student, "Student {$student->fullName()} updated", $old, $student->only(['first_name', 'middle_name', 'last_name', 'status']));
+
+        return redirect()->route('students.show', $student)->with('success', 'Student record updated.');
+    }
+
+    public function archive(Student $student): RedirectResponse
+    {
+        $this->ensureTenant($student);
+
+        $student->update(['status' => 'archived']);
+        if ($student->user) {
+            $student->user->update(['status' => 'suspended']);
+        }
+        $student->delete();
+
+        $this->audit('student.archived', $student, "Student {$student->fullName()} archived");
+
+        return redirect()->route('students.index')->with('success', 'Student archived. Historical academic records are preserved.');
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $this->schoolId();
+
+        $query = Student::query()->with(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'guardians']);
+
+        if ($request->filled('grade_level_id')) {
+            $query->whereHas('enrollments', fn ($q) => $q->where('grade_level_id', $request->integer('grade_level_id'))->where('status', 'active'));
+        }
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Student ID', 'First name', 'Middle name', 'Last name', 'Gender', 'Date of birth', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Status']);
+
+            $query->chunk(200, function ($students) use ($out) {
+                foreach ($students as $student) {
+                    $enrollment = $student->activeEnrollment;
+                    $guardian = $student->primaryGuardian();
+                    fputcsv($out, [
+                        $student->student_number,
+                        $student->first_name,
+                        $student->middle_name,
+                        $student->last_name,
+                        $student->gender,
+                        $student->date_of_birth?->format('Y-m-d'),
+                        $enrollment?->gradeLevel?->name,
+                        $enrollment?->section?->name,
+                        $guardian?->full_name,
+                        $guardian?->phone,
+                        $student->status,
+                    ]);
+                }
+            });
+
+            fclose($out);
+        }, 'students-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    public function import(Request $request, StudentAdmissionService $service): RedirectResponse
+    {
+        $this->schoolId();
+        $schoolId = $this->schoolId();
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:4096'],
+            'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
+        ]);
+
+        $yearId = $request->integer('academic_year_id');
+        $handle = fopen($request->file('file')->getRealPath(), 'r');
+        $header = fgetcsv($handle);
+        $header = array_map(fn ($value) => strtolower(trim((string) $value)), $header ?: []);
+
+        $required = ['first_name', 'last_name', 'gender'];
+        foreach ($required as $column) {
+            if (! in_array($column, $header, true)) {
+                fclose($handle);
+
+                return back()->with('error', "The CSV is missing the required column: {$column}.");
+            }
+        }
+
+        $imported = 0;
+        $errors = [];
+        $rowNumber = 1;
+
+        while (($row = fgetcsv($handle)) !== false) {
+            $rowNumber++;
+
+            if (count(array_filter($row, fn ($value) => trim((string) $value) !== '')) === 0) {
+                continue;
+            }
+
+            $record = array_combine($header, array_pad($row, count($header), null));
+
+            $grade = GradeLevel::query()->where('school_id', $schoolId)
+                ->where(fn ($q) => $q->where('name', $record['grade'] ?? '')->orWhere('level', $record['grade'] ?? ''))
+                ->first();
+
+            if (! $grade) {
+                $errors[] = "Row {$rowNumber}: grade “".($record['grade'] ?? '').'” was not found.';
+
+                continue;
+            }
+
+            $section = Section::query()->where('school_id', $schoolId)->where('grade_level_id', $grade->id)
+                ->where('name', $record['section'] ?? '')->first();
+
+            try {
+                $student = $service->admit([
+                    'first_name' => trim((string) ($record['first_name'] ?? '')),
+                    'middle_name' => trim((string) ($record['middle_name'] ?? '')),
+                    'last_name' => trim((string) ($record['last_name'] ?? '')),
+                    'gender' => strtolower(trim((string) ($record['gender'] ?? ''))),
+                    'date_of_birth' => ($record['date_of_birth'] ?? '') ?: null,
+                    'academic_year_id' => $yearId,
+                    'grade_level_id' => $grade->id,
+                    'section_id' => $section?->id,
+                    'admission_category' => $record['admission_category'] ?? 'regular',
+                ], $schoolId);
+
+                if (! empty($record['guardian_name']) && ! empty($record['guardian_phone'])) {
+                    $service->linkGuardian($student, [
+                        'full_name' => $record['guardian_name'],
+                        'phone' => $record['guardian_phone'],
+                        'relationship' => $record['guardian_relationship'] ?: 'guardian',
+                        'is_primary' => true,
+                        'verified' => false,
+                    ]);
+                }
+
+                $imported++;
+            } catch (\Throwable $e) {
+                $errors[] = "Row {$rowNumber}: ".$e->getMessage();
+            }
+        }
+
+        fclose($handle);
+
+        $message = "{$imported} student(s) imported.";
+        if ($errors !== []) {
+            $message .= ' '.count($errors).' row(s) failed. First issue: '.$errors[0];
+        }
+
+        return redirect()->route('students.index')->with($errors === [] ? 'success' : 'warning', $message);
+    }
+
+    public function photo(Student $student)
+    {
+        $this->ensureTenant($student);
+
+        abort_unless($student->photo_path && Storage::disk('local')->exists($student->photo_path), 404);
+
+        return response()->file(Storage::disk('local')->path($student->photo_path), [
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
+    public function idCard(Student $student): View
+    {
+        $this->ensureTenant($student);
+        $student->load(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'school']);
+
+        return view('students.id-card', compact('student'));
+    }
+
+    public function linkGuardian(Request $request, Student $student, StudentAdmissionService $service): RedirectResponse
+    {
+        $this->ensureTenant($student);
+
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:150'],
+            'phone' => ['required', 'string', 'max:30'],
+            'relationship' => ['required', 'string', 'max:40'],
+            'alt_phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'is_primary' => ['nullable', 'boolean'],
+            'is_emergency' => ['nullable', 'boolean'],
+            'verified' => ['nullable', 'boolean'],
+        ]);
+
+        $service->linkGuardian($student, $data);
+
+        return back()->with('success', 'Guardian linked to the student.');
+    }
+
+    public function unlinkGuardian(Student $student, Guardian $guardian): RedirectResponse
+    {
+        $this->ensureTenant($student);
+        abort_unless($student->guardians()->where('guardian_id', $guardian->id)->exists(), 404);
+
+        $student->guardians()->detach($guardian->id);
+        $this->audit('guardian.unlinked', $student, "Guardian {$guardian->full_name} unlinked");
+
+        return back()->with('success', 'Guardian unlinked.');
+    }
+
+    public function verifyGuardianPhone(Student $student, Guardian $guardian): RedirectResponse
+    {
+        $this->ensureTenant($student);
+        abort_unless($student->guardians()->where('guardian_id', $guardian->id)->exists(), 404);
+
+        $guardian->update(['phone_verified_at' => now()]);
+        $this->audit('guardian.phone_verified', $guardian, "Guardian phone verified for {$guardian->full_name}");
+
+        return back()->with('success', 'Guardian phone marked as verified. Absence alerts can now be delivered to this number.');
+    }
+
+    public function createGuardianAccount(Student $student, Guardian $guardian, AccountProvisioner $provisioner): RedirectResponse
+    {
+        $this->ensureTenant($student);
+        abort_unless($student->guardians()->where('guardian_id', $guardian->id)->exists(), 404);
+
+        if ($guardian->user_id) {
+            return back()->with('error', 'This guardian already has a portal account.');
+        }
+
+        $result = $provisioner->create(
+            $student->school_id,
+            $guardian->full_name,
+            'parent',
+            preg_replace('/[^\d]/', '', $guardian->phone),
+            $guardian->email,
+            $guardian->phone,
+        );
+
+        $guardian->update(['user_id' => $result['user']->id]);
+        $this->audit('guardian.account_created', $guardian, "Parent portal account created for {$guardian->full_name}");
+
+        return back()->with('success', "Parent account created. Username: {$result['user']->username}. Temporary password: {$result['password']} — share securely.");
+    }
+
+    public function createStudentAccount(Student $student, AccountProvisioner $provisioner): RedirectResponse
+    {
+        $this->ensureTenant($student);
+
+        if ($student->user_id) {
+            return back()->with('error', 'This student already has a portal account.');
+        }
+
+        $result = $provisioner->create(
+            $student->school_id,
+            $student->fullName(),
+            'student',
+            strtolower($student->student_number),
+            null,
+        );
+
+        $student->update(['user_id' => $result['user']->id]);
+        $this->audit('student.account_created', $student, "Student portal account created for {$student->fullName()}");
+
+        return back()->with('success', "Student account created. Username: {$result['user']->username}. Temporary password: {$result['password']} — share securely.");
+    }
+
+    public function storeEnrollment(Request $request, Student $student, StudentAdmissionService $service): RedirectResponse
+    {
+        $this->ensureTenant($student);
+        $schoolId = $this->schoolId();
+
+        $data = $request->validate([
+            'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
+            'grade_level_id' => ['required', Rule::exists('grade_levels', 'id')->where('school_id', $schoolId)],
+            'section_id' => ['nullable', Rule::exists('sections', 'id')->where('school_id', $schoolId)],
+            'enrolled_on' => ['required', 'date'],
+            'admission_category' => ['nullable', 'string', 'max:40'],
+            'transfer_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if (! empty($data['section_id'])) {
+            $section = Section::query()->findOrFail($data['section_id']);
+            if ((int) $section->grade_level_id !== (int) $data['grade_level_id']) {
+                return back()->withErrors(['section_id' => 'The selected section does not belong to the selected grade.']);
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($student, $data, $service) {
+                StudentEnrollment::query()
+                    ->where('student_id', $student->id)
+                    ->where('status', 'active')
+                    ->update(['status' => 'transferred', 'left_on' => $data['enrolled_on']]);
+
+                $service->enroll($student, $data);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['section_id' => $e->getMessage()]);
+        }
+
+        $this->audit('student.enrolled', $student, "New enrollment recorded for {$student->fullName()}");
+
+        return back()->with('success', 'Enrollment recorded and previous placement closed.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function validateStudent(Request $request, int $schoolId): array
+    {
+        return $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(['male', 'female', 'other'])],
+            'date_of_birth' => ['nullable', 'date', 'before:today'],
+            'nationality' => ['nullable', 'string', 'max:60'],
+            'national_id' => ['nullable', 'string', 'max:60'],
+            'language' => ['nullable', 'string', 'max:40'],
+            'region' => ['nullable', 'string', 'max:100'],
+            'zone' => ['nullable', 'string', 'max:100'],
+            'woreda' => ['nullable', 'string', 'max:100'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'living_with' => ['nullable', 'string', 'max:100'],
+            'household_size' => ['nullable', 'integer', 'min:1', 'max:40'],
+            'residence_type' => ['nullable', 'string', 'max:60'],
+            'support_needs' => ['nullable', 'string', 'max:1000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
+            'grade_level_id' => ['required', Rule::exists('grade_levels', 'id')->where('school_id', $schoolId)],
+            'section_id' => ['nullable', Rule::exists('sections', 'id')->where('school_id', $schoolId)],
+            'roll_number' => ['nullable', 'string', 'max:20'],
+            'admission_date' => ['nullable', 'date'],
+            'admission_category' => ['nullable', 'string', 'max:40'],
+            'previous_school' => ['nullable', 'string', 'max:150'],
+            'previous_grade' => ['nullable', 'string', 'max:30'],
+            'guardian_name' => ['required', 'string', 'max:150'],
+            'guardian_phone' => ['required', 'string', 'max:30'],
+            'guardian_relationship' => ['required', 'string', 'max:40'],
+            'guardian_email' => ['nullable', 'email', 'max:150'],
+            'guardian_address' => ['nullable', 'string', 'max:255'],
+            'guardian_verified' => ['nullable', 'boolean'],
+            'father_name' => ['nullable', 'string', 'max:150'],
+            'father_phone' => ['nullable', 'string', 'max:30'],
+            'mother_name' => ['nullable', 'string', 'max:150'],
+            'mother_phone' => ['nullable', 'string', 'max:30'],
+            'confirm_duplicate' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    protected function storeGuardians(Request $request, Student $student, StudentAdmissionService $service): void
+    {
+        $service->linkGuardian($student, [
+            'full_name' => $request->input('guardian_name'),
+            'phone' => $request->input('guardian_phone'),
+            'relationship' => $request->input('guardian_relationship'),
+            'email' => $request->input('guardian_email'),
+            'address' => $request->input('guardian_address'),
+            'verified' => $request->boolean('guardian_verified'),
+            'is_primary' => true,
+        ]);
+
+        foreach ([
+            ['relationship' => 'father', 'name' => 'father_name', 'phone' => 'father_phone'],
+            ['relationship' => 'mother', 'name' => 'mother_name', 'phone' => 'mother_phone'],
+        ] as $relation) {
+            if ($request->filled($relation['name']) && $request->filled($relation['phone'])) {
+                $service->linkGuardian($student, [
+                    'full_name' => $request->input($relation['name']),
+                    'phone' => $request->input($relation['phone']),
+                    'relationship' => $relation['relationship'],
+                    'verified' => false,
+                ]);
+            }
+        }
+    }
+
+    protected function currentAcademicYear(): ?AcademicYear
+    {
+        return AcademicYear::query()->where('is_current', true)->first()
+            ?? AcademicYear::query()->orderByDesc('start_date')->first();
+    }
+}

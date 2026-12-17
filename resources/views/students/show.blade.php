@@ -1,0 +1,304 @@
+@extends('layouts.app')
+
+@section('title', $student->fullName())
+@section('header', $student->fullName())
+@section('subtitle', $student->student_number.' · '.($student->activeEnrollment?->gradeLevel?->name ?? 'No active grade').' '.($student->activeEnrollment?->section?->name ?? ''))
+
+@section('actions')
+    <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1"></i>ID card</a>
+    @can('results.view')
+        <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>Results</a>
+    @endcan
+    @can('students.edit')
+        <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+    @endcan
+@endsection
+
+@section('content')
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                @if ($student->photo_path)
+                    <img src="{{ route('students.photo', $student) }}" alt="Photo of {{ $student->fullName() }}" class="rounded-circle mb-3" style="width:110px;height:110px;object-fit:cover">
+                @else
+                    <div class="avatar-circle mx-auto mb-3" style="width:110px;height:110px;font-size:2.2rem">{{ strtoupper(substr($student->first_name, 0, 1)) }}</div>
+                @endif
+                <h5 class="mb-1">{{ $student->fullName() }}</h5>
+                <div class="text-muted small mb-2">{{ $student->student_number }}</div>
+                <span class="badge-soft {{ $student->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($student->status) }}</span>
+                <hr>
+                <div class="text-start small">
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Gender</span><span>{{ ucfirst($student->gender) }}</span></div>
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Date of birth</span><span>{{ $student->date_of_birth?->format('d M Y') ?? '—' }}</span></div>
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Age</span><span>{{ $student->age() ?? '—' }}</span></div>
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Admitted</span><span>{{ $student->admission_date?->format('d M Y') ?? '—' }}</span></div>
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Attendance</span><span>{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</span></div>
+                    <div class="d-flex justify-content-between py-1"><span class="text-muted">Fee balance</span><span class="{{ $balance > 0 ? 'text-danger fw-semibold' : 'text-success' }}">{{ number_format((float) $balance, 2) }} ETB</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-person-lines-fill me-1"></i> Profile</span>
+                @if ($student->user)
+                    <span class="badge-soft green">Portal: {{ $student->user->username }}</span>
+                @elseif (auth()->user()->hasPermission('students.edit'))
+                    <form method="POST" action="{{ route('students.account', $student) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create student account</button></form>
+                @endif
+            </div>
+            <div class="card-body">
+                <div class="row g-3 small">
+                    <div class="col-md-4"><div class="text-muted">Nationality</div><div>{{ $student->nationality ?? '—' }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">National ID</div><div>{{ $student->national_id ?? '—' }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Language</div><div>{{ $student->language ?? '—' }}</div></div>
+                    <div class="col-md-8"><div class="text-muted">Address</div><div>{{ collect([$student->address, $student->city, $student->woreda, $student->zone, $student->region])->filter()->implode(', ') ?: '—' }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Living with</div><div>{{ data_get($student->sociodemographic, 'living_with', '—') }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Household size</div><div>{{ data_get($student->sociodemographic, 'household_size', '—') }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Residence</div><div>{{ data_get($student->sociodemographic, 'residence_type', '—') }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Support needs</div><div>{{ data_get($student->support_needs, 'notes', 'None recorded') }}</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-guardians">Guardians</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-enrollments">Enrolments</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-results">Results</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-finance">Finance</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-lms">LMS</a></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-guardians">
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-telephone me-1"></i> Linked guardians</div>
+                    <div class="list-group list-group-flush">
+                        @forelse ($guardians as $guardian)
+                            <div class="list-group-item">
+                                <div class="d-flex flex-wrap justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-semibold">
+                                            {{ $guardian->full_name }}
+                                            @if ($guardian->pivot->is_primary)<span class="badge-soft blue ms-1">Primary</span>@endif
+                                            @if ($guardian->isVerified())<span class="badge-soft green ms-1">Phone verified</span>@else<span class="badge-soft amber ms-1">Unverified</span>@endif
+                                        </div>
+                                        <small class="text-muted">{{ ucfirst($guardian->pivot->relationship ?? 'guardian') }} · {{ $guardian->phone }}{{ $guardian->email ? ' · '.$guardian->email : '' }}</small>
+                                        <div class="small mt-1">
+                                            @if ($guardian->user)
+                                                <span class="badge-soft green">Parent portal: {{ $guardian->user->username }}</span>
+                                            @else
+                                                <span class="badge-soft gray">No portal account</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    @can('guardians.manage')
+                                        <div class="d-flex flex-wrap gap-1 align-items-start">
+                                            @unless ($guardian->isVerified())
+                                                <form method="POST" action="{{ route('students.guardians.verify', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-success">Verify phone</button></form>
+                                            @endunless
+                                            @unless ($guardian->user)
+                                                <form method="POST" action="{{ route('students.guardians.account', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create account</button></form>
+                                            @endunless
+                                            <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" onsubmit="return confirm('Unlink this guardian from the student?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Unlink</button></form>
+                                        </div>
+                                    @endcan
+                                </div>
+                            </div>
+                        @empty
+                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-telephone-x"></i>No guardian linked. Automatic absence SMS cannot be sent.</div></div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            @can('guardians.manage')
+                <div class="col-lg-5">
+                    <div class="card">
+                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Link another guardian</div>
+                        <div class="card-body">
+                            <form method="POST" action="{{ route('students.guardians.store', $student) }}" class="row g-2">
+                                @csrf
+                                <div class="col-12"><label class="form-label">Full name</label><input name="full_name" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><label class="form-label">Phone</label><input name="phone" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><label class="form-label">Relationship</label><input name="relationship" class="form-control form-control-sm" placeholder="mother, uncle…" required></div>
+                                <div class="col-6"><label class="form-label">Alternate phone</label><input name="alt_phone" class="form-control form-control-sm"></div>
+                                <div class="col-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control form-control-sm"></div>
+                                <div class="col-12"><label class="form-label">Address</label><input name="address" class="form-control form-control-sm"></div>
+                                <div class="col-12">
+                                    <div class="form-check"><input class="form-check-input" type="checkbox" name="is_primary" value="1" id="newPrimary"><label class="form-check-label small" for="newPrimary">Make primary contact</label></div>
+                                    <div class="form-check"><input class="form-check-input" type="checkbox" name="is_emergency" value="1" id="newEmergency"><label class="form-check-label small" for="newEmergency">Emergency contact</label></div>
+                                    <div class="form-check"><input class="form-check-input" type="checkbox" name="verified" value="1" id="newVerified"><label class="form-check-label small" for="newVerified">Phone verified (enables absence SMS)</label></div>
+                                </div>
+                                <div class="col-12"><button class="btn btn-sm btn-primary">Link guardian</button></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @endcan
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-enrollments">
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> Enrolment history</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead><tr><th>Year</th><th>Grade</th><th>Section</th><th>Enrolled</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @forelse ($student->enrollments as $enrollment)
+                                    <tr>
+                                        <td>{{ $enrollment->academicYear?->name }}</td>
+                                        <td>{{ $enrollment->gradeLevel?->name }}</td>
+                                        <td>{{ $enrollment->section?->name ?? '—' }}</td>
+                                        <td>{{ $enrollment->enrolled_on?->format('d M Y') }}</td>
+                                        <td><span class="badge-soft {{ $enrollment->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($enrollment->status) }}</span></td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3"></i>No enrolments recorded.</div></td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            @can('students.edit')
+                <div class="col-lg-5">
+                    <div class="card">
+                        <div class="card-header"><i class="bi bi-arrow-up-right-circle me-1"></i> New enrolment</div>
+                        <div class="card-body">
+                            <form method="POST" action="{{ route('students.enrollment.store', $student) }}" class="row g-2">
+                                @csrf
+                                <div class="col-12">
+                                    <label class="form-label">Academic year</label>
+                                    <select name="academic_year_id" class="form-select form-select-sm" required>
+                                        @foreach ($years as $year)
+                                            <option value="{{ $year->id }}">{{ $year->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Grade</label>
+                                    <select name="grade_level_id" class="form-select form-select-sm" required>
+                                        @foreach ($grades as $grade)
+                                            <option value="{{ $grade->id }}">{{ $grade->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Section</label>
+                                    <select name="section_id" class="form-select form-select-sm">
+                                        <option value="">Unassigned</option>
+                                        @foreach ($grades as $grade)
+                                            @foreach ($grade->sections as $section)
+                                                <option value="{{ $section->id }}">{{ $grade->name }} {{ $section->name }}</option>
+                                            @endforeach
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-6"><label class="form-label">Enrolled on</label><input type="date" name="enrolled_on" value="{{ now()->toDateString() }}" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><label class="form-label">Category</label><input name="admission_category" value="regular" class="form-control form-control-sm"></div>
+                                <div class="col-12"><label class="form-label">Transfer note</label><textarea name="transfer_note" rows="2" class="form-control form-control-sm"></textarea></div>
+                                <div class="col-12"><button class="btn btn-sm btn-primary">Record enrolment</button></div>
+                                <div class="col-12"><div class="form-text">The current active enrolment is closed automatically.</div></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @endcan
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-results">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clipboard-data me-1"></i> Published marks</span>
+                @can('results.view')
+                    <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary">Full results</a>
+                @endcan
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Date</th><th>Subject</th><th>Exam</th><th class="text-end">Marks</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @forelse ($marks->sortByDesc(fn ($mark) => $mark->exam?->exam_date) as $mark)
+                            <tr>
+                                <td>{{ $mark->exam?->exam_date?->format('d M Y') ?? '—' }}</td>
+                                <td>{{ $mark->exam?->subject?->name }}</td>
+                                <td>{{ $mark->exam?->title }}</td>
+                                <td class="text-end">
+                                    @if ($mark->is_absent)
+                                        —
+                                    @else
+                                        <strong>{{ (float) $mark->marks_obtained }}</strong> <span class="text-muted">/ {{ (float) $mark->exam?->max_marks }}</span>
+                                    @endif
+                                </td>
+                                <td>@if ($mark->is_absent)<span class="badge-soft red">Absent</span>@else<span class="badge-soft green">Recorded</span>@endif</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-clipboard-x"></i>No published marks yet.</div></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-finance">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-receipt me-1"></i> Invoices</span>
+                <span class="badge-soft {{ $balance > 0 ? 'red' : 'green' }}">Balance {{ number_format((float) $balance, 2) }} ETB</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Invoice</th><th>Description</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                        @forelse ($invoices as $invoice)
+                            <tr>
+                                <td><code>{{ $invoice->invoice_number }}</code></td>
+                                <td>{{ $invoice->description }}</td>
+                                <td class="text-end">{{ number_format((float) $invoice->amount, 2) }}</td>
+                                <td class="text-end">{{ number_format((float) $invoice->amount_paid, 2) }}</td>
+                                <td class="text-end">{{ number_format((float) $invoice->balance, 2) }}</td>
+                                <td><span class="badge-soft {{ $invoice->status === 'paid' ? 'green' : ($invoice->status === 'partial' ? 'amber' : 'red') }}">{{ ucfirst($invoice->status) }}</span></td>
+                                <td class="text-end">@can('finance.view')<a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a>@endcan</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No invoices issued.</div></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-lms">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-collection-play me-1"></i> Course enrolments</div>
+            <div class="list-group list-group-flush">
+                @forelse ($courseEnrollments as $enrollment)
+                    <div class="list-group-item d-flex justify-content-between">
+                        <div>
+                            <div class="fw-semibold">{{ $enrollment->course?->title }}</div>
+                            <small class="text-muted">{{ $enrollment->course?->code }} · {{ $enrollment->enrolled_at?->format('d M Y') }}</small>
+                        </div>
+                        <span class="badge-soft {{ $enrollment->status === 'completed' ? 'green' : 'blue' }}">{{ ucfirst($enrollment->status) }}</span>
+                    </div>
+                @empty
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection"></i>Not enrolled in any course.</div></div>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

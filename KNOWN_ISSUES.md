@@ -1,0 +1,143 @@
+# IEMS — Known Issues and Limitations
+
+This file lists everything currently broken, incomplete, untested or intentionally deferred.
+If a feature is not listed as working in `MODULE_IMPLEMENTATION_STATUS.md`, assume it is listed
+here.
+
+Severity scale:
+
+- **High** — blocks a core workflow or risks data/financial integrity.
+- **Medium** — visible gap or operational risk with a workaround.
+- **Low** — cosmetic, documentation or minor edge case.
+
+There are currently **no known High-severity defects** in the implemented manual workflows.
+The High items below are blocked external integrations, not regressions.
+
+## 1. Blocked integrations (external dependency)
+
+| ID | Severity | Issue | Current honest behaviour | Workaround / next step |
+| --- | --- | --- | --- | --- |
+| K-01 | High (feature) | No live Ethio telecom/Afromessage SMS credentials or official provider API document in this environment | Live adapters exist and are tested with `Http::fake()`; with no live/sandbox integration enabled outbox rows become `pending_configuration` with a readable reason and `sms_logs` records a `none` attempt; nothing is claimed delivered. Sandbox mode records honest `sandbox_accepted` (no network); signed delivery receipts (`X-IEMS-Signature`) and local simulation commands work. Bulk campaigns use the same provider `sendBulk` contract and are sandbox-tested only | Obtain credentials/authorization, configure Settings → Integrations with `mode=live`, run the queue worker, register the callback URL (`SMS_INTEGRATION_GUIDE.md`). Provider-specific payload/signature mapping may need adapter overrides once the official API document is supplied |
+| K-03 | High (feature) | No live Telebirr/CBE Birr/eBirr credentials, official wire specifications or public callback URL registration in this environment | Payment gateway layer is implemented and sandbox-tested: `PaymentManager`, `HttpPaymentGateway` (configurable `base_url`/`initiate_path`/`verify_path`), `SandboxPaymentGateway`, pending-only portal initiation, signed callback webhook with quarantine/idempotency, `payments:reconcile` flag-only job, local simulation commands + fixtures. Payments remain `pending` until a finance officer verifies manually; callbacks never verify or reject | Obtain merchant credentials + official API docs, configure live integration in Settings, register `POST /payments/callback/{provider}`, add provider-specific adapter subclasses if the wire format/signature differs (`PAYMENT_INTEGRATION_GUIDE.md` §4-7) |
+| K-43 | Medium (feature) — deferred/skipped for now | No real SMTP credentials or remote off-site storage bucket in this environment | Email transport reports `unconfigured` with a reason and logs it honestly; `SendEmailJob` retries up to 3 times then marks `failed`; real sends are tested with `Mail::fake()`. Off-site backup upload is tested with `Storage::fake('offsite')` and skips silently when `BACKUP_OFFSITE_DISK` is empty | Deliberately skipped for now; `.env`/`.env.example` configuration remains ready. Configure `MAIL_*` (SMTP) and `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_PATH`; use Settings → Send test email and `php artisan backup:files` to verify live delivery/copy |
+
+## 2. Partial or unused features
+
+| ID | Severity | Issue | Current behaviour | Next step |
+| --- | --- | --- | --- | --- |
+| K-10 | Low | `notification_outbox.status` constant `submitted` is never set | Statuses used: `queued`, `processing`, `accepted`, `sandbox_accepted`, `delivered`, `pending_configuration`, `failed`, `cancelled` | Remove constant or align with a provider flow |
+| K-52 | Medium (feature) | Live payment provider wire formats/signature schemes are generic | `HttpPaymentGateway` speaks a configurable generic contract (initiate/verify paths, bearer key, HMAC `X-IEMS-Signature` callbacks); official Telebirr/CBE Birr/eBirr payload and signature schemes are not yet known, so provider-specific adapters may be required before live use | Obtain official API documents with credentials; subclass/extend `HttpPaymentGateway` per provider; see `PAYMENT_INTEGRATION_GUIDE.md` §5.4 |
+| K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
+
+## 3. Analytics and reporting limitations
+
+| ID | Severity | Issue | Detail | Next step |
+| --- | --- | --- | --- | --- |
+| K-16 | Low | Regression model is a screening signal, not a causal or high-stakes predictor | Minimum 8 students with attendance + published marks; refuses singular feature matrices; the UI labels results as screening | Keep messaging; do not use for automatic pass/fail decisions |
+
+## 4. Behavioural and integrity edge cases
+
+| ID | Severity | Issue | Detail | Next step |
+| --- | --- | --- | --- | --- |
+| K-20 | Low | Deleting/archiving a student soft-deletes the student and suspends the linked user | Historical records remain; the student no longer appears in active lists | Confirm reports treat archived students as intended |
+| K-24 | Low | Amharic or other non-Latin text in PDFs requires a custom font | dompdf default fonts are Latin-only | Publish and reference a Unicode font in PDF templates |
+| K-27 | Low | Quiz auto-marking supports `mcq`, `true_false`, `short_answer` only | Other question types are not offered in the UI | Extend if needed |
+| K-42 | Low | Refund approval and scholarship records do not post automatic ledger/invoice adjustments | By specification they are administrative records: refundable balance is reserved but payments/invoices are not mutated automatically | If general-ledger postings are needed, add explicit adjustment records in a future finance enhancement |
+
+## 5. Operations and environment
+
+| ID | Severity | Issue | Detail | Next step |
+| --- | --- | --- | --- | --- |
+| K-32 | Low | Single-language UI (`en`) | No Amharic / Afaan Oromoo translations | Add Laravel localization |
+| K-34 | Low | Windows/XAMPP local environment: MariaDB must be started manually and DDL is very slow | Migrations can take minutes on this machine | Be patient; do not interrupt migrations |
+| K-35 | Low | `public/storage` symlink is required for logos/ID cards | Missing link causes 404 images; link created in this environment | Include `php artisan storage:link` in deployment |
+| K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
+| K-44 | Low | The CI workflow is defined and locally validated but has not run on GitHub yet | `.github/workflows/ci.yml` defines three PHP 8.3 jobs: `tests` (`composer install`, `.env`/key, `php artisan test --compact`), `lint` (`vendor/bin/pint --test --format agent`) and `static` (`composer validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` + `view:cache`). YAML parsed locally with Symfony YAML and every command passed locally. This directory is not a git repository and has no remote, so GitHub has not executed it; the redundant `.github/workflows/tests.yml` was removed | When a GitHub repository is created, push and confirm `.github/workflows/ci.yml` passes (Composer installs `laravel/sanctum` 4.5.0 from `composer.lock`) |
+
+## 6. Resolved issues (kept for history)
+
+| ID | Was | Resolution |
+| --- | --- | --- |
+| K-08 | Staff attendance and leave were schema-only | Implemented `staff.attendance.*` and `staff.leave.*` routes/views with tests (`StaffAttendanceAndLeaveTest`) |
+| K-14 | Analytics monthly query was MySQL-specific (`DATE_FORMAT`) | `AnalyticsController` now chooses a driver-aware month expression (SQLite/MySQL/PostgreSQL/SQL Server) |
+| K-15 | Analytics and CSV report exports untested | Added `AnalyticsAndReportsTest` (dashboard aggregates, reports index, CSV exports) |
+| K-21 | Register locking untested | Covered in `AcademicOperationsTest` (423 on re-submission, 422 double lock) |
+| K-22 | Timetable clash detection untested | Covered in `AcademicOperationsTest` (section/teacher/classroom overlaps) |
+| K-23 | PDFs untested | Smoke tests in `AdminAndDocumentsTest` assert `application/pdf` responses for report card, transcript and receipt, plus unverified receipt 404; certificate PDF not separately asserted (verification tested) |
+| K-25 | LMS assignments/quizzes/library/messaging untested | Covered in `LmsModulesTest` |
+| K-26 | User management, settings, audit untested | Covered in `AdminAndDocumentsTest` |
+| K-29 | No automated database backups or scheduler entry | Added `db:backup` command (MySQL/MariaDB dump, SQLite `VACUUM INTO`), daily 01:30 schedule in `routes/console.php`, retention pruning, audit row and `DatabaseBackupTest`; file/off-site/UI gaps were later closed under K-41 |
+| K-06 | Refunds and scholarships were schema-only | Added refund request/approve/reject flow (`finance.refund` for decisions, reserved refundable balance) and administrative scholarship records (percent/fixed, toggle, delete) with audit and tests in `FinanceWorkflowTest`; no ledger mutation by design (see K-42) |
+| K-07 | LMS discussions and course certificates were schema-only | Added course discussion threads/replies/moderation and auto-issued course certificates with ownership views, public verification and tests in `LmsDiscussionsAndCertificatesTest` |
+| K-11 | Profile editing was password-only | Added `PUT /profile` (`profile.update`) for name/email/phone with validation, privileged-field protection and audit row; tests in `IndicatorsAndAccountManagementTest` |
+| K-12 | Role deletion was not implemented | Added guarded `DELETE /roles/{role}` blocking system roles, platform roles for non-platform admins and roles assigned to users; tests in `IndicatorsAndAccountManagementTest` |
+| K-17 | Educational indicators had no management UI | Added school-scoped indicator CRUD (`indicators.*`, `indicators.manage`) with validation, filters, audit and tests in `IndicatorsAndAccountManagementTest` |
+| K-28 | Refund requests did not affect balances | Resolved with the administrative refund workflow: pending and approved refunds reserve refundable balance; payments/invoices remain unmutated per specification |
+| K-36 | `.env.example` contained Laravel defaults | Updated to IEMS defaults (MariaDB `iems`, local URL, database session/cache/queue) and backup variables |
+| K-39 | Academic/directory/student-record/announcement workflows lacked dedicated tests | Added `AcademicAndDirectoryTest` and `StudentRecordsAndAnnouncementsTest`; also fixed a nullable `employee_no` undefined-key bug in teacher/staff creation |
+| K-19 | Student number format was not editable in the UI | Added Settings format field with validation, live preview and lock after first issuance (`SettingsAndRateLimitTest`) |
+| K-30 | No CI pipeline | Added `.github/workflows/tests.yml` (PHP 8.3 + SQLite: composer install, key generate, view cache, full suite); pass 8 replaced it with `.github/workflows/ci.yml` adding Pint lint and static checks alongside the test job |
+| K-33 | Email channel was not implemented | Added school-scoped email templates, `EmailManager`/`EmailNotifier`, queued `SendEmailJob` with retries, honest `email_logs` statuses, Settings test-email form and recent log (`EmailChannelTest`) |
+| K-37 | Only login was rate limited | Added named per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) applied to heavy endpoints (`SettingsAndRateLimitTest`) |
+| K-41 | Automated backups covered the database only | Added `backup:files` (encrypted/checksummed archives of uploads + `.env`, retention, optional off-site upload), `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip checks), platform-only Backups screen with safe download/audit; local MariaDB `mysqldump` path verified manually (`FilesBackupTest`) |
+| K-45 | Administrators had no way to test SMS without marking a student absent | Added Settings "Send test SMS" (`settings.sms.test`, `sms.configure`) using the same outbox/`SendSmsJob` pipeline and `sms_logs`, with honest `accepted`/`failed`/`pending_configuration` outcomes and no delivery claim (`SmsTestMessageTest`) |
+| K-46 | Fee types/structures lacked edit/delete UI and routes; public course screen crashed for staff (`$student` undefined) and courses had no delete action | Added fee type/structure update/delete with guards and audits; fixed `$student` view data; added course edit form and admin-only delete with enrollment guard and file cleanup (`FeeAndCourseCrudTest`) |
+| K-48 | Duplicate provider transaction IDs could be submitted to multiple invoices | Added `UniquePaymentReference` validation for staff and portal payments and unique index `payments_school_method_reference_unique` on `(school_id, method, provider_transaction_id)` (migration `2026_12_16_161124`); tested in `FinanceIntegrityTest` | 
+| K-49 | Bulk invoice generation from fee structures failed with 500 ("Undefined variable $year") | `FinanceService::generateInvoices()` now captures `$year` in its transaction closure; full generation workflow covered in `FinanceIntegrityTest` (database migration applied locally on MariaDB) |
+| K-18 | Grade levels were not hard-limited to 7-12 | `AcademicController` store/update now validate `level` between 7 and 12; academic UI labels/min/max updated; tested in `AcademicAndDirectoryTest` |
+| K-38 | Approved leave did not auto-mark staff attendance days | `StaffController@reviewLeave` auto-marks every unlocked date in an approved leave range as `on_leave` in a transaction (creating/updating rows, leaving colleagues, other schools, rejected requests and locked dates untouched) with an audit day count and screen notes; tested in `StaffAttendanceAndLeaveTest`. Locked dates are reported as skipped (pass 10/K-50) |
+| K-47 | Rejected payments kept their provider transaction ID and it could not be reused | Added `POST /finance/payments/{payment}/release-reference` (`finance.payments.release-reference`, `finance.verify`) clearing only the transaction ID on rejected payments, with `finance.payment_reference_released` audit, a Payments screen button, and tests in `FinanceIntegrityTest` |
+| K-02 | SMS delivery receipts (webhooks) were not implemented; status stopped at `accepted` | Pass 7: signed callback route `POST /sms/callback/{provider}` (`SmsWebhookService`), provider `sendBulk` contract, sandbox driver (`sandbox_accepted`), inbound `sms_logs`, and local simulation commands/fixtures (`SmsSandboxWebhookTest`). Live provider receipt formats still await authorization (K-01) |
+| K-04 | `payment_webhooks` table was unused | Pass 7: written by `PaymentWebhookService` for every callback; migration `2026_12_16_170000` added nullable `school_id`, `provider_transaction_id` and unique `(provider, provider_transaction_id)` index; invalid signatures stored `signature_valid=false`, quarantined callbacks keep `processed=false` + `error`, matched confirmations keep payments pending and set `processed=true` (`PaymentSandboxWebhookTest`) |
+| K-05 | Payment integration rows were ignored by payment code | Pass 7: `PaymentManager` resolves enabled `type=payment` integrations to `HttpPaymentGateway` (live with complete credentials) or `SandboxPaymentGateway` (sandbox with `webhook_secret`), live preferred, honest `unconfiguredReason()` |
+| K-51 | Bulk SMS campaign scheduling and per-school opt-in/rate controls were not implemented | Pass 9: migration `2026_12_16_181638_add_scheduling_to_sms_campaigns_table` adds `scheduled_at` + `failure_reason`; campaigns can be scheduled (`status=scheduled`, `sms.campaign_scheduled` audit), dispatched early or cancelled; `sms:dispatch-scheduled` runs every minute (`withoutOverlapping()`) and queues due campaigns, deferring disabled/daily-limit blockers and failing permanent ones honestly; `SmsCampaignLimits` enforces per-school `sms_campaigns_enabled`, `sms_campaign_max_recipients` (default 2000) and `sms_campaign_daily_limit` (default 5000) editable in Settings (`settings.manage`) and exposed in preview JSON; covered in `SmsCampaignTest` (16 tests / 316 assertions). Live provider delivery still awaits credentials (K-01) |
+| K-31 | No REST/JSON API | Pass 7 (approved dependency `laravel/sanctum` 4.5): `/api/v1` with 47 routes, Sanctum bearer tokens, 12 API Resources, permission middleware, `api`/`api-auth` rate limiters, student/parent portal endpoints, and `ApiV1Test` (13 tests / 149 assertions). `API_DOCUMENTATION.md` §8-9 documents API and webhooks |
+| K-53 | Online payment initiation was API-only with no web portal button | Pass 10: student/parent portal invoice pages now detect the school's online gateway (`PaymentManager`, showing live/sandbox mode or the honest unconfigured reason) and provide an **Initiate online payment** form (`PortalOnlinePaymentRequest`: `amount` ≤ balance, optional `payer_phone`) posting to `portal.student.invoices.initiate` / `portal.parent.invoices.initiate`. Both routes enforce portal ownership/child link and paid-invoice guard, call `PaymentService::initiateOnlinePayment()` (pending payment only, no auto-verification), audit `finance.payment_initiated`, flash the provider message and offer an external redirect link when the adapter returns one. Tested on both student and parent web portals in `PaymentSandboxWebhookTest` (including unconfigured/test-mode 422, ownership 403, balance validation and no HTTP calls in sandbox) |
+| K-50 | Staff attendance register had no lock or correction-request workflow | Pass 10: migration `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` adds `staff_attendance_locks` (unique `school_id` + `date`, locker/time) and `staff_attendance_corrections` (old/new status + remarks, reason, requester, reviewer, review remarks, status, reviewed_at); `StaffAttendanceLock`/`StaffAttendanceCorrection` models and permissions `staff.attendance.lock`, `staff.attendance.correct`, `staff.attendance.approve` (catalogue now 81). Locking a marked date (`POST /staff/attendance/lock`, requires lock permission) blocks direct register saves with 423; correction requests are allowed only on locked dates, block duplicates/no-op changes, are reviewed approve/reject (422 on re-review, tenant-scoped 404), and approval updates the record inside a transaction. Approved leave auto-marking skips locked dates and reports the skipped count; staff correction list/forms added and covered in `StaffAttendanceAndLeaveTest` (6 tests / 138 assertions) |
+| K-13 | Unused permission screens | Pass 11: `platform.settings.manage` now guards `/platform/settings` (platform name/support contacts/maintenance notice stored in `system_settings`, audited); `finance.configure` now guards `/finance/settings` (per-school payment instructions and finance contact shown on portal invoice pages, audited; granted to `finance_officer`); `messages.oversight` now guards `/messages/oversight` (school-scoped searchable conversation list, moderator thread access; granted to `principal`). Covered in `AdministrationSurfacesTest` (3 tests / 62 assertions) |
+| K-09 | `system_settings` and framework `notifications` were unused | Pass 11: `SystemSetting::values()` added and the platform settings screen reads/writes `system_settings` (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`); the layout uses the platform name in titles and renders the maintenance notice banner. Pass 12: the framework `notifications` table is now used by the in-app notification inbox (`App\Notifications\*` database notifications fanned out by `NotificationService` for absences, published announcements and verified/rejected payments; `/notifications` list/unread/read/read-all/open with ownership checks and topbar unread badge); covered by `NotificationInboxTest` (4 tests / 81 assertions) |
+
+## 7. Documentation notes
+
+- `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
+  (section 8) and webhooks (section 9); the authoritative list is
+  `php artisan route:list --except-vendor` (297 routes: 248 web + 47 API v1 + 2 callback
+  routes) and should be refreshed when routes change.
+- `DATABASE_SCHEMA.md` reflects the 17 migrations (14 application + 3 framework) and
+  summarises framework tables including Sanctum `personal_access_tokens`.
+- `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
+  should match it (149 tests / 2462 assertions / 33 test classes at last verification).
+- Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
+  reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
+  migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
+  (`scheduled` status, `scheduled_at`, `failure_reason`), the `sms:dispatch-scheduled`
+  every-minute schedule and per-school campaign switch/limits (`SmsCampaignLimits`, Settings
+  school form). Pass 10 closed K-53 (web portal online payment initiation UI) and K-50
+  (staff attendance lock/correction workflow), adding 6 web routes (2 portal initiate + 4
+  staff lock/correction), 3 permissions (catalogue now 81 permissions), the
+  `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` migration/tables
+  and new tests in `PaymentSandboxWebhookTest` and `StaffAttendanceAndLeaveTest`. Pass 11
+  closed K-09/K-13: platform settings screen using `system_settings` + maintenance notice
+  banner + platform name in titles, finance payment-instruction settings shown on portal
+  invoices, and the message oversight list; 5 new web routes (293 routes: 244 web + 47 API
+  v1 + 2 callbacks), permission grants only (`finance_officer` gains `finance.configure`,
+  `principal` gains `messages.oversight`, catalogue remains 81), new
+  `AdministrationSurfacesTest` (3 tests / 62 assertions; suite 145 tests / 2381 assertions
+  across 32 classes). Pass 12 implemented the in-app notification inbox (F-26) closing K-09:
+  framework `notifications` table used via `NotificationService` and four database
+  notifications, triggers for absences (linked student/guardian accounts, same school,
+  active only, respects `attendance_absence_alert`, deduped per session/student/user),
+  published announcements (audience/school scoped, author excluded, only created or
+  draft→published, not on edits) and verified/rejected payments (linked portal accounts,
+  deduped per payment/status); 4 new web routes (`/notifications`, `read-all`, `{id}/open`,
+  `{id}/read`; total 297 routes: 248 web + 47 API v1 + 2 callbacks), no new permissions or
+  migration, topbar bell with unread badge, and `NotificationInboxTest` (4 tests / 81
+  assertions; suite 149 tests / 2462 assertions across 33 classes). K-43 (live SMTP/off-site
+  verification) remains deferred; `.env.example` remains ready for configuration later.
+  K-44's workflow is locally validated but awaits a GitHub remote to run (K-44).
+
+## 8. How to report a new issue
+
+Add a row to the relevant table with an ID (`K-42`, …), severity, reproduction steps,
+current behaviour, expected behaviour and a proposed next step. Keep this file honest: if a
+workaround is manual, say so.

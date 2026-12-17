@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Certificate verification - IEMS</title>
+    <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-expand-lg bg-white border-bottom">
+    <div class="container py-2">
+        <a class="navbar-brand fw-bold" href="{{ route('public.home') }}" style="color:#0f2b46"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
+        <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Sign in</a>
+    </div>
+</nav>
+
+<main class="container py-5" style="max-width:760px">
+    <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 {{ $valid ? 'bg-success' : 'bg-danger' }} bg-opacity-10" style="width:74px;height:74px">
+            <i class="bi {{ $valid ? 'bi-patch-check' : 'bi-x-octagon' }} fs-1 {{ $valid ? 'text-success' : 'text-danger' }}"></i>
+        </div>
+        <h1 class="h3">{{ $valid ? 'Certificate verified' : 'Certificate not found' }}</h1>
+        <p class="text-muted">Verification number: <code>{{ $number }}</code></p>
+    </div>
+
+    @if ($certificate)
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3 small">
+                    <div class="col-md-6"><div class="text-muted">Certificate</div><div class="fw-semibold">{{ $certificate->title }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Type</div><div class="fw-semibold text-capitalize">{{ str_replace('_', ' ', $certificate->type) }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Student</div><div class="fw-semibold">{{ $certificate->student?->fullName() ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Student number</div><div class="fw-semibold">{{ $certificate->student?->student_number ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">School</div><div class="fw-semibold">{{ $certificate->school?->name ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Academic year</div><div class="fw-semibold">{{ $certificate->academicYear?->name ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Issued on</div><div class="fw-semibold">{{ $certificate->issued_at?->format('d M Y') ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Record status</div><span class="badge-soft green">Issued and recorded</span></div>
+                </div>
+                @if (data_get($certificate->meta, 'remarks'))
+                    <hr><div class="small"><span class="text-muted">Remarks:</span> {{ data_get($certificate->meta, 'remarks') }}</div>
+                @endif
+            </div>
+        </div>
+        <div class="alert alert-light border small">
+            <i class="bi bi-info-circle me-1"></i>This page confirms that the certificate number exists in the issuing school's records. It does not replace the signed and stamped original certificate. If the details above do not match the document you hold, contact the school.
+        </div>
+    @elseif ($courseCertificate)
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3 small">
+                    <div class="col-md-6"><div class="text-muted">Certificate</div><div class="fw-semibold">Course completion certificate</div></div>
+                    <div class="col-md-6"><div class="text-muted">Certificate number</div><div class="fw-semibold"><code>{{ $courseCertificate->certificate_number }}</code></div></div>
+                    <div class="col-md-6"><div class="text-muted">Student</div><div class="fw-semibold">{{ $courseCertificate->student?->fullName() ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Student number</div><div class="fw-semibold">{{ $courseCertificate->student?->student_number ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Course</div><div class="fw-semibold">{{ $courseCertificate->course?->title ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">School</div><div class="fw-semibold">{{ $courseCertificate->school?->name ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Issued on</div><div class="fw-semibold">{{ $courseCertificate->issued_at?->format('d M Y') ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Record status</div><span class="badge-soft green">Issued and recorded</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="alert alert-light border small">
+            <i class="bi bi-info-circle me-1"></i>This page confirms that the course-completion certificate record exists in the issuing school's system. It does not replace a signed original document. If the details above do not match the document you hold, contact the school.
+        </div>
+    @else
+        <div class="alert alert-danger">
+            <i class="bi bi-exclamation-triangle me-1"></i>No certificate matches this verification number. Check the number carefully or contact the issuing school.
+        </div>
+    @endif
+
+    <div class="text-center">
+        <a href="{{ route('public.home') }}" class="btn btn-outline-secondary btn-sm">Back to public site</a>
+    </div>
+</main>
+<script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

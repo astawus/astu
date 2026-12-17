@@ -1,0 +1,217 @@
+# IEMS — Integrated Education Management System
+
+IEMS is a multi-school education management platform built with Laravel. It combines a
+School Management System (SMS), a Learning Management System (LMS) and a monitoring &
+evaluation (M&E) analytics layer on one authoritative dataset: every student has exactly
+one identity, shared by enrolment, attendance, examinations, finance, LMS progress and
+analytics.
+
+> **Honest status:** the application runs locally with a server-rendered Blade UI **and a
+> bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum). The automated test suite
+> passes (**149 tests / 2462 assertions**, 33 classes). Real SMS delivery and real online
+> payment capture are **not live** because Ethio telecom/provider credentials do not exist
+> in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
+> `/payments/callback/{provider}`), sandbox mode and local simulation commands are
+> implemented and tested locally, with honest statuses (`pending_configuration`,
+> `sandbox_accepted`, `pending` verification) — nothing is faked. A payment is never marked
+> verified without a finance officer's decision. The email channel defaults to the `log`
+> mailer (`unconfigured`); configure SMTP for real delivery. See
+> `MODULE_IMPLEMENTATION_STATUS.md` and `KNOWN_ISSUES.md`.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Laravel 13.46 (PHP 8.3) |
+| Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (no npm build required) |
+| PDF | `barryvdh/laravel-dompdf` 3.1 |
+| Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), custom RBAC, school-level tenancy |
+| Queue | Database queue (required for SMS delivery) |
+| Scheduler | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+
+## Quick start (XAMPP on Windows)
+
+```powershell
+cd C:\xampp\htdocs\iems
+
+# 1. Start MariaDB (if it is not already running)
+C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+
+# 2. Create the database once
+C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS iems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# 3. Install dependencies and configure
+C:\xampp\php\php.exe C:\xampp\php\composer.phar install
+copy .env.example .env
+C:\xampp\php\php.exe artisan key:generate
+
+# 4. Edit .env: DB_CONNECTION=mysql, DB_DATABASE=iems, DB_USERNAME=root, DB_PASSWORD=
+#    APP_URL=http://localhost/iems/public
+
+# 5. Migrate and seed the RBAC catalogue
+C:\xampp\php\php.exe artisan migrate --force
+C:\xampp\php\php.exe artisan db:seed --force
+
+# 6. Serve the application (or use Apache with the vhost pointing at public/)
+C:\xampp\php\php.exe artisan serve
+
+# 7. In a second terminal, run the queue worker (SMS + email jobs)
+C:\xampp\php\php.exe artisan queue:work
+```
+
+Full instructions (including Apache, production hardening and troubleshooting) are in
+`INSTALLATION_GUIDE.md`.
+
+## First sign-in
+
+After `php artisan db:seed`, one platform account exists:
+
+| Field | Value |
+| --- | --- |
+| Username | `admin` |
+| Password | `Admin@12345` |
+
+The account is flagged `must_change_password`, so the first sign-in forces a password
+change. Use **Platform → Schools** to register a school; the provisioning workflow creates
+the school, its first administrator (temporary password), a default grading scale, the
+absence SMS and email templates, the student number format and an audit row.
+
+## What works
+
+- Multi-tenant school registration and provisioning, platform school switching.
+- Academic structure for Grades 7-12: years, terms, grades (levels 7-12 enforced), sections, subjects, classrooms.
+- Admission with permanent student numbers (configurable format in Settings with live
+  preview, locked once numbers are issued), duplicate detection, guardian linking, phone
+  verification, and student/parent portal accounts.
+- Teacher/staff records, assignments, timetables, leave, staff attendance with
+  register locking, correction requests and approve/reject review (locked dates block direct
+  edits with 423 and approved leave skips them).
+- Attendance registers, locking, corrections with approval, absence SMS outbox with
+  idempotency and honest delivery states; per-school SMS provider configuration; school-scoped
+  email templates, queued email delivery with retries and honest `email_logs`
+  (`queued`/`sent`/`failed`/`unconfigured`) plus a Settings test-email form and recent log.
+- In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
+  and unread badge, unread filter, mark read/read-all and safe internal deep links; database
+  notifications are created for absence records (linked student/guardian accounts, respecting
+  the school absence-alert switch), published announcements (audience/school scoped, author
+  excluded, no duplicates on edit) and verified/rejected payments (linked portal accounts).
+  In-app only: no external delivery is implied or claimed.
+- Bulk SMS campaigns (`/sms/campaigns`): composer with audiences parents/teachers/staff/
+  students, grade/section/guardian-scope/verified/status filters, recipient preview with
+  dedupe/missing/invalid counters, live GSM-7/UCS-2 character/segment counter, draft save/
+  delete, scheduling for a future UTC time with every-minute `sms:dispatch-scheduled`
+  dispatch, early dispatch/cancel and per-recipient delivery-status history; sandbox records
+  `sandbox_accepted` and `delivered` only arrives through a signed callback
+  (`sms.campaigns` permission). Per-school campaign switch, max recipients per campaign
+  (default 2000) and daily recipient limit (default 5000) are editable in Settings
+  (`settings.manage`), enforced when queueing and shown in the composer/preview, with
+  scheduled campaigns deferred on temporary blocks and failed with `failure_reason` on
+  permanent ones.
+- Examinations: marks entry, submission, approval, publication, locking, item analysis,
+  report cards, transcripts, certificates with public verification.
+- Promotion decisions with criteria snapshots and applied enrolment changes.
+- LMS: categories, courses, modules, lessons, progress, materials/library, assignments and
+  grading, quizzes, course discussions with moderation, course-completion certificates,
+  messaging.
+- Finance: fee types/structures, invoice generation, payments with finance verification,
+  receipts, refunds/scholarships (records), LMS access fee gating, finance reports. Portal
+  invoice pages show the school's online gateway state (live/sandbox/unconfigured reason)
+  and offer pending-only online payment initiation alongside manual reference submission.
+- M&E: dashboards, per-school analytics, OLS regression training with persisted
+  predictions, platform-wide reports and CSV exports.
+- Public site: school directory, school pages, announcements and certificate verification.
+- Audit log for privileged actions; scheduled database backups (`php artisan db:backup`,
+  daily 01:30) and encrypted, checksummed files/`.env` archives (`php artisan backup:files`,
+  daily 01:45) with retention, optional off-site upload (`BACKUP_OFFSITE_DISK`),
+  `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip rejection) and a
+  platform-only Backups screen (`backups.manage`) for listing/downloading.
+- Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
+  reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
+- REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens with login/logout/
+  logout-all/token list/revoke, health check, school/academic/student/staff/attendance/
+  exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
+  pending manual payment submission and pending-only online payment initiation, platform
+  `X-School-Id` school context, per-endpoint permissions and tenant isolation.
+- Sandbox/local integration readiness for SMS and payments: per-school integration modes
+  `test|sandbox|live`, sandbox driver outcomes (`sandbox_accepted` / `sandbox_initiated`,
+  no network calls), signed HMAC callback endpoints for SMS delivery receipts and payment
+  callbacks (payment callbacks only match/quarantine evidence and never verify/reject),
+  hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
+  `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
+  lint, static checks; locally validated, not yet run on GitHub — no remote); **149 feature
+  tests** across 33 classes covering tenancy, RBAC, admissions,
+  academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
+  staff attendance/leave, timetables, exams/PDFs, LMS/finance/discussions/certificates,
+  refunds/scholarships, indicators, messaging, profile/roles, admin/settings/audit, student
+  number format, email channel, throttling, analytics/reports, database and files backups,
+  promotion, regression, public pages, REST API v1, SMS sandbox/callbacks, payment
+  sandbox/callbacks/reconciliation, administration surfaces and the in-app notification
+  inbox (absences, announcements, payment verify/reject, unread/read/ownership rules).
+
+## What is not live yet
+
+- **SMS:** live adapters for Afromessage and a generic HTTP gateway exist, and signed
+  delivery-receipt callbacks (`POST /sms/callback/{provider}`) are implemented and tested
+  locally, but no Ethio telecom/Afromessage credentials or official provider API document
+  exist here. Without an enabled live/sandbox integration, messages remain
+  `pending_configuration` and are logged honestly; sandbox mode records `sandbox_accepted`
+  and never contacts a provider. Provider-specific payload/signature mapping may need
+  adapter overrides once documents arrive. Bulk SMS campaigns (F-18) have a composer UI,
+  audience filters, segment counter, draft/schedule/dispatch flow, per-school campaign
+  switch/rate limits and delivery-status history wired to the provider `sendBulk` contract,
+  but live delivery is still blocked by credentials.
+- **Payments:** Ethiopian method labels, payment records, manual verification, gateway
+  contract, generic live HTTP adapter, sandbox driver, pending-only portal web and API
+  initiation, signed payment callbacks with quarantine/idempotency and flag-only
+  reconciliation exist and are sandbox-tested locally. Live Telebirr/CBE Birr/eBirr
+  credentials and official wire formats are still pending authorization. No payment is ever
+  reported as verified without a finance officer's decision; callbacks never verify or
+  reject.
+- **Email / off-site storage:** the email channel and off-site backup upload exist and are
+  tested with `Mail::fake()` / `Storage::fake()`, but no real SMTP or remote storage
+  credentials are configured here (K-43 deferred for now); with the default `log` mailer
+  email is recorded as `unconfigured`.
+- Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
+  (`/api/v1`) is implemented for future clients. The CI workflow (K-44) is defined and its
+  commands were validated locally, but it has not run on GitHub yet because this working
+  copy has no git repository remote.
+
+## Documentation
+
+| File | Contents |
+| --- | --- |
+| `MASTER_SPECIFICATION.md` | Full product scope and requirements |
+| `SYSTEM_ARCHITECTURE.md` | Layers, tenancy, RBAC, integration design |
+| `DATABASE_SCHEMA.md` | All tables and key columns |
+| `ENTITY_RELATIONSHIP_DIAGRAM.md` | Mermaid ERD |
+| `SYSTEM_FLOWCHARTS.md` | Mermaid flows for core workflows |
+| `USER_ROLES_AND_PERMISSIONS.md` | Role catalogue and permission matrix |
+| `MODULE_IMPLEMENTATION_STATUS.md` | Honest per-module status |
+| `DEVELOPMENT_ROADMAP.md` | Completed work and next phases |
+| `API_DOCUMENTATION.md` | Web interface contract, REST/JSON API v1 (`/api/v1`) and provider webhooks |
+| `INSTALLATION_GUIDE.md` | Local and production installation |
+| `CONFIGURATION_GUIDE.md` | School, grading, SMS, payment settings |
+| `PAYMENT_INTEGRATION_GUIDE.md` | Payment adapter/verification design |
+| `SMS_INTEGRATION_GUIDE.md` | SMS outbox, queue and provider design |
+| `TESTING_REPORT.md` | Test inventory and results |
+| `CHANGELOG.md` | Change history |
+| `KNOWN_ISSUES.md` | Open defects and limitations |
+| `FUTURE_ENHANCEMENTS.md` | Planned improvements |
+| `BACKUP_AND_RECOVERY_GUIDE.md` | Backup/restore procedures |
+| `PROJECT_CONTINUATION.md` | Session hand-off notes |
+
+## Tests
+
+```powershell
+C:\xampp\php\php.exe artisan test --compact
+```
+
+The suite uses an in-memory SQLite database, so it does not touch the development data.
+See `TESTING_REPORT.md` for the current inventory and results.
+
+## License
+
+The application build is proprietary to the deploying institution. The underlying Laravel
+framework is MIT licensed.

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Transcript · {{ $student->student_number }}</title>
+    <style>
+        * { font-family: DejaVu Sans, sans-serif; }
+        body { color: #1f2d3d; font-size: 11px; margin: 0; }
+        .header { border-bottom: 3px solid #0f2b46; padding-bottom: 10px; margin-bottom: 16px; }
+        .header h1 { color: #0f2b46; font-size: 20px; margin: 0; }
+        .header .muted { color: #64748b; font-size: 10px; }
+        .meta { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+        .meta td { padding: 4px 0; vertical-align: top; }
+        .meta .label { color: #64748b; width: 110px; }
+        h2.year { font-size: 13px; color: #0f2b46; margin: 18px 0 6px; border-bottom: 1px solid #e3e8f0; padding-bottom: 4px; }
+        table.results { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        table.results th { background: #0f2b46; color: #fff; padding: 5px 6px; text-align: left; font-size: 9px; }
+        table.results td { border-bottom: 1px solid #e3e8f0; padding: 4px 6px; }
+        table.results td.num, table.results th.num { text-align: right; }
+        table.results tfoot td { font-weight: bold; background: #f4f6fb; }
+        .footer { margin-top: 30px; font-size: 9px; color: #94a3b8; text-align: center; }
+        .empty { color: #64748b; font-size: 11px; }
+        .signatures { margin-top: 40px; width: 100%; }
+        .signatures td { width: 50%; padding-top: 30px; border-top: 1px solid #94a3b8; font-size: 9px; color: #64748b; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <table width="100%">
+            <tr>
+                <td>
+                    <h1>{{ $school?->name ?? 'School' }}</h1>
+                    <div class="muted">{{ collect([$school?->address, $school?->city, $school?->region])->filter()->implode(', ') }}@if ($school?->telephone) · Tel: {{ $school->telephone }} @endif</div>
+                    <div class="muted" style="margin-top:4px;font-size:12px;color:#2f6fed;font-weight:bold">ACADEMIC TRANSCRIPT</div>
+                </td>
+                <td style="text-align:right" class="muted">Generated {{ $generatedAt->format('d M Y H:i') }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="meta">
+        <tr><td class="label">Student</td><td><strong>{{ $student->fullName() }}</strong></td><td class="label">Student number</td><td>{{ $student->student_number }}</td></tr>
+        <tr><td class="label">Date of birth</td><td>{{ $student->date_of_birth?->format('d M Y') ?? '—' }}</td><td class="label">Gender</td><td>{{ ucfirst($student->gender) }}</td></tr>
+        <tr><td class="label">Admitted</td><td>{{ $student->admission_date?->format('d M Y') ?? '—' }}</td><td class="label">Current status</td><td>{{ ucfirst($student->status) }}</td></tr>
+    </table>
+
+    @forelse ($annual as $row)
+        @php($year = $row['year'])
+        @php($summary = $row['summary'])
+        @php($enrollment = $student->enrollments->firstWhere('academic_year_id', $year->id))
+        <h2 class="year">{{ $year->name }}{{ $enrollment?->gradeLevel ? ' — '.$enrollment->gradeLevel->name : '' }}{{ $enrollment?->section ? ' '.$enrollment->section->name : '' }}</h2>
+        <table class="results">
+            <thead><tr><th>Subject</th><th class="num">Obtained</th><th class="num">Maximum</th><th class="num">Percentage</th><th>Grade</th><th>Remark</th></tr></thead>
+            <tbody>
+                @foreach ($summary['rows'] as $subjectRow)
+                    <tr>
+                        <td>{{ $subjectRow['subject_name'] }}</td>
+                        <td class="num">{{ number_format($subjectRow['obtained'], 2) }}</td>
+                        <td class="num">{{ number_format($subjectRow['maximum'], 2) }}</td>
+                        <td class="num">{{ $subjectRow['percentage'] !== null ? number_format($subjectRow['percentage'], 2).'%' : '—' }}</td>
+                        <td>{{ $subjectRow['grade']['grade'] ?? '—' }}</td>
+                        <td>{{ $subjectRow['grade']['remark'] ?? '—' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td>Annual total / average</td>
+                    <td class="num">{{ number_format($summary['total_obtained'], 2) }}</td>
+                    <td class="num">{{ number_format($summary['total_maximum'], 2) }}</td>
+                    <td class="num">{{ $summary['average'] !== null ? number_format($summary['average'], 2).'%' : '—' }}</td>
+                    <td>{{ $summary['grade']['grade'] ?? '—' }}</td>
+                    <td>{{ $summary['grade']['remark'] ?? '—' }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    @empty
+        <p class="empty">No published results are recorded for this student.</p>
+    @endforelse
+
+    <table class="signatures">
+        <tr><td>Registrar signature</td><td style="text-align:right">Principal / school stamp</td></tr>
+    </table>
+
+    <div class="footer">{{ $school?->name }} · Transcript generated by IEMS from approved and published results. This document is not valid without the school stamp.</div>
+</body>
+</html>

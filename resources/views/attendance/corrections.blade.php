@@ -1,0 +1,89 @@
+@extends('layouts.app')
+
+@section('title', 'Attendance corrections')
+@section('header', 'Attendance corrections')
+@section('subtitle', 'Review requested changes to recorded attendance. Approving a correction can cancel or queue SMS alerts.')
+
+@section('actions')
+    @can('attendance.view')
+        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1"></i>Registers</a>
+    @endcan
+@endsection
+
+@section('content')
+<div class="card mb-4">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+        <span class="text-muted small me-2">Status:</span>
+        @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'All'] as $key => $label)
+            <a href="{{ route('attendance.corrections', ['status' => $key]) }}" class="btn btn-sm {{ $status === $key ? 'btn-primary' : 'btn-outline-secondary' }}">{{ $label }}</a>
+        @endforeach
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-pencil-square me-1"></i> Correction requests</span>
+        <span class="badge-soft blue">{{ $corrections->total() }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr><th>Student</th><th>Register</th><th>Change</th><th>Reason</th><th>Requested by</th><th>Status</th><th class="text-end">Review</th></tr>
+            </thead>
+            <tbody>
+                @forelse ($corrections as $correction)
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ $correction->record?->student?->fullName() ?? '—' }}</div>
+                            <small class="text-muted">{{ $correction->record?->student?->student_number }}</small>
+                        </td>
+                        <td class="small">
+                            {{ $correction->record?->session?->section?->name ?? '—' }}
+                            <div class="text-muted">{{ $correction->record?->session?->date?->format('d M Y') }}</div>
+                        </td>
+                        <td>
+                            <span class="badge-soft gray">{{ ucfirst($correction->old_status ?? '—') }}</span>
+                            <i class="bi bi-arrow-right mx-1"></i>
+                            <span class="badge-soft {{ $correction->new_status === 'absent' ? 'red' : 'green' }}">{{ ucfirst($correction->new_status) }}</span>
+                        </td>
+                        <td class="small" style="max-width:260px">{{ $correction->reason }}</td>
+                        <td class="small">
+                            {{ $correction->requestedBy?->name ?? '—' }}
+                            <div class="text-muted">{{ $correction->created_at?->format('d M Y H:i') }}</div>
+                        </td>
+                        <td>
+                            <span class="badge-soft {{ ['pending' => 'amber', 'approved' => 'green', 'rejected' => 'red'][$correction->status] ?? 'gray' }}">{{ ucfirst($correction->status) }}</span>
+                            @if ($correction->reviewedBy)
+                                <div class="small text-muted">{{ $correction->reviewedBy->name }} · {{ $correction->reviewed_at?->format('d M Y') }}</div>
+                            @endif
+                        </td>
+                        <td class="text-end">
+                            @if ($correction->status === 'pending')
+                                @can('attendance.approve')
+                                    <form method="POST" action="{{ route('attendance.corrections.review', $correction) }}" class="d-inline-flex flex-column gap-1 align-items-end">
+                                        @csrf
+                                        <input type="text" name="review_remarks" class="form-control form-control-sm" placeholder="Optional remark" maxlength="500">
+                                        <div class="d-flex gap-1">
+                                            <button name="decision" value="approved" class="btn btn-sm btn-outline-success">Approve</button>
+                                            <button name="decision" value="rejected" class="btn btn-sm btn-outline-danger">Reject</button>
+                                        </div>
+                                    </form>
+                                @else
+                                    <span class="small text-muted">Awaiting approver</span>
+                                @endcan
+                            @else
+                                <span class="small text-muted">Reviewed</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-pencil-square"></i>No correction requests for this status.</div></td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @if ($corrections->hasPages())
+        <div class="card-body py-2">{{ $corrections->links() }}</div>
+    @endif
+</div>
+@endsection

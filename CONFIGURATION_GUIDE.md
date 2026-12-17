@@ -1,0 +1,439 @@
+# IEMS — Configuration Guide
+
+Configuration is split into three layers:
+
+1. **Environment** (`.env`) — server, database, queue, session, mail.
+2. **Platform** — super administrator account, schools, cross-school context, platform name,
+   support contacts and maintenance notice (`Platform → Settings`, stored in
+   `system_settings`, requires `platform.settings.manage`).
+3. **School settings** — profile, grading, promotion thresholds, LMS fee, student number
+   format, finance payment instructions/contact, SMS and email templates and integrations,
+   all editable inside the application by users with the right permission.
+
+## 1. Environment variables
+
+| Variable | Required | IEMS value | Notes |
+| --- | --- | --- | --- |
+| `APP_NAME` | yes | `Integrated Education Management System` | Default application name; the layout page title uses the stored `platform_name` from platform settings when set |
+| `APP_ENV` | yes | `local` / `production` | Production must be `production` |
+| `APP_DEBUG` | yes | `true` locally, `false` in production | Never enable in production |
+| `APP_URL` | yes | `http://localhost/iems/public` locally | Used by `asset()`, PDF links and redirects |
+| `APP_KEY` | yes | generated | `php artisan key:generate` |
+| `DB_CONNECTION` | yes | `mysql` | SQLite works only for the test suite |
+| `DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` | yes | XAMPP defaults | See `INSTALLATION_GUIDE.md` |
+| `SESSION_DRIVER` | yes | `database` | Sessions survive restarts and are shared across workers |
+| `QUEUE_CONNECTION` | yes | `database` | Required for SMS; `sync` runs jobs inline |
+| `CACHE_STORE` | recommended | `database` | File cache is also fine |
+| `LOG_CHANNEL` / `LOG_LEVEL` | optional | `stack` / `debug` (`warning` in production) | `storage/logs/laravel.log` |
+| `MAIL_*` | recommended | defaults (`log`) | Email channel is implemented and queued. With `MAIL_MAILER=log` (or `array`, missing SMTP host, SMTP username without password, or empty `MAIL_FROM_ADDRESS`) queued email is recorded as `unconfigured` with a reason, never `sent`. Configure SMTP for real delivery |
+| `FILESYSTEM_DISK` | no | `local` | Private LMS files are stored on `local`; logos use `public` |
+| `BACKUP_PATH` | no | `storage/app/backups` | Directory for `db:backup` output; keep outside `public/` |
+| `BACKUP_KEEP` | no | `7` | Number of newest database backups retained; older `iems-*` files are pruned |
+| `DB_DUMP_BINARY` | no | `mysqldump` | Full path to `mysqldump` if not on PATH (e.g. `C:\xampp\mysql\bin\mysqldump.exe`) |
+| `BACKUP_FILES_PATH` | no | `storage/app/backups/files` | Directory for `backup:files` archives; keep outside `public/` |
+| `BACKUP_FILES_KEEP` | no | `7` | Number of newest files archives retained (`iems-files-*` and sidecars) |
+| `BACKUP_FILES_ENCRYPT` | no | `true` | Encrypt files archives as `.zip.enc` (AES-256-CBC); set `false` for plain zip only |
+| `BACKUP_ENCRYPTION_KEY` | recommended | falls back to `APP_KEY` | Dedicated files-backup encryption key; keep it separately from backups. Changing it makes older archives unreadable |
+| `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
+| `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
+
+Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
+they are entered per school under Settings → Integrations and encrypted at rest
+(`integrations.config` uses the `encrypted:array` cast).
+
+After changing `.env` in production, run `php artisan config:cache`. Locally, use
+`php artisan config:clear` to avoid stale caches.
+
+## 2. Platform configuration
+
+### 2.1 Super administrator
+
+Created by `AccessControlSeeder`:
+
+| Username | Password | Notes |
+| --- | --- | --- |
+| `admin` | `Admin@12345` | `must_change_password` is set; change it immediately |
+
+The account holds the `super_admin` role (all permissions). Additional platform roles exist:
+`multi_school_admin` (platform reports, analytics, users view, audit, announcements).
+
+Change the bootstrap password before exposing the application. The seeder is idempotent and
+will not reset an existing password.
+
+### 2.2 School registration defaults
+
+`SchoolProvisioner` writes these `schools.settings` values when a school is registered:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `currency` | `ETB` | Display currency (only ETB accepted by the UI) |
+| `currency_position` | `before` | Formatting hint |
+| `lms_access_fee` | `500` | LMS access invoice amount in ETB |
+| `lms_billing_period` | `annual` | Invoice period label |
+| `lms_fee_required_for_paid_courses` | `true` | Paid courses require a paid LMS invoice |
+| `promotion_min_average` | `50` | Promotion average threshold |
+| `promotion_min_attendance` | `75` | Promotion attendance threshold (%) |
+| `attendance_absence_alert` | `true` | Automatic absence SMS enabled |
+| `locale` | `en` | UI locale (only `en` shipped) |
+| `student_number_format` | `{CODE}-{YEAR}-{SEQ:4}` | Permanent student number pattern |
+
+Provisioning also creates the default grading scale, the absence SMS and email templates and
+an audit row, all inside one transaction.
+
+`student_number_format` is editable on the Settings screen (F-04) with a live preview.
+Supported tokens: `{CODE}`, `{YEAR}`, `{SEQ}` or `{SEQ:N}` (zero-padded sequence of width
+N, 1–10; bare `{SEQ}` means 4 digits). Allowed characters are `A-Z0-9_-/.:{}`, maximum 60
+characters after upper-casing; unknown placeholders and missing sequence tokens are rejected.
+The sequence is stored in `settings.student_number_seq` and increments under a row lock, so
+numbers never repeat. **Once any student number has been issued** (`student_number_seq > 0`
+or any student row, including archived ones, exists) the format is locked: the screen shows
+a lock notice, and submitting a different format returns a validation error while re-saving
+the current format remains allowed.
+
+### 2.3 School context
+
+Platform administrators see a **Enter school** action on each school. That writes
+`session('active_school_id')`; every tenant query is then scoped to that school. **Exit school**
+clears it and returns to platform-wide reporting. School accounts never use this switch; they
+are always scoped to their own `school_id`.
+
+### 2.4 Platform settings (Platform → Settings, pass 11)
+
+The platform settings screen (`/platform/settings`) requires `platform.settings.manage` inside
+the platform route group (in practice `super_admin` / `multi_school_admin`) and writes to the
+`system_settings` key/value table:
+
+| Key | Validation | Effect |
+| --- | --- | --- |
+| `platform_name` | required, ≤80 | Replaces `APP_NAME` in every page `<title>` |
+| `support_email` | optional, valid email, ≤150 | Recorded platform support contact |
+| `support_phone` | optional, ≤30 | Recorded platform support contact |
+| `maintenance_notice` | optional, ≤500 | When non-empty, rendered as a dismissible warning banner on every signed-in page; clearing it hides the banner. It never changes access control |
+
+Every save audits `platform.settings_updated` with the old and new values.
+
+## 3. School settings (Settings screen)
+
+Requires `settings.view` to open and `settings.manage` to save the profile block.
+
+### 3.1 School profile
+
+| Field | Validation |
+| --- | --- |
+| `name` | required, ≤150 |
+| `description` | optional, ≤2000 |
+| `telephone` | optional, ≤30 |
+| `official_email` | optional, valid email |
+| `website` | optional, valid URL |
+| `address` | required, ≤255 |
+| `city`, `region`, `principal_name` | optional |
+| `logo` | JPEG/PNG/WebP, ≤2 MB; stored on the `public` disk and served via `public/storage` |
+
+### 3.2 Operational settings
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `promotion_min_average` | 50 | Below this average the promotion proposal becomes **repeat** |
+| `promotion_min_attendance` | 75 | Below this attendance rate the proposal becomes **repeat** |
+| `lms_access_fee` | 500 | Amount of the auto-generated `lms` invoice |
+| `lms_fee_required_for_paid_courses` | on | When off, paid courses can be enrolled without an LMS invoice |
+| `attendance_absence_alert` | on | When off, submitting an absence creates no outbox row and sends nothing |
+| `currency` | ETB | Only ETB allowed by the form |
+
+These thresholds are snapshotted into `promotion_records.criteria_snapshot` at decision time,
+so changing them later does not rewrite history.
+
+### 3.3 SMS template
+
+Requires `sms.configure`. One template slug is supported: `attendance_absence` (channel
+`sms`). Editable fields: `name`, `body` (≤1000), `is_active`.
+
+Supported placeholders (rendered by `AttendanceAlertService::render`):
+
+| Placeholder | Value |
+| --- | --- |
+| `{student_name}` | Student full name |
+| `{date}` | Session date (`d M Y`) |
+| `{subject_name}` | Subject name, or `class` when the session has no subject |
+| `{grade_name}` | Grade level name |
+| `{section_name}` | Section name |
+| `{school_name}` | School name |
+
+Deactivating the template falls back to the built-in default body — it does **not** disable
+sending. Use `attendance_absence_alert` to disable sending.
+
+Bulk SMS campaigns (`/sms/campaigns`, permission `sms.campaigns` for compose/dispatch and
+`sms.view` for list/detail) use a free-text message (`body`, ≤1000 chars) with a live
+GSM-7/UCS-2 segment counter, not the absence template. Users pick an audience (`parents`,
+`teachers`, `staff`, `students`) and optional grade/section/guardian-scope/verified/status
+filters; the preview shows dedupe/missing/invalid phone counts. Drafts can be saved and
+dispatched later. Campaigns can also be scheduled for a future UTC `scheduled_at`; the
+`sms:dispatch-scheduled` command queues due campaigns when the scheduler runs (every minute,
+`withoutOverlapping()`), and a scheduled campaign can be dispatched early or cancelled.
+Dispatch uses the school's resolved SMS integration through the provider `sendBulk`
+contract; without a provider, messages become `pending_configuration` and the campaign ends
+`failed` with `failure_reason` rather than claiming success.
+
+Per-school campaign controls live in the School profile settings (`settings.manage`):
+`sms_campaigns_enabled` (default `true`; when unchecked/disabled, drafts still save but
+sending, scheduling and dispatching are blocked and due scheduled campaigns are deferred),
+`sms_campaign_max_recipients` (default `2000` per campaign) and `sms_campaign_daily_limit`
+(default `5000` campaign recipient messages per UTC calendar day, counted from
+`sms.campaign` outbox rows). Limits are enforced when sending, scheduling, dispatching a
+draft and by the scheduler (`disabled`/`daily_limit` defer scheduled campaigns; permanent
+blocks such as exceeding the per-campaign limit or no matching recipients mark them
+`failed` with an audit trail). The composer and `GET /sms/campaigns/preview` expose the
+school's limits and remaining daily quota.
+
+The SMS delivery card also has a **Send test SMS to** form (`POST /settings/sms-test`,
+requires `sms.configure`, `to_phone` + optional `message` up to 320 chars) and lists the
+last five `sms_logs` rows for the school. Each test creates an `sms.test` outbox row with
+`max_attempts = 1` and dispatches `SendSmsJob`. The flash message reports the honest
+outcome: `accepted` (gateway acknowledged; not `delivered`), `sandbox_accepted` (local
+sandbox only; nothing sent — use `php artisan sms:simulate-delivery` to simulate a receipt),
+`pending_configuration` (no live or sandbox provider for this school), `failed` (gateway
+error, no retry) or `queued` (worker has not run yet). `settings.sms_test_queued` is
+audited.
+
+### 3.4 Email template and delivery
+
+Requires `settings.manage`. One school-scoped template (`notification_templates` with
+`channel = email`, slug `attendance_absence`) has `name`, `subject`, `body` and `is_active`.
+Subject and body both support the `{student_name}`-style placeholders listed above; inactive
+templates are skipped by `EmailNotifier::queueTemplate()` and no email is queued. The
+Settings delivery card shows the active mail transport diagnostics (`EmailManager::unconfiguredReason()`),
+a **Send test email** form (`POST /settings/email-test`) and the last five `email_logs`
+rows. Queued email is sent by `SendEmailJob` (3 attempts with 5/10-minute delays) and is
+only marked `sent` after the configured mailer accepts it; with the default `log` mailer it
+is logged as `unconfigured`, never faked. Configure `MAIL_MAILER=smtp` (or another real
+transport with complete credentials) for live delivery.
+
+### 3.5 Integrations
+
+Requires `integrations.manage`. One row per `(school, type, provider)` in `integrations`,
+with `is_enabled`, `mode` (`test|sandbox|live`) and an encrypted `config` JSON.
+
+SMS providers: `afromessage`, `generic_http`.
+Payment providers: `cbe_birr`, `telebirr`, `ebirr_kafi`, `ebirr_coopay`, `bank_transfer`
+(online gateways resolve for the four online providers; `bank_transfer` remains a manual
+label; see `PAYMENT_INTEGRATION_GUIDE.md`).
+
+Accepted config fields: `api_key`, `sender_id`, `endpoint`, `method` (`POST|GET`),
+`auth_header`, `auth_scheme`, `message_id_path`, `merchant_id`, `short_code`,
+`webhook_secret`, `base_url`, `initiate_path`, `verify_path`. Blank fields leave the stored
+value unchanged, so secrets do not need to be re-typed to toggle the mode.
+
+Modes:
+
+- `test` — stored but never used to send or initiate anything; messages become
+  `pending_configuration` and online payment initiation (portal web or API) returns a `422`
+  explanation. Portal invoice pages show the unconfigured reason and keep the manual
+  payment-reference form available.
+- `sandbox` — local simulation only. Requires a supported provider and a non-empty
+  `webhook_secret`. SMS resolves to `sandbox:{provider}` and records `sandbox_accepted`
+  (`SBX-...` message ids); payments resolve to `SandboxPaymentGateway` (`SBX-...`
+  references) and never contact a provider. Callbacks at
+  `/sms/callback/sandbox:{provider}` and `/payments/callback/sandbox:{provider}` are signed
+  with the stored secret.
+- `live` — uses the real adapter when the required credentials are present. Live takes
+  precedence over sandbox. Real Ethio telecom credentials are still pending authorization.
+
+**Honesty rule:** no mode pretends to deliver or move money. Sandbox outcomes are labelled
+`sandbox_accepted`/`sandbox_initiated`; live failures are recorded honestly; delivery is
+only marked `delivered` after a valid signed callback; payments are only marked `verified`
+by a finance officer.
+
+Local sandbox helpers (no network):
+
+```powershell
+php artisan sandbox:configure --school=<id|code> --type=both --payment-provider=telebirr
+php artisan sms:simulate-bulk --school=<id|code> --count=3
+php artisan sms:simulate-delivery --school=<id|code> --status=delivered
+php artisan payments:simulate-callback --school=<id|code> --status=confirmed
+php artisan payments:reconcile --school=<id|code> --minutes=15 --dry-run
+```
+
+Fixtures live in `database/fixtures/` (`sms-delivery-callback.json`,
+`payment-callback-success.json`, `payment-callback-failed.json`). `--force` on
+`sandbox:configure` rotates the generated secret and resets an enabled live integration;
+without `--force` the command refuses to overwrite an enabled live integration.
+
+## 4. Academic configuration (Grades 7–12)
+
+Requires `academic.manage` (view: `academic.view`).
+
+| Entity | Key settings |
+| --- | --- |
+| Academic year | Name, start/end dates, `is_current`; one active year at a time |
+| Academic term | Name, sequence, dates, `is_current` |
+| Grade level | Name, numeric level 7–12 (hard-limited by validation; quick setup creates all six) |
+| Section | Name, capacity, class teacher, classroom |
+| Subject | Name, code, category, credit, max marks, pass marks |
+| Classroom | Name, capacity, location |
+
+The **quick setup** action creates the standard Grade 7–12 ladder in one click for a new
+school. Grade level validation rejects values outside 7–12 on both create and update.
+Approving a staff leave request automatically marks that staff member's attendance as
+`On leave` for every date in the requested range (see the staff attendance screen). Grading rules (A–F, points, remarks) are editable in the same screen; the scale is
+default per school and reused by report cards, transcripts and result summaries.
+
+Default grading scale:
+
+| Grade | Range | Point | Remark |
+| --- | --- | --- | --- |
+| A | 90–100 | 4.0 | Excellent |
+| B | 80–89.99 | 3.0 | Very Good |
+| C | 70–79.99 | 2.0 | Good |
+| D | 60–69.99 | 1.0 | Satisfactory |
+| E | 50–59.99 | 0.5 | Needs Improvement |
+| F | 0–49.99 | 0 | Fail |
+
+## 5. Finance configuration
+
+| Setting | Where | Default |
+| --- | --- | --- |
+| Fee types | Finance → Fees | Must be created per school (`school_fees`, `lms`, `other` categories) |
+| Fee structures | Finance → Fees | Amount, billing period, due date per year/grade |
+| LMS access fee | Settings → Operational | 500 ETB |
+| Payment methods | Fixed in `Payment::METHODS` | `manual`, `cash`, `bank_transfer`, `cbe`, `cbe_birr`, `telebirr`, `ebirr_kafi`, `ebirr_coopay`, `other` |
+| Payment instructions / finance contact | Finance → Payment instructions (`/finance/settings`, permission `finance.configure`) | Per-school `payment_instructions` (≤2000) and `payment_contact` (≤150) stored in `schools.settings`; shown on student and parent portal invoice pages above the payment forms; audited as `finance.settings_updated` |
+
+Invoice numbering: `INV-{SCHOOL_CODE}-{YYYYMM}-{RANDOM5}`; receipts:
+`RCP-{SCHOOL_CODE}-{YYYYMMDD}-{RANDOM5}` (both generated by `FinanceService` with a
+collision check, so numbers are unguessable rather than sequential). Balances are recalculated
+only from **verified** payments (`Invoice::recalculate()`). A verifier (`finance.verify`) can
+release a rejected payment's provider transaction ID via "Release reference" on Finance →
+Payments, freeing it for reuse while the rejected record stays intact (audited).
+
+## 6. Notification configuration
+
+| Channel | State |
+| --- | --- |
+| SMS | Implemented (queued absence/test SMS + bulk campaigns with scheduling and per-school switch/rate controls, provider-dependent, honest statuses; live credentials still pending) |
+| Email | Implemented (queued `SendEmailJob`, school-scoped templates, honest `queued`/`sent`/`failed`/`unconfigured` logs; transport configuration required for real delivery) |
+| In-app announcements | Implemented (`announcements` table + public pages) |
+| In-app notifications | Implemented (framework `notifications` database inbox, bell/unread badge, mark read/read-all; created for absences, published announcements and verified/rejected payments; local inbox only, never an external delivery claim) |
+| Internal messaging | Implemented (threads/participants/messages) |
+
+## 7. Queue and worker configuration
+
+SMS delivery runs in `SendSmsJob`:
+
+- `tries = 1`, `timeout = 60`. Retries are re-dispatched by the job itself with a linear
+  backoff (`attempts × 5` minutes) up to `notification_outbox.max_attempts` (3).
+- The worker must run with `--tries=1` so Laravel does not double-retry on top of the job's
+  own policy; `failed()` marks the row `failed` if the job dies unexpectedly.
+- Recommended: one worker process, `--sleep=3`, restarted after every deployment.
+
+```powershell
+php artisan queue:work --sleep=3 --tries=1 --timeout=60
+```
+
+Bulk campaign dispatch runs in `SendSmsCampaignJob` on the same queue: recipient outbox
+rows (`event_type = sms.campaign`) are processed in chunks of 50 via `SmsProvider::sendBulk()`
+with the same honest statuses; the campaign ends `dispatched` only when at least one message
+was accepted/`sandbox_accepted`, otherwise `failed` with `failure_reason`. Without a running
+worker, queued messages stay `queued` and the campaign stays `queued`. Scheduled campaigns
+become `queued` only when the scheduler runs `sms:dispatch-scheduled` (every minute) or a user
+dispatches them early.
+
+Monitoring: `php artisan queue:failed`, `php artisan queue:retry all`, or the SMS screen
+(`/sms` and `/sms/campaigns`), which lists statuses and per-attempt logs.
+
+Scheduled tasks in `routes/console.php`: `db:backup` daily at 01:30, `backup:files` daily
+at 01:45, `payments:reconcile` hourly at minute 15, and `sms:dispatch-scheduled` every
+minute (all `withoutOverlapping()`). The reconciliation task only flags pending-payment
+findings for manual finance review and never changes payment status; the SMS task queues due
+scheduled campaigns, deferring those blocked by a disabled school switch or daily limit and
+failing permanent blockers honestly. Run the scheduler (`php artisan schedule:work` locally
+or cron `schedule:run` every minute) for these to fire automatically.
+
+Manually running the scheduled-campaign dispatcher:
+
+```powershell
+php artisan sms:dispatch-scheduled [--school=<id|code>] [--limit=50]
+```
+
+### 7.1 Database backups
+
+`php artisan db:backup` is scheduled daily at 01:30 in `routes/console.php`. The scheduler
+must be running (`php artisan schedule:work` locally or a cron/Task Scheduler entry running
+`php artisan schedule:run` every minute) for the schedule to fire; otherwise run the command
+manually or via your own task scheduler. Configuration lives in `config/backup.php`:
+
+- `BACKUP_PATH` — destination directory (default `storage/app/backups`; must stay outside
+  `public/`).
+- `BACKUP_KEEP` — retention count (default 7; override with `--keep=N`, must be ≥ 1).
+- `DB_DUMP_BINARY` — `mysqldump` path/name for MySQL/MariaDB (SQLite uses `VACUUM INTO`).
+
+Options: `--connection=` selects the database connection, `--path=` overrides the directory,
+`--keep=` overrides retention. Successful runs write an audit row (`system.backup_created`).
+
+### 7.2 Files backups, verification and restore
+
+`php artisan backup:files` is scheduled daily at 01:45 in `routes/console.php` and archives
+`storage/app/private`, `storage/app/public` and `.env` (override with `--include=PATH`
+repeated, or `config/backup.php`). By default each archive is encrypted (AES-256-CBC, file
+prefix `IEMSENC1`, key derived from `BACKUP_ENCRYPTION_KEY` or `APP_KEY`) and named
+`iems-files-YYYYMMDD_HHMMSS.zip.enc`; `--no-encrypt` or `BACKUP_FILES_ENCRYPT=false` writes a
+plain `.zip`. Every archive gets a `.sha256` sidecar; old archives beyond
+`BACKUP_FILES_KEEP` / `--keep=N` are pruned. When `BACKUP_OFFSITE_DISK` is set and
+`--no-offsite` is not passed, the archive and sidecar are uploaded to that disk under
+`BACKUP_OFFSITE_PATH` (audit `system.files_backup_uploaded`; failures audit
+`system.backup_offsite_failed` and exit non-zero). Successful local creation audits
+`system.files_backup_created`.
+
+- Verify: `php artisan backup:verify FILE [--checksum]` checks the sidecar (required with
+  `--checksum`), non-empty size and archive readability (encrypted archives are decrypted and
+  opened as ZIP).
+- Restore drill/recovery: `php artisan backup:restore-files ARCHIVE --target=DIR [--force]`
+  verifies checksum, rejects unsafe paths (absolute paths, `..`, drive letters) before
+  writing, requires `--target` (never restores over the application root automatically),
+  refuses existing target files unless `--force` is given, and audits
+  `system.files_backup_restored`.
+- UI: Platform → Backups (`GET /platform/backups`, `GET /platform/backups/{filename}`)
+  requires platform access plus `backups.manage` (in practice `super_admin`; school roles and
+  `multi_school_admin` get 403). It lists database dumps and files archives with sizes,
+  timestamps, encryption flag and sidecar checksum preview, and streams downloads with an
+  audit row (`system.backup_downloaded`). It does not trigger backups.
+
+See `BACKUP_AND_RECOVERY_GUIDE.md` for full recovery procedures.
+
+## 8. PDF configuration
+
+PDFs (report cards, transcripts, certificates, receipts) use `barryvdh/laravel-dompdf` with
+Blade views. Defaults come from `config/dompdf.php` (published by the package). Practical
+notes:
+
+- Fonts: dompdf's built-in fonts cover Latin text; Amharic glyphs need a custom font in
+  `storage/fonts` and a `@font-face` in the PDF template.
+- Images: only local or `public/storage` paths render; remote URLs may be blocked.
+- Large transcripts: row counts are bounded by the school's subject list per year.
+
+## 9. Security-relevant configuration
+
+| Control | Where configured |
+| --- | --- |
+| Forced first-login password change | `users.must_change_password` (provisioning, reset, self-service change) |
+| Account suspension | Users screen (`users.status`) and `ResolveTenant` |
+| Password policy | `ProfileController` validation (`Password::defaults()`) |
+| Session invalidation | `SESSION_DRIVER=database`; suspension logs the user out on next request |
+| CSRF | Framework `web` middleware (no exemptions) |
+| HTTPS | Terminate at the web server; set `APP_URL` to `https://…` |
+| Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
+| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
+| API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; no stateful/cookie API auth is configured |
+| Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
+
+Rotating `APP_KEY` without re-encrypting integration configs makes stored credentials
+unreadable. Back up `.env` and re-enter credentials after a key rotation.
+
+## 10. Changing configuration safely
+
+1. Prefer the UI over direct SQL; every settings change writes an audit row.
+2. When editing `schools.settings` directly, preserve the whole JSON object — the UI writes
+   the full array back.
+3. Re-run `php artisan db:seed --class=AccessControlSeeder` after modifying the permission or
+   role catalogue.
+4. Clear caches after environment changes: `php artisan config:clear && php artisan view:clear`.
+5. Never commit `.env` or real provider credentials.

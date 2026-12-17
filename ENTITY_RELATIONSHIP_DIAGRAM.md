@@ -1,0 +1,150 @@
+# IEMS — Entity Relationship Diagram
+
+The diagram below shows the principal entities and relationships. Framework tables
+(`sessions`, `jobs`, `cache*`, `notifications`) are omitted. Every entity with a
+`school_id` belongs to exactly one `schools` row; those edges are drawn only where clarity
+requires it.
+
+```mermaid
+erDiagram
+    SCHOOLS ||--o{ USERS : "employs/links"
+    SCHOOLS ||--o{ ACADEMIC_YEARS : owns
+    SCHOOLS ||--o{ GRADE_LEVELS : owns
+    SCHOOLS ||--o{ SUBJECTS : owns
+    SCHOOLS ||--o{ STUDENTS : enrolls
+    SCHOOLS ||--o{ TEACHERS : employs
+    SCHOOLS ||--o{ STAFF : employs
+    SCHOOLS ||--o{ COURSES : offers
+    SCHOOLS ||--o{ INVOICES : bills
+    SCHOOLS ||--o{ INTEGRATIONS : configures
+    SCHOOLS ||--o{ NOTIFICATION_TEMPLATES : configures
+    SCHOOLS ||--o{ ANNOUNCEMENTS : publishes
+    SCHOOLS ||--o{ AUDIT_LOGS : records
+    SCHOOLS ||--o{ PREDICTIVE_MODELS : trains
+    SCHOOLS ||--o{ EDUCATIONAL_INDICATORS : reports
+    SCHOOLS ||--o{ SMS_CAMPAIGNS : sends
+    SCHOOLS ||--o{ STAFF_ATTENDANCE_LOCKS : locks
+    STAFF ||--o{ STAFF_ATTENDANCE : marked
+    STAFF ||--o{ LEAVE_RECORDS : requests
+    STAFF_ATTENDANCE ||--o{ STAFF_ATTENDANCE_CORRECTIONS : corrects
+    USERS ||--o{ SMS_CAMPAIGNS : creates
+    USERS ||--o{ STAFF_ATTENDANCE_LOCKS : locks
+    USERS ||--o{ STAFF_ATTENDANCE_CORRECTIONS : "requests/reviews"
+    SMS_CAMPAIGNS ||--o{ NOTIFICATION_OUTBOX : "recipient messages (morph)"
+
+    USERS }o--o{ ROLES : "user_roles (+school_id)"
+    ROLES }o--o{ PERMISSIONS : "permission_role"
+
+    ACADEMIC_YEARS ||--o{ ACADEMIC_TERMS : contains
+    ACADEMIC_YEARS ||--o{ STUDENT_ENROLLMENTS : scopes
+    ACADEMIC_YEARS ||--o{ EXAMS : scopes
+    ACADEMIC_YEARS ||--o{ FEE_STRUCTURES : scopes
+
+    GRADE_LEVELS ||--o{ SECTIONS : has
+    GRADE_LEVELS ||--o{ SUBJECTS : offers
+    GRADE_LEVELS ||--o{ STUDENT_ENROLLMENTS : classifies
+    GRADE_LEVELS ||--o{ EXAMS : targets
+
+    SECTIONS ||--o{ STUDENT_ENROLLMENTS : places
+    SECTIONS ||--o{ TEACHER_ASSIGNMENTS : assigned
+    SECTIONS ||--o{ TIMETABLE_SESSIONS : schedules
+    SECTIONS ||--o{ EXAMS : sits
+    SECTIONS ||--o{ ATTENDANCE_SESSIONS : records
+
+    SUBJECTS ||--o{ TEACHER_ASSIGNMENTS : taught
+    SUBJECTS ||--o{ EXAMS : examined
+    SUBJECTS ||--o{ COURSES : "LMS mapping"
+
+    TEACHERS ||--o{ TEACHER_ASSIGNMENTS : receives
+    TEACHERS ||--o{ ATTENDANCE_SESSIONS : marks
+    TEACHERS ||--o{ COURSES : instructs
+
+    STUDENTS ||--o{ STUDENT_ENROLLMENTS : has
+    STUDENTS }o--o{ GUARDIANS : "student_guardians"
+    STUDENTS ||--o{ ATTENDANCE_RECORDS : attends
+    STUDENTS ||--o{ EXAM_MARKS : scores
+    STUDENTS ||--o{ CERTIFICATES : receives
+    STUDENTS ||--o{ PROMOTION_RECORDS : decided
+    STUDENTS ||--o{ COURSE_ENROLLMENTS : learns
+    STUDENTS ||--o{ LESSON_PROGRESS : progresses
+    STUDENTS ||--o{ ASSIGNMENT_SUBMISSIONS : submits
+    STUDENTS ||--o{ QUIZ_ATTEMPTS : attempts
+    STUDENTS ||--o{ INVOICES : billed
+    STUDENTS ||--o{ PAYMENTS : pays
+    STUDENTS ||--o{ PREDICTIONS : predicted
+
+    GUARDIANS ||--o{ USERS : "portal account"
+
+    ATTENDANCE_SESSIONS ||--o{ ATTENDANCE_RECORDS : contains
+    ATTENDANCE_RECORDS ||--o{ ATTENDANCE_CORRECTIONS : corrects
+
+    EXAMS ||--o{ EXAM_MARKS : grades
+    EXAMS ||--o{ EXAM_QUESTIONS : asks
+    EXAMS ||--o{ RESULT_APPROVALS : lifecycle
+    EXAM_QUESTIONS ||--o{ QUESTION_OPTIONS : offers
+    EXAM_QUESTIONS ||--o{ STUDENT_RESPONSES : answered
+
+    COURSES ||--o{ COURSE_MODULES : structures
+    COURSES ||--o{ LESSONS : contains
+    COURSES ||--o{ COURSE_ENROLLMENTS : enrols
+    COURSES ||--o{ ASSIGNMENTS : sets
+    COURSES ||--o{ QUIZZES : sets
+    COURSES ||--o{ LMS_MATERIALS : stores
+    COURSES ||--o{ DISCUSSIONS : hosts
+    COURSE_MODULES ||--o{ LESSONS : groups
+
+    LESSONS ||--o{ LESSON_PROGRESS : tracked
+    ASSIGNMENTS ||--o{ ASSIGNMENT_SUBMISSIONS : receives
+    QUIZZES ||--o{ QUIZ_QUESTIONS : contains
+    QUIZZES ||--o{ QUIZ_ATTEMPTS : attempted
+    QUIZ_ATTEMPTS ||--o{ QUIZ_ANSWERS : records
+    QUIZ_QUESTIONS ||--o{ QUIZ_ANSWERS : graded
+
+    MESSAGE_THREADS ||--o{ MESSAGE_PARTICIPANTS : includes
+    MESSAGE_THREADS ||--o{ MESSAGES : contains
+    USERS ||--o{ MESSAGES : sends
+
+    FEE_STRUCTURES ||--o{ INVOICES : generates
+    INVOICES ||--o{ PAYMENTS : receives
+    PAYMENTS ||--o{ REFUNDS : refunded
+    PAYMENTS ||--o{ PAYMENT_WEBHOOKS : "provider callback"
+
+    PREDICTIVE_MODELS ||--o{ PREDICTIONS : produces
+```
+
+## Cardinality notes
+
+| Relationship | Cardinality | Notes |
+| --- | --- | --- |
+| School ↔ academic years | 1:N | One year flagged `is_current` per school |
+| Year ↔ terms | 1:N | One current term per year (ordered by `sequence`) |
+| Grade ↔ sections | 1:N | Unique section name per grade |
+| Student ↔ enrolments | 1:N | One active enrolment per year; history retained |
+| Student ↔ guardians | N:M | Pivot carries relationship, primary and emergency flags |
+| Student ↔ user | 1:1 (optional) | The single identity used by SMS, LMS and portals |
+| Guardian ↔ user | 1:1 (optional) | Parent portal account |
+| Session ↔ records | 1:N | Unique per student per session |
+| Exam ↔ marks | 1:N | Unique per student; absent represented explicitly |
+| Course ↔ enrolments | 1:N | Unique per student; duplicates return the existing row |
+| Invoice ↔ payments | 1:N | Only verified payments affect `amount_paid`/`balance` |
+| Model ↔ predictions | 1:N | Train/test split retained for diagnostics |
+| SMS campaign ↔ outbox messages | 1:N | Morph `notifiable` (`SmsCampaign`); each recipient has an idempotent `sms.campaign` row (`campaign:{id}:{sha1(phone)}`); `scheduled_at`/`failure_reason` added in pass 9, scheduled campaigns have no outbox rows until queued |
+| School ↔ staff attendance locks | 1:N per date | One lock per `(school_id, date)` (unique); blocks direct register saves for that date |
+| Staff attendance ↔ corrections | 1:N | Requests captured on locked dates, reviewed approve/reject; approval updates the attendance row in a transaction |
+| Student/parent ↔ portal payments | 1:N via invoices | Portal web/API initiation creates only a `pending` payment; finance verification (`finance.verify`) remains the only path to `verified` |
+
+Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)
+live in the standalone key/value `system_settings` table (no foreign keys) and are managed
+from `/platform/settings`; finance payment instructions live in the existing `schools.settings`
+JSON rather than a separate table.
+
+In-app notifications use Laravel's framework `notifications` table (omitted from the diagram):
+one row per `User` (`notifiable` morph) with `type`, `data` (`title`, `body`, `category`,
+`url`, `school_id`, dedupe keys) and nullable `read_at`. Notifications are generated in-app
+only; they do not create outbox rows or claim external delivery.
+
+## Identity rule
+
+There is exactly one `students` row per learner per school. Enrolment, attendance, marks,
+LMS activity, invoices, predictions and portal access all reference that same `students.id`.
+No LMS-specific duplicate learner record exists.

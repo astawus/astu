@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · {{ config('app.name') }}</title>
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/app.css') }}">
+</head>
+<body>
+<div class="login-page">
+    <div class="login-card p-4 p-md-5">
+        <div class="login-brand mb-4">
+            <div class="logo">IE</div>
+            <div>
+                <div class="fw-bold" style="color:#0f2b46">Integrated Education Management System</div>
+                <small class="text-muted">One platform · Multiple schools</small>
+            </div>
+        </div>
+
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @if (session('status'))
+            <div class="alert alert-success">{{ session('status') }}</div>
+        @endif
+
+        <form method="POST" action="{{ route('login.attempt') }}" novalidate>
+            @csrf
+            <div class="mb-3">
+                <label class="form-label" for="login">Email or username</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
+                    <input type="text" class="form-control @error('login') is-invalid @enderror" id="login" name="login"
+                           value="{{ old('login') }}" required autofocus autocomplete="username" placeholder="e.g. admin or you@school.edu">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="password">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-lock"></i></span>
+                    <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1">
+                    <label class="form-check-label small" for="remember">Remember me</label>
+                </div>
+                <a href="{{ route('public.home') }}" class="small">Back to public site</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Sign in
+            </button>
+        </form>
+
+        <div class="text-center mt-4 small text-muted">
+            Student, parent, teacher and administrator accounts are issued by your school.
+        </div>
+    </div>
+</div>
+<script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

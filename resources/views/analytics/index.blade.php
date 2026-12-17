@@ -1,0 +1,257 @@
+@extends('layouts.app')
+
+@section('title', 'Monitoring & analytics')
+@section('header', 'Monitoring, evaluation & analytics')
+@section('subtitle', 'Live indicators sourced from enrolment, attendance, results, finance and LMS data.')
+
+@section('actions')
+    @if ($canTrain)
+        <form method="POST" action="{{ route('analytics.train') }}" onsubmit="return confirm('Train a regression model on the current school data? This creates a new model version.')">
+            @csrf
+            <button class="btn btn-sm btn-primary"><i class="bi bi-cpu me-1"></i>Train regression model</button>
+        </form>
+    @endif
+    @can('reports.export')
+        <a href="{{ route('reports.export', 'results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Export results</a>
+    @endcan
+    <a href="{{ route('indicators.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>Educational indicators</a>
+@endsection
+
+@section('content')
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Academic year</label>
+                <select name="academic_year_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    @foreach ($years as $item)
+                        <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-8 small text-muted">
+                Indicators are computed from live records. Regression predictions are a screening signal, not a guarantee of future performance.
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    @foreach ($indicators as $indicator)
+        <div class="col-sm-6 col-xl-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="stat-label">{{ $indicator['name'] }}</div>
+                    <div class="fs-3 fw-bold" style="color:var(--iems-navy)">
+                        @if ($indicator['value'] === null)
+                            —
+                        @elseif ($indicator['unit'] === 'percent')
+                            {{ $indicator['value'] }}%
+                        @elseif ($indicator['unit'] === 'ratio')
+                            {{ number_format($indicator['value'], 2) }}
+                        @else
+                            {{ number_format($indicator['value']) }}
+                        @endif
+                    </div>
+                    <div class="small text-muted">{{ $indicator['definition'] }}</div>
+                </div>
+            </div>
+        </div>
+    @endforeach
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-graph-up me-1"></i> Attendance rate by month</div>
+            <div class="card-body">
+                @if ($attendanceByMonth->isEmpty())
+                    <p class="text-muted small mb-0">No attendance registers for this year yet.</p>
+                @else
+                    <canvas id="monthChart" height="150"></canvas>
+                @endif
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-people me-1"></i> Enrolment by grade</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Grade</th><th class="text-end">Students</th><th class="text-end">Male</th><th class="text-end">Female</th></tr></thead>
+                    <tbody>
+                        @forelse ($byGrade as $row)
+                            <tr>
+                                <td>{{ $row['grade'] }}</td>
+                                <td class="text-end fw-semibold">{{ $row['students'] }}</td>
+                                <td class="text-end">{{ $row['male'] }}</td>
+                                <td class="text-end">{{ $row['female'] }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="text-muted small">No active enrolments for this year.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-journal-bookmark me-1"></i> Subject performance (published results)</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Subject</th><th class="text-end">Average %</th><th class="text-end">Marks</th><th>Distribution</th></tr></thead>
+                    <tbody>
+                        @forelse ($subjectPerformance as $row)
+                            <tr>
+                                <td>{{ $row['subject'] }}</td>
+                                <td class="text-end fw-semibold">{{ number_format($row['average'], 1) }}%</td>
+                                <td class="text-end">{{ $row['marks'] }}</td>
+                                <td style="width:35%">
+                                    <div class="progress" style="height:8px">
+                                        <div class="progress-bar {{ $row['average'] >= 50 ? 'bg-success' : 'bg-danger' }}" style="width: {{ max(0, min(100, $row['average'])) }}%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="text-muted small">No published results yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-cash-coin me-1"></i> Finance by category</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Category</th><th class="text-end">Billed</th><th class="text-end">Collected</th><th class="text-end">Outstanding</th><th class="text-end">Collection</th></tr></thead>
+                    <tbody>
+                        @forelse ($finance as $row)
+                            <tr>
+                                <td class="text-capitalize">{{ str_replace('_', ' ', $row->category) }}</td>
+                                <td class="text-end">{{ number_format((float) $row->billed, 2) }}</td>
+                                <td class="text-end text-success">{{ number_format((float) $row->collected, 2) }}</td>
+                                <td class="text-end text-danger">{{ number_format((float) $row->outstanding, 2) }}</td>
+                                <td class="text-end">{{ (float) $row->billed > 0 ? round((float) $row->collected / (float) $row->billed * 100, 1) : 0 }}%</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="text-muted small">No invoices yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-exclamation-triangle me-1"></i> Students at risk</span>
+                <span class="badge-soft amber">{{ $risk->count() }} flagged</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>Student</th><th>Class</th><th class="text-end">Average</th><th class="text-end">Attendance</th><th>Reasons</th></tr></thead>
+                    <tbody>
+                        @forelse ($risk as $row)
+                            <tr>
+                                <td>
+                                    <a href="{{ route('results.student', $row['student']) }}" class="text-decoration-none fw-semibold">{{ $row['student']->fullName() }}</a>
+                                    <div class="small text-muted">{{ $row['student']->student_number }}</div>
+                                </td>
+                                <td class="small">{{ $row['grade'] }} {{ $row['section'] }}</td>
+                                <td class="text-end">{{ $row['average'] !== null ? number_format($row['average'], 1).'%' : '—' }}</td>
+                                <td class="text-end">{{ $row['attendance'] !== null ? number_format($row['attendance'], 1).'%' : '—' }}</td>
+                                <td>
+                                    @foreach ($row['reasons'] as $reason)
+                                        <span class="badge-soft red d-inline-block mb-1">{{ $reason }}</span>
+                                    @endforeach
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-shield-check"></i>No students currently meet the risk criteria (average &lt; 50% or attendance &lt; 75%).</div></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-cpu me-1"></i> Regression model</div>
+            <div class="card-body">
+                @if (! $latestModel)
+                    <p class="text-muted small mb-0">No model has been trained yet. A model uses live attendance, previous results and LMS engagement to estimate end-of-term performance.</p>
+                @else
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">Model</span><span class="fw-semibold">{{ $latestModel->name }} v{{ $latestModel->version }}</span></div>
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">Trained</span><span>{{ $latestModel->trained_at?->format('d M Y H:i') }}</span></div>
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">Sample size</span><span>{{ $latestModel->sample_size }}</span></div>
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">R²</span><span>{{ number_format((float) $latestModel->r_squared, 4) }}</span></div>
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">MAE</span><span>{{ number_format((float) $latestModel->mae, 2) }}</span></div>
+                    <div class="d-flex justify-content-between small py-1"><span class="text-muted">RMSE</span><span>{{ number_format((float) $latestModel->rmse, 2) }}</span></div>
+                    <hr>
+                    <div class="small text-muted mb-2">Target: {{ $latestModel->target ?: 'end-of-term average' }}</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead><tr><th>Student</th><th class="text-end">Predicted</th><th class="text-end">Actual</th></tr></thead>
+                            <tbody>
+                                @forelse ($predictions as $prediction)
+                                    <tr>
+                                        <td class="small">{{ $prediction->student?->fullName() ?? '—' }}</td>
+                                        <td class="text-end">{{ number_format((float) $prediction->predicted_value, 1) }}</td>
+                                        <td class="text-end">{{ $prediction->actual_value !== null ? number_format((float) $prediction->actual_value, 1) : '—' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="3" class="text-muted small">No predictions stored for this model.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><i class="bi bi-collection-play me-1"></i> LMS engagement</div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['enrollments'] }}</div><div class="small text-muted">Enrolments</div></div></div>
+            <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['active'] }}</div><div class="small text-muted">Active</div></div></div>
+            <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['completed_lessons'] }}</div><div class="small text-muted">Lessons completed</div></div></div>
+            <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['quiz_attempts'] }}</div><div class="small text-muted">Quiz attempts</div></div></div>
+            <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['submissions'] }}</div><div class="small text-muted">Assignment submissions</div></div></div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+    @if ($attendanceByMonth->isNotEmpty())
+    new Chart(document.getElementById('monthChart'), {
+        type: 'bar',
+        data: {
+            labels: @json($attendanceByMonth->pluck('month')),
+            datasets: [{
+                label: 'Attendance rate %',
+                data: @json($attendanceByMonth->pluck('rate')),
+                backgroundColor: '#2f6fed',
+                borderRadius: 4
+            }]
+        },
+        options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+    });
+    @endif
+</script>
+@endpush

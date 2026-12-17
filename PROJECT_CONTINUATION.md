@@ -1,0 +1,402 @@
+# IEMS — Project Continuation Notes
+
+Session hand-off for engineers picking this build up. Read this first, then
+`MODULE_IMPLEMENTATION_STATUS.md` and `KNOWN_ISSUES.md`.
+
+Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inbox, F-26 / K-09 closed)
+
+## 1. Current state at a glance
+
+| Item | State |
+| --- | --- |
+| Location | `C:\xampp\htdocs\iems` (not a git repository; all changes are on disk) |
+| Framework | Laravel 13.46, PHP 8.3.37 |
+| Database | MariaDB 10.11.19 via XAMPP, database `iems` (seeded); tests use SQLite in-memory |
+| Test suite | **149 passed, 2462 assertions** across 33 classes (`php artisan test --compact`, ~121 s) |
+| Routes | 297 non-vendor routes: 248 web + 47 REST API v1 (`/api/v1`) + 2 provider callbacks (`/sms/callback/{provider}`, `/payments/callback/{provider}`); scheduled commands `db:backup` 01:30, `backup:files` 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Schema | 17 migrations (14 app + 3 framework), 86 tables; pass 10 added `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` (`staff_attendance_locks`, `staff_attendance_corrections`, applied on local MariaDB); pass 9 added `2026_12_16_181638_add_scheduling_to_sms_campaigns_table`; pass 8 added `2026_12_16_180000_create_sms_campaigns_table`; pass 7 added Sanctum `2026_12_16_165914_create_personal_access_tokens_table` and `2026_12_16_170000_extend_payment_webhooks_for_callbacks` |
+| Permissions / roles | 81 permissions, 17 roles (pass 11 grants only: `finance_officer` gains `finance.configure`, `principal` gains `messages.oversight`; pass 12 unchanged) |
+| Documentation | 18 required root docs + `README.md` + this file (all synced to pass 12) |
+| Dependencies | Laravel 13.46, `laravel/sanctum` 4.5.0 (approved in pass 7), `barryvdh/laravel-dompdf` 3.1.2; no npm/Vite |
+| Formatter | `vendor/bin/pint --format agent` run on the changed code |
+| Public URL | `http://localhost/iems/public` (`APP_URL` in `.env`) |
+| Storage link | `public/storage` created (`php artisan storage:link`) |
+| `.env.example` | Updated to IEMS defaults (MariaDB, local URL, database queue/cache/session), email honesty note, database + files backup/off-site variables, and a pass 7 note that SMS/payment credentials live per school in encrypted integrations (not in `.env`) and no extra env is needed for Sanctum |
+| Backups | `db:backup` (MariaDB `mysqldump` / SQLite `VACUUM INTO`, daily 01:30, retention, audit) and `backup:files` (encrypted/checksummed archive of `storage/app/private`, `storage/app/public`, `.env`, daily 01:45, retention, optional off-site disk, audit), plus `backup:verify`, `backup:restore-files` and platform-only Backups screen (`backups.manage`). Real remote off-site storage is not configured/tested (K-43 deferred) |
+| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; YAML parsed with Symfony YAML and all commands run locally; not yet executed on GitHub because this copy has no remote (K-44) |
+| Email | School-scoped template + `SendEmailJob` + `email_logs` with honest statuses; default `log` mailer records `unconfigured`, real SMTP credentials are not configured (K-43 deferred) |
+| In-app notifications | Framework `notifications` database inbox via `NotificationService` + 4 notification classes (absences, published announcements, verified/rejected payments); `/notifications` for any authenticated user (unread badge, filter, read/read-all, ownership checks, safe internal links); local in-app only, no external delivery claim (pass 12, F-26/K-09 closed) |
+| REST API | `/api/v1` with Sanctum bearer tokens (login/logout/logout-all/token list/revoke), 12 API Resources, permission middleware, `api` 60/min + `api-auth` 5/min limiters, school context + `X-School-Id` for platform admins, portal endpoints, pending-only payment recording/initiation |
+| Integrations | Per-school `integrations.mode` supports `test`, `sandbox`, `live`; SMS sandbox driver (`sandbox_accepted`) + signed delivery receipts (`SmsWebhookService`) + bulk SMS campaign composer/audience filters/draft/schedule/dispatch/status history (`sms.campaigns` permission, `SendSmsCampaignJob` chunked `sendBulk`) + per-school campaign switch/max-recipients/daily-limit controls (`SmsCampaignLimits`, Settings `settings.manage`) + every-minute `sms:dispatch-scheduled` with honest deferral/failure handling; payment gateway contract/manager/live HTTP/sandbox drivers + pending-only portal web and API initiation + signed callbacks with quarantine/idempotency (`PaymentWebhookService`) + `payments:reconcile` flag-only job; staff attendance register lock/correction workflow (`staff.attendance.lock/correct/approve`); local commands `sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback` and fixtures in `database/fixtures/`. Live provider credentials/official wire specs still blocked |
+| Deferred | K-43 (live SMTP/off-site verification) deferred until credentials exist; K-44 GitHub CI run awaits a git remote (`.github/workflows/ci.yml` validated locally); live Ethio telecom/merchant credentials pending authorization |
+
+## 2. How to run
+
+```powershell
+# 1. Start MariaDB if it is not running (keep the terminal open)
+C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+
+# 2. Serve the app (or use Apache at http://localhost/iems/public)
+C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
+
+# 3. Queue worker (required for SMS and email jobs)
+C:\xampp\php\php.exe artisan queue:work --sleep=3 --tries=1 --timeout=60
+```
+
+Sign in as `admin` / `Admin@12345` (forced password change on first login).
+
+Useful checks:
+
+```powershell
+php artisan test --compact
+php artisan route:list --except-vendor
+php artisan route:list --path=api --except-vendor
+php artisan schedule:list
+php artisan view:cache
+php artisan optimize:clear
+php artisan sandbox:configure --help
+php artisan sms:simulate-delivery --help
+php artisan sms:dispatch-scheduled --help
+php artisan payments:simulate-callback --help
+php artisan payments:reconcile --help
+```
+
+## 3. Environment gotchas
+
+- **Slow DDL**: this XAMPP MariaDB takes seconds per DDL statement; a full migrate or
+  `migrate:fresh` can take several minutes. Do not interrupt it and do not run
+  `migrate:fresh` casually. Tests use SQLite in-memory (~55-75 s for the full suite).
+- **MariaDB is not auto-started** in this environment. Start `mysqld.exe` manually.
+- **PowerShell quoting**: avoid `php -r "..."` with nested quotes; write a temp PHP script
+  under `C:\Users\OWNER\AppData\Local\Temp\opencode` instead.
+- **Pint**: `vendor/bin/pint --dirty` fails because there is no git repository; run
+  `vendor/bin/pint --format agent` (whole project) or pass file paths.
+- **Blade pitfall**: `@section('subtitle', '... {{ $x }} ...')` breaks compilation. Use
+  concatenation (`'text '.$x`) or block `@section ... @endsection`.
+- **UTF-8**: a few earlier files had corrupted byte sequences; they are clean now. Keep
+  source files UTF-8 without BOM.
+- **`.env` is not in git**: contains `APP_KEY`; do not rotate it without re-entering
+  integrations (their config is encrypted with it).
+- **`ResolveTenant` ordering**: it is prepended before `SubstituteBindings` in
+  `bootstrap/app.php`; keep that ordering so implicit route bindings remain tenant-scoped.
+
+## 4. Architecture cheat sheet
+
+| Concern | Implementation |
+| --- | --- |
+| Tenant scoping | `App\Support\TenantContext` singleton resolved by `ResolveTenant` middleware (ordered before `SubstituteBindings`); applied by `BelongsToSchool` global scope and `Controller::ensureTenant()` |
+| Platform context | `GET /platform/context/{school?}` stores `active_school_id` in session; platform admins unscoped when absent |
+| Auth | Web session auth (`MustChangePassword` enforced by `EnsurePasswordIsCurrent` middleware; web login throttled 5 attempts / 60 s keyed by login + IP); REST API v1 uses Sanctum bearer tokens (`auth:sanctum`) with `ResolveTenant` API-aware JSON errors and `X-School-Id` for platform admins; named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min; API `api` 60/min, `api-auth` 5/min per login + IP |
+| RBAC | `roles` / `permissions` / `permission_role` / `user_roles`; `User::hasPermission()`; `Gate::before` in `AppServiceProvider`; school roles stripped of `platform.*` in `AccessControlSeeder` |
+| Audit | `Controller::audit($action, $model, $description)` writes `audit_logs` |
+| Attendance → SMS | `AttendanceController@store` → `AttendanceAlertService::queueForSession()` → `NotificationOutbox` (idempotent) + `SendSmsJob` → `SmsManager::providerFor()` (live preferred, sandbox fallback) → adapter; no provider = `pending_configuration`; sandbox = `sandbox_accepted` (no network) |
+| SMS callbacks | `POST /sms/callback/{provider}` (outside web/api middleware) → `Api\WebhookController@sms` → `SmsWebhookService`: resolve integration (slug incl. `sandbox:` + school hints), verify HMAC `X-IEMS-Signature` over raw body with `webhook_secret`, parse + match outbox `provider_message_id` within school, `accepted`/`sandbox_accepted → delivered` + `delivered_at` + audit `sms.delivery_confirmed`; duplicates `duplicate` (200 no-op), failed/pending/unknown `ignored` (200 no status change); every attempt logged inbound to `sms_logs` |
+| Bulk SMS campaigns | `SmsCampaignController` (`/sms/campaigns`, `sms.view` list/detail, `sms.campaigns` create/preview/store/dispatch/destroy); `SmsAudienceResolver` (tenant-scoped parents/teachers/staff/students, filters grade/section/guardian_scope/verified/student_status/staff_status, phone normalization/dedupe/counters); `SmsSegmentCalculator` (GSM-7/UCS-2); `SmsCampaignLimits` (per-school `sms_campaigns_enabled` default true, `sms_campaign_max_recipients` default 2000, `sms_campaign_daily_limit` default 5000 UTC-day `sms.campaign` outbox count; editable in Settings school form with `settings.manage`); `SmsCampaignService` + `SendSmsCampaignJob` (draft/scheduled/queued/processing/dispatched/failed; `scheduled_at`, `failure_reason`; early dispatch/cancel; outbox `sms.campaign` idempotent rows, chunks of 50 via `sendBulk`, sandbox `sandbox_accepted`, no provider `pending_configuration`, `dispatched` only if ≥1 accepted else `failed`) |
+| Scheduled SMS campaigns | `SmsDispatchScheduledCommand` (`sms:dispatch-scheduled --school= --limit=50`), every minute with `withoutOverlapping()`; selects due `scheduled` campaigns, re-resolves filters, enforces limits; `disabled`/`daily_limit` leave the campaign `scheduled` for the next run, permanent blockers (no recipients, per-campaign limit) mark it `failed` with audited `failure_reason`; queued campaigns dispatch `SendSmsCampaignJob` |
+| Payment sandbox/callbacks | `PaymentGateway` contract, `HandlesPaymentCallbacks`, `HttpPaymentGateway` (configurable `base_url`/`initiate_path`/`verify_path`, never verifies), `SandboxPaymentGateway` (`sandbox_initiated`, `SBX-...`, no network, `reconcile` → `sandbox_no_ledger`), `PaymentManager` (online providers `telebirr`, `cbe_birr`, `ebirr_kafi`, `ebirr_coopay`; live needs `base_url`+`api_key`+`merchant_id`+`webhook_secret`; sandbox needs `webhook_secret`), `PaymentService::initiateOnlinePayment` (used by both portal web routes via `PortalOnlinePaymentRequest` and API portal endpoints; creates only pending payment, audit `finance.payment_initiated`), `PaymentWebhookService` at `POST /payments/callback/{provider}` (persists `payment_webhooks` with `signature_valid`, invalid signature 400, unique `(provider, provider_transaction_id)` dedupe, normalizes status, matches pending payment by tx id/reference with amount/currency/invoice/reference checks and leaves it pending, quarantines mismatches/failed/pending/unsupported/invalid JSON with `processed=false`/`error`/HTTP 202; audit `finance.webhook_matched_pending_verification` / `finance.webhook_quarantined`; never verifies/rejects) |
+| Reconciliation | `ReconcilePaymentsCommand` (`payments:reconcile --school= --minutes=15 --dry-run`), scheduled hourly at :15 with `withoutOverlapping()`; inspects stale pending online payments, calls adapter `reconcile()`, only audits `finance.reconciliation_flagged`; never changes payment status |
+| Sandbox commands | `SandboxConfigureCommand` (`sandbox:configure --school= --type=both` or `sms` or `payment` with `--payment-provider= --force`, generates/rotates `webhook_secret`, audits `sandbox.configured`, refuses overwriting enabled live integration without `--force`); `SmsSimulateDeliveryCommand` (`sms:simulate-delivery`), `SmsSimulateBulkCommand` (`sms:simulate-bulk`, refuses when live SMS integration enabled), `PaymentsSimulateCallbackCommand` (`payments:simulate-callback`); fixtures in `database/fixtures/`; shared `InteractsWithSandbox` trait |
+| Email | `EmailNotifier::queue/queueTemplate()` renders school-scoped `notification_templates` (`channel=email`) and dispatches `SendEmailJob` → `EmailManager::unconfiguredReason()`/`configured()`/`send()` via `SchoolNotificationMail`; `EmailLog` statuses `queued/sending/sent/failed/unconfigured`; Settings test email + recent log |
+| Attendance suppression | School setting `attendance_absence_alert` (default on); approved correction to non-absent cancels queued rows |
+| Staff HR | `StaffController` directory + staff attendance register upsert (`staff.manage`, aborts 423 on locked dates) + date locking (`POST /staff/attendance/lock`, `staff.attendance.lock`, audit `staff.attendance_locked`) + correction requests on locked dates (`staff.attendance.correct`, note `staff.attendance_correction_requested`) + approve/reject review (`staff.attendance.approve`, note `staff.attendance_correction_reviewed`, transactional apply, 422 re-review, tenant 404) + `staff.leave.*` (request/review); approving leave auto-marks `on_leave` attendance across unlocked dates in a transaction (skips locked dates and reports the skipped count); `staff.view` read, `staff.manage` register/leave mutate, `staff.attendance.*` lock/correction permissions (`StaffAttendanceLock`, `StaffAttendanceCorrection`) |
+| Results | `ResultService` (published marks only), `ItemAnalysisService` |
+| Finance | `FinanceService` (numbering, bulk `generateInvoices()`, payments, shared `verifyPayment`/`rejectPayment`/`releasePaymentReference` used by web `Finance\PaymentController` and `Api\FinanceController`), `Invoice::recalculate()` from verified payments only, verification requires `finance.verify` |
+| Payment reference integrity | `App\Rules\UniquePaymentReference` (staff `PaymentController@store` + `PortalPaymentRequest`) rejects reused `provider_transaction_id` per school + method; DB unique index `payments_school_method_reference_unique` on `(school_id, method, provider_transaction_id)`; verifiers can release a rejected payment's ID via `POST /finance/payments/{payment}/release-reference` (`finance.payments.release-reference`, audit `finance.payment_reference_released`) |
+| LMS gate | `LmsAccessService::ensureFeeInvoice()` (default 500 ETB) + `requiresPayment()`; paid courses need a `paid` LMS invoice |
+| Regression | `RegressionService`: ≥8 rows, OLS normal equations, singular-matrix guard, persists `predictive_models` + `predictions` |
+| Analytics | `AnalyticsController` uses driver-aware `monthExpression()` for monthly grouping |
+| Backups | `DatabaseBackupCommand` (`db:backup`), `FilesBackupCommand` (`backup:files`), `BackupVerifyCommand` (`backup:verify`), `RestoreFilesBackupCommand` (`backup:restore-files`), `BackupFileService` (`IEMSENC1` + AES-256-CBC, SHA-256 sidecar, `withZip`), `Platform\BackupController` + `platform/backups/index.blade.php`; `config/backup.php`; schedules in `routes/console.php`; platform group + `can:backups.manage` |
+| Student number format | `StudentNumberGenerator::formatError()/preview()`, stored in `schools.settings.student_number_format`, editable in Settings with live JS preview and locked once any number is issued (`student_number_seq > 0` or any student row incl. trashed) |
+| Refunds/scholarships | `Finance\RefundController`, `Finance\ScholarshipController`; refund decisions need `finance.refund`; pending/approved refunds reserve refundable balance; administrative records only, no ledger mutation |
+| Discussions/certificates | `Lms\DiscussionController` (participants/managers, moderation), `Lms\CourseCertificateController` + `CourseCertificate` auto-issued on lesson completion; `/verify/{number}` checks `Certificate` then `CourseCertificate` |
+| Indicators | `IndicatorController` (manual `school_id` scoping; `analytics.view` list, `indicators.manage` mutate) |
+| Portals | `Portal\StudentPortalController`, `Portal\ParentPortalController`; ownership checks; shared `PortalPaymentRequest` (manual reference), `PortalOnlinePaymentRequest` (`amount` ≤ balance, `payer_phone?`), online initiation routes `portal.student.invoices.initiate` / `portal.parent.invoices.initiate` (pending-only via `PaymentService`), and view `portal/invoice.blade.php` showing gateway state/mode or unconfigured reason, finance payment instructions/contact card when configured, plus manual/online forms |
+| Platform settings | `Platform\SettingsController` (`platform.settings.index/update`, platform group + `platform.settings.manage`); keys `platform_name`, `support_email`, `support_phone`, `maintenance_notice` in `system_settings` via `SystemSetting::put()/values()`; audit `platform.settings_updated`; layout uses stored `platform_name` in titles and renders a dismissible maintenance banner when `maintenance_notice` is set |
+| Finance settings | `Finance\SettingsController` (`finance.settings.index/update`, `finance.configure`); per-school `payment_instructions` + `payment_contact` in school `settings` JSON; audit `finance.settings_updated`; rendered on student/parent portal invoice pages |
+| Message oversight | `MessageController@oversight` (`GET /messages/oversight`, `messages.oversight`, registered before `{thread}` binding); school-scoped list of all threads with creator/participants/message count/latest message and search by subject/body/creator; moderators open non-participant threads via existing `show()` rule; sidebar Communication section for staff with `messages.use`/`messages.oversight` |
+| Frontend | Blade + Bootstrap 5.3.3 + Bootstrap Icons + Chart.js from `public/vendor`; app CSS `public/assets/app.css`; **no Vite/npm build** |
+| PDFs | `barryvdh/laravel-dompdf` v3.1.2 |
+
+### Key files
+
+- Routes: `routes/web.php` (web), `routes/api.php` (REST API v1, 47 routes), callback routes in `bootstrap/app.php`
+- Migrations: `database/migrations/2026_12_14_000001..000008_*.php` plus `2026_12_16_161124_add_unique_payment_reference_to_payments.php`, `2026_12_16_165914_create_personal_access_tokens_table.php`, `2026_12_16_170000_extend_payment_webhooks_for_callbacks.php`, `2026_12_16_180000_create_sms_campaigns_table.php`, `2026_12_16_181638_add_scheduling_to_sms_campaigns_table.php`, `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables.php` (14 application + 3 framework migrations on disk)
+- Seeders: `database/seeders/AccessControlSeeder.php`, `DatabaseSeeder.php`
+- Support: `app/Support/TenantContext.php`, `app/Support/Audit.php`,
+  `app/Models/Concerns/BelongsToSchool.php`
+- Middleware: `app/Http/Middleware/ResolveTenant.php` (web + API aware), `EnsurePasswordIsCurrent.php`
+- Services: `app/Services/*.php`, SMS in `app/Services/Sms/` (`SmsManager`, `SmsWebhookService`, `SmsAudienceResolver`, `SmsCampaignService`, `SmsCampaignLimits`, `SmsSegmentCalculator`, `Providers/*`, `HandlesSmsCallbacks`), Payments in `app/Services/Payments/` (`PaymentManager`, `PaymentService`, `PaymentWebhookService`, `Adapters/*`, `HandlesPaymentCallbacks`), email in `app/Services/Email/`, backups in `app/Services/Backup/`
+- API: `app/Http/Controllers/Api/*` (13 resource controllers + `WebhookController`), `app/Http/Resources/*` (12 resources)
+- Notifications: `app/Http/Controllers/NotificationController.php`, `app/Services/NotificationService.php`, `app/Notifications/{AbsenceRecorded,AnnouncementPublished,PaymentVerified,PaymentRejected}Notification.php`, `resources/views/notifications/index.blade.php`, routes `notifications.*`
+- Tests: `tests/TestCase.php` helpers + `tests/Feature/*Test.php` (33 classes; pass 8 added `SmsCampaignTest`, extended in pass 9; pass 7 added `ApiV1Test`, `SmsSandboxWebhookTest`, `PaymentSandboxWebhookTest`; pass 10 extended `PaymentSandboxWebhookTest` 12/218 and `StaffAttendanceAndLeaveTest` 6/138; pass 11 added `AdministrationSurfacesTest` 3/62; pass 12 added `NotificationInboxTest` 4/81)
+- Administration surfaces: `app/Http/Controllers/Platform/SettingsController.php` + `resources/views/platform/settings/index.blade.php`, `app/Http/Controllers/Finance/SettingsController.php` + `resources/views/finance/settings.blade.php`, `app/Http/Controllers/MessageController.php` (`oversight`) + `resources/views/messages/oversight.blade.php`, `app/Models/SystemSetting.php` (`values()` helper)
+- Campaigns: `app/Http/Controllers/SmsCampaignController.php`, `app/Models/SmsCampaign.php`, `app/Jobs/SendSmsCampaignJob.php`, views `resources/views/sms/campaigns/{index,create,show}.blade.php`, routes `sms.campaigns.*`
+- Console: `app/Console/Commands/{DatabaseBackup,FilesBackup,BackupVerify,RestoreFilesBackup,SandboxConfigure,SmsSimulateDelivery,SmsSimulateBulk,SmsDispatchScheduled,PaymentsSimulateCallback,ReconcilePayments}Command.php`, `app/Console/Commands/Concerns/InteractsWithSandbox.php`, `config/backup.php`, `routes/console.php`
+- Fixtures: `database/fixtures/{sms-delivery-callback,payment-callback-success,payment-callback-failed}.json`
+- CI: `.github/workflows/ci.yml`; Mail: `app/Mail/SchoolNotificationMail.php`, `resources/views/emails/notification.blade.php`, `app/Jobs/SendEmailJob.php`
+- Factories: 24 files in `database/factories/`
+
+## 5. What was completed in this build
+
+1. Full multi-tenant SMS + LMS + M&E application on one authoritative student identity.
+2. All mandatory workflows: registration/provisioning, Grades 7–12 structure, admission +
+   guardians + portal accounts, teacher assignments, attendance + absence SMS outbox,
+   staff attendance/leave registers, timetable clash detection, exams + marks approval +
+   item analysis + results PDFs + certificates, promotion, LMS (courses, lessons,
+   assignments, quizzes, library, messaging), finance (fees, invoices, payments with
+   verification, receipts, LMS fee gate), M&E analytics + regression, portals, public site.
+3. Honest integration behaviour: SMS adapters + `pending_configuration`; payment records
+   `pending` until manual verification; no fake delivery or fake payment success.
+4. Multi-tenancy + RBAC boundaries enforced and tested; school roles never receive
+   `platform.*`; implicit route binding tenant-scoped via middleware priority.
+5. 90 feature tests / 1495 assertions passing; Pint formatted; views cache; routes cache.
+6. 18 root documentation files + README + this continuation file.
+7. Fixes found during verification: guardian pivot re-attach bug, missing `Exam::academicYear`
+   relation, portal invoice 403 (dedicated ownership-scoped routes), attendance SMS toggle
+   honoured, storage symlink created, invalid UTF-8 cleaned, nullable role `slug` and
+   certificate `title` handling, `fullName()` double-space bug, staff attendance date upsert,
+   nullable `employee_no` undefined-key bug in teacher/staff creation, missing `HasMany`
+   import on `Staff`.
+8. Automated database backups via `db:backup` with retention, daily schedule and tests
+   (SQLite tested; MySQL path shells out to `mysqldump`).
+9. Hardening pass 2 (2026-12-16): refunds/scholarships administrative workflows, LMS
+   discussions + auto-issued course certificates, educational indicators management,
+   profile editing, guarded role deletion, and dedicated tests for academic structure,
+   directory/assignment CRUD, student archive/import/export and announcements.
+10. Hardening pass 3 (2026-12-16): F-04 student number format settings UI with preview and
+    issuance lock; F-11 email channel (school-scoped template, `EmailManager`,
+    `EmailNotifier`, `SchoolNotificationMail`, `SendEmailJob`, `EmailLog`, Settings editor/
+    test email/recent log, provisioned default template); F-12 backups extension
+    (`BackupFileService`, `backup:files` encrypted/checksummed archives + off-site upload +
+    prune + audit, `backup:verify`, `backup:restore-files` with overwrite guard and zip-slip
+    rejection, daily 01:45 schedule, config `.env` keys, platform-only Backups screen with
+    safe download/audit); F-14 named per-user rate limiters for exports/analytics/reports;
+    F-13 `.github/workflows/tests.yml` CI workflow. Local MariaDB `mysqldump` `db:backup`
+    path exercised manually (232,171-byte dump verified with `backup:verify`).
+11. Hardening pass 4 (2026-12-16): F-17 SMS test action (`POST /settings/sms-test`,
+    `sms.configure`); fee type and fee structure edit/delete routes, UI, guards and audits;
+    LMS course edit form on the course screen and admin-only `DELETE /lms/courses/{course}`
+    with enrollment guard and lesson/assignment/submission file cleanup; fixed missing
+    `$student` view variable that made `lms.courses.show` return 500 for staff. New
+    `SmsTestMessageTest` (3 tests / 44 assertions) and `FeeAndCourseCrudTest`
+    (2 tests / 87 assertions); suite is 85 tests / 1351 assertions across 26 classes; 225
+    web routes.
+12. Hardening pass 5 (2026-12-16): F-21 duplicate payment-reference detection
+    (`UniquePaymentReference` rule on staff and portal payment submissions + migration
+    `2026_12_16_161124` adding unique index `payments_school_method_reference_unique` on
+    `(school_id, method, provider_transaction_id)`, applied to local MariaDB); fixed
+    `FinanceService::generateInvoices()` missing `$year` closure capture that caused a 500
+    on bulk invoice generation; added `FinanceIntegrityTest` (3 tests / 81 assertions)
+    covering duplicate-reference validation/constraint and the full invoice generation
+    workflow. Suite is 88 tests / 1432 assertions across 27 classes; 225 web routes.
+13. Hardening pass 6 (2026-12-16): K-38 approved leave auto-marks staff attendance across
+    the full date range in a transaction (creating/updating rows with an auto-marked remark,
+    audit day count, overlap handling, leave/attendance screen notes); K-47 rejected payment
+    reference release via `POST /finance/payments/{payment}/release-reference`
+    (`finance.payments.release-reference`, `finance.verify`, audit
+    `finance.payment_reference_released`, Payments screen button, freed ID reusable); K-18
+    grade levels hard-limited to 7-12 in validation and UI. Extended
+    `AcademicAndDirectoryTest`, `StaffAttendanceAndLeaveTest` and `FinanceIntegrityTest`.
+    Suite is 90 tests / 1495 assertions across 27 classes; 226 web routes; no new migration.
+14. Hardening pass 7 (2026-12-16): approved dependency `laravel/sanctum` 4.5.0 installed.
+    F-23 REST/JSON API v1 complete: 47 routes under `/api/v1`, 13 API controllers + 12 API
+    Resources, bearer-token auth (login/logout/logout-all/token list/revoke), API-aware
+    `ResolveTenant` (JSON errors, `X-School-Id` for platform admins), per-endpoint
+    permissions, `api`/`api-auth` rate limiters, portal student/parent endpoints, finance
+    verify/reject/release shared with web via `FinanceService`, pending-only online payment
+    initiation. F-16/F-19/F-20/F-22 sandbox readiness: per-school `test|sandbox|live` modes;
+    `SandboxSmsProvider` (`sandbox_accepted`), `sendBulk` provider contract, signed SMS
+    delivery-receipt webhook (`POST /sms/callback/{provider}`, `SmsWebhookService`); payment
+    gateway layer (`PaymentGateway`, `HandlesPaymentCallbacks`, `HttpPaymentGateway`,
+    `SandboxPaymentGateway`, `PaymentManager`, `PaymentService`), signed payment callback
+    webhook (`POST /payments/callback/{provider}`, `PaymentWebhookService`) with
+    `payment_webhooks` persistence, unique `(provider, provider_transaction_id)` dedupe,
+    quarantine and pending-only matching (never verifies/rejects); `payments:reconcile`
+    scheduled hourly at :15 (flag-only); local commands `sandbox:configure`,
+    `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback` + 3 fixtures
+    (`database/fixtures/`); `SettingsController`/SMS views updated for sandbox outcomes.
+    New tests: `ApiV1Test` (13/149), `SmsSandboxWebhookTest` (9/88),
+    `PaymentSandboxWebhookTest` (10/175); `AdminAndDocumentsTest` flash-copy assertion
+    updated. Suite is **122 tests / 1907 assertions** across 30 classes; 275 routes (226 web
+    + 47 API + 2 callbacks); 14 migrations (11 app + 3 framework); both new migrations
+    applied on local MariaDB. K-43 (live SMTP/off-site verification) and K-44 (GitHub CI)
+    deliberately skipped for now; `.env.example` noted that integration credentials live in
+    encrypted per-school DB rows (not `.env`).
+15. Hardening pass 8 (2026-12-16): F-18 bulk SMS campaign UI/audience filters complete:
+    `sms_campaigns` migration/model/factory (applied on local MariaDB), `SmsAudienceResolver`
+    (parents/teachers/staff/students; grade/section/guardian_scope/verified/student_status/
+    staff_status filters; tenant scoping; phone normalization/dedupe/counters),
+    `SmsSegmentCalculator` (GSM-7/UCS-2, mirrored in composer JS), `SmsCampaignService` +
+    `SendSmsCampaignJob` (outbox rows `sms.campaign`, chunked `sendBulk` of 50, sandbox
+    `sandbox_accepted`, no provider `pending_configuration`, campaign `dispatched` only when
+    ≥1 accepted else `failed`), `SmsCampaignController` + views (composer/history/detail),
+    permission `sms.campaigns` granted to principal/ICT admin (school_admin wildcard, ICT
+    admin also `sms.view`; catalogue 78 permissions; seeder re-run locally). K-44:
+    `.github/workflows/ci.yml` replaces `tests.yml` with `tests`/`lint`/`static` jobs; YAML
+    parsed locally with Symfony YAML and all commands passed locally. New `SmsCampaignTest`
+    (10 tests / 184 assertions); suite is **132 tests / 2091 assertions** across 31 classes;
+    282 routes (233 web + 47 API + 2 callbacks); 15 migrations (12 app + 3 framework).
+    K-43 live SMTP/off-site verification remains deferred; K-44 awaits GitHub remote.
+16. Hardening pass 9 (2026-12-16): F-18 campaign scheduling + per-school opt-in/rate
+    controls complete: migration `2026_12_16_181638_add_scheduling_to_sms_campaigns_table`
+    (`scheduled_at` indexed, `failure_reason`, applied on local MariaDB); `SmsCampaign`
+    gains `scheduled` status/`isScheduled()`/casts; composer supports `action=schedule`
+    with future `scheduled_at` (UTC), scheduled campaigns can be dispatched early or
+    cancelled; `SmsCampaignLimits` enforces per-school `sms_campaigns_enabled`,
+    `sms_campaign_max_recipients` (default 2000) and `sms_campaign_daily_limit` (default
+    5000 UTC-day `sms.campaign` outbox count) at create/schedule/draft-dispatch and exposes
+    limits in preview JSON/composer; Settings school form saves the three keys
+    (`settings.manage`, `SchoolProvisioner`/`SchoolFactory` defaults updated);
+    `SmsDispatchScheduledCommand` (`sms:dispatch-scheduled --school= --limit=50`) scheduled
+    every minute with `withoutOverlapping()` queues due campaigns, defers
+    `disabled`/`daily_limit` blockers, fails permanent blockers with audited
+    `failure_reason`, and `SmsCampaignService::process()` records honest failure reasons.
+    `SmsCampaignTest` extended to 16 tests / 316 assertions; suite is **138 tests / 2223
+    assertions** across 31 classes; 282 routes (233 web + 47 API + 2 callbacks); 16
+    migrations (13 app + 3 framework). K-43/K-44 unchanged; only live provider delivery
+    (K-01) remains in F-18.
+17. Hardening pass 10 (2026-12-16): K-53 portal web online payment initiation + K-50 staff
+    attendance lock/correction workflow complete:
+    - K-53: student and parent portal invoice pages (`portal/invoice.blade.php`) resolve the
+      school gateway via `PaymentManager` and show provider/mode (`live`/`sandbox`) or the
+      honest unconfigured reason; new `PortalOnlinePaymentRequest` (`amount` ≤ balance,
+      `payer_phone?`) and routes `portal.student.invoices.initiate` /
+      `portal.parent.invoices.initiate` (ownership/child-link + paid guards) call
+      `PaymentService::initiateOnlinePayment()` (pending-only, audit
+      `finance.payment_initiated`), flash the gateway message and expose an optional redirect
+      link; no network in sandbox.
+    - K-50: migration `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables`
+      (applied on local MariaDB) adds `staff_attendance_locks` (unique `school_id`+`date`)
+      and `staff_attendance_corrections` (old/new status+remarks, reason, requester/reviewer,
+      review remarks, status, `reviewed_at`); `StaffAttendanceLock`/`StaffAttendanceCorrection`
+      models; permissions `staff.attendance.lock`, `staff.attendance.correct`,
+      `staff.attendance.approve` (catalogue 81; principal lock/approve, hr lock/correct,
+      school_admin wildcard); `StaffController` gains `lockAttendance()` (422 empty/duplicate,
+      audit `staff.attendance_locked`), 423 on direct save of a locked date,
+      `attendanceCorrections()`/`requestAttendanceCorrection()` (locked-only, no-op/duplicate
+      guards, audit `staff.attendance_correction_requested`) and
+      `reviewAttendanceCorrection()` (approve transactional apply / reject unchanged, 422
+      re-review, tenant 404, audit `staff.attendance_correction_reviewed`); approved leave
+      skips locked dates and reports the skipped count; new register/correction views and 4
+      web routes.
+    - `PaymentSandboxWebhookTest` extended to 12/218; `StaffAttendanceAndLeaveTest` extended
+      to 6/138. Suite is **142 tests / 2319 assertions** across 31 classes; **288 routes**
+      (239 web + 47 API + 2 callbacks); **17 migrations** (14 app + 3 framework); 86 local
+      tables; 81 permissions. K-43/K-44 unchanged.
+18. Hardening pass 11 (2026-12-17): administration surfaces (K-09/K-13 closed):
+    - Platform settings (`Platform\SettingsController`, `/platform/settings`, platform group
+      + `platform.settings.manage`) stores `platform_name`, `support_email`, `support_phone`
+      and `maintenance_notice` in `system_settings` (`SystemSetting::put()` and new
+      `SystemSetting::values()`), audits `platform.settings_updated`; layout uses the platform
+      name in titles and shows a dismissible maintenance banner for all signed-in users.
+    - Finance payment instructions (`Finance\SettingsController`, `/finance/settings`,
+      `finance.configure`) store per-school `payment_instructions` and `payment_contact` in
+      school `settings`, audit `finance.settings_updated`, and render the card on student and
+      parent portal invoice pages; `finance_officer` granted `finance.configure`.
+    - Message oversight (`GET /messages/oversight`, `messages.oversight` before `{thread}`)
+      lists all school threads with creator/participants/count/latest message and search;
+      `principal` granted `messages.oversight`; sidebar Communication section added for staff.
+    - New `AdministrationSurfacesTest` (3 tests / 62 assertions). Suite is **145 tests /
+      2381 assertions** across 32 classes; **293 routes** (244 web + 47 API + 2 callbacks);
+      permissions remain **81**; no migration. K-43/K-44 unchanged.
+19. Hardening pass 12 (2026-12-17): in-app notification inbox (F-26 implemented, K-09 closed):
+    - Framework `notifications` table used through `NotificationService` and database
+      notifications (`AbsenceRecordedNotification`, `AnnouncementPublishedNotification`,
+      `PaymentVerifiedNotification`, `PaymentRejectedNotification`).
+    - Triggers: `AttendanceAlertService::queueForSession` (linked active same-school
+      student/guardian accounts, respects school switch, deduped per session/student,
+      returns `in_app` count); `AnnouncementController::store/update` (active same-school
+      audience users minus author, published only, draft→published transition only);
+      `FinanceService::verifyPayment/rejectPayment` after commit (linked active same-school
+      portal accounts, pending silent, deduped per payment/status).
+    - `NotificationController` + `/notifications` inbox (list/unread filter, read, read-all,
+      owner-only open redirecting only to safe site-relative URLs) available to any
+      authenticated user; topbar bell/unread badge and account-menu link; honest local-only
+      in-app note. No new permissions or migration.
+    - New `NotificationInboxTest` (4 tests / 81 assertions). Suite is **149 tests / 2462
+      assertions** across 33 classes; **297 routes** (248 web + 47 API + 2 callbacks);
+      permissions remain **81**; no migration. K-43/K-44 unchanged.
+
+## 6. What is deliberately NOT done
+
+See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
+
+- Live Ethio telecom/Afromessage SMS credentials/delivery and official provider payload
+  formats (K-01); live SMS works only through adapters + fakes, local sandbox mode records
+  `sandbox_accepted`, signed delivery receipts are implemented and simulated locally.
+- Live Telebirr/CBE Birr/eBirr credentials and provider-specific wire formats/signature
+  schemes (K-03/K-52); local gateway contract, sandbox driver, pending-only portal web and
+  API initiation, signed callbacks/quarantine and flag-only reconciliation are implemented
+  and tested.
+- Live bulk SMS delivery remains blocked with K-01; campaign scheduling, per-school
+  opt-in/rate controls and the campaign composer/audience filters/segment counter/draft/
+  dispatch/status history are implemented (passes 8-9) and dispatch through the provider
+  `sendBulk` contract. Scheduled campaigns depend on the Laravel scheduler running every
+  minute (`schedule:work` or cron `schedule:run`).
+- Automatic ledger/invoice adjustments for approved refunds or scholarships (administrative
+  records by specification; refundable balance is reserved only).
+- K-43 deliberately skipped for now: real SMTP delivery and real remote off-site backup
+  storage are not exercised here (no credentials); email defaults to the honest
+  `unconfigured` log state and off-site upload uses `Storage::fake` in tests/requires
+  `BACKUP_OFFSITE_DISK`.
+- K-44 GitHub CI run: `.github/workflows/ci.yml` is defined and its commands/YAML were
+  validated locally, but it has not run on GitHub because this directory is not a git
+  repository with a remote.
+- Native mobile/PWA client (F-24) — API v1 now exists for it — multi-language UI, seeded
+  demo data, OpenAPI spec.
+- Database `.sql` dumps are not encrypted at rest by the application (files archives are).
+
+## 7. Recommended next steps (in order)
+
+1. Refresh the route surface when changing routes and update `API_DOCUMENTATION.md` /
+   `USER_ROLES_AND_PERMISSIONS.md`.
+2. When Ethio telecom SMS credentials/authorization arrive: configure live integration in
+   Settings, align provider-specific receipt payload/signature mapping in adapters if needed
+   (override `HandlesSmsCallbacks`), register `POST /sms/callback/{provider}` with the
+   provider, and test with real phones (`SMS_INTEGRATION_GUIDE.md` §5-7).
+3. When Telebirr/CBE Birr/eBirr credentials and official API docs arrive: configure live
+   `base_url`/`initiate_path`/`verify_path` in Settings, subclass/extend
+   `HttpPaymentGateway` for provider wire formats/signatures, register
+   `POST /payments/callback/{provider}`, verify `payments:reconcile` response parsing, and
+   validate the portal web initiation flow against the real gateway redirect (the web UI
+   exists since pass 10). Never add automatic payment verification without an explicit,
+   audited setting; callbacks stay pending-only.
+4. Live bulk SMS delivery (F-18 remaining) waits on K-01 credentials; scheduling and
+   per-school opt-in/rate controls are implemented (pass 9).
+5. Deferred verification when ready: K-43 live SMTP/off-site backups and K-44 GitHub CI
+   (push repository, confirm `.github/workflows/ci.yml` passes; optionally add a MariaDB
+   service job and database-service checks).
+6. Optional expansion: mobile/PWA client (F-24) against `/api/v1`, OpenAPI spec, localization,
+   accessibility and performance passes.
+7. After seeding on MariaDB, note that `AccessControlSeeder` is idempotent; re-run it after
+   permission catalogue changes (pass 8 added `sms.campaigns`; pass 10 added
+   `staff.attendance.lock`, `staff.attendance.correct` and `staff.attendance.approve`,
+   catalogue now 81 permissions; pass 11 changed grants only — `finance_officer` gained
+   `finance.configure` and `principal` gained `messages.oversight`, so re-run the seeder on
+   existing databases; pass 12 made no permission changes).
+8. Keep `BACKUP_ENCRYPTION_KEY` (or `APP_KEY` if unset) backed up separately — encrypted
+   files archives cannot be restored without it. Rotating `APP_KEY` also invalidates
+   encrypted `integrations.config` secrets and Sanctum tokens are unaffected (hashed).
+
+## 8. Verification log (last session)
+
+| Command | Result |
+| --- | --- |
+| `php artisan test --compact` | 149 passed, 2462 assertions (33 classes, ~121 s); `NotificationInboxTest` 4/81, `AdministrationSurfacesTest` 3/62, `PaymentSandboxWebhookTest` 12/218, `StaffAttendanceAndLeaveTest` 6/138 |
+| `php artisan route:list --except-vendor --json` | 297 non-vendor routes (248 web + 47 API v1 + 2 callbacks) |
+| `php artisan migrate --force` (local MariaDB) | 17 migrations total (14 application + 3 framework), 86 tables; no new migration in pass 12 (existing `notifications` table used) |
+| `php artisan db:seed --class=AccessControlSeeder` (local) | 81 permissions, 17 roles (idempotent; no changes in pass 12) |
+| `php artisan schedule:list` | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| `php artisan view:cache` then `view:clear` | Compiled successfully after pass 12 views (notifications index, layout notification bell/badge) |
+| `vendor/bin/pint --format agent <changed files>` | Passed |
+| `vendor/bin/pint --test --format agent` | Passed whole project |
+| `php C:\xampp\php\composer.phar validate --strict --no-check-publish` | `./composer.json is valid` (no dependency changes in pass 12) |
+| Symfony YAML parse of `.github/workflows/ci.yml` | Valid (unchanged in pass 12) |
+| Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
+| `php artisan storage:link` | Link created (earlier session) |
+
+## 9. Demo seed note
+
+There is **no demo-data seeder** beyond the RBAC/admin seed. To explore the UI, register a
+school as `admin` and create academic years/grades/sections/subjects; tests show how to
+build fixtures quickly via factories/helpers.

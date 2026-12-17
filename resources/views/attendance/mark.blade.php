@@ -1,0 +1,135 @@
+@extends('layouts.app')
+
+@section('title', 'Mark attendance')
+@section('header', 'Mark attendance')
+@section('subtitle', 'Record daily or subject attendance. Absent students with verified guardian phones trigger SMS alerts.')
+
+@section('actions')
+    @can('attendance.view')
+        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1"></i>Registers</a>
+    @endcan
+    @can('attendance.reports')
+        <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Reports</a>
+    @endcan
+@endsection
+
+@section('content')
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Section / class *</label>
+                <select name="section_id" class="form-select form-select-sm" required>
+                    <option value="">Select section…</option>
+                    @foreach ($sections as $item)
+                        <option value="{{ $item->id }}" @selected($selectedSection == $item->id)>{{ $item->gradeLevel?->name }} {{ $item->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Subject (optional)</label>
+                <select name="subject_id" class="form-select form-select-sm">
+                    <option value="">General / daily attendance</option>
+                    @foreach ($subjects as $subject)
+                        <option value="{{ $subject->id }}" @selected($selectedSubject == $subject->id)>{{ $subject->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Date *</label>
+                <input type="date" name="date" value="{{ $date }}" max="{{ today()->toDateString() }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-sm btn-primary w-100"><i class="bi bi-people me-1"></i>Load roster</button>
+            </div>
+        </form>
+        @if ($teacher)
+            <div class="form-text mt-2">Signed in as teacher {{ $teacher->fullName() }}{{ $canMarkAny ? ' (attendance oversight)' : ' — only your assigned sections/subjects are listed' }}.</div>
+        @endif
+    </div>
+</div>
+
+@if ($section && $roster->isEmpty())
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i> No active students are enrolled in {{ $section->gradeLevel?->name }} {{ $section->name }}. Enrol students before marking attendance.</div>
+@endif
+
+@if ($section && $roster->isNotEmpty())
+    @if ($session?->isLocked())
+        <div class="alert alert-info"><i class="bi bi-lock me-1"></i> This register was locked on {{ $session->locked_at?->format('d M Y H:i') }}. Corrections must be requested and approved.</div>
+    @endif
+
+    <form method="POST" action="{{ route('attendance.store') }}">
+        @csrf
+        <input type="hidden" name="section_id" value="{{ $section->id }}">
+        <input type="hidden" name="subject_id" value="{{ $selectedSubject ?: '' }}">
+        <input type="hidden" name="date" value="{{ $date }}">
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-journal-check me-1"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
+                <div class="d-flex gap-2 no-print">
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="markAll('present')">All present</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('absent')">All absent</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr><th style="width:34%">Student</th><th>Status</th><th style="width:28%">Remarks</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($roster as $enrollment)
+                            @php($student = $enrollment->student)
+                            @php($current = old('statuses.'.$student->id, $statuses[$student->id] ?? 'present'))
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $student->fullName() }}</div>
+                                    <small class="text-muted">{{ $student->student_number }}</small>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Status for {{ $student->fullName() }}">
+                                        @foreach ($statusOptions as $status)
+                                            <input type="radio" class="btn-check" name="statuses[{{ $student->id }}]" id="st-{{ $student->id }}-{{ $status }}" value="{{ $status }}" @checked($current === $status) @disabled($session?->isLocked()) required>
+                                            <label class="btn btn-outline-{{ ['present' => 'success', 'absent' => 'danger', 'late' => 'warning', 'excused' => 'info'][$status] ?? 'secondary' }}" for="st-{{ $student->id }}-{{ $status }}">{{ ucfirst($status) }}</label>
+                                        @endforeach
+                                    </div>
+                                </td>
+                                <td>
+                                    <input type="text" name="remarks[{{ $student->id }}]" value="{{ old('remarks.'.$student->id) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional note" @disabled($session?->isLocked())>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @unless ($session?->isLocked())
+                <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="small text-muted">
+                        <i class="bi bi-info-circle me-1"></i>Absence SMS is queued only for guardians with a verified phone number. Delivery depends on a configured SMS gateway.
+                    </div>
+                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Save attendance</button>
+                </div>
+            @endunless
+        </div>
+    </form>
+@elseif (! $section)
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-calendar-check"></i>
+                Select a section (and optional subject and date) to load the student roster.
+            </div>
+        </div>
+    </div>
+@endif
+@endsection
+
+@push('scripts')
+<script>
+    function markAll(status) {
+        document.querySelectorAll('input[type=radio][value="' + status + '"]').forEach(function (input) {
+            if (!input.disabled) { input.checked = true; }
+        });
+    }
+</script>
+@endpush

@@ -1,0 +1,11 @@
+{
+  "provider_transaction_id": "{{transaction_id}}",
+  "status": "failed",
+  "amount": {{amount}},
+  "currency": "{{currency}}",
+  "invoice_number": "{{invoice_number}}",
+  "reference": "{{reference}}",
+  "school_id": {{school_id}},
+  "school_code": "{{school_code}}",
+  "payment_id": {{payment_id}}
+}

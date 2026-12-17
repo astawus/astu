@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\Lms;
+
+use App\Http\Controllers\Controller;
+use App\Models\Course;
+use App\Models\GradeLevel;
+use App\Models\LmsMaterial;
+use App\Models\Subject;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class LibraryController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $this->schoolId();
+
+        $query = LmsMaterial::query()
+            ->with(['course', 'subject', 'gradeLevel', 'uploader'])
+            ->where('status', 'active');
+
+        if ($search = trim((string) $request->string('q'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        if ($category = $request->string('category')->toString()) {
+            $query->where('category', $category);
+        }
+
+        if ($gradeId = $request->integer('grade_level_id')) {
+            $query->where(function ($q) use ($gradeId) {
+                $q->where('grade_level_id', $gradeId)->orWhereNull('grade_level_id');
+            });
+        }
+
+        return view('lms.library.index', [
+            'materials' => $query->latest()->paginate(20)->withQueryString(),
+            'courses' => Course::query()->where('status', 'published')->orderBy('title')->get(),
+            'subjects' => Subject::query()->orderBy('name')->get(),
+            'grades' => GradeLevel::query()->orderBy('level')->get(),
+            'categories' => LmsMaterial::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
+            'canManage' => $request->user()->hasPermission('lms.library.manage'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $schoolId = $this->schoolId();
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:3000'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'course_id' => ['nullable', Rule::exists('courses', 'id')->where('school_id', $schoolId)],
+            'subject_id' => ['nullable', Rule::exists('subjects', 'id')->where('school_id', $schoolId)],
+            'grade_level_id' => ['nullable', Rule::exists('grade_levels', 'id')->where('school_id', $schoolId)],
+            'file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,jpg,jpeg,png,mp4', 'max:51200'],
+        ]);
+
+        $file = $request->file('file');
+        $path = $file->store('library', 'local');
+
+        $material = LmsMaterial::query()->create([
+            'school_id' => $schoolId,
+            'course_id' => $data['course_id'] ?? null,
+            'subject_id' => $data['subject_id'] ?? null,
+            'grade_level_id' => $data['grade_level_id'] ?? null,
+            'uploaded_by' => $request->user()->id,
+            'title' => $data['title'],
+            'description' => $data['description'] ?? null,
+            'category' => $data['category'] ?? null,
+            'file_path' => $path,
+            'original_name' => $file->getClientOriginalName(),
+            'mime_type' => $file->getClientMimeType(),
+            'size_bytes' => $file->getSize(),
+            'download_count' => 0,
+            'status' => 'active',
+        ]);
+
+        $this->audit('lms.material_uploaded', $material, "Library material {$material->title} uploaded");
+
+        return back()->with('success', 'Material added to the e-library.');
+    }
+
+    public function download(LmsMaterial $material): StreamedResponse
+    {
+        $this->ensureTenant($material);
+
+        abort_unless($material->status === 'active', 404);
+        abort_unless($material->file_path && Storage::disk('local')->exists($material->file_path), 404, 'The stored file is missing.');
+
+        $material->increment('download_count');
+
+        return Storage::disk('local')->download($material->file_path, $material->original_name ?? basename($material->file_path));
+    }
+}

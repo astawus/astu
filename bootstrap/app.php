@@ -1,0 +1,46 @@
+<?php
+
+use App\Http\Controllers\Api\WebhookController;
+use App\Http\Middleware\EnsurePasswordIsCurrent;
+use App\Http\Middleware\ResolveTenant;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Route;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+        then: function (): void {
+            // Provider callbacks are server-to-server: no session, no CSRF and no tenant context.
+            Route::post('/sms/callback/{provider}', [WebhookController::class, 'sms'])->name('sms.callback');
+            Route::post('/payments/callback/{provider}', [WebhookController::class, 'payment'])->name('payments.callback');
+        },
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [
+            ResolveTenant::class,
+            EnsurePasswordIsCurrent::class,
+        ]);
+
+        // Resolve the tenant before route model binding so implicit bindings are
+        // scoped to the active school, not only guarded inside controllers.
+        $middleware->prependToPriorityList(
+            SubstituteBindings::class,
+            ResolveTenant::class,
+        );
+
+        $middleware->alias([
+            'password.current' => EnsurePasswordIsCurrent::class,
+        ]);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+    })->create();

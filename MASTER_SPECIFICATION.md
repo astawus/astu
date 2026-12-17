@@ -1,0 +1,219 @@
+# IEMS — Master Specification
+
+Version: 1.0
+Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
+Last updated: 2026-12-17
+
+## 1. Vision
+
+Provide Ethiopian secondary schools (Grades 7–12) with a single, auditable platform that
+replaces disconnected spreadsheets and paper registers. The platform must:
+
+1. Keep **one authoritative student identity** across school management, LMS and analytics.
+2. Enforce **school-level data isolation** for every tenant-facing operation.
+3. Give school leadership **honest, live monitoring and evaluation** data instead of
+   static or invented dashboards.
+4. Automate high-value communication (absence alerts to guardians) without ever claiming
+   a message was delivered when it was not.
+5. Support the country's payment reality: bank transfer / Telebirr / CBE Birr / eBirr
+   references recorded by staff and verified manually, with adapters ready for live
+   provider integration.
+
+## 2. Personas
+
+| Persona | Needs |
+| --- | --- |
+| Platform super administrator | Register schools, switch context, monitor all schools, platform reports |
+| School administrator | Configure the school, manage users/roles, oversee every module |
+| Principal / vice principal | Dashboards, approvals, promotion decisions, reports |
+| Academic director / registrar | Structure, admissions, guardians, enrolment, timetables |
+| Teacher / instructor | Assigned sections, attendance, marks, LMS content and grading |
+| Examination officer | Exam lifecycle, approval, publication, item analysis |
+| Finance officer | Fee structures, invoices, payment verification, receipts, finance reports |
+| HR officer / librarian / ICT admin | Staff, library materials, settings/integrations/audit |
+| Student | Portal: courses, results, attendance, invoices, payment submission |
+| Parent / guardian | Portal: children's results, attendance, invoices, payment submission |
+| Public visitor | School directory, school page, certificate verification |
+
+## 3. Functional scope
+
+### 3.1 Platform and tenancy
+
+- Register a school with code, profile, contacts and first administrator.
+- Provisioning atomically creates: school, administrator, role assignment, default grading
+  scale, absence SMS template and audit entry.
+- Unique school code and slug; administrators receive a temporary password and must change
+  it at first login.
+- Platform administrators operate either platform-wide or inside an explicitly selected
+  school context (`active_school_id`).
+- Every tenant table carries `school_id`; reads and writes are automatically scoped.
+
+### 3.2 Academic structure (Grades 7–12)
+
+- Academic years (one current per school) and terms (ordered, one current).
+- Grade levels with numeric level, sections per grade, classrooms, subjects per grade
+  (code, credit, max/pass marks).
+- Timetable periods and per-section timetable sessions.
+- Teachers and staff records linked optionally to system users.
+
+### 3.3 Admission and guardians
+
+- Admission captures demographics, socio-demographic JSON, support needs and previous
+  schooling.
+- Permanent student numbers generated from a configurable format
+  (`{CODE}-{YEAR}-{SEQ:N}`) with a locked, incrementing sequence.
+- Duplicate detection (name + date of birth) requires explicit confirmation.
+- Guardian records with relationship, primary/emergency flags, phone verification state.
+- Student portal accounts use the student number as username; parent accounts are created
+  from a linked guardian. Both are flagged `must_change_password`.
+- A guardian receives automatic absence SMS only when `phone_verified_at` is set.
+
+### 3.4 Attendance
+
+- Registers per section/subject/date with present, absent, late, excused statuses.
+- Teachers may only mark assigned section/subject; privileged roles may mark any.
+- Registers can be locked; later changes require an approval workflow.
+- Correction requests record old/new status, reason and reviewer; approval updates the
+  record and either cancels a pending absence alert (non-absent) or queues one (absent).
+- Attendance reports per period, per section, per student.
+
+### 3.5 Absence SMS
+
+- One outbox row per absent student per session, with an idempotency key
+  `absence:{school_id}:{student_id}:{date}:{session_id}:{subject_id|general}`.
+- Template is per-school and configurable; placeholders include student, date, subject,
+  grade, section and school.
+- Delivery runs through a queued job. Statuses: `queued`, `processing`, `accepted`,
+  `delivered`, `failed`, `cancelled`, `pending_configuration`.
+- If no live provider is configured, the row becomes `pending_configuration` with the
+  reason recorded — never `delivered`.
+- Every attempt writes an `sms_logs` row (provider, HTTP status, request/response, error).
+
+### 3.6 Examinations and results
+
+- Exam types: continuous assessment, class test, quiz, assignment, midterm, final,
+  practical, oral, other; max marks, pass marks, weight, date, duration, instructions.
+- Marks entry per active student; absent students recorded explicitly.
+- Lifecycle: draft → submitted → approved → published → locked, with a `result_approvals`
+  trail and audit entries. Marks cannot change after publication/lock.
+- Item analysis: descriptive statistics (count, mean, median, SD, min, max) plus
+  discrimination and point-biserial statistics when at least four students are marked and
+  responses exist.
+- Report cards and transcripts (PDF), certificates with unique verification numbers and a
+  public verification page.
+
+### 3.7 Promotion and graduation
+
+- Per-student decision (`promote`, `repeat`, `graduate`) with generated proposal based on
+  minimum average and minimum attendance thresholds.
+- Decisions store criteria snapshots and can be recorded without applying, or applied to
+  create the next-year enrolment (or graduation).
+- Guardrails: published results required, target year must differ, target section must
+  match the target grade, no promotion beyond the highest grade.
+
+### 3.8 LMS
+
+- Categories (nested), courses (code, price, free/paid, type, instructor, publish state).
+- Modules, lessons (text/video/file), lesson progress per student.
+- Materials library with downloads.
+- Assignments with submissions, grading and feedback.
+- Quizzes with questions, attempts, auto-marking for objective types.
+- Discussions and internal messaging threads.
+- Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
+  defaults to 500 ETB and is configurable. Only **verified** payments count.
+
+### 3.9 Finance
+
+- Fee types and fee structures per year/grade with due dates.
+- Invoice generation for actively enrolled students; invoice categories: school fees, LMS,
+  other.
+- Payments are recorded with method, reference, provider transaction ID, payer phone and
+  status `pending`. Only users with `finance.verify` may verify or reject.
+- Verification assigns a receipt number and recalculates the invoice from verified
+  payments only.
+- Refunds and scholarships are recorded; refund approval and scholarship application are
+  administrative records, not automatic ledger movements.
+- Finance reports: billed, collected, outstanding, collection rate, method breakdown.
+
+### 3.10 Monitoring & evaluation
+
+- School dashboard: enrolment, attendance rate, finance position, LMS activity, exam
+  publication state, recent audit activity.
+- Analytics: enrolment by grade/gender, attendance by month, published subject
+  performance, finance by category, LMS engagement.
+- OLS regression: predicts student average from attendance rate, prior average, grade level
+  and LMS enrolments. Requires at least 8 students with published marks and attendance.
+  Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
+  split). Clearly labelled as a screening signal, not causation.
+- Educational indicators table for externally supplied indicators with explicit data
+  quality flags.
+- Platform reports aggregate schools for super/multi-school administrators; CSV export for
+  school reports.
+
+### 3.11 Portals and public site
+
+- Student portal: enrolled courses and LMS fee status, results by year/term, attendance,
+  invoices with payment submission (pending verification).
+- Parent portal: children list, per-child results, attendance, invoices with payment
+  submission; strictly limited to linked children.
+- In-app notification inbox for all signed-in users (bell with unread badge, list/unread
+  filter, mark read/read-all, safe internal deep links). Notifications are created for
+  absences (linked student and guardian accounts), published announcements (audience and
+  school scoped, excluding the author) and verified/rejected payments. In-app notifications
+  use the framework `notifications` table only and never claim external delivery.
+- Public home: active schools with student/teacher counts and public announcements.
+- Public school page: profile, counts, announcements, public courses.
+- Public certificate verification by verification number; explicitly states that it
+  confirms the record, not the physical document.
+
+## 4. Non-functional requirements
+
+| Area | Requirement |
+| --- | --- |
+| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, granular permissions, no universal school-admin bypass of tenant scope |
+| Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
+| Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
+| Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
+| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint |
+| Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
+| Accessibility | Bootstrap-based responsive layout, labelled forms, keyboard-reachable navigation |
+
+## 5. Constraints
+
+- Single database, shared schema, `school_id` discriminator (no per-tenant databases).
+- Ethiopian context: ETB currency, Grade 7–12 structure, Ethiopian phone format, named
+  payment methods.
+- No npm/Vite build: front-end assets are committed under `public/vendor` and
+  `public/assets`.
+- Real SMS/payment credentials are deployment inputs, not code.
+
+## 6. Out of scope / deferred (current release)
+
+- Native mobile applications (the REST/JSON API v1 is implemented for future clients).
+- Live payment initiation/callback handling and automatic reconciliation against real
+  providers — the gateway contract, sandbox driver, signed callback/quarantine endpoint and
+  hourly flag-only `payments:reconcile` are implemented locally; live credentials and
+  provider-specific wire formats remain externally blocked (K-03/K-52).
+- Two-way SMS (delivery-receipt webhooks are implemented with a signed callback route and
+  local sandbox simulation; live provider payload mapping awaits authorization — K-01).
+- Automated backup scheduling and restore **UI** — scheduling, encrypted file archives,
+  `backup:verify` and `backup:restore-files` CLI exist; there is no web restore UI.
+- Payroll, transport and hostel management.
+- Biometric attendance hardware integration.
+
+## 7. Acceptance criteria (met where stated)
+
+1. A platform admin can register a school and sign in as its first administrator.
+2. School A cannot read or mutate School B records through any tenant route.
+3. A registrar can admit a student, link a verified guardian and create portal accounts.
+4. Marking a student absent queues exactly one alert per session/date/subject and skips
+   unverified guardians; re-submission does not duplicate.
+5. Marks can only become student-visible after approval and publication.
+6. A paid LMS course is blocked until a verified `lms` invoice exists; a pending payment
+   does not unlock it.
+7. Promotion can be recorded and applied, producing the next-year enrolment.
+8. Regression training refuses insufficient data and otherwise persists a labelled model.
+9. The public site lists active schools only and verifies certificates.
+10. The automated suite passes; see `TESTING_REPORT.md`.

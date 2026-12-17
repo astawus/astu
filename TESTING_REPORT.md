@@ -1,0 +1,362 @@
+# IEMS — Testing Report
+
+Last run: 2026-12-17 (hardening pass 12 - in-app notification inbox, F-26 / K-09 closed)
+Command: `php artisan test --compact`
+Result: **149 passed, 2462 assertions, 0 failures** (33 classes, ~121 s, in-memory SQLite)
+
+## 1. Test environment
+
+| Item | Value |
+| --- | --- |
+| Runner | PHPUnit 12.5 (Laravel test harness) |
+| Database | SQLite `:memory:` (per `phpunit.xml`) — production uses MariaDB |
+| Queue | `sync` (tests that care call `Queue::fake()`) |
+| Session | `array` |
+| Mail | `array` |
+| Cache | `array` |
+| `APP_URL` | `http://localhost` |
+| Base class | `Tests\TestCase` with shared setup helpers |
+| Isolation | `Illuminate\Foundation\Testing\LazilyRefreshDatabase` |
+
+`phpunit.xml` overrides the development `.env`, so running the suite never touches the real
+`iems` database.
+
+## 2. Shared test helpers (`tests/TestCase.php`)
+
+| Helper | Purpose |
+| --- | --- |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (81 permissions, 17 roles, super admin) |
+| `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
+| `platformAdmin()` | Creates a user with `super_admin` |
+| `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
+| `enrolledStudent($school, $year, $grade, $section, $overrides = [])` | Student + active enrolment |
+| `studentUser($student)` | Portal user linked to a student (username = student number) |
+
+## 3. Inventory and results
+
+| Test class | Tests | Assertions | Focus |
+| --- | ---: | ---: | --- |
+| `SchoolRegistrationTest` | 3 | 18 | Platform-only registration, provisioning defaults, forced password change, unique code, audit |
+| `TenantIsolationTest` | 4 | 10 | List scoping, cross-school 404, platform context switch, invoice isolation |
+| `AccessControlTest` | 6 | 16 | Teacher/finance boundaries, no `platform.*` for school roles, suspended login, username login, forced change |
+| `StudentAdmissionTest` | 6 | 31 | Admission + enrolment + guardian, required phone, duplicate confirmation, verification, portal accounts |
+| `AttendanceAbsenceAlertTest` | 4 | 28 | Verified-only alert, idempotency, correction cancellation, school toggle, honest `pending_configuration` |
+| `AcademicOperationsTest` | 2 | 25 | Attendance register lock (423/422), attendance reports; timetable overlap rejection for section/teacher/classroom, valid slot, removal |
+| `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
+| `ExamResultsTest` | 2 | 25 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks |
+| `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
+| `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
+| `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
+| `AnalyticsAndReportsTest` | 3 | 29 | Analytics dashboard aggregates on SQLite, reports index + CSV exports (students/attendance/finance/results), permissions/404 |
+| `PromotionTest` | 3 | 19 | Applied promotion, same-year refusal, graduation |
+| `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
+| `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
+| `DatabaseBackupTest` | 4 | 18 | SQLite backup via `VACUUM INTO` readable by PDO, audit row, retention pruning, in-memory refusal, `--keep` validation |
+| `AcademicAndDirectoryTest` | 3 | 179 | Academic years/terms/grades/sections/subjects/classrooms CRUD, validation (including grade level bounds 7-12 on create and update), delete/current guards, audit, cross-school 404; teacher/staff directory CRUD, employee numbers, optional account provisioning; teacher assignment rules |
+| `StudentRecordsAndAnnouncementsTest` | 3 | 100 | Student archive soft-delete + portal suspension + audit; CSV import validation/mixed rows/warning counts/guardian creation; CSV export scoping/filter; announcement CRUD, audience/public/date visibility and tenant boundaries |
+| `FinanceWorkflowTest` | 3 | 93 | Refund requests against verified payments, reserved refundable balance, approve/reject permission and audit, no payment/invoice mutation; scholarship records, validation, toggle, delete, tenant scope |
+| `LmsDiscussionsAndCertificatesTest` | 2 | 81 | Course discussions (participants vs outsiders, draft restriction, hidden visibility/reply 403, moderation toggle, announcements), auto-issued course certificate, ownership access and public verification |
+| `IndicatorsAndAccountManagementTest` | 3 | 90 | Educational indicator CRUD, unique code per school, filters, audit, cross-school guards; profile update with privileged-field protection; guarded role deletion |
+| `SettingsAndRateLimitTest` | 2 | 59 | Student number format validation/preview/persistence/generation/lock after issuance (allows re-saving same format), per-user 429 throttling on analytics and student exports, independent buckets per user |
+| `EmailChannelTest` | 2 | 40 | School-scoped email template CRUD, permissions and tenant isolation, provisioned defaults, honest `unconfigured` log with `log` mailer, test-email queueing, configured SMTP + `Mail::fake()` sent assertions, subject/body placeholder rendering, inactive template skip, transport diagnostics, failed transport retried 3 times ending `failed` |
+| `FilesBackupTest` | 3 | 63 | Encrypted `backup:files` archive (`IEMSENC1` header), SHA-256 sidecar, 4-file archive including `.env`, retention pruning, `Storage::fake` off-site upload + audit rows, `backup:verify` checksum/readability/tamper failure, restore drill with overwrite guard and `--force`, zip-slip rejection, required `--target`, platform-only `backups.manage` screen with list/checksum/download/traversal/missing-404/audit and forbidden school roles |
+| `SmsTestMessageTest` | 3 | 44 | Settings test SMS permission/validation, honest `pending_configuration` without provider, school-scoped live generic HTTP `accepted` with HTTP request/log assertions, `failed` on HTTP 503 without retry, recent SMS log, audit; never writes `delivered` |
+| `FeeAndCourseCrudTest` | 2 | 87 | Fee type/structure create/update/delete with validation, duplicate codes, cross-school 404, delete guards and audit; course edit form and update rules, admin-only delete with enrollment guard and file cleanup, tenant/role denials, audit |
+| `FinanceIntegrityTest` | 4 | 113 | Staff/portal duplicate provider transaction ID rejection scoped by school and method (allowed for different method/school, nullable references unaffected), database unique constraint backstop; rejected payment reference release by a verifier (permission/tenant checks, rejected-only guard, Payments UI action, audit with old/new values, reuse of the freed ID, pending-reference refusal); bulk invoice generation from active fee structures (grade-specific/school-wide matching, inactive structures/year/school isolation, existing skip, inactive/withdrawn students, re-run/no-structure warnings, permission/tenant validation, audit) |
+| `ApiV1Test` | 13 | 149 | REST API v1: health check; login/token issue/list/revoke/logout-all + revoked/unknown token 401; invalid/suspended/forced-password login rejection; login rate limit 429; permission middleware and cross-school isolation; platform `X-School-Id` context (unknown 404, absent 403) and orphan school context; academic/student/staff/attendance/exam/LMS/SMS/analytics JSON endpoints; finance pending payment recording, verify/reject/release-reference boundaries, duplicate provider reference 422, over-balance 422; student/parent portal ownership and staff-role restrictions |
+| `SmsSandboxWebhookTest` | 9 | 88 | Settings mode validation (`test`, `sandbox`, `live` accepted; unknown mode rejected); sandbox test SMS `sandbox_accepted` with no HTTP exit; sandbox without `webhook_secret` stays `pending_configuration`; signed delivery callback `accepted`/`sandbox_accepted`→`delivered` with `delivered_at` + audit and duplicate idempotency; late/failed callback logged `ignored` without status regression; invalid signature/missing message id/unknown provider logged + rejected; live integration callback with matching secret; `sandbox:configure` + `sms:simulate-delivery` (incl. `--bad-signature` and fixture); `sms:simulate-bulk` sandbox contract + refusal when live SMS integration enabled |
+| `PaymentSandboxWebhookTest` | 12 | 218 | Portal web invoice pages show unconfigured reason vs sandbox gateway state, student and linked-guardian web initiation create pending payments (`SBX-` reference, audit, invoice unchanged, no HTTP), balance validation, cross-student/cross-child 403, test-mode gateway 422 with no payment; sandbox online initiation creates only a pending payment (no HTTP, `SBX-` reference, audit); unconfigured/test-mode initiation `422`; signed confirmed callback keeps payment pending + audits matched, duplicate idempotency, then finance API verify is the only path to `verified`; amount/currency/invoice/reference mismatch quarantine (`202`, `processed=false`, no payment change); unknown/failed/pending/unsupported/invalid-JSON callbacks quarantined without auto-reject; invalid/missing signature stored `signature_valid=false` and rejected before processing; unknown integration 404; callbacks for already-final payments ignored; missing provider reference attachment via payment reference; `sandbox:configure`/`payments:simulate-callback` + success/failed fixtures; `payments:reconcile` sandbox honesty (`sandbox_no_ledger`) and live mocked findings flag audit only without changing status, dry-run |
+| `SmsCampaignTest` | 16 | 316 | Campaign audience preview filters (grade/section/guardian scope/verified/status) with dedupe and missing/invalid phone counts, tenant exclusion, teacher/staff/student portal audiences, validation and mismatched-section rejection, RBAC (`sms.view`/`sms.campaigns`), draft save/delete, sandbox dispatch via `sendBulk` contract with no HTTP and signed-receipt `delivered` transition, no-provider `pending_configuration`, processed-campaign dispatch protection, cross-school 404 isolation, GSM-7/UCS-2 segment calculator; scheduling validation (future `scheduled_at` required), `sms.campaign_scheduled` audit, scheduler leaves future campaigns untouched and queues due campaigns through the sandbox job, early dispatch and cancellation of scheduled campaigns, school campaign switch blocks send/schedule/draft-dispatch while drafts still save, per-campaign recipient limit and UTC daily quota enforcement with per-school defaults, preview JSON limits, scheduler deferral on daily limit/disabled switch and permanent failure with audited `failure_reason` and visible UI message, Settings school form save/validation of campaign switch/limits |
+| `AdministrationSurfacesTest` | 3 | 62 | Platform settings permission boundary, persistence to `system_settings`, audit, validation, platform name in titles and maintenance notice banner rendering/clearing; finance payment instructions permission boundary, per-school isolation, validation, audit and student portal invoice rendering; message oversight permission boundary, school isolation, search filtering/empty state and moderator access to non-participant threads |
+| `NotificationInboxTest` | 4 | 81 | Absence register save creates idempotent in-app notifications for linked student/guardian accounts (same school, active only, portal attendance deep links, foreign guardian excluded, school switch suppression); announcement notifications respect audiences (`students`/`staff`/`public`), active/school scope, author exclusion, draft suppression, draft→published transition and no duplicates on edit; payment verify/reject notify linked portal accounts with invoice links and rejection reason while pending payments stay silent; inbox auth redirect, own-notification listing, unread filter/counts, mark read/read-all, cross-user 404 and safe internal `open` redirect (unsafe URLs fall back to inbox) |
+| **Total** | **149** | **2462** | 33 classes |
+
+Every class passed on the recorded run. No test is skipped or marked incomplete.
+
+## 4. What the suite proves
+
+- **Tenancy**: school B cannot list, open or mutate school A records; platform administrators
+  can enter a school context intentionally. Implicit route-model binding is tenant-scoped
+  because `ResolveTenant` runs before `SubstituteBindings`.
+- **Authorization**: school roles never hold `platform.*`; finance verification is limited to
+  `finance.verify`; teachers cannot mark arbitrary sections; view-only staff roles cannot
+  mutate registers.
+- **Identity**: one student row drives enrolment, attendance, marks, LMS and invoices.
+- **Records and administration**: academic structure, teacher/staff directory, assignments,
+  student archive/import/export, announcements, profile editing, guarded role deletion,
+  educational indicators, refunds/scholarships (administrative only) and course discussions/
+  certificates are covered with tenant-boundary and validation assertions.
+- **Honesty**: absence SMS never reports delivery without a provider; pending payments never
+  change invoice balances; disabled/unconfigured integrations resolve to honest states;
+  in-app notifications are local database rows only and never claim external delivery.
+- **Notifications**: absence, published-announcement and payment verify/reject events create
+  deduplicated, school/recipient-scoped database notifications; the inbox enforces per-user
+  ownership, unread filters and read actions with safe internal deep links.
+- **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
+  locked attendance registers reject re-submission; timetable clashes are rejected; promotion
+  refuses invalid target years; regression refuses thin or singular data.
+- **LMS**: assignments, quizzes, library, messaging, discussions and course certificates
+  enforce ownership, participation, attempt/submission rules and tenant boundaries.
+- **Operations**: users, roles, settings, encrypted integration config, audit filtering, PDF
+  content types, certificate verification, password change and login throttling are covered.
+  Heavy endpoints (analytics, student export, reports) return 429 after their per-user rate
+  limits and other users keep independent buckets.
+- **Reporting**: analytics aggregates are driver-portable (SQLite test run) and CSV exports
+  return expected rows with permission checks.
+- **Admissions/settings**: the student number format is validated (placeholders/padding),
+  previewed, persisted, used for the next number and locked once numbers have been issued;
+  re-saving the unchanged format remains allowed.
+- **Email channel**: school-scoped templates and permissions, honest `unconfigured` status
+  when the transport is not ready, `Mail::fake()` sending with placeholder rendering in
+  subject and body, inactive-template skip and exhausted-retry `failed` status are covered.
+  Real SMTP delivery is not exercised.
+- **Operations / backups**: `db:backup` produces a readable backup (file-backed SQLite
+  exercised), refuses in-memory databases, prunes files beyond retention, validates `--keep`,
+  and writes an audit entry (the MariaDB `mysqldump` path was also exercised manually against
+  the local server). `backup:files` writes encrypted or plain archives with checksums, prunes
+  old archives, uploads to a faked off-site disk, verifies checksums, rejects tampering and
+  unsafe zip paths, restores with an overwrite guard, and the platform-only backups screen
+  lists and downloads files with audit while school roles receive 403.
+- **SMS test action**: `POST /settings/sms-test` requires `sms.configure`, validates the
+  phone, queues an `sms.test` outbox row through `SendSmsJob`, ignores other schools'
+  integrations, records honest `accepted`/`failed`/`pending_configuration` statuses in
+  `sms_logs`, shows recent SMS attempts on Settings and never marks a message `delivered`.
+- **Fee and course administration**: fee types and fee structures can be created, edited and
+  deleted (with guards for structures/invoices and tenant-scoped validation); course details
+  are editable from the course screen and courses can be deleted only by `lms.manage` holders
+  when no student is enrolled, removing lesson/assignment/submission files with an audit row.
+- **Finance integrity**: duplicate provider transaction IDs are rejected per school and
+  payment method for both staff and portal submissions, with a database unique index as
+  backstop; nullable references, different methods and other schools remain valid. Bulk
+  invoice generation bills active enrolled students only, matches grade-specific and
+  school-wide structures, skips inactive structures/years/students and existing invoices,
+  and records an audit row.
+- **Staff leave auto-marking**: approving a leave request creates or updates `on_leave`
+  attendance for every unlocked date in the range, updates pre-existing rows, leaves
+  colleagues, other schools and locked dates untouched, keeps overlapping approvals
+  duplicate-free and ignores rejected requests; skipped locked dates are reported in the
+  flash message and audit description.
+- **Staff attendance locking and corrections**: a staff attendance date with marked rows can
+  be locked (`staff.attendance.lock`; empty or already-locked dates return 422; audit
+  `staff.attendance_locked`); subsequent direct register saves abort with 423. Correction
+  requests (`staff.attendance.correct`) are accepted only for records on locked dates, must
+  change status or remarks and block duplicate pending requests; review (`staff.attendance.approve`)
+  can approve (transactionally updating the record) or reject (leaving it unchanged), cannot
+  re-review (422), is tenant-scoped (cross-school 404), and writes audit rows.
+- **Administration surfaces**: platform settings (`/platform/settings`) are restricted to
+  platform permission holders, persist to `system_settings` with an audit row, validate
+  inputs, replace the title application name and render/clear the maintenance banner for
+  signed-in users; finance payment instructions (`/finance/settings`) are restricted to
+  `finance.configure`, isolated per school, audited and shown on portal invoice pages; the
+  message oversight list (`/messages/oversight`) is restricted to `messages.oversight`, lists
+  only the active school's conversations, supports search/empty state, and moderators can
+  open threads they do not participate in.
+- **Portal web online payment initiation**: student and parent portal invoice pages resolve
+  the school's gateway via `PaymentManager` and show either the provider/mode
+  (`live`/`sandbox`) with an initiation form or the honest unconfigured reason with the
+  manual reference form. Web initiation validates `amount` ≤ balance, enforces
+  student/guardian ownership and paid-invoice guards, calls
+  `PaymentService::initiateOnlinePayment()`, records only a pending payment (audit
+  `finance.payment_initiated`, invoice unchanged) and makes no network calls in sandbox;
+  `test`-mode/unconfigured gateways return a validation error without recording a payment.
+- **Rejected payment references**: a verifier (`finance.verify`) can release the provider
+  transaction ID of a rejected payment with an audit trail; the payment stays rejected and
+  the freed ID can be submitted on a new payment.
+- **Grade range**: grade create and update reject levels outside 7-12 without changing
+  existing records.
+- **Public surface**: only active schools are exposed; certificate verification is explicit
+  about what it confirms.
+- **REST API v1**: Sanctum bearer tokens issue/list/revoke correctly (revoked/invalid tokens
+  return 401 after `Auth::forgetGuards()`), suspended users and forced-password-change users
+  are blocked at login and on existing tokens, login is throttled at 5/min per `login|ip`,
+  `api` limiting applies, permission middleware and tenant scoping match the web app,
+  platform admins need `X-School-Id` (unknown school 404, absent context 403), portal
+  endpoints enforce student/parent ownership, and finance endpoints can record only pending
+  payments with verification/rejection/release-reference reserved to `finance.verify`.
+- **SMS sandbox and delivery callbacks**: `mode=sandbox` requires a `webhook_secret`; sandbox
+  test messages are `sandbox_accepted` (never `delivered`) with no HTTP call; a signed
+  `delivered` callback moves `accepted`/`sandbox_accepted` to `delivered` + `delivered_at`
+  with audit `sms.delivery_confirmed` and logs duplicate retries idempotently; invalid
+  signatures return 400 and are logged `invalid_signature`; missing message ids/unknown
+  providers are logged and rejected; `failed`/pending/late receipts never regress status;
+  local simulation commands (`sandbox:configure`, `sms:simulate-delivery`,
+  `sms:simulate-bulk`) and fixtures exercise the real service path, and bulk simulation
+  refuses when a live SMS integration is enabled.
+- **Bulk SMS campaigns**: the composer resolves filtered, tenant-scoped audiences
+  (parents/teachers/staff/students) with phone normalization/dedupe and honest counters for
+  duplicates, missing phones and invalid phones; grade/section/guardian-scope/verified/status
+  filters are validated against the active school; drafts save/delete; dispatch creates
+  idempotent `sms.campaign` outbox rows processed in chunks through `SmsProvider::sendBulk()`
+  (sandbox `sandbox_accepted` with no HTTP, `delivered` only after a valid signed receipt);
+  without a provider rows stay `pending_configuration` and the campaign is `failed`, while
+  processed campaigns cannot be re-dispatched; `sms.campaigns` controls mutations and
+  `sms.view` controls viewing; campaigns/outbox rows are school-scoped; the segment calculator
+  handles GSM-7/UCS-2 boundaries and extension characters. Campaigns can be scheduled for a
+  future UTC time (`scheduled` status, `sms.campaign_scheduled` audit, no outbox rows until
+  due), dispatched early or cancelled; `sms:dispatch-scheduled` queues only due campaigns,
+  defers those blocked by a disabled school switch or the daily recipient quota (leaving them
+  `scheduled`), and marks permanent blockers (no recipients or per-campaign limit exceeded)
+  `failed` with an audited `failure_reason`; the school switch/max-recipients/daily-limit
+  defaults are enforced at create/schedule/draft-dispatch with clear validation errors,
+  exposed in preview JSON/composer, provisioned per school and editable in Settings with
+  `settings.manage`.
+- **Payment sandbox, callbacks and reconciliation**: portal online initiation (web and API)
+  creates only a pending payment (`SBX-...` reference in sandbox, no network call); confirmed callbacks
+  (signed, persisted in `payment_webhooks` with unique `(provider, provider_transaction_id)`
+  idempotency) match a pending payment by transaction ID or reference after checking amount,
+  currency, invoice and reference consistency, keep it pending, audit
+  `finance.webhook_matched_pending_verification`, and never verify; mismatches/failed/
+  pending/unsupported/malformed payloads are quarantined (`202`, `processed=false`, audit
+  `finance.webhook_quarantined`) without changing payments; invalid signatures are stored
+  `signature_valid=false` and rejected (`400`); `payments:simulate-callback` + fixtures
+  exercise the route; `payments:reconcile` reports `sandbox_no_ledger` honestly and only
+  writes `finance.reconciliation_flagged` audit findings (status unchanged; `--dry-run`
+  prints only).
+
+## 5. What is not covered by automated tests
+
+| Area | Reason | Manual verification |
+| --- | --- | --- |
+| PDF visual layout | Binary output; tests assert 200 + `application/pdf` + key content, not pixel layout or Amharic glyphs (see `KNOWN_ISSUES.md` K-24) | Open each PDF in a browser and check formatting |
+| Real SMTP mail delivery | Tests use `Mail::fake()` or the `log` mailer; no SMTP credentials exist here | Configure `MAIL_*` and use Settings → Email delivery → Send test email; check the log status becomes `sent` |
+| Real remote off-site storage bucket | Off-site upload is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan backup:files`, verify the remote object and checksum |
+| Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
+
+These gaps are reflected in `MODULE_IMPLEMENTATION_STATUS.md`; modules without tests are
+marked **Implemented**, not **Verified**.
+
+## 6. Running subsets
+
+```powershell
+# Single class
+php artisan test --compact tests/Feature/TenantIsolationTest.php
+
+# Single test method
+php artisan test --compact --filter=test_absence_alert_is_queued_only_for_verified_guardians_and_is_idempotent
+
+# Stop at first failure
+php artisan test --stop-on-failure
+
+# Direct PHPUnit
+vendor\bin\phpunit --filter=PromotionTest
+```
+
+## 7. Notes and known constraints
+
+- **SQLite vs MariaDB**: the suite runs on SQLite for speed. `AnalyticsController` uses a
+  driver-aware month expression (`DATE_FORMAT` on MySQL/MariaDB, `strftime` on SQLite,
+  `to_char` on PostgreSQL, `FORMAT` on SQL Server), so analytics is exercised by tests; raw
+  SQL added elsewhere must either be portable or be verified against MariaDB manually.
+- **Time**: tests use `today()`/`now()`; attendance dates must not be in the future, and the
+  factories respect that.
+- **Randomness**: fakers generate unique emails/phones where uniqueness matters. Regression
+  fixtures are deterministic to avoid a singular feature matrix. Tests that generate section
+  names pick from unused options to avoid random collisions.
+- **Queue**: tests asserting dispatch use `Queue::fake()` and `assertPushed`; the honest
+  delivery test uses `dispatchSync` to execute the job against the database.
+- **CI**: `.github/workflows/ci.yml` (pass 8; replaces `.github/workflows/tests.yml`)
+  runs three PHP 8.3 jobs on push to main/master, pull request and manual dispatch:
+  `tests` (`composer install`, `.env`/key generation, `php artisan test --compact` with
+  SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer
+  validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` +
+  `view:cache`). The YAML parsed locally with Symfony YAML and every command was run locally
+  successfully; the repository has no git remote yet, so the workflow has not executed on
+  GitHub from this environment.
+- **Formatting**: run `vendor/bin/pint --format agent <changed files>` after PHP changes
+  (`--dirty` requires git, which is not present in this environment).
+- **Sanctum test guard caching**: Sanctum's `RequestGuard` caches the resolved user between
+  requests in one test method; tests asserting 401 after token revocation/invalid tokens call
+  `Auth::forgetGuards()` before the next request.
+- **Inbound SMS log rows**: `sms_logs.phone` and `sms_logs.body` are NOT NULL, so inbound
+  callback logs fill missing values with an empty string; tests assert the logged status and
+  `direction = inbound` rather than provider-supplied phone/body.
+- **Test adjustment in pass 7**: `AdminAndDocumentsTest` now expects the Settings flash
+  message `test mode` instead of `test/log mode` after the integration mode validation copy
+  changed to `test|sandbox|live`.
+
+## 8. Adding tests
+
+1. `php artisan make:test --phpunit SomeFeatureTest` (feature tests are the default and
+   preferred).
+2. Use `LazilyRefreshDatabase`, `seedAccessControl()`, and the helpers above.
+3. Prefer factories and their states over hand-built arrays.
+4. Assert the honest failure states (403/404/422/423, `pending_configuration`, `pending`
+   payments, flash messages), not just the happy path.
+5. Run the class, then the full suite, then `vendor/bin/pint --format agent <changed files>`.
+
+## 9. Manual verification checklist (post-install)
+
+- [ ] Public home lists only active schools.
+- [ ] Platform admin registers a school; temporary password shown once.
+- [ ] School admin first login forces a password change.
+- [ ] Admit a student; student number is generated once and is permanent.
+- [ ] Add and verify a guardian phone; absence SMS row is created for an absence.
+- [ ] SMS row shows `pending_configuration` (no live gateway) with a readable reason.
+- [ ] Settings -> SMS delivery "Send test SMS" records `pending_configuration` without a
+      live gateway (or `accepted` with a configured live provider) and appears in Recent SMS
+      log; no row is ever `delivered`.
+- [ ] Finance -> Fees: create, edit and delete fee types and structures; guards block
+      deleting a type with structures or a structure linked to invoices.
+- [ ] Reject a payment with a provider transaction ID, then click "Release reference" as a
+      finance verifier: the rejected payment stays rejected with its ID cleared and the same
+      transaction ID can be submitted on a new payment.
+- [ ] Create an exam, enter marks, submit/approve/publish; portal shows results only after
+      publication.
+- [ ] Report card, transcript, certificate and receipt PDFs render (check layout manually).
+- [ ] Paid LMS course is blocked; submit a payment from the portal; verify as finance;
+      course unlocks.
+- [ ] LMS course screen: edit details as course manager; delete as school admin when no
+      students are enrolled (delete button disabled / error when enrolled).
+- [ ] Promotion proposal matches the configured thresholds; applying it creates the next-year
+      enrolment.
+- [ ] Analytics loads under MariaDB; regression trains with a seeded dataset.
+- [ ] Staff attendance and leave screens work for an HR officer; approving leave marks
+      staff attendance as On leave for every unlocked date in the range (updating existing
+      rows) and reports locked dates skipped; lock a marked staff register date, confirm
+      direct saving is blocked (423), submit a correction request as HR, approve/reject it as
+      principal (or school admin), and confirm approval updates the row while rejection leaves
+      it unchanged.
+- [ ] Portal invoice page (student and linked parent) shows the gateway state/reason; with a
+      sandbox payment integration configured, initiate an online payment, confirm the payment
+      is recorded as pending with no HTTP call and the invoice unchanged, then run the
+      payment callback simulation and verify manually as finance.
+- [ ] Platform settings (`/platform/settings` as platform admin): save a platform name and a
+      maintenance notice, confirm every signed-in page title/banner reflects them, then clear
+      the notice and confirm the banner disappears; confirm a school admin gets 403.
+- [ ] Finance settings (`/finance/settings` as finance officer/admin): save payment
+      instructions and contact, open a student and parent portal invoice and confirm the
+      instructions card renders above the payment forms; confirm a teacher gets 403.
+- [ ] Message oversight (`/messages/oversight` as principal or school admin): confirm all
+      school conversations are listed and searchable, a conversation from another school is
+      not listed, and the thread opens for a non-participant moderator.
+- [ ] Settings → student number format validates, previews and locks after issuance; email
+      template edits and the test email log show `unconfigured` (with `log` mailer) or `sent`
+      (configured SMTP).
+- [ ] Run `php artisan backup:files`, check the encrypted archive + `.sha256`, open Platform →
+      Backups as `super_admin` (download works; school roles get 403), run
+      `php artisan backup:verify <archive> --checksum` and a restore drill into a scratch dir.
+- [ ] REST API v1: `POST /api/v1/auth/login`, call `/api/v1/auth/me` and `/api/v1/students`
+      with the bearer token, revoke the token via `/api/v1/auth/logout` and confirm 401.
+- [ ] Sandbox loop: `php artisan sandbox:configure --school=<id|code> --type=both`, send a
+      test SMS or `sms:simulate-bulk`, then `sms:simulate-delivery` and confirm `delivered`
+      + inbound log; initiate an online payment from the portal, `payments:simulate-callback`
+      and confirm the payment stays `pending` until a finance officer verifies it; run
+      `payments:reconcile --dry-run` and confirm no status changes.
+- [ ] Bulk SMS campaigns (sandbox): as an ICT admin/principal open SMS campaigns, compose a
+      campaign to parents with grade/section/verified filters, preview recipients and the
+      GSM-7/UCS-2 segment counter, save a draft, dispatch it (queue worker running or sync),
+      and confirm the campaign shows `dispatched` with `sandbox_accepted` messages (never
+      `delivered` until a signed callback/simulation is applied). With no provider
+      configured, confirm the campaign ends `failed` with `pending_configuration` messages.
+- [ ] Bulk SMS scheduling/limits: in Settings → School profile set a max recipient limit,
+      daily limit and campaign switch; confirm the composer disables send/schedule and shows
+      the limit notice when blocked. Schedule a campaign for a future UTC time, confirm it
+      stays `scheduled` with no outbox rows, then run `php artisan sms:dispatch-scheduled`
+      (or `schedule:work`) once due and confirm it queues and dispatches. Lower the daily
+      limit so a due campaign is deferred (remains `scheduled` with a clear command output),
+      then lower the per-campaign limit below its audience and confirm it becomes `failed`
+      with a visible `failure_reason`.
+- [ ] Scheduler: `php artisan schedule:list` shows `payments:reconcile` hourly at :15 and
+      `sms:dispatch-scheduled` every minute alongside the daily backup tasks; run
+      `php artisan schedule:run` manually if needed.
+- [ ] Audit log lists the actions performed above.

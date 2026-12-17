@@ -1,0 +1,714 @@
+# IEMS — API Documentation
+
+## 1. Scope and honest status
+
+IEMS exposes two HTTP interfaces:
+
+1. **Web interface** — server-rendered Blade forms and redirects/PDFs defined in
+   `routes/web.php` (248 routes). Sections 4–7 of this document are its contract.
+2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
+   `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
+   personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
+   middleware and named rate limiters. There is no generated OpenAPI specification file;
+   this document plus `php artisan route:list` are authoritative.
+
+Two server-to-server provider callback routes are registered outside the web and API
+groups (Section 9): `POST /sms/callback/{provider}` and `POST /payments/callback/{provider}`.
+
+You can always obtain the authoritative current list with:
+
+```powershell
+php artisan route:list --except-vendor
+php artisan route:list --path=api --except-vendor
+```
+
+Web JSON is only produced automatically for error responses when the request expects JSON
+(`Accept: application/json`). All `/api/v1` responses are JSON.
+
+Authoritative non-vendor route totals: **297 routes** (248 web + 47 API v1 + 2 provider
+callbacks).
+
+## 2. Authentication model
+
+**Web session**
+
+- Session cookie based (`web` middleware), CSRF token required for all state-changing
+  requests (`_token` field or `X-CSRF-TOKEN` header).
+- Sign-in: `POST /login` with `login` (username or email) and `password`.
+- Sign-out: `POST /logout`.
+- Unauthenticated browser requests redirect to `/login`; JSON requests receive 401/419 as
+  appropriate.
+- Users with `must_change_password` are redirected to `/profile` until they change it.
+- Suspended users are logged out by `ResolveTenant` and redirected with an error.
+
+**API bearer token**
+
+- Sign-in: `POST /api/v1/auth/login` with `login` (username or email), `password` and
+  optional `device_name`. Returns a Sanctum personal access token (`token_type: Bearer`,
+  `token`, `user`) once. Login is limited to 5 attempts per minute per `login|ip`.
+- Send `Authorization: Bearer <token>` on every other endpoint. Requests without a valid
+  token receive `401`.
+- Tokens are stored hashed in `personal_access_tokens`. `POST /api/v1/auth/logout` revokes
+  the current token, `POST /api/v1/auth/logout-all` revokes every token for the user,
+  `GET /api/v1/auth/tokens` lists the user's tokens (never the plaintext), and
+  `DELETE /api/v1/auth/tokens/{token}` revokes one token owned by the user.
+- Token abilities are informational (`['api']`); authorization always uses the user's
+  roles/permissions and school context. A token cannot exceed its user's permissions.
+- Suspended users are rejected at login (422 validation error) and on every request with
+  `401`; a suspended school blocks non-platform users at login.
+- Users with `must_change_password` receive `403` at login (and on existing tokens until
+  the password is changed through the web interface).
+- **School context:** school-linked users are resolved to their school (or role-linked
+  school). Platform administrators have no implicit school context; they must send
+  `X-School-Id: <school id>` to act inside a school. An unknown or inactive `X-School-Id`
+  returns `404`. School-scoped endpoints called without a school context return `403`.
+  Students/parents with no school on the user record resolve through their linked student
+  or guardian records; tenant-scoped queries enforce `school_id`, so cross-school route
+  bindings return `404`.
+
+## 3. Conventions
+
+| Item | Convention |
+| --- | --- |
+| Base URL (local XAMPP) | `http://localhost/iems/public` |
+| Web content type (forms) | `application/x-www-form-urlencoded` or `multipart/form-data` |
+| Web success | 302 redirect to a named route with `success`/`warning` flash |
+| Web validation failure | 302 back with `errors` bag and old input |
+| API base path | `/api/v1` |
+| API content type | `application/json` (send `Accept: application/json`) |
+| API success | JSON body (`data`, or `data` + `links`/`meta` for paginated collections); create returns `201` |
+| API validation failure | `422` with `message` and `errors` object |
+| API rate limits | `api`: 60 requests/minute per user/IP; login also `api-auth`: 5/minute keyed by login + IP; `429` when exceeded |
+| Authorization failure | 403 (HTML error page or JSON) |
+| Missing or cross-tenant record | 404 |
+| Locked register | 423 |
+| Unprocessable state (e.g. same-year promotion) | Redirect back with `error` flash; 422 in a few `abort_if` paths; API returns 409 for already-paid invoices / locked states |
+| Pagination | Web `?page=N`; API `?page=N&per_page=N` (1–100, default 25 where paginated) |
+
+## 4. Public endpoints (no authentication)
+
+| Method | URI | Name | Response |
+| --- | --- | --- | --- |
+| GET | `/` | `public.home` | Active schools, counts, public announcements |
+| GET | `/schools/{slug}` | `public.school` | School profile, counts, announcements, public courses; 404 if inactive |
+| GET | `/verify/{number}` | `public.verify` | Certificate lookup page; always 200 with valid/not-found state. Matches `Certificate.verification_number` first, then `CourseCertificate.certificate_number` or `CourseCertificate.verification_code` |
+
+## 5. Authentication and profile
+
+| Method | URI | Name | Input |
+| --- | --- | --- | --- |
+| GET | `/login` | `login` | — |
+| POST | `/login` | `login.attempt` | `login` (username or email), `password`, `remember` |
+| POST | `/logout` | `logout` | — |
+| GET | `/notifications` | `notifications.index` | Authenticated user's own in-app notifications; optional `filter=unread`; paginated (20) with unread/total counts |
+| POST | `/notifications/read-all` | `notifications.read-all` | Marks all of the authenticated user's unread notifications as read |
+| GET | `/notifications/{notification}/open` | `notifications.open` | Owner-only; marks read and redirects to a safe internal `url` (must start with `/` and not `//`), otherwise falls back to the inbox |
+| POST | `/notifications/{notification}/read` | `notifications.read` | Owner-only; marks one notification read |
+| GET | `/profile` | `profile.edit` | — |
+| PUT | `/profile` | `profile.update` | `name`, `email` (unique ignoring self), `phone?`; privileged fields (role/status/school) are ignored; writes audit `profile.updated` |
+| GET | `/profile/password` | `profile.password.edit` | Forced-change page when `must_change_password` |
+| PUT | `/profile/password` | `profile.password.update` | `current_password`, `password` (min 10, letters + numbers, confirmed) |
+| GET | `/student/dashboard` | `student.dashboard` | Student landing page |
+| GET | `/parent/dashboard` | `parent.dashboard` | Parent landing page |
+| GET | `/dashboard` | `dashboard` | Redirects by role/context |
+
+Name/email/phone can be edited via `PUT /profile` (`profile.update`); the password is changed
+separately via `profile.password.update` (clears `must_change_password` and writes an audit
+row).
+
+## 6. Platform administration
+
+All routes are prefixed `/platform` and require platform permissions.
+
+| Method | URI | Name | Permission | Notes |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/dashboard` | `platform.dashboard` | platform dashboard | Cross-school summary |
+| GET | `/platform/schools` | `platform.schools.index` | `platform.schools.view` | List/filter schools |
+| GET/POST | `/platform/schools/create`, `/platform/schools` | `platform.schools.create/store` | `platform.schools.manage` | Registration; returns temporary password once |
+| GET/PUT | `/platform/schools/{school}`, `/platform/schools/{school}/edit` | `platform.schools.show/update/edit` | `platform.schools.view` / `manage` | Profile |
+| PATCH | `/platform/schools/{school}/status` | `platform.schools.status` | `platform.schools.manage` | Activate/suspend school |
+| GET | `/platform/context/{school?}` | `platform.context` | platform admin | Enter a school context (`active_school_id`); omit `{school}` to exit to platform-wide mode |
+| GET | `/platform/reports` | `platform.reports.index` | `platform.reports.view` | Cross-school aggregates (throttled `reports`: 30/min) |
+| GET | `/platform/backups` | `platform.backups.index` | `backups.manage` (also requires platform access) | Lists database dumps and files archives with size, timestamp, encryption flag and SHA-256 sidecar preview; switches and commands hint |
+| GET | `/platform/backups/{filename}` | `platform.backups.download` | `backups.manage` (also requires platform access) | Streams a stored `iems-*` backup (`.sql`, `.sqlite`, `.zip`, `.zip.enc`) after path containment check; writes `system.backup_downloaded` audit; missing/unsafe names return 404 |
+| GET/POST | `/platform/settings` | `platform.settings.index/update` | `platform.settings.manage` (also requires platform access) | Platform name, support email/phone and maintenance notice stored in `system_settings`; audits `platform.settings_updated`. The layout uses `platform_name` in page titles and shows `maintenance_notice` as a banner to every signed-in user when non-empty |
+
+Registration payload (key fields): `name`, `code` (unique, ≤40), `type`, `region`, `city`,
+`address`, `telephone`, `official_email`, `principal_name`,
+`admin_name`, `admin_email`, `admin_username?`, `admin_phone?`, `admin_password?`.
+Omitting `admin_password` returns a generated temporary password and forces a change at first
+login.
+
+## 7. School workspace
+
+All routes below require `auth` plus the listed permission. Tenant scope is applied
+automatically.
+
+### 7.1 Dashboard, academics, timetable
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/school/dashboard` | `school.dashboard` | school.dashboard.view |
+| GET | `/teacher/dashboard` | `teacher.dashboard` | school.dashboard.view |
+| GET/POST | `/academic` | `academic.index/store` | academic.view / academic.manage |
+| GET/POST | `/timetable` | `timetable.*` | timetable.view / timetable.manage |
+
+Grade payload: `name` (required, max 60) and `level` (required integer between 7 and 12;
+unique per school). Levels below 7 or above 12 are rejected with a `level` validation error
+on both create and update.
+
+### 7.2 Students and guardians
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/students` | `students.index` | students.view |
+| GET/POST | `/students/create/form`, `/students` | `students.create/store` | students.create |
+| GET | `/students/export` | `students.export` | students.export |
+| POST | `/students/import` | `students.import` | students.import |
+| GET/PUT | `/students/{student}`, `/students/{student}/edit` | `students.show/update/edit` | students.view / students.edit |
+| DELETE | `/students/{student}` | `students.archive` | students.delete (archives the student; no hard delete) |
+| GET | `/students/{student}/photo`, `/students/{student}/id-card` | `students.photo/id-card` | students.view |
+| POST | `/students/{student}/enrollment` | `students.enrollment.store` | students.edit |
+| POST | `/students/{student}/account` | `students.account` | students.edit |
+| POST | `/students/{student}/guardians` | `students.guardians.store` | guardians.manage |
+| DELETE | `/students/{student}/guardians/{guardian}` | `students.guardians.destroy` | guardians.manage |
+| POST | `/students/{student}/guardians/{guardian}/verify` | `students.guardians.verify` | guardians.manage |
+| POST | `/students/{student}/guardians/{guardian}/account` | `students.guardians.account` | guardians.manage |
+
+Admission payload (required unless noted): `first_name`, `last_name`, `gender`,
+`academic_year_id`, `grade_level_id`; optional `middle_name`, `date_of_birth`, address fields,
+`section_id`, `roll_number`, `admission_category`, `previous_school`, `previous_grade`,
+`sociodemographic`, `support_needs`, `guardian_name`, `guardian_phone`,
+`guardian_relationship`, `guardian_verified`, `confirm_duplicate`.
+`guardian_name`, `guardian_phone` and `guardian_relationship` are required by the current
+form validation.
+
+### 7.3 Teachers and staff
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET/POST/PUT | `/teachers`, `/teachers/create`, `/teachers/{teacher}` | `teachers.index/store/update/create/show` | teachers.view / teachers.manage |
+| POST | `/teachers/{teacher}/account` | `teachers.account` | teachers.manage |
+| POST | `/teachers/{teacher}/assignments` | `teachers.assignments.store` | teachers.manage |
+| DELETE | `/teachers/assignments/{assignment}` | `teachers.assignments.destroy` | teachers.manage |
+| GET/POST/PUT | `/staff`, `/{staff}` | `staff.index/store/update` | staff.view / staff.manage |
+| GET | `/staff/attendance` | `staff.attendance.index` | staff.view |
+| POST | `/staff/attendance` | `staff.attendance.store` | staff.manage (423 when the date is locked) |
+| POST | `/staff/attendance/lock` | `staff.attendance.lock` | staff.attendance.lock |
+| GET | `/staff/attendance/corrections` | `staff.attendance.corrections` | staff.view |
+| POST | `/staff/attendance/records/{record}/corrections` | `staff.attendance.corrections.store` | staff.attendance.correct |
+| POST | `/staff/attendance/corrections/{correction}/review` | `staff.attendance.corrections.review` | staff.attendance.approve |
+| GET | `/staff/leave` | `staff.leave.index` | staff.view |
+| POST | `/staff/leave` | `staff.leave.store` | staff.manage |
+| POST | `/staff/leave/{leaveRecord}/review` | `staff.leave.review` | staff.manage |
+
+Staff attendance payload: `date` (required, not future), `statuses[staff_id]` (required array,
+values `present|late|half_day|on_leave|absent`), `remarks[staff_id]?`. Only active staff of
+the active school can be marked; saving the same date updates existing rows while the date is
+unlocked, and aborting with 423 once the date is locked. `POST /staff/attendance/lock` takes
+`date` (required, not future, must already have marked records; 422 when empty or already
+locked), records `staff_attendance_locks` and audits `staff.attendance_locked`.
+
+Staff attendance correction payload: `new_status` (`present|late|half_day|on_leave|absent`),
+`new_remarks?`, `reason` (required). Requests are accepted only for records on locked dates,
+must change the status or remarks, and reject a second pending request for the same record
+(422); each request is audited (`staff.attendance_correction_requested`). Review payload:
+`decision` (`approved|rejected`), `review_remarks?`. Only pending requests can be reviewed
+(422 otherwise) and cross-school records return 404; review is audited
+(`staff.attendance_correction_reviewed`), approval updates the `staff_attendance` row's status
+and remarks in a transaction, and rejection leaves the record unchanged. The corrections
+screen lists `pending|approved|rejected|all` via `?status=`.
+
+Leave payload: `staff_id` (required, active staff in the active school), `type`
+(`annual|sick|maternity|paternity|unpaid|study|other`), `start_date`, `end_date`
+(on/after start), `reason?`. New requests start `pending`; review payload is `decision`
+(`approved|rejected`) and only pending requests can be reviewed (422 otherwise). Approving a
+request marks staff attendance as `on_leave` for every unlocked date in the range in the same
+transaction (creating missing rows and updating existing rows for those dates with the
+remark `Approved {type} leave (auto-marked)`); locked dates are skipped and reported in the
+flash message/audit, and rejected requests do not touch attendance.
+
+### 7.4 Attendance and SMS
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/attendance/mark` | `attendance.mark` | attendance.mark |
+| POST | `/attendance` | `attendance.store` | attendance.mark |
+| GET | `/attendance/sessions` | `attendance.sessions` | attendance.view |
+| GET | `/attendance/sessions/{session}` | `attendance.sessions.show` | attendance.view |
+| POST | `/attendance/sessions/{session}/lock` | `attendance.sessions.lock` | attendance.lock |
+| GET | `/attendance/corrections` | `attendance.corrections` | attendance.view |
+| POST | `/attendance/records/{record}/corrections` | `attendance.corrections.store` | attendance.correct |
+| POST | `/attendance/corrections/{correction}/review` | `attendance.corrections.review` | attendance.approve |
+| GET | `/attendance/reports` | `attendance.reports` | attendance.reports |
+| GET | `/sms` | `sms.index` | sms.view |
+| GET | `/sms/{outbox}` | `sms.show` | sms.view |
+| POST | `/sms/{outbox}/retry` | `sms.retry` | sms.retry |
+| POST | `/sms/{outbox}/cancel` | `sms.cancel` | sms.retry |
+| GET | `/sms/campaigns` | `sms.campaigns.index` | sms.view |
+| GET/POST | `/sms/campaigns/create`, `/sms/campaigns` | `sms.campaigns.create/store` | sms.campaigns |
+| GET | `/sms/campaigns/preview` | `sms.campaigns.preview` | sms.campaigns |
+| GET | `/sms/campaigns/{campaign}` | `sms.campaigns.show` | sms.view |
+| POST | `/sms/campaigns/{campaign}/dispatch` | `sms.campaigns.dispatch` | sms.campaigns |
+| DELETE | `/sms/campaigns/{campaign}` | `sms.campaigns.destroy` | sms.campaigns |
+
+Attendance payload: `section_id` (required), `subject_id?`, `date` (required, not future),
+`session_label?`, `remarks[student_id]?`, `statuses[student_id]` (required array, values
+`present|absent|late|excused`).
+
+SMS campaign payload: `name` (required, ≤150), `body` (required, ≤1000), `audience`
+(`parents|teachers|staff|students`), optional filters `grade_level_id`, `section_id`
+(must belong to selected grade), `guardian_scope` (`all|primary`), `verified_only`,
+`student_status` (`active|all`), `staff_status` (`active|all`), and `action`
+(`send|draft|schedule`, default `send`). `action=schedule` requires a future `scheduled_at`
+(`Y-m-d\TH:i` or valid date string, interpreted in `APP_TIMEZONE`, default UTC); the campaign
+is stored with status `scheduled` and no outbox rows until due. `GET /sms/campaigns/preview`
+returns JSON with `total`, up to 100 `recipients`, `truncated`, `duplicates_skipped`,
+`missing_phone`, `invalid_phone`, normalized `filters`, optional SMS `analysis` (GSM-7/UCS-2
+characters, encoding, segments) and `limits` (`enabled`, `max_recipients`, `daily_limit`,
+`queued_today`, `remaining_today`) for the active school. Sending, scheduling, draft dispatch
+(`POST /sms/campaigns/{campaign}/dispatch`) and scheduled dispatch enforce the school's
+campaign switch and limits (validation error when blocked); deleting a `scheduled` campaign
+cancels it, and `scheduled` campaigns can be dispatched early. Dispatch queues recipient
+`notification_outbox` rows (`sms.campaign`) and processes them through the school's provider
+`sendBulk` contract; sandbox returns `sandbox_accepted` and `delivered` only arrives via the
+signed callback. `php artisan sms:dispatch-scheduled` (scheduled every minute) queues due
+`scheduled` campaigns, deferring `disabled`/`daily_limit` blockers and failing permanent
+blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this release.
+
+### 7.5 Examinations, results, promotion, certificates
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/exams` | `exams.index` | exams.view |
+| GET/POST | `/exams/create`, `/exams` | `exams.create/store` | exams.create |
+| GET | `/exams/{exam}` | `exams.show` | exams.view |
+| POST | `/exams/{exam}/marks` | `exams.marks.store` | exams.marks |
+| POST | `/exams/{exam}/submit` | `exams.submit` | exams.marks |
+| POST | `/exams/{exam}/approve` | `exams.approve` | exams.approve |
+| POST | `/exams/{exam}/publish` | `exams.publish` | exams.publish |
+| POST | `/exams/{exam}/lock` | `exams.lock` | exams.lock |
+| POST/DELETE | `/exams/{exam}/questions…` | `exams.questions.*` | question_bank.manage |
+| GET/POST | `/exams/{exam}/responses` | `exams.responses.*` | exams.marks |
+| GET | `/exams/{exam}/analysis` | `exams.analysis` | exams.item_analysis |
+| GET | `/results` | `results.index` | results.view |
+| GET | `/results/students/{student}` | `results.student` | results.view |
+| GET | `/results/students/{student}/report-card` | `results.report-card` | results.view |
+| GET | `/results/students/{student}/transcript` | `results.transcript` | results.view |
+| GET | `/promotion` | `promotion.index` | promotion.view |
+| POST | `/promotion/{student}/decide` | `promotion.decide` | promotion.approve |
+| POST | `/promotion/approve-all` | `promotion.approve-all` | promotion.approve |
+| GET | `/certificates` | `certificates.index` | certificates.view |
+| POST | `/certificates` | `certificates.store` | certificates.issue |
+| GET | `/certificates/{certificate}` | `certificates.show` | certificates.view |
+
+Exam payload: `academic_year_id`, `section_id`, `subject_id`, `title`, `type`
+(one of the `Exam::TYPES`), `max_marks`, `pass_marks`, `weight`; optional `academic_term_id`,
+`exam_date`, `duration_minutes`, `instructions`.
+Marks payload: `marks[student_id][marks]`, `marks[student_id][absent]`.
+
+Promotion payload: `academic_year_id`, `decision` (`promote|repeat|graduate`),
+`target_academic_year_id` (required when applying a non-graduation decision), `section_id?`,
+`apply?`, `remarks?`.
+
+### 7.6 LMS
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/lms/courses` | `lms.courses.index` | lms.view |
+| GET/POST | `/lms/courses/create`, `/lms/courses` | `lms.courses.create/store` | lms.courses.create |
+| GET/PUT | `/lms/courses/{course}` | `lms.courses.show/update` | lms.view / lms.courses.create (update only for course manager: creator, assigned instructor, or `lms.manage`) |
+| DELETE | `/lms/courses/{course}` | `lms.courses.destroy` | lms.manage (refuses courses with enrolments; deletes lesson/assignment/submission files) |
+| POST | `/lms/courses/{course}/publish` | `lms.courses.publish` | lms.courses.publish |
+| POST | `/lms/courses/{course}/enroll` | `lms.courses.enroll` | lms.view (students) |
+| POST | `/lms/courses/{course}/enroll-student` | `lms.courses.enroll-student` | lms.enroll |
+| GET | `/lms/courses/{course}/learn` | `lms.courses.learn` | lms.view + enrolment/management |
+| POST/DELETE | `/lms/courses/{course}/lessons…` | `lms.lessons.*` | lms.courses.create |
+| POST | `/lms/lessons/{lesson}/complete` | `lms.lessons.complete` | lms.view |
+| POST | `/lms/courses/{course}/modules` | `lms.modules.store` | lms.courses.create |
+| POST | `/lms/courses/{course}/assignments` | `lms.assignments.store` | lms.courses.create |
+| GET | `/lms/assignments/{assignment}` | `lms.assignments.show` | lms.view |
+| POST | `/lms/assignments/{assignment}/submit` | `lms.assignments.submit` | lms.view |
+| POST | `/lms/submissions/{submission}/grade` | `lms.submissions.grade` | lms.grade |
+| POST | `/lms/courses/{course}/quizzes` | `lms.quizzes.store` | lms.courses.create |
+| GET | `/lms/quizzes/{quiz}` | `lms.quizzes.show` | lms.view |
+| POST | `/lms/quizzes/{quiz}/questions` | `lms.quizzes.questions` | lms.courses.create |
+| POST | `/lms/quizzes/{quiz}/attempt` | `lms.quizzes.attempt` | lms.quizzes.attempt |
+| POST | `/lms/attempts/{attempt}/submit` | `lms.attempts.submit` | lms.quizzes.attempt |
+| GET/POST | `/lms/library` | `lms.library.index/store` | lms.view / lms.library.manage |
+| GET | `/lms/library/{material}/download` | `lms.library.download` | lms.view |
+| GET/POST/DELETE | `/lms/categories…` | `lms.categories.*` | lms.manage |
+| GET/POST | `/lms/courses/{course}/discussions` | `lms.discussions.index/store` | lms.view + course participant or manager |
+| POST | `/lms/discussions/{discussion}/replies` | `lms.discussions.reply` | lms.view + course participant or manager (hidden threads reject replies with 403) |
+| POST | `/lms/discussions/{discussion}/moderate` | `lms.discussions.moderate` | discussions.moderate (hide/restore, announcements) |
+| GET | `/lms/course-certificates/{courseCertificate}` | `lms.course-certificates.show` | lms.view + owner student, `lms.manage`, `certificates.issue`, or course instructor |
+
+Discussions payload: `title` + `body` for new threads (`is_announcement?` boolean is honoured
+only for moderators), `body` for replies, and no payload for moderation (the endpoint toggles
+`hidden`/`visible`). Course
+certificates are issued automatically (`CRS-` number + 10-char verification code) when a
+student completes all lessons of a course; the show route renders the ownership-checked view
+and the public `/verify/{number}` page confirms it.
+
+### 7.7 Finance
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/finance/invoices` | `finance.invoices.index` | finance.view |
+| GET/POST | `/finance/invoices/create`, `/finance/invoices` | `finance.invoices.create/store` | finance.manage |
+| GET | `/finance/invoices/{invoice}` | `finance.invoices.show` | finance.view |
+| POST | `/finance/invoices/generate` | `finance.invoices.generate` | finance.manage |
+| GET | `/finance/payments` | `finance.payments.index` | finance.view |
+| POST | `/finance/invoices/{invoice}/payments` | `finance.payments.store` | finance.manage |
+| POST | `/finance/payments/{payment}/verify` | `finance.payments.verify` | finance.verify |
+| POST | `/finance/payments/{payment}/reject` | `finance.payments.reject` | finance.verify |
+| POST | `/finance/payments/{payment}/release-reference` | `finance.payments.release-reference` | finance.verify |
+| GET | `/finance/payments/{payment}/receipt` | `finance.payments.receipt` | finance.view |
+| GET | `/finance/reports` | `finance.reports` | finance.reports |
+| GET/POST | `/finance/fees`, `/finance/fee-types`, `/finance/fee-structures` | `finance.fees.index`, `finance.fee-types.store`, `finance.fee-structures.store` | finance.manage |
+| PUT/DELETE | `/finance/fee-types/{feeType}` | `finance.fee-types.update/destroy` | finance.manage (delete blocked while structures exist) |
+| PUT/DELETE | `/finance/fee-structures/{feeStructure}` | `finance.fee-structures.update/destroy` | finance.manage (delete blocked while invoices reference it) |
+| GET | `/finance/refunds` | `finance.refunds.index` | finance.view |
+| POST | `/finance/payments/{payment}/refunds` | `finance.refunds.store` | finance.manage |
+| POST | `/finance/refunds/{refund}/approve`, `/finance/refunds/{refund}/reject` | `finance.refunds.approve/reject` | finance.refund |
+| GET/POST | `/finance/settings` | `finance.settings.index/update` | finance.configure (`payment_instructions` ≤2000, `payment_contact` ≤150 stored in the school `settings` JSON; audits `finance.settings_updated`; instructions/contact shown on student and parent portal invoice pages) |
+| GET | `/finance/scholarships` | `finance.scholarships.index` | finance.view |
+| POST | `/finance/scholarships` | `finance.scholarships.store` | finance.manage |
+| POST | `/finance/scholarships/{scholarship}/toggle` | `finance.scholarships.toggle` | finance.manage |
+| DELETE | `/finance/scholarships/{scholarship}` | `finance.scholarships.destroy` | finance.manage |
+
+Payment payload: `amount` (≤ invoice balance), `method` (one of `Payment::METHODS`),
+`provider_transaction_id?`, `reference?`, `payer_phone?`, `paid_at?` (not future), `notes?`.
+`provider_transaction_id` must be unique per school and payment method; reusing a previously
+recorded ID returns a 422 validation error (the same ID is valid under another method or in
+another school; nullable IDs are unrestricted).
+Verification payload: none. Rejection payload: `rejection_reason` (required). Rejected
+reference-release payload: none; only a rejected payment with a provider transaction ID can
+be released. The action clears only that ID, keeps the rejected status/reason/reference and
+verifier, audits `finance.payment_reference_released`, and lets the same transaction ID be
+submitted on a new payment. The "Release reference" action is shown on the Payments list
+only to verifiers (`finance.verify`) for rejected rows that still have a transaction ID.
+
+Bulk invoice generation payload: `academic_year_id` (must belong to the active school).
+Creates one `school_fees` invoice per active student and each active structure matching
+their grade (or a school-wide structure with no grade), skipping existing student/structure
+pairs and inactive students; flashes a warning when nothing is created.
+
+Refund payload: `amount` + `reason` (required). Refunds may only be requested against
+`verified` payments and cannot exceed the payment's remaining refundable balance (pending and
+approved refunds reserve it). Approval/rejection requires `finance.refund`; neither mutates
+the payment nor the invoice.
+
+Scholarship payload: `student_id` (active student in the active school), `name`,
+`discount_type` (`percent|amount`), `discount_value` (percent cannot exceed 100), optional
+`fee_type_id` and `academic_year_id`. Scholarships are administrative records only and never
+adjust invoices automatically; they can be toggled active/inactive or deleted.
+
+### 7.8 Analytics, reports, announcements, users, settings, audit, messages
+
+| Method | URI | Name | Permission |
+| --- | --- | --- | --- |
+| GET | `/analytics` | `analytics.index` | analytics.view |
+| POST | `/analytics/predict` | `analytics.train` | analytics.predict |
+| GET | `/reports` | `reports.index` | reports.view |
+| GET | `/reports/export/{type}` | `reports.export` | reports.export |
+| GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
+| GET/POST/PUT | `/users…` | `users.*` | users.view / users.manage |
+| POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage |
+| POST | `/roles`, `/roles/{role}/permissions` | `roles.store`, `roles.permissions` | roles.manage |
+| DELETE | `/roles/{role}` | `roles.destroy` | roles.manage (blocks system roles, platform roles for non-platform admins, and roles assigned to users) |
+| GET/POST/PUT/DELETE | `/indicators…` | `indicators.index/store/update/destroy` | analytics.view (list) / indicators.manage (mutations; codes unique per school) |
+| GET | `/settings` | `settings.index` | settings.view |
+| POST | `/settings/school` | `settings.school.update` | settings.manage |
+| POST | `/settings/sms-template` | `settings.sms.update` | sms.configure |
+| POST | `/settings/sms-test` | `settings.sms.test` | sms.configure (queues an `sms.test` outbox row via `SendSmsJob`; honest `accepted`/`sandbox_accepted`/`pending_configuration`/`failed` outcome, never `delivered`) |
+| POST | `/settings/email-template` | `settings.email.update` | settings.manage (updates school-scoped `email` template slug `attendance_absence`: `name`, `subject`, `body`, `is_active`) |
+| POST | `/settings/email-test` | `settings.email.test` | settings.manage (queues a test email via `EmailNotifier`/`SendEmailJob`, logs as `queued` → `unconfigured`/`sent`/`failed`) |
+| POST | `/settings/integration` | `settings.integration.update` | integrations.manage |
+| GET | `/audit` | `audit.index` | audit.view |
+| GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use |
+| GET | `/messages/oversight` | `messages.oversight` | messages.oversight (school-scoped list of every conversation with creator, participants, message count and latest message; `q` searches subject, message body or creator name; registered before `{thread}`) |
+| GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; replies still require participation) |
+
+Settings payload (school): `name`, `address` (required), `description?`, `telephone?`,
+`official_email?`, `website?`, `city?`, `region?`, `principal_name?`, `logo?` (image ≤2 MB),
+`promotion_min_average`, `promotion_min_attendance`, `lms_access_fee`,
+`lms_fee_required_for_paid_courses?`, `attendance_absence_alert?`, `currency` (`ETB`),
+`student_number_format` (allowed tokens `{CODE}`, `{YEAR}`, `{SEQ}` / `{SEQ:N}` with padding
+1–10, characters `A-Z0-9_-/.:{}`, ≤60 chars; locked once any student number has been issued —
+re-saving the same value is allowed, changing it returns 422).
+
+Rate limits: several heavy GET/POST endpoints carry named per-user limiters — `exports`
+(10/min, e.g. `/students/export`), `analytics` (20/min, `/analytics`, `/analytics/predict`),
+`reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
+reports). Exceeding a limiter returns 429.
+
+Integration payload: `type` (`sms|payment`), `provider`, `mode` (`test|sandbox|live`),
+`is_enabled?`, plus provider fields (`api_key`, `sender_id`, `endpoint`, `method`,
+`auth_header`, `auth_scheme`, `message_id_path`, `merchant_id`, `short_code`,
+`webhook_secret`, `base_url`, `initiate_path`, `verify_path`). `sandbox` mode never
+contacts a real gateway; sandbox adapters require `webhook_secret` to sign callbacks.
+Leaving a secret field blank preserves the existing stored value.
+
+### 7.9 Portals
+
+| Method | URI | Name | Access |
+| --- | --- | --- | --- |
+| GET | `/portal/student/courses` | `portal.student.courses` | Student account (`lms.view`) |
+| GET | `/portal/student/results` | `portal.student.results` | Student account |
+| GET | `/portal/student/attendance` | `portal.student.attendance` | Student account |
+| GET | `/portal/student/invoices/{invoice}` | `portal.student.invoices.show` | Student account + ownership (shows gateway state/reason) |
+| POST | `/portal/student/invoices/{invoice}/payments` | `portal.student.invoices.pay` | Student account + ownership |
+| POST | `/portal/student/invoices/{invoice}/payments/initiate` | `portal.student.invoices.initiate` | Student account + ownership |
+| GET | `/portal/parent` | `portal.parent.index` | Guardian account |
+| GET | `/portal/parent/children/{student}` | `portal.parent.show` | Linked child only |
+| GET | `/portal/parent/children/{student}/results` | `portal.parent.results` | Linked child only |
+| GET | `/portal/parent/children/{student}/attendance` | `portal.parent.attendance` | Linked child only |
+| GET | `/portal/parent/children/{student}/invoices/{invoice}` | `portal.parent.invoices.show` | Linked child + matching invoice |
+| POST | `/portal/parent/children/{student}/invoices/{invoice}/payments` | `portal.parent.invoices.pay` | Linked child + matching invoice |
+| POST | `/portal/parent/children/{student}/invoices/{invoice}/payments/initiate` | `portal.parent.invoices.initiate` | Linked child + matching invoice |
+
+Portal payment payload is identical to the staff payment payload; the amount is additionally
+validated against the invoice balance by `PortalPaymentRequest`, and the same per-school,
+per-method provider transaction ID uniqueness rule applies.
+
+Portal online initiation payload: `amount` (required, ≤ outstanding balance),
+`payer_phone?` (≤30 chars; defaults to the authenticated user's phone). It requires the
+invoice to be unpaid (paid invoices redirect back with an error), ownership/child-link checks
+(403 otherwise), and an enabled live/sandbox online payment integration for the student's
+school (otherwise `payment` validation error via the portal web flow / 422 JSON on the API).
+The web invoice page (`portal/invoice.blade.php`) shows the resolved provider/mode (`live` or
+`sandbox`) or the unconfigured reason and keeps the manual reference form available. Web
+initiation redirects back to the invoice with the provider message and an optional external
+redirect link; both web and API call `PaymentService::initiateOnlinePayment()`, record only a
+`pending` payment (never verified), audit `finance.payment_initiated`, and never call the
+network in sandbox mode (`SBX-...` reference).
+
+## 8. REST/JSON API v1
+
+All routes are prefixed `/api/v1` and named `api.v1.*`. Unless noted, routes require
+`Authorization: Bearer <token>`, a resolved school context, and the listed permission
+(`can:<permission>` middleware). Tenant scoping applies through `ResolveTenant` and
+`BelongsToSchool`: records in another school are not returned and route-bound IDs from
+another school return `404`. Validation failures return `422` JSON with `message` and
+`errors`; authorization failures return `403`; unauthenticated requests return `401`.
+
+### 8.1 Public and authentication
+
+| Method | URI | Name | Access / notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/health` | `api.v1.health` | Public. `{status: ok, api_version: v1, database: connected}`; reports `503`/degraded if the DB check fails |
+| POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`; returns `token_type`, `token`, `user` (`201`) |
+| GET | `/api/v1/auth/me` | `api.v1.auth.me` | Current user with roles/permissions and school |
+| POST | `/api/v1/auth/logout` | `api.v1.auth.logout` | Revokes current token |
+| POST | `/api/v1/auth/logout-all` | `api.v1.auth.logout-all` | Revokes all of the user's tokens; returns `revoked` count |
+| GET | `/api/v1/auth/tokens` | `api.v1.auth.tokens.index` | Lists caller's tokens with `current` flag; never returns plaintext |
+| DELETE | `/api/v1/auth/tokens/{token}` | `api.v1.auth.tokens.destroy` | Revokes one token owned by the caller (`404` otherwise) |
+
+### 8.2 School, academics, students and staff
+
+| Method | URI | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/school` | any authenticated tenant user | Active school summary (requires school context) |
+| GET | `/api/v1/academic/years` | `academic.view` | Academic years, current flag, terms |
+| GET | `/api/v1/academic/grade-levels` | `academic.view` | Grade levels with sections |
+| GET | `/api/v1/academic/subjects` | `academic.view` | Subjects with grade level |
+| GET | `/api/v1/students` | `students.view` | Paginated (`per_page` 1–100, default 25); filters include `q`, `status`, `grade_level_id`, `section_id` |
+| GET | `/api/v1/students/{student}` | `students.view` | Student profile with enrollment, guardians, user link |
+| GET | `/api/v1/students/{student}/results` | `results.view` | Published results summary; optional `academic_year_id` (404 if not in school) and `academic_term_id` |
+| GET | `/api/v1/teachers` | `teachers.view` | Teachers list |
+| GET | `/api/v1/staff` | `staff.view` | Staff list |
+
+### 8.3 Attendance, exams and LMS
+
+| Method | URI | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/attendance/sessions/{session}` | `attendance.view` | Session with register records |
+| GET | `/api/v1/attendance/students/{student}` | `attendance.view` | Paginated attendance records + totals/percentage |
+| GET | `/api/v1/exams` | `exams.view` | Paginated exams; teachers limited to sections they teach unless they hold `exams.approve`, `exams.lock` or `exams.publish` |
+| GET | `/api/v1/exams/{exam}` | `exams.view` | Exam with marks/analysis; same teacher restriction |
+| GET | `/api/v1/lms/courses` | `lms.view` | Paginated (`per_page` default 15, max 100); filters `category_id`, `type`, `status`, `q`; users without `lms.manage`/`lms.courses.publish` see published courses (teachers also see courses they instruct) |
+| GET | `/api/v1/lms/courses/{course}` | `lms.view` | Course detail with modules/lessons; draft/unpublished courses return `404` unless the caller has `lms.manage`, `lms.courses.publish`, created the course, or instructs it; unpublished lessons are hidden otherwise |
+
+### 8.4 Finance, SMS and analytics
+
+| Method | URI | Permission | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/finance/invoices` | `finance.view` | Paginated; filters `student_id`, `status`, `category`, `q`, `per_page` |
+| GET | `/api/v1/finance/invoices/{invoice}` | `finance.view` | Invoice with payments |
+| GET | `/api/v1/finance/payments` | `finance.view` | Paginated; filters `status`, `method`, `student_id`, `q`, `per_page` |
+| POST | `/api/v1/finance/invoices/{invoice}/payments` | `finance.manage` | Records a **pending** payment. Payload: `amount` (≤ balance), `method` (`manual,cash,bank_transfer,cbe,cbe_birr,telebirr,ebirr_kafi,ebirr_coopay,other`), `provider_transaction_id?` (unique per school+method), `reference?`, `payer_phone?`, `paid_at?`, `notes?`. Returns `201`; invoice stays unchanged until verification. Paid invoice → `409` |
+| POST | `/api/v1/finance/payments/{payment}/verify` | `finance.verify` | Verifies a pending payment, assigns receipt number, recalculates invoice in a DB transaction; invalid state → `422` |
+| POST | `/api/v1/finance/payments/{payment}/reject` | `finance.verify` | Requires `rejection_reason`; only pending payments; never changes invoice totals |
+| POST | `/api/v1/finance/payments/{payment}/release-reference` | `finance.verify` | Clears `provider_transaction_id` on a rejected payment so it can be reused; other statuses → `422` |
+| GET | `/api/v1/sms/outbox` | `sms.view` | Paginated outbox; filters `status`, `event`, `q`, `per_page` (default 25, max 100) |
+| GET | `/api/v1/sms/outbox/{outbox}` | `sms.view` | Outbox message with `sms_logs` |
+| GET | `/api/v1/sms/logs` | `sms.view` | Paginated SMS logs (outbound attempts + inbound callbacks); filters `provider`, `status`, `direction`, `per_page` |
+| GET | `/api/v1/analytics/overview` | `analytics.view` | School indicators/overview for the current school |
+
+### 8.5 Student and parent portals
+
+Portal routes require `auth:sanctum` + tenant resolution only; ownership is enforced in
+`PortalController`. A student account must be linked to its `Student` record
+(`students.user_id`); a guardian account must have a `Guardian` profile
+(`guardians.user_id`) and the child must be linked through `guardian_student`. Ownership
+failures return `403`; route-bound records outside the school return `404`.
+
+| Method | URI | Who / notes |
+| --- | --- | --- |
+| GET | `/api/v1/portal/student/profile` | Linked student profile + school |
+| GET | `/api/v1/portal/student/results` | Published results; optional `academic_year_id` |
+| GET | `/api/v1/portal/student/attendance` | Paginated attendance records + totals |
+| GET | `/api/v1/portal/student/courses` | LMS enrollments + fee status (`has_paid_lms_fee`, `lms_fee`, outstanding invoice) |
+| GET | `/api/v1/portal/student/invoices` | Own invoices with payments |
+| GET | `/api/v1/portal/student/invoices/{invoice}` | Own invoice; `403` if another student's invoice |
+| POST | `/api/v1/portal/student/invoices/{invoice}/payments` | Submit a pending manual payment (same payload as staff payment endpoint, ownership enforced) |
+| POST | `/api/v1/portal/student/invoices/{invoice}/payments/initiate` | Initiate an online (live or sandbox) payment. Payload: `amount` (≤ balance), `payer_phone?`. Creates only a pending `Payment`; provider callback cannot verify it |
+| GET | `/api/v1/portal/parent/children` | Linked children for the guardian account, with guardian summary including `phone_verified` flag |
+| GET | `/api/v1/portal/parent/children/{student}/results` | Linked child only |
+| GET | `/api/v1/portal/parent/children/{student}/attendance` | Linked child only |
+| GET | `/api/v1/portal/parent/children/{student}/invoices` | Linked child only |
+| POST | `/api/v1/portal/parent/children/{student}/invoices/{invoice}/payments` | Submit pending payment for linked child's invoice |
+| POST | `/api/v1/portal/parent/children/{student}/invoices/{invoice}/payments/initiate` | Initiate online payment; creates only a pending `Payment` |
+
+Online initiation responds `201` with `message`, `gateway: {name, mode, status}`,
+`redirect_url`, `provider_reference` and `data` (the pending payment). In sandbox mode
+`status` is `sandbox_initiated`, `redirect_url` is `null`, `provider_reference` starts
+with `SBX-`, and no network request is made. If no usable gateway is configured the
+response is `422` with a `payment` validation error explaining why (manual payment
+recording remains available).
+
+## 9. Webhooks and callbacks
+
+Both routes are registered outside `web` and `api` middleware (no session, CSRF or token
+auth). Authenticity relies solely on the signed payload. Every callback must verify the
+signature using the school's encrypted integration config before any state change.
+
+### 9.1 SMS delivery receipts — `POST /sms/callback/{provider}`
+
+- `{provider}` is the integration slug (`generic_http`, `afromessage`), or the sandbox
+  form `sandbox:generic_http` / `sandbox:{provider}`. Integration resolution also accepts
+  `school_id` or `school_code` hints in the JSON body; if multiple enabled integrations
+  match without a distinguishing hint, the callback is rejected (`404`).
+- Signature header: `X-IEMS-Signature` (also accepts `X-Signature`), value
+  `sha256=<hex>` or `<hex>`, HMAC-SHA256 over the raw request body using the integration's
+  `webhook_secret`.
+- Payload (generic/sandbox): `message_id`, `status` (`delivered|failed|...`), optional
+  `phone`, `school_id`, `school_code`. Live adapters map their own provider payloads.
+- Outcomes:
+  - Unknown integration → `404`, logged inbound as `rejected`.
+  - Missing/invalid signature → `400`, logged as `invalid_signature`; no outbox change.
+  - Invalid JSON or missing message id → `422`, logged as `rejected`.
+  - No matching outbox row in the school/provider → `404`, logged as `unmatched`.
+  - `delivered` for an `accepted` or `sandbox_accepted` message → sets `delivered` +
+    `delivered_at`, logs inbound `delivered`, audits `sms.delivery_confirmed`; repeated
+    receipts are logged as `duplicate` (`200`, no change).
+  - `failed`/pending/unknown statuses → logged as `ignored` (`200`), message status is
+    never regressed or changed automatically. A `failed` receipt does not overwrite
+    `accepted`/`delivered`.
+- SMS webhooks never update `sms_logs.phone/body` of outbound rows; inbound rows are
+  appended to `sms_logs` (`direction = inbound`).
+- Local simulation: `php artisan sandbox:configure --school=... --type=sms`, send a test
+  SMS or run `php artisan sms:simulate-delivery --school=... [--outbox=ID] [--status=delivered|failed] [--fixture=sms-delivery-callback.json] [--bad-signature]`.
+
+### 9.2 Payment callbacks — `POST /payments/callback/{provider}`
+
+- `{provider}` is an online provider slug (`telebirr`, `cbe_birr`, `ebirr_kafi`,
+  `ebirr_coopay`) or `sandbox:{provider}`. Only enabled `live`/`sandbox` integrations are
+  used; payload hints `school_id`, `school_code` and `merchant_id` disambiguate. Unknown
+  integration → `404`; ambiguous → `422`.
+- Same `X-IEMS-Signature` HMAC-SHA256 verification over the raw body. Missing/invalid
+  signature → `400` after persisting a `payment_webhooks` row with `signature_valid =
+  false` and `processed = false`; the payload is not processed.
+- Valid callbacks are normalized (`confirmed`, `failed`, `pending`, `unknown`) and
+  persisted first. Duplicate detection uses the unique
+  `(provider, provider_transaction_id)` index on `payment_webhooks`; duplicates return
+  `200` with `data.duplicate = true` and make no further change.
+- **A callback never verifies or rejects a payment.** Only a finance officer decision
+  through the UI/API can verify or reject.
+- For a `confirmed` callback the service looks up a pending payment in the same school
+  with `method = integration.provider` by `provider_transaction_id` (or by `reference` if
+  no provider reference is present yet), then checks amount (±0.01), currency, invoice
+  number, reference consistency and existing stored transaction reference. On a match the
+  payment stays `pending`; a missing `provider_transaction_id` may be attached; audit
+  `finance.webhook_matched_pending_verification`; response `200` with
+  `data.payment_status = pending`, `data.verified = false`. If the payment is already
+  `verified`/`rejected`, no status change is applied (`finance.webhook_ignored_final_status`).
+- Mismatched/unknown `confirmed` callbacks, `failed` callbacks and `pending` callbacks are
+  **quarantined** (`processed = false`, `error` reason, response `202`, no payment change).
+  Audit `finance.webhook_quarantined` is recorded. A `failed` callback never auto-rejects a
+  payment; a provider "failed" notice is only evidence for a finance officer to review.
+- Local simulation: `php artisan sandbox:configure --school=... --type=payment --payment-provider=telebirr`,
+  then `php artisan payments:simulate-callback --school=... [--payment=ID] [--status=confirmed|failed|pending] [--fixture=payment-callback-success.json] [--bad-signature]`.
+- Reconciliation: `php artisan payments:reconcile [--school=...] [--minutes=15] [--dry-run]`
+  queries configured providers for stale pending payments using the live verification
+  endpoint (`base_url` + `verify_path`, default `payments/verify`) or reports
+  `sandbox_no_ledger` in sandbox mode. Findings only write audit
+  `finance.reconciliation_flagged`; payment status is **never** changed. Scheduled hourly
+  at minute 15 with `withoutOverlapping()`.
+
+See `PAYMENT_INTEGRATION_GUIDE.md` and `SMS_INTEGRATION_GUIDE.md` for driver details,
+fixtures (`database/fixtures/*.json`) and the credentials checklist.
+
+## 10. Example requests (PowerShell)
+
+```powershell
+# Web session sign-in
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$login = Invoke-WebRequest -Uri "http://localhost/iems/public/login" -WebSession $session
+$token = ([regex]::Match($login.Content, 'name="_token" value="([^"]+)"')).Groups[1].Value
+Invoke-WebRequest -Uri "http://localhost/iems/public/login" -Method POST -WebSession $session `
+  -Body @{ _token = $token; login = "admin"; password = "Admin@12345" } -MaximumRedirection 0
+
+# REST API v1 sign-in and call
+$apiLogin = Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/auth/login" -Method POST `
+  -ContentType "application/json" -Body (@{ login = "admin"; password = "Admin@12345"; device_name = "powershell" } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($apiLogin.token)"; Accept = "application/json" }
+Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/auth/me" -Headers $headers
+Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/students?per_page=10" -Headers $headers
+
+# List routes in the current build
+php artisan route:list --except-vendor
+```
+
+## 11. Error reference
+
+| Code | Typical cause | Body |
+| --- | --- | --- |
+| 400 | Webhook callback with missing/invalid signature (logged, no processing) | JSON |
+| 401 | JSON/web request without a valid session/token; suspended API user; revoked token | HTML/JSON |
+| 403 | Missing permission, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change | HTML/JSON |
+| 404 | Unknown route, cross-tenant implicit binding, inactive school page, unknown callback integration, unmatched SMS callback | HTML/JSON |
+| 409 | API action on already-paid invoice/conflicting state | JSON |
+| 419 | Missing/expired CSRF token | HTML error page |
+| 422 | Validation failure; invalid state transitions (verify/reject/release); API login failure; unsupported webhook payload/ambiguous integration | HTML/JSON |
+| 423 | Locked attendance register | HTML |
+| 429 | Rate limited: login (5 attempts/60 s per login+IP), API `api` limiter (60/min), or named web per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) | HTML/JSON |
+| 500 | Unhandled exception (check `storage/logs/laravel.log`) | HTML error page |
+| 503 | Maintenance mode; API health check when database unavailable | HTML/JSON |
+
+```powershell
+# Sign in and keep the session
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$login = Invoke-WebRequest -Uri "http://localhost/iems/public/login" -WebSession $session
+$token = ([regex]::Match($login.Content, 'name="_token" value="([^"]+)"')).Groups[1].Value
+Invoke-WebRequest -Uri "http://localhost/iems/public/login" -Method POST -WebSession $session `
+  -Body @{ _token = $token; login = "admin"; password = "Admin@12345" } -MaximumRedirection 0
+
+# List routes in the current build
+php artisan route:list --except-vendor
+```
+
+## 10. Error reference
+
+| Code | Typical cause | Body |
+| --- | --- | --- |
+| 401 | JSON request without session | JSON error |
+| 403 | Missing permission, cross-school record via explicit check, portal ownership failure | HTML/JSON |
+| 404 | Unknown route, cross-tenant implicit binding, inactive school page | HTML/JSON |
+| 419 | Missing/expired CSRF token | HTML error page |
+| 422 | Invalid state in a few `abort_if` paths (already-locked register, same status correction) | HTML/JSON |
+| 423 | Locked attendance register | HTML |
+| 429 | Rate limited: login (5 attempts/60 s per login+IP) or named per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) | HTML/JSON |
+| 500 | Unhandled exception (check `storage/logs/laravel.log`) | HTML error page |
+| 503 | Maintenance mode | HTML error page |

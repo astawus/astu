@@ -1,0 +1,377 @@
+# IEMS — System Architecture
+
+## 1. Overview
+
+IEMS is a server-rendered Laravel monolith. A single application instance serves the
+platform administration, every school workspace, the LMS, finance, analytics and the public
+site. Tenancy is enforced inside the application and the database schema by a `school_id`
+discriminator; there is no per-tenant database or subdomain routing in this release.
+
+```
+Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
+        │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
+        ▼                                            ▼                                 ▼
+Laravel 13 ── routes/web.php (248) ── routes/api.php (47) ── callback routes (2) = 297 routes
+        │
+        ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → auth/can gates → named throttles
+        ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
+        ├── Controllers: web + 14 API controllers + 12 API Resources
+        ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
+        ├── Eloquent models (71) + BelongsToSchool global scope
+        ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
+        ├── Scheduler: db:backup (01:30) + backup:files (01:45) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
+        └── MariaDB 10.11 (86 tables, incl. Sanctum/framework tables)
+```
+
+The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
+Blade forms. There is no SPA or mobile app in this repository.
+
+## 2. Directory map
+
+| Path | Purpose |
+| --- | --- |
+| `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
+| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
+| `bootstrap/app.php` | Middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30, `backup:files` daily at 01:45, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:restore-files`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox |
+| `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
+| `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
+| `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download and platform settings (`system_settings`) |
+| `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships and per-school payment instructions |
+| `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
+| `app/Http/Controllers/Portal` | Student and parent portals |
+| `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
+| `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent` |
+| `app/Services` | Domain services (admission, finance, results, alerts, regression, provisioning, student numbering) |
+| `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
+| `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
+| `app/Http/Resources` | 12 API Resources for JSON output |
+| `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
+| `app/Services/Backup` | `BackupFileService` encryption/decryption, checksum sidecars, encrypted/plain ZIP access |
+| `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
+| `app/Support` | `TenantContext`, `Audit` |
+| `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
+| `database/migrations` | 17 migrations total: 14 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections) + 3 framework |
+| `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
+| `database/seeders` | `AccessControlSeeder` (81 permissions, 17 roles, super admin) |
+| `database/factories` | 24 factories used by tests |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns` and `notifications/index`) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
+| `tests/Feature` | 33 feature test classes (149 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job (YAML and commands validated locally; not yet run on GitHub — see `KNOWN_ISSUES.md` K-44) |
+
+## 3. Request lifecycle
+
+1. `public/index.php` boots Laravel.
+2. Global web middleware runs, including the appended `ResolveTenant` and
+   `EnsurePasswordIsCurrent`. `bootstrap/app.php` prepends `ResolveTenant` before
+   `SubstituteBindings` in the middleware priority list, so tenant context is resolved
+   before implicit route-model binding (cross-school bindings resolve to 404).
+3. `ResolveTenant` inspects the authenticated user:
+   - Suspended users are logged out and redirected to login with an explanation.
+   - Platform admins receive the school selected in session (`active_school_id`) or a
+     platform-wide (unscoped) context.
+   - School users receive their `school_id` (fallback: first role pivot school); users with
+     no school and no student/parent role receive 403.
+   - The resolved tenant is stored in the `TenantContext` singleton and shared with views
+     (`tenantSchool`, `isPlatformAdmin`).
+4. `EnsurePasswordIsCurrent` redirects users whose `must_change_password` flag is set to the
+   profile page (except profile/logout routes).
+5. `auth` and `can:` middleware enforce authentication and permissions. The `Gate::before`
+   hook grants access when the user holds the requested permission through any role.
+6. The controller validates input, calls a service, writes an audit entry and redirects with
+   a flash message.
+
+**API request lifecycle:** `bootstrap/app.php` registers `routes/api.php` under `/api`.
+`ResolveTenant` detects `api/*` and works statelessly: it loads the Sanctum bearer token
+user, returns JSON errors (`401` suspended, `403` forced password change), resolves a
+school-linked user's school, or for platform admins uses `X-School-Id` (unknown ⇒ `404`;
+absent ⇒ no school context, school endpoints return `403`). No session or view data is
+shared. `throttle:api` (60/min per user/IP) and route `can:` middleware then apply; JSON
+validation/authorization errors are produced by Laravel/API controllers.
+
+**Callback lifecycle:** The two callback routes are registered directly on `WebhookController`
+(`Api\WebhookController@sms` / `@payment`) outside web/api groups, so there is no session,
+CSRF or token authentication. The controller passes raw headers/body to
+`SmsWebhookService` / `PaymentWebhookService`, which resolve the school integration,
+verify the HMAC signature with the stored encrypted secret, persist evidence/logs, and
+return a JSON status. They never require an authenticated user; audit rows carry the
+explicit `school_id`.
+
+## 4. Multi-tenancy
+
+### 4.1 Data model
+
+Every tenant-owned table carries `school_id` with a foreign key. Users also carry
+`school_id` (nullable for platform users). `user_roles` stores `school_id` so a role grant
+can be scoped to a school (used for platform users acting inside a school).
+
+### 4.2 Enforcement
+
+`App\Models\Concerns\BelongsToSchool` registers:
+
+- a global scope `school` that adds `where school_id = ?` whenever
+  `TenantContext::shouldScope()` is true;
+- a `creating` hook that fills `school_id` from the active tenant when omitted;
+- `scopeForSchool()` and a `school()` relation.
+
+`TenantContext` holds `id`, `shouldScope` and `isPlatformAdmin`. Platform admins in
+platform-wide mode do not scope (they need cross-school reporting), while platform admins
+who select a school do scope.
+
+Controllers additionally call `ensureTenant($model)` on route-bound records. Implicit route
+binding on a tenant model therefore produces 404 for cross-school identifiers, and explicit
+ownership checks protect portals (student may only open their own invoice; parent only
+linked children).
+
+### 4.3 Known boundary
+
+Platform administrators intentionally bypass the scope in platform-wide mode. School-scoped
+roles are stripped of every `platform.*` permission by `AccessControlSeeder`, so no school
+account can reach platform routes or platform-wide data.
+
+## 5. Authentication and RBAC
+
+- Username **or** email login (`LoginController`), password hashing with bcrypt.
+- `must_change_password` forces a password change before other pages.
+- Suspended users (`status != active`) are rejected at login and logged out mid-session.
+- Tables: `roles` (slug, scope `platform|school`), `permissions` (slug, group),
+  `permission_role`, `user_roles` (user, role, nullable school).
+- `User::hasPermission($slug)` unions permissions across the user's roles. Role `*` is
+  honoured for `super_admin`/`school_admin` but still filtered by scope: school roles never
+  receive `platform.*`.
+- `Gate::before` in `AppServiceProvider` returns true when the user has the permission; the
+  `can:` middleware and `@can` directives therefore share one catalogue.
+- See `USER_ROLES_AND_PERMISSIONS.md` for the full matrix.
+
+## 6. Domain services
+
+| Service | Responsibility |
+| --- | --- |
+| `SchoolProvisioner` | Atomic school registration, admin account, grading scale, SMS + email templates, student number format, audit |
+| `AccountProvisioner` | Creates user accounts for students/guardians with temp passwords and roles |
+| `StudentNumberGenerator` | Locked, collision-checked permanent student numbers from a format |
+| `StudentAdmissionService` | Admission transaction, enrolment, duplicate detection, guardian link, promotion enrolment |
+| `AttendanceAlertService` | Idempotent absence outbox creation, rendering, cancellation; also calls `NotificationService` for in-app absence notices |
+| `NotificationService` | In-app database notifications: linked student/guardian absence and payment-status notices, audience-targeted announcement notices, active-user/school checks and dedupe |
+| `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate |
+| `ItemAnalysisService` | Classical test theory statistics from marks and responses |
+| `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
+| `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering |
+| `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
+| `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
+| `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
+| `BackupFileService` | Files archive encryption (`IEMSENC1` + AES-256-CBC), decryption, SHA-256 sidecars, ZIP access |
+| `Audit` (support) | Central audit-log writer with school/user/request context |
+
+Services are resolved from the container; there are no facades wrapping domain logic.
+
+## 7. SMS architecture
+
+```
+AttendanceController@store
+  └── AttendanceAlertService::queueForSession
+        ├── NotificationTemplate (per school, slug attendance_absence)
+        ├── per absent student with verified guardian:
+        │     NotificationOutbox::firstOrCreate(idempotency_key)
+        │     SendSmsJob::dispatch(outboxId)  [queued, DB queue]
+        └── returns {queued, skipped}
+
+queue:work → SendSmsJob::handle(SmsManager)
+        ├── manager.providerFor(schoolId)         (live preferred, sandbox fallback)
+        │     ├── null → status=pending_configuration + sms_log (provider none)
+        │     ├── live adapter (Afromessage / GenericHttp) → send() → accepted
+        │     └── SandboxSmsProvider (sandbox:{provider}) → sandbox_accepted (SBX-...)
+        ├── accepted / sandbox_accepted (+provider message id, submitted_at)
+        └── failure → retry with backoff until max_attempts, then failed
+
+POST /sms/callback/{provider} → SmsWebhookService
+        ├── resolve integration (provider slug incl. sandbox: + school hints)
+        ├── verify HMAC signature (X-IEMS-Signature, webhook_secret) → invalid: log + 400
+        ├── parse + match outbox by provider_message_id within school
+        ├── delivered on accepted/sandbox_accepted → delivered + delivered_at + audit
+        └── duplicates/ignored/failed → log inbound only, no status regression
+
+SmsCampaignController (preview/create/store/dispatch/schedule/cancel)
+  └── SmsCampaignService::preview() → SmsAudienceResolver (parents/teachers/staff/students,
+        tenant-scoped filters, phone normalization/dedupe, missing/invalid counters)
+  └── SmsCampaignLimits (sms_campaigns_enabled, max recipients, UTC daily limit, preview limits)
+  └── SmsCampaignService::create()/dispatch() → SmsCampaign + SendSmsCampaignJob (queued)
+  └── schedule → SmsCampaign status=scheduled + scheduled_at (no outbox rows yet)
+scheduler every minute → sms:dispatch-scheduled → SmsCampaignService::dispatchScheduledCampaign()
+        ├── disabled/daily_limit → defer (stays scheduled, retried next run)
+        ├── permanent blocker (no recipients, max recipients) → failed + audited failure_reason
+        └── eligible → SmsCampaign queued + SendSmsCampaignJob
+queue:work → SendSmsCampaignJob → SmsCampaignService::process()
+        ├── per-recipient NotificationOutbox rows (event_type=sms.campaign, idempotent)
+        ├── chunks of 50 through SmsProvider::sendBulk() → accepted/sandbox_accepted
+        ├── no provider → pending_configuration + sms_log (provider none)
+        └── campaign status dispatched only if ≥1 accepted/sandbox_accepted, else failed + failure_reason
+```
+
+Design rules:
+
+- Integrations with `type=sms`, `is_enabled=true`, `mode=live` and required credentials
+  resolve live; enabled `mode=sandbox` with a `webhook_secret` resolves to the sandbox
+  driver. `test` mode and sandbox without a secret never send.
+- The service never marks a message delivered on submit; delivery confirmation requires a
+  valid signed provider callback. A failed receipt is logged but not auto-applied.
+- All attempts and inbound callbacks are logged to `sms_logs`.
+- Campaigns use the same provider contract and honesty rules: `SendSmsCampaignJob` processes
+  chunks of 50 through `sendBulk()`, sandbox yields `sandbox_accepted`, no provider yields
+  `pending_configuration`, and `delivered` requires a valid signed callback; the composer UI
+  (`/sms/campaigns`) resolves audiences/filters, previews recipients and shows GSM-7/UCS-2
+  segment counts. `sms:simulate-bulk` remains a separate local simulation command and refuses
+  when a live SMS integration is enabled. Campaigns can be scheduled for a future UTC time
+  (`scheduled` status, `scheduled_at`, early dispatch or cancel) and are queued by the
+  every-minute `sms:dispatch-scheduled` command (with `withoutOverlapping()`) when due;
+  per-school `SmsCampaignLimits` (switch, max recipients, UTC daily quota counted from
+  `sms.campaign` outbox rows) are enforced on send/schedule/draft dispatch and by the
+  scheduler, which defers temporary blockers (`disabled`/`daily_limit`) and fails permanent
+  blockers with `failure_reason`.
+
+## 7.1 Email architecture
+
+```
+Settings test email / EmailNotifier::queueTemplate
+  └── per school active NotificationTemplate (channel=email, slug attendance_absence)
+        ├── render placeholders in subject + body
+        ├── EmailLog (status=queued) + SendEmailJob::dispatch(logId)
+        └── returns log id
+
+queue:work → SendEmailJob::handle(EmailManager)
+        ├── EmailManager::unconfiguredReason() → log status=unconfigured (reason in error)
+        ├── Mail::to(...)->send(SchoolNotificationMail) fails → retry up to 3 attempts (5/10 min)
+        └── success → log status=sent; exhausted retries → status=failed
+```
+
+- `EmailManager::unconfiguredReason()` treats `log`/`array` mailers, empty SMTP host,
+  SMTP username without password, or empty `mail.from.address` as unconfigured.
+- Notifications never record `sent` unless the configured transport accepts the message.
+- Real SMTP delivery requires `MAIL_*` configuration; no credentials are stored per school.
+
+## 7.2 Backups and rate limiting
+
+- `db:backup` (daily 01:30) dumps MariaDB via `mysqldump` or SQLite via `VACUUM INTO` with
+  retention, audit and partial-file cleanup.
+- `backup:files` (daily 01:45) zips configured paths (default `storage/app/private`,
+  `storage/app/public`, `.env`), encrypts with `IEMSENC1` + AES-256-CBC using
+  `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, writes `.sha256` sidecars, prunes, and optionally
+  uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` and `backup:restore-files` (required
+  `--target`, overwrite guard, zip-slip rejection) support verification and drills.
+- Platform Backups (`platform/backups*`) requires platform access and `backups.manage`;
+  downloads are path-contained and audited.
+- Named rate limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min,
+  `reports` 30/min, plus API `api` 60/min and `api-auth` 5/min (per `login|ip`), keyed per
+  user/IP; web login remains 5/60 s.
+- `payments:reconcile` (hourly at :15, `withoutOverlapping()`) inspects stale pending
+  online payments and only writes `finance.reconciliation_flagged` audit findings; it never
+  changes payment status.
+
+## 7.3 In-app notifications
+
+```
+AttendanceAlertService::queueForSession (after school attendance_absence_alert check)
+  └── NotificationService::notifySessionAbsences → linked active student/guardian users (same school)
+AnnouncementController::store / update (published or draft→published only)
+  └── NotificationService::notifyAnnouncement → active school users by audience, author excluded
+FinanceService::verifyPayment / rejectPayment (after transaction succeeds)
+  └── NotificationService::notifyPaymentStatus → linked active student/guardian users
+        └── database channel → framework `notifications` rows (title, body, category, url, school_id, dedupe ids)
+Topbar bell + unread badge → /notifications (list/unread, mark read, read-all, open safe internal URL)
+```
+
+- In-app notifications are local database rows only; they are not SMS/email delivery and
+  never create `notification_outbox` rows or claim external delivery.
+- Absence/payment notices are deduplicated per event/recipient (`dedupe_key` stored in
+  `data`); recipients must be active and belong to the student's school.
+- Inbox routes require only `auth`; every query is scoped to the authenticated user's own
+  notifications and safe URLs must be site-relative (`/...`, not `//...`).
+
+## 8. Finance architecture
+
+- Invoices are created manually, generated from fee structures, or automatically for the LMS
+  access fee (`LmsAccessService::ensureFeeInvoice`, default 500 ETB).
+- Payments are always created `pending`. Web and API finance controllers delegate
+  verification/rejection to `FinanceService` (`finance.verify`), which assigns a receipt
+  number and calls `Invoice::recalculate()`.
+- `Invoice::recalculate()` sums only verified payments, derives `amount_paid`, `balance` and
+  status (`unpaid|partial|paid|cancelled`). Pending/rejected payments never affect balances.
+- Students and guardians submit payment references through portal routes
+  (`PortalPaymentRequest` + ownership checks) or the REST API portal endpoints; verification
+  remains a staff action. Portal invoice pages show the school gateway state/mode (or the
+  unconfigured reason) and expose an initiation form (`PortalOnlinePaymentRequest`) posting
+  to `portal.student.invoices.initiate` / `portal.parent.invoices.initiate`.
+- Online initiation (`PaymentService::initiateOnlinePayment` via `PaymentManager`) creates
+  only a pending payment using a live `HttpPaymentGateway` (configured `base_url` +
+  `initiate_path`, bearer `api_key`, `merchant_id`, `short_code`) or `SandboxPaymentGateway`
+  (`sandbox_initiated`, `SBX-...`, no network). Both portal web routes and API portal
+  endpoints support it; the web flow redirects back with the gateway message and an optional
+  provider redirect link, and sandbox is fully local.
+- Callbacks (`PaymentWebhookService`) persist raw rows in `payment_webhooks`, verify HMAC
+  signatures, dedupe on `(provider, provider_transaction_id)`, and either match a pending
+  payment (audit `finance.webhook_matched_pending_verification`, status stays pending) or
+  quarantine (`processed=false`, HTTP 202, audit `finance.webhook_quarantined`). They never
+  verify or reject a payment.
+- `payments:reconcile` queries provider state for stale pending transactions and flags
+  findings for finance review only.
+- Provider-specific live wire formats (Telebirr/CBE Birr/eBirr) remain pending official
+  authorization documents; endpoints are stored in `integrations.config`, not hard-coded.
+
+## 9. M&E analytics
+
+- Dashboards read live aggregates; nothing is hard-coded.
+- `AnalyticsController` computes enrolment by grade/gender, monthly attendance rate,
+  published subject averages, finance by category and LMS activity.
+- `RegressionService` builds a dataset only from students with published marks and
+  attendance records, fits OLS via normal equations and Gaussian elimination, refuses
+  singular matrices and fewer than 8 rows, then stores `predictive_models` and
+  `predictions`.
+- Platform reports aggregate across schools for platform roles.
+
+## 10. Front end
+
+- Blade layouts (`layouts/app`, `layouts/guest`, error layout) with a role-aware sidebar.
+- Bootstrap 5.3.3, Bootstrap Icons and Chart.js 4.4.4 are served from `public/vendor`;
+  application styles live in `public/assets/app.css`.
+- No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
+- Flash partial renders success/warning/error/info messages; pagination uses Bootstrap 5.
+- PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
+  certificates, receipts).
+
+## 11. Error handling and operations
+
+- Custom error views for 403, 404, 419, 429, 500, 503.
+- JSON rendering is selected automatically for `api/*` or JSON-aware requests. API errors
+  return JSON `{message, errors?}`; `/api/v1/health` reports database connectivity.
+- `/up` framework health endpoint is enabled; the full health check is `/api/v1/health`.
+- `QUEUE_CONNECTION=database` is required for queued SMS and email jobs;
+  `SESSION_DRIVER=database` is configured locally. Tests use sync queue and array session.
+- Logging uses the stack/single channel by default.
+- CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
+  (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile).
+
+## 12. Extension points
+
+| Need | Where to extend |
+| --- | --- |
+| New SMS provider | Implement `SmsProvider` (incl. `sendBulk`/callback methods), register resolution in `SmsManager` + `SettingsController::SMS_PROVIDERS` |
+| Bulk SMS campaigns | `SmsCampaignController`, `SmsCampaignService`, `SmsCampaignLimits`, `SmsAudienceResolver`, `SmsSegmentCalculator`, `SendSmsCampaignJob`, `SmsDispatchScheduledCommand`, `SmsCampaign`, views in `resources/views/sms/campaigns/`, Settings school campaign controls |
+| Live payments | Extend `PaymentGateway` / subclass `HttpPaymentGateway` for provider-specific payload/signature rules; register in `PaymentManager`; configure `base_url`/paths in Settings |
+| New role/permission | `AccessControlSeeder` catalogue + role pattern list |
+| New report | Controller + Blade view + optional CSV branch in `ReportController` |
+| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens, API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
+| Backups | `db:backup`, `backup:files` (encryption, checksum, off-site via `BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
+| Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
+| In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
+
+## 13. Security posture summary
+
+- Tenant isolation at query scope and controller boundary; portals add ownership checks.
+- Permission checks on every mutating route; finance verification is privileged.
+- Passwords hashed; forced rotation; session invalidation on suspension.
+- App keys and integration configs live in `.env`/encrypted casts.
+- Audit trail for sensitive operations.
+- Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.
