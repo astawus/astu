@@ -151,8 +151,8 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `49973652067`
-  with `tests` 153/2553; pass 14 run recorded in `CHANGELOG.md`); **155 feature tests** across
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50114487091`
+  with `tests` 155/2690); **155 feature tests** across
   35 classes covering tenancy, RBAC, admissions, the student CSV import wizard,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -189,7 +189,7 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (`tests` 155/2690, `lint`, `static`; latest
-  verified run `49973652067` for pass 13; pass 14 run recorded in `CHANGELOG.md`).
+  run `50114487091`).
 
 ## Documentation
 

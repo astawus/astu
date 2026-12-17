@@ -279,7 +279,8 @@ vendor\bin\phpunit --filter=PromotionTest
   `49970976489` passed all three jobs (`tests` 149 tests / 2462 assertions, `lint`, `static`)
   on 2026-12-17 (pass 12, K-44 closed); pass 13 run `49973652067` on commit `c79c672` passed
   all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17;
-  pass 14 run is recorded in `CHANGELOG.md` after push.
+  pass 14 run `50114487091` on commit `975a775` passed all three jobs (`tests` 155 passed /
+  2690 assertions, `lint`, `static`) on 2026-12-17.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

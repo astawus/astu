@@ -86,6 +86,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > assertions; suite 155 tests / 2690 assertions / 35 classes; 310 routes: 261 web + 47 API
 > v1 + 2 callbacks; 19 migrations; 88 tables; 73 models; 27 factories). Live SMS/payment
 > and SMTP/off-site verification remain deferred on credentials (K-01/K-03/K-43/K-52).
+> Pushed to `astawus/astu` (`main`, commit `975a775`); GitHub Actions CI run `50114487091`
+> passed all three jobs (`tests` 155/2690, `lint`, `static`).
 >
 > Completed and removed from this list: F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for

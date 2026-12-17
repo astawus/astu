@@ -162,7 +162,9 @@ The High items below are blocked external integrations, not regressions.
   `timetable.substitutions` and `exams.invigilation` bring the catalogue to 83 (roles remain
   17; `academic_director` gets both, `exam_officer` gets `exams.invigilation`, `school_admin`
   via wildcard). Covered by `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137
-  assertions; suite 155 tests / 2690 assertions across 35 classes).
+  assertions; suite 155 tests / 2690 assertions across 35 classes). Pushed to
+  `astawus/astu` (`main`, commit `975a775`); GitHub Actions CI run `50114487091` passed all
+  three jobs (`tests` 155/2690, `lint`, `static`).
 
 ## 8. How to report a new issue
 
