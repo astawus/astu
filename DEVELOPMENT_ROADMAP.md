@@ -203,6 +203,22 @@ Hardening pass 12 implemented F-26 and closed K-09 (in-app notification inbox):
   (`tests` 149/2462, `lint`, `static`). F-26 is now in-app only (no external delivery
   claim); live SMS/payment/SMTP integration remains blocked on credentials.
 
+Hardening pass 13 implemented F-28 (student CSV import wizard):
+- `StudentImportController` + `StudentImportService` add a `students.import`-guarded wizard:
+  `GET /students/import` upload with academic-year selector and template download
+  (`students.import.template`), `POST /students/import/analyze` (private per-school/per-user
+  token storage, BOM stripping, header alias auto-mapping), column-mapping validation,
+  `POST /students/import/preview` dry-run with 25-row sample and section capacity checks,
+  `POST /students/import/confirm` (requires preview, re-checks capacity, imports only valid
+  rows transactionally, links guardians unverified, audits `student.imported`, deletes temp
+  state) and `GET /students/import/{token}/errors` CSV error report.
+- Legacy `POST /students/import` now delegates to the same service with auto-mapping and the
+  same validation; students index links to the wizard instead of the old modal.
+- New `StudentImportWizardTest` (4 tests / 91 assertions). Suite is **153 tests / 2553
+  assertions** across 34 classes; **303 routes** (254 web + 47 API + 2 callbacks); permissions
+  remain **81**; no migration. K-43 remains deferred; live SMS/payment/SMTP integration remains
+  blocked on credentials.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -226,7 +242,8 @@ Priority order for remaining work:
 - Optional general-ledger/invoice adjustment records for approved refunds/scholarships
   (administrative workflows already exist).
 - Multi-language UI (Amharic/Afaan Oromoo) using Laravel localization.
-- Data import wizard for students, marks and guardians (permissions already defined).
+- Data import wizard for marks and guardians (the student CSV wizard is implemented in pass 13:
+  upload, column mapping, dry-run preview, error report and confirm).
 - Report builder and scheduled report delivery.
 - Mobile-friendly attendance capture (offline queue is out of scope for the monolith).
 

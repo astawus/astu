@@ -100,12 +100,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (297 routes: 248 web + 47 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (303 routes: 254 web + 47 API v1 + 2 callback
   routes) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 17 migrations (14 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (149 tests / 2462 assertions / 33 test classes at last verification).
+  should match it (153 tests / 2553 assertions / 34 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -137,6 +137,16 @@ The High items below are blocked external integrations, not regressions.
   `.github/workflows/ci.yml` runs with `actions/checkout@v7` (SHA-256 repo support) and
   `actions/cache@v5`, `tests/Unit/.gitkeep` is tracked, and GitHub Actions run
   `49970976489` passed all three jobs (`tests` 149/2462, `lint`, `static`).
+- Pass 13 implemented F-28 (student CSV import wizard): `StudentImportController` +
+  `StudentImportService` add `students.import`-guarded routes `GET /students/import`,
+  `GET /students/import/template`, `POST /students/import/analyze`, `preview`, `confirm` and
+  `GET /students/import/{token}/errors` (6 new web routes; total 303 routes: 254 web + 47 API
+  v1 + 2 callbacks). CSV uploads are stored privately per school/user with 24-hour pruning;
+  mapping is auto-suggested from header aliases, validated, previewed with a no-write dry-run
+  (row validation + section capacity) and confirmed transactionally with guardian linking,
+  temp-state cleanup and `student.imported` audit; the legacy `POST /students/import` uses the
+  same service. Covered by `StudentImportWizardTest` (4 tests / 91 assertions; suite 153 tests
+  / 2553 assertions across 34 classes). No new permissions (81), roles (17) or migration (17).
 
 ## 8. How to report a new issue
 

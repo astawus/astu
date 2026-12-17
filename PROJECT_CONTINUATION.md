@@ -3,7 +3,7 @@
 Session hand-off for engineers picking this build up. Read this first, then
 `MODULE_IMPLEMENTATION_STATUS.md` and `KNOWN_ISSUES.md`.
 
-Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inbox, F-26 / K-09 closed)
+Last updated: 2026-12-17 (hardening pass 13 complete — student CSV import wizard, F-28)
 
 ## 1. Current state at a glance
 
@@ -12,11 +12,11 @@ Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inb
 | Location | `C:\xampp\htdocs\iems` (git repository on `main`, GitHub SHA-256 object format; `origin` = `https://github.com/astawus/astu.git`; synced with `origin/main`) |
 | Framework | Laravel 13.46, PHP 8.3.37 |
 | Database | MariaDB 10.11.19 via XAMPP, database `iems` (seeded); tests use SQLite in-memory |
-| Test suite | **149 passed, 2462 assertions** across 33 classes (`php artisan test --compact`, ~121 s) |
-| Routes | 297 non-vendor routes: 248 web + 47 REST API v1 (`/api/v1`) + 2 provider callbacks (`/sms/callback/{provider}`, `/payments/callback/{provider}`); scheduled commands `db:backup` 01:30, `backup:files` 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Test suite | **153 passed, 2553 assertions** across 34 classes (`php artisan test --compact`, ~118 s) |
+| Routes | 303 non-vendor routes: 254 web + 47 REST API v1 (`/api/v1`) + 2 provider callbacks (`/sms/callback/{provider}`, `/payments/callback/{provider}`); scheduled commands `db:backup` 01:30, `backup:files` 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
 | Schema | 17 migrations (14 app + 3 framework), 86 tables; pass 10 added `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` (`staff_attendance_locks`, `staff_attendance_corrections`, applied on local MariaDB); pass 9 added `2026_12_16_181638_add_scheduling_to_sms_campaigns_table`; pass 8 added `2026_12_16_180000_create_sms_campaigns_table`; pass 7 added Sanctum `2026_12_16_165914_create_personal_access_tokens_table` and `2026_12_16_170000_extend_payment_webhooks_for_callbacks` |
-| Permissions / roles | 81 permissions, 17 roles (pass 11 grants only: `finance_officer` gains `finance.configure`, `principal` gains `messages.oversight`; pass 12 unchanged) |
-| Documentation | 18 required root docs + `README.md` + this file (all synced to pass 12) |
+| Permissions / roles | 81 permissions, 17 roles (pass 11 grants only: `finance_officer` gains `finance.configure`, `principal` gains `messages.oversight`; passes 12 and 13 unchanged) |
+| Documentation | 18 required root docs + `README.md` + this file (all synced to pass 13) |
 | Dependencies | Laravel 13.46, `laravel/sanctum` 4.5.0 (approved in pass 7), `barryvdh/laravel-dompdf` 3.1.2; no npm/Vite |
 | Formatter | `vendor/bin/pint --format agent` run on the changed code |
 | Public URL | `http://localhost/iems/public` (`APP_URL` in `.env`) |
@@ -26,6 +26,7 @@ Last updated: 2026-12-17 (hardening pass 12 complete — in-app notification inb
 | CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`, run `49970976489`) with `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
 | Email | School-scoped template + `SendEmailJob` + `email_logs` with honest statuses; default `log` mailer records `unconfigured`, real SMTP credentials are not configured (K-43 deferred) |
 | In-app notifications | Framework `notifications` database inbox via `NotificationService` + 4 notification classes (absences, published announcements, verified/rejected payments); `/notifications` for any authenticated user (unread badge, filter, read/read-all, ownership checks, safe internal links); local in-app only, no external delivery claim (pass 12, F-26/K-09 closed) |
+| Student CSV import | `students.import`-guarded wizard (F-28, pass 13): upload/template, header alias auto-mapping, column mapping, no-write dry-run preview with row validation and section capacity, CSV error report, preview-gated transactional confirm with guardian linking and `student.imported` audit; private per-school/per-user token storage with 24-hour pruning; legacy `POST /students/import` delegates to the same service |
 | REST API | `/api/v1` with Sanctum bearer tokens (login/logout/logout-all/token list/revoke), 12 API Resources, permission middleware, `api` 60/min + `api-auth` 5/min limiters, school context + `X-School-Id` for platform admins, portal endpoints, pending-only payment recording/initiation |
 | Integrations | Per-school `integrations.mode` supports `test`, `sandbox`, `live`; SMS sandbox driver (`sandbox_accepted`) + signed delivery receipts (`SmsWebhookService`) + bulk SMS campaign composer/audience filters/draft/schedule/dispatch/status history (`sms.campaigns` permission, `SendSmsCampaignJob` chunked `sendBulk`) + per-school campaign switch/max-recipients/daily-limit controls (`SmsCampaignLimits`, Settings `settings.manage`) + every-minute `sms:dispatch-scheduled` with honest deferral/failure handling; payment gateway contract/manager/live HTTP/sandbox drivers + pending-only portal web and API initiation + signed callbacks with quarantine/idempotency (`PaymentWebhookService`) + `payments:reconcile` flag-only job; staff attendance register lock/correction workflow (`staff.attendance.lock/correct/approve`); local commands `sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback` and fixtures in `database/fixtures/`. Live provider credentials/official wire specs still blocked |
 | Deferred | K-43 (live SMTP/off-site verification) deferred until credentials exist; live Ethio telecom/merchant credentials pending authorization (K-44 GitHub CI closed — passing on `astawus/astu`) |
@@ -108,6 +109,7 @@ php artisan payments:reconcile --help
 | Analytics | `AnalyticsController` uses driver-aware `monthExpression()` for monthly grouping |
 | Backups | `DatabaseBackupCommand` (`db:backup`), `FilesBackupCommand` (`backup:files`), `BackupVerifyCommand` (`backup:verify`), `RestoreFilesBackupCommand` (`backup:restore-files`), `BackupFileService` (`IEMSENC1` + AES-256-CBC, SHA-256 sidecar, `withZip`), `Platform\BackupController` + `platform/backups/index.blade.php`; `config/backup.php`; schedules in `routes/console.php`; platform group + `can:backups.manage` |
 | Student number format | `StudentNumberGenerator::formatError()/preview()`, stored in `schools.settings.student_number_format`, editable in Settings with live JS preview and locked once any number is issued (`student_number_seq > 0` or any student row incl. trashed) |
+| Student CSV import wizard | `StudentImportController` (`students.import.form/template/analyze/preview/confirm/errors`, all behind `can:students.import`), `StudentImportService` (BOM-stripped CSV parsing, alias mapping, mapping duplicate/required validation, row validation incl. lengths/gender/date/grade/section/guardian/phone, capacity reservation, dry-run with 25-row sample, transactional import via `StudentAdmissionService`, temp state under `imports/{school}/{token}` private to the uploading user with 24h pruning and deletion after confirm, `student.imported` audit); legacy `StudentController@import` delegates to the service; view `students/import.blade.php`; index links to wizard |
 | Refunds/scholarships | `Finance\RefundController`, `Finance\ScholarshipController`; refund decisions need `finance.refund`; pending/approved refunds reserve refundable balance; administrative records only, no ledger mutation |
 | Discussions/certificates | `Lms\DiscussionController` (participants/managers, moderation), `Lms\CourseCertificateController` + `CourseCertificate` auto-issued on lesson completion; `/verify/{number}` checks `Certificate` then `CourseCertificate` |
 | Indicators | `IndicatorController` (manual `school_id` scoping; `analytics.view` list, `indicators.manage` mutate) |
@@ -129,7 +131,8 @@ php artisan payments:reconcile --help
 - Services: `app/Services/*.php`, SMS in `app/Services/Sms/` (`SmsManager`, `SmsWebhookService`, `SmsAudienceResolver`, `SmsCampaignService`, `SmsCampaignLimits`, `SmsSegmentCalculator`, `Providers/*`, `HandlesSmsCallbacks`), Payments in `app/Services/Payments/` (`PaymentManager`, `PaymentService`, `PaymentWebhookService`, `Adapters/*`, `HandlesPaymentCallbacks`), email in `app/Services/Email/`, backups in `app/Services/Backup/`
 - API: `app/Http/Controllers/Api/*` (13 resource controllers + `WebhookController`), `app/Http/Resources/*` (12 resources)
 - Notifications: `app/Http/Controllers/NotificationController.php`, `app/Services/NotificationService.php`, `app/Notifications/{AbsenceRecorded,AnnouncementPublished,PaymentVerified,PaymentRejected}Notification.php`, `resources/views/notifications/index.blade.php`, routes `notifications.*`
-- Tests: `tests/TestCase.php` helpers + `tests/Feature/*Test.php` (33 classes; pass 8 added `SmsCampaignTest`, extended in pass 9; pass 7 added `ApiV1Test`, `SmsSandboxWebhookTest`, `PaymentSandboxWebhookTest`; pass 10 extended `PaymentSandboxWebhookTest` 12/218 and `StaffAttendanceAndLeaveTest` 6/138; pass 11 added `AdministrationSurfacesTest` 3/62; pass 12 added `NotificationInboxTest` 4/81)
+- Student CSV import: `app/Http/Controllers/StudentImportController.php`, `app/Services/StudentImportService.php`, `resources/views/students/import.blade.php`, routes `students.import.*`, legacy `StudentController@import` delegation
+- Tests: `tests/TestCase.php` helpers + `tests/Feature/*Test.php` (34 classes; pass 8 added `SmsCampaignTest`, extended in pass 9; pass 7 added `ApiV1Test`, `SmsSandboxWebhookTest`, `PaymentSandboxWebhookTest`; pass 10 extended `PaymentSandboxWebhookTest` 12/218 and `StaffAttendanceAndLeaveTest` 6/138; pass 11 added `AdministrationSurfacesTest` 3/62; pass 12 added `NotificationInboxTest` 4/81; pass 13 added `StudentImportWizardTest` 4/91)
 - Administration surfaces: `app/Http/Controllers/Platform/SettingsController.php` + `resources/views/platform/settings/index.blade.php`, `app/Http/Controllers/Finance/SettingsController.php` + `resources/views/finance/settings.blade.php`, `app/Http/Controllers/MessageController.php` (`oversight`) + `resources/views/messages/oversight.blade.php`, `app/Models/SystemSetting.php` (`values()` helper)
 - Campaigns: `app/Http/Controllers/SmsCampaignController.php`, `app/Models/SmsCampaign.php`, `app/Jobs/SendSmsCampaignJob.php`, views `resources/views/sms/campaigns/{index,create,show}.blade.php`, routes `sms.campaigns.*`
 - Console: `app/Console/Commands/{DatabaseBackup,FilesBackup,BackupVerify,RestoreFilesBackup,SandboxConfigure,SmsSimulateDelivery,SmsSimulateBulk,SmsDispatchScheduled,PaymentsSimulateCallback,ReconcilePayments}Command.php`, `app/Console/Commands/Concerns/InteractsWithSandbox.php`, `config/backup.php`, `routes/console.php`
@@ -321,6 +324,21 @@ php artisan payments:reconcile --help
       SHA-256 object format); `.github/workflows/ci.yml` updated to `actions/checkout@v7`
       and `actions/cache@v5`, `tests/Unit/.gitkeep` added, and GitHub Actions run
       `49970976489` passed all three jobs (`tests` 149/2462, `lint`, `static`).
+20. Hardening pass 13 (2026-12-17): student CSV import wizard (F-28 implemented):
+    - `StudentImportController` + `StudentImportService` behind the existing `students.import`
+      permission: upload screen with academic-year selector, CSV template download, analyze
+      (private per-school/per-user token storage, BOM stripping, header alias auto-mapping),
+      mapping validation (duplicate/missing required fields), dry-run preview with row-level
+      validation and section capacity checks (25-row sample stored, nothing written), CSV
+      error report download for invalid rows, preview-gated confirm importing only valid rows
+      transactionally (guardian linked unverified primary, confirm-time capacity re-check,
+      temp state deleted, `student.imported` audit) and legacy `POST /students/import`
+      delegation to the same service. Students index import button now opens the wizard; the
+      old modal was removed. No new dependency, permission, migration or table.
+    - New `StudentImportWizardTest` (4 tests / 91 assertions). Suite is **153 tests / 2553
+      assertions** across 34 classes; **303 routes** (254 web + 47 API + 2 callbacks);
+      permissions remain **81**; no migration. K-43 and live SMS/payment credentials remain
+      deferred.
 
 ## 6. What is deliberately NOT done
 
@@ -345,7 +363,8 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
   `unconfigured` log state and off-site upload uses `Storage::fake` in tests/requires
   `BACKUP_OFFSITE_DISK`.
 - Native mobile/PWA client (F-24) — API v1 now exists for it — multi-language UI, seeded
-  demo data, OpenAPI spec.
+  demo data, OpenAPI spec. CSV import for marks and guardians remains future (the student CSV
+  wizard was implemented in pass 13).
 - Database `.sql` dumps are not encrypted at rest by the application (files archives are).
 
 ## 7. Recommended next steps (in order)
@@ -369,13 +388,13 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
    (GitHub CI passes on `astawus/astu`); optionally add a MariaDB service job and
    database-service checks to `.github/workflows/ci.yml`.
 6. Optional expansion: mobile/PWA client (F-24) against `/api/v1`, OpenAPI spec, localization,
-   accessibility and performance passes.
+   accessibility and performance passes, and CSV imports for marks/guardians.
 7. After seeding on MariaDB, note that `AccessControlSeeder` is idempotent; re-run it after
    permission catalogue changes (pass 8 added `sms.campaigns`; pass 10 added
    `staff.attendance.lock`, `staff.attendance.correct` and `staff.attendance.approve`,
    catalogue now 81 permissions; pass 11 changed grants only — `finance_officer` gained
    `finance.configure` and `principal` gained `messages.oversight`, so re-run the seeder on
-   existing databases; pass 12 made no permission changes).
+   existing databases; passes 12 and 13 made no permission changes).
 8. Keep `BACKUP_ENCRYPTION_KEY` (or `APP_KEY` if unset) backed up separately — encrypted
    files archives cannot be restored without it. Rotating `APP_KEY` also invalidates
    encrypted `integrations.config` secrets and Sanctum tokens are unaffected (hashed).
@@ -384,17 +403,16 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 
 | Command | Result |
 | --- | --- |
-| `php artisan test --compact` | 149 passed, 2462 assertions (33 classes, ~121 s); `NotificationInboxTest` 4/81, `AdministrationSurfacesTest` 3/62, `PaymentSandboxWebhookTest` 12/218, `StaffAttendanceAndLeaveTest` 6/138 |
-| `php artisan route:list --except-vendor --json` | 297 non-vendor routes (248 web + 47 API v1 + 2 callbacks) |
-| `php artisan migrate --force` (local MariaDB) | 17 migrations total (14 application + 3 framework), 86 tables; no new migration in pass 12 (existing `notifications` table used) |
-| `php artisan db:seed --class=AccessControlSeeder` (local) | 81 permissions, 17 roles (idempotent; no changes in pass 12) |
+| `php artisan test --compact` | 153 passed, 2553 assertions (34 classes, ~118 s); `StudentImportWizardTest` 4/91, `NotificationInboxTest` 4/81, `AdministrationSurfacesTest` 3/62, `PaymentSandboxWebhookTest` 12/218, `StaffAttendanceAndLeaveTest` 6/138 |
+| `php artisan route:list --except-vendor --json` | 303 non-vendor routes (254 web + 47 API v1 + 2 callbacks); pass 13 added 6 wizard web routes |
+| `php artisan migrate --force` (local MariaDB) | 17 migrations total (14 application + 3 framework), 86 tables; no new migration in pass 13 |
+| `php artisan db:seed --class=AccessControlSeeder` (local) | 81 permissions, 17 roles (idempotent; no changes in pass 13) |
 | `php artisan schedule:list` | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
-| `php artisan view:cache` then `view:clear` | Compiled successfully after pass 12 views (notifications index, layout notification bell/badge) |
+| `php artisan view:cache` then `view:clear` | Compiled successfully after pass 13 views (students/import, updated students index) |
 | `vendor/bin/pint --format agent <changed files>` | Passed |
-| `vendor/bin/pint --test --format agent` | Passed whole project |
-| `php C:\xampp\php\composer.phar validate --strict --no-check-publish` | `./composer.json is valid` (no dependency changes in pass 12) |
-| Symfony YAML parse of `.github/workflows/ci.yml` | Valid; updated to `actions/checkout@v7` + `actions/cache@v5` for the SHA-256 GitHub repo |
-| GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | All three jobs passed: `tests` 149 passed / 2462 assertions, `lint`, `static` (K-44 closed) |
+| `php artisan test --compact tests/Feature/StudentImportWizardTest.php` | 4 passed, 91 assertions |
+| `php artisan test --compact tests/Feature/StudentImportWizardTest.php tests/Feature/StudentRecordsAndAnnouncementsTest.php` | 6 passed, 182 assertions (legacy import/export remains green) |
+| GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | Pass 12 CI: all three jobs passed (`tests` 149/2462, `lint`, `static`); pass 13 CI run recorded below after push |
 | Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
 | `php artisan storage:link` | Link created (earlier session) |
 

@@ -11,7 +11,7 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (248) ── routes/api.php (47) ── callback routes (2) = 297 routes
+Laravel 13 ── routes/web.php (254) ── routes/api.php (47) ── callback routes (2) = 303 routes
         │
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
@@ -44,7 +44,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent` |
-| `app/Services` | Domain services (admission, finance, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, finance, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 12 API Resources for JSON output |
@@ -57,9 +57,9 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (81 permissions, 17 roles, super admin) |
 | `database/factories` | 24 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns` and `notifications/index`) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 33 feature test classes (149 tests) |
+| `tests/Feature` | 34 feature test classes (153 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, run `49970976489`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle

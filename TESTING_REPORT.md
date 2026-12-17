@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-17 (hardening pass 12 - in-app notification inbox, F-26 / K-09 closed)
+Last run: 2026-12-17 (hardening pass 13 - student CSV import wizard, F-28)
 Command: `php artisan test --compact`
-Result: **149 passed, 2462 assertions, 0 failures** (33 classes, ~121 s, in-memory SQLite)
+Result: **153 passed, 2553 assertions, 0 failures** (34 classes, ~118 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -69,7 +69,8 @@ Result: **149 passed, 2462 assertions, 0 failures** (33 classes, ~121 s, in-memo
 | `SmsCampaignTest` | 16 | 316 | Campaign audience preview filters (grade/section/guardian scope/verified/status) with dedupe and missing/invalid phone counts, tenant exclusion, teacher/staff/student portal audiences, validation and mismatched-section rejection, RBAC (`sms.view`/`sms.campaigns`), draft save/delete, sandbox dispatch via `sendBulk` contract with no HTTP and signed-receipt `delivered` transition, no-provider `pending_configuration`, processed-campaign dispatch protection, cross-school 404 isolation, GSM-7/UCS-2 segment calculator; scheduling validation (future `scheduled_at` required), `sms.campaign_scheduled` audit, scheduler leaves future campaigns untouched and queues due campaigns through the sandbox job, early dispatch and cancellation of scheduled campaigns, school campaign switch blocks send/schedule/draft-dispatch while drafts still save, per-campaign recipient limit and UTC daily quota enforcement with per-school defaults, preview JSON limits, scheduler deferral on daily limit/disabled switch and permanent failure with audited `failure_reason` and visible UI message, Settings school form save/validation of campaign switch/limits |
 | `AdministrationSurfacesTest` | 3 | 62 | Platform settings permission boundary, persistence to `system_settings`, audit, validation, platform name in titles and maintenance notice banner rendering/clearing; finance payment instructions permission boundary, per-school isolation, validation, audit and student portal invoice rendering; message oversight permission boundary, school isolation, search filtering/empty state and moderator access to non-participant threads |
 | `NotificationInboxTest` | 4 | 81 | Absence register save creates idempotent in-app notifications for linked student/guardian accounts (same school, active only, portal attendance deep links, foreign guardian excluded, school switch suppression); announcement notifications respect audiences (`students`/`staff`/`public`), active/school scope, author exclusion, draft suppression, draft→published transition and no duplicates on edit; payment verify/reject notify linked portal accounts with invoice links and rejection reason while pending payments stay silent; inbox auth redirect, own-notification listing, unread filter/counts, mark read/read-all, cross-user 404 and safe internal `open` redirect (unsafe URLs fall back to inbox) |
-| **Total** | **149** | **2462** | 33 classes |
+| `StudentImportWizardTest` | 4 | 91 | Import wizard/template permission boundaries; cross-school academic year and empty-file rejection; BOM/export-style headers and auto-suggested mapping; token ownership and tenant 404s; mapping duplicate/missing-required validation; dry-run makes no writes; preview/error-report CSV contents; confirm imports only valid rows with enrollment/guardian/audit and deletes temp state; confirm requires preview; dry-run capacity rejection; confirm-time capacity re-check when the section fills after preview |
+| **Total** | **153** | **2553** | 34 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -83,7 +84,8 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   mutate registers.
 - **Identity**: one student row drives enrolment, attendance, marks, LMS and invoices.
 - **Records and administration**: academic structure, teacher/staff directory, assignments,
-  student archive/import/export, announcements, profile editing, guarded role deletion,
+  student archive/import/export (including the pass 13 CSV import wizard), announcements,
+  profile editing, guarded role deletion,
   educational indicators, refunds/scholarships (administrative only) and course discussions/
   certificates are covered with tenant-boundary and validation assertions.
 - **Honesty**: absence SMS never reports delivery without a provider; pending payments never
@@ -92,6 +94,11 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 - **Notifications**: absence, published-announcement and payment verify/reject events create
   deduplicated, school/recipient-scoped database notifications; the inbox enforces per-user
   ownership, unread filters and read actions with safe internal deep links.
+- **Student CSV import wizard**: arbitrary header aliases map to student fields, `students.import`
+  and school/token ownership are enforced, dry-run preview writes nothing, invalid rows are
+  reported in CSV with row-level messages, confirm imports only valid rows transactionally
+  (with enrollment/guardian creation and audit), and section capacity is enforced both in
+  preview and again at confirm time.
 - **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
   locked attendance registers reject re-submission; timetable clashes are rejected; promotion
   refuses invalid target years; regression refuses thin or singular data.
@@ -292,6 +299,9 @@ vendor\bin\phpunit --filter=PromotionTest
 - [ ] Platform admin registers a school; temporary password shown once.
 - [ ] School admin first login forces a password change.
 - [ ] Admit a student; student number is generated once and is permanent.
+- [ ] Students -> Import CSV: upload a file, map columns, preview validation (no records
+      written), download an error report if rows fail, confirm to import valid rows and see
+      `student.imported` in the audit log.
 - [ ] Add and verify a guardian phone; absence SMS row is created for an absence.
 - [ ] SMS row shows `pending_configuration` (no live gateway) with a readable reason.
 - [ ] Settings -> SMS delivery "Send test SMS" records `pending_configuration` without a

@@ -3,6 +3,59 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — hardening pass 13 (2026-12-17)
+
+### Added
+
+- **Student CSV import wizard (F-28)**: `StudentImportController` and
+  `StudentImportService` add a three-step wizard guarded by the existing `students.import`
+  permission (no new permission, migration or table):
+  - `GET /students/import` (`students.import.form`) is the upload screen with an academic-year
+    selector; `GET /students/import/template` (`students.import.template`) downloads a CSV
+    template.
+  - `POST /students/import/analyze` (`students.import.analyze`) validates the CSV (non-empty
+    header row, 4 MB limit, academic year in the active school), stores the upload privately
+    under `imports/{school}/{token}` for the uploading user only, strips a UTF-8 BOM and
+    auto-suggests a column mapping from recognized header names/aliases.
+  - The mapping step maps arbitrary columns to canonical student fields: required
+    `first_name`, `last_name`, `gender`, `grade`; optional `middle_name`, `date_of_birth`,
+    `section`, `admission_category`, `roll_number`, `guardian_name`, `guardian_phone`,
+    `guardian_relationship`; unknown columns can be ignored. Duplicate mappings and missing
+    required fields are rejected.
+  - `POST /students/import/preview` (`students.import.preview`) runs a dry-run without writing
+    any records and saves a preview summary plus up to 25 sample rows: row-level validation of
+    required/length-limited names, gender (`male`/`female`/`other`), past date of birth,
+    same-school grade and section lookup, guardian name+phone pairing/phone format, and
+    section capacity across the batch.
+  - `POST /students/import/confirm` (`students.import.confirm`) requires a stored preview,
+    re-validates and re-checks section capacity at import time, imports only valid rows
+    transactionally via `StudentAdmissionService::admit`/`linkGuardian` (guardian linked as
+    primary, unverified), deletes temporary state, audits `student.imported` and flashes
+    imported/failed counts with the first error.
+  - `GET /students/import/{token}/errors` (`students.import.errors`) downloads a CSV error
+    report (row, validation messages, mapped original values) for invalid rows.
+  - Temporary uploads are scoped by school and uploading user (other users in the same school
+    and users in other schools receive 404), expired states older than 24 hours are pruned on
+    the next upload, and state is removed after confirm.
+- **Legacy import endpoint kept**: `POST /students/import` (`students.import`) now delegates
+  to `StudentImportService` with header alias auto-mapping, the same validation/capacity
+  rules, guardian linking and `student.imported` audit. The old import modal on the students
+  index was replaced by a link to the wizard.
+
+### Tests
+
+- New `StudentImportWizardTest` (4 tests / 91 assertions): wizard/template permission
+  boundaries, cross-school academic-year and empty-file rejection, BOM/export-style header
+  handling, token ownership 404s (same-school other user and other school), mapping validation
+  (duplicate and missing required fields), dry-run no-write guarantee, preview/error-report
+  CSV contents, confirm importing only valid rows with enrollment/guardian creation and audit,
+  temp-state deletion, required preview, dry-run capacity rejection, and confirm-time capacity
+  re-check when a fresh enrollment fills the section after preview.
+- Full suite: **153 tests / 2553 assertions** across 34 classes; **303 routes** (254 web +
+  47 API v1 + 2 callbacks); 17 migrations (14 application + 3 framework); 81 permissions and
+  17 roles (unchanged); `view:cache` and Pint passed. Existing
+  `StudentRecordsAndAnnouncementsTest` CSV import/export coverage remains green.
+
 ## [Unreleased] — hardening pass 12 (2026-12-17)
 
 ### Added

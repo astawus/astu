@@ -11,6 +11,8 @@ use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Services\AccountProvisioner;
 use App\Services\StudentAdmissionService;
+use App\Services\StudentImportService;
+use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -271,9 +273,8 @@ class StudentController extends Controller
         }, 'students-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function import(Request $request, StudentAdmissionService $service): RedirectResponse
+    public function import(Request $request, StudentImportService $importService): RedirectResponse
     {
-        $this->schoolId();
         $schoolId = $this->schoolId();
 
         $request->validate([
@@ -281,83 +282,35 @@ class StudentController extends Controller
             'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
         ]);
 
-        $yearId = $request->integer('academic_year_id');
-        $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $header = fgetcsv($handle);
-        $header = array_map(fn ($value) => strtolower(trim((string) $value)), $header ?: []);
+        $contents = (string) $request->file('file')->get();
 
-        $required = ['first_name', 'last_name', 'gender'];
-        foreach ($required as $column) {
-            if (! in_array($column, $header, true)) {
-                fclose($handle);
-
-                return back()->with('error', "The CSV is missing the required column: {$column}.");
-            }
+        try {
+            $headers = $importService->parseHeaders($contents);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        $imported = 0;
-        $errors = [];
-        $rowNumber = 1;
-
-        while (($row = fgetcsv($handle)) !== false) {
-            $rowNumber++;
-
-            if (count(array_filter($row, fn ($value) => trim((string) $value) !== '')) === 0) {
-                continue;
-            }
-
-            $record = array_combine($header, array_pad($row, count($header), null));
-
-            $grade = GradeLevel::query()->where('school_id', $schoolId)
-                ->where(fn ($q) => $q->where('name', $record['grade'] ?? '')->orWhere('level', $record['grade'] ?? ''))
-                ->first();
-
-            if (! $grade) {
-                $errors[] = "Row {$rowNumber}: grade “".($record['grade'] ?? '').'” was not found.';
-
-                continue;
-            }
-
-            $section = Section::query()->where('school_id', $schoolId)->where('grade_level_id', $grade->id)
-                ->where('name', $record['section'] ?? '')->first();
-
-            try {
-                $student = $service->admit([
-                    'first_name' => trim((string) ($record['first_name'] ?? '')),
-                    'middle_name' => trim((string) ($record['middle_name'] ?? '')),
-                    'last_name' => trim((string) ($record['last_name'] ?? '')),
-                    'gender' => strtolower(trim((string) ($record['gender'] ?? ''))),
-                    'date_of_birth' => ($record['date_of_birth'] ?? '') ?: null,
-                    'academic_year_id' => $yearId,
-                    'grade_level_id' => $grade->id,
-                    'section_id' => $section?->id,
-                    'admission_category' => $record['admission_category'] ?? 'regular',
-                ], $schoolId);
-
-                if (! empty($record['guardian_name']) && ! empty($record['guardian_phone'])) {
-                    $service->linkGuardian($student, [
-                        'full_name' => $record['guardian_name'],
-                        'phone' => $record['guardian_phone'],
-                        'relationship' => $record['guardian_relationship'] ?: 'guardian',
-                        'is_primary' => true,
-                        'verified' => false,
-                    ]);
-                }
-
-                $imported++;
-            } catch (\Throwable $e) {
-                $errors[] = "Row {$rowNumber}: ".$e->getMessage();
-            }
+        $mapping = $importService->suggestMapping($headers);
+        $missing = $importService->missingRequiredFields($mapping);
+        if ($missing !== []) {
+            return back()->with('error', "The CSV is missing the required column: {$missing[0]}.");
         }
 
-        fclose($handle);
+        $result = $importService->import($contents, $mapping, $schoolId, (int) $request->integer('academic_year_id'));
 
-        $message = "{$imported} student(s) imported.";
-        if ($errors !== []) {
-            $message .= ' '.count($errors).' row(s) failed. First issue: '.$errors[0];
+        Audit::log('student.imported', null, "Imported {$result['imported']} student(s) from CSV", [], [
+            'imported' => $result['imported'],
+            'failed' => count($result['errors']),
+            'academic_year_id' => $request->integer('academic_year_id'),
+            'original_name' => $request->file('file')->getClientOriginalName(),
+        ], $schoolId);
+
+        $message = "{$result['imported']} student(s) imported.";
+        if ($result['errors'] !== []) {
+            $message .= ' '.count($result['errors']).' row(s) failed. First issue: '.$result['errors'][0];
         }
 
-        return redirect()->route('students.index')->with($errors === [] ? 'success' : 'warning', $message);
+        return redirect()->route('students.index')->with($result['errors'] === [] ? 'success' : 'warning', $message);
     }
 
     public function photo(Student $student)

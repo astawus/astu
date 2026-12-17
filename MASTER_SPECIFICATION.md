@@ -64,6 +64,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`{CODE}-{YEAR}-{SEQ:N}`) with a locked, incrementing sequence.
 - Duplicate detection (name + date of birth) requires explicit confirmation.
 - Guardian records with relationship, primary/emergency flags, phone verification state.
+- Student CSV import wizard (F-28): upload a CSV for an academic year, map columns to student
+  fields (with header alias suggestions), dry-run preview with per-row validation and section
+  capacity checks, download an error report and confirm importing only valid rows; the legacy
+  direct import endpoint remains available and delegates to the same service. Temporary
+  uploads are private to the school and uploading user, and imports are audited.
 - Student portal accounts use the student number as username; parent accounts are created
   from a linked guardian. Both are flagged `must_change_password`.
 - A guardian receives automatic absence SMS only when `phone_verified_at` is set.

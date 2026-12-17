@@ -8,7 +8,7 @@ analytics.
 
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum). The automated test suite
-> passes (**149 tests / 2462 assertions**, 33 classes). Real SMS delivery and real online
+> passes (**153 tests / 2553 assertions**, 34 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -84,6 +84,13 @@ absence SMS and email templates, the student number format and an audit row.
 - Admission with permanent student numbers (configurable format in Settings with live
   preview, locked once numbers are issued), duplicate detection, guardian linking, phone
   verification, and student/parent portal accounts.
+- Student CSV import wizard (`/students/import`, `students.import` permission): download a
+  template, upload a CSV for an academic year, map arbitrary columns to student fields with
+  header alias suggestions, dry-run preview with per-row validation and section capacity
+  checks, download an error report for invalid rows and confirm transactional import of valid
+  rows (guardians linked as unverified primary); temporary uploads are private to the school
+  and uploading user, imports are audited and the legacy import endpoint delegates to the same
+  service.
 - Teacher/staff records, assignments, timetables, leave, staff attendance with
   register locking, correction requests and approve/reject review (locked dates block direct
   edits with 423 and approved leave skips them).
@@ -140,8 +147,8 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, run `49970976489`); **149 feature
-  tests** across 33 classes covering tenancy, RBAC, admissions,
+  lint, static checks; passing on GitHub in `astawus/astu`, run `49970976489`); **153 feature
+  tests** across 34 classes covering tenancy, RBAC, admissions, the student CSV import wizard,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables, exams/PDFs, LMS/finance/discussions/certificates,
   refunds/scholarships, indicators, messaging, profile/roles, admin/settings/audit, student
@@ -175,8 +182,8 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 149/2462, `lint`, `static`; run
-  `49970976489`).
+  GitHub in `astawus/astu` and passes all jobs (`tests` 153/2553, `lint`, `static`; latest
+  verified pass 12 run `49970976489`; pass 13 results recorded in `TESTING_REPORT.md`).
 
 ## Documentation
 

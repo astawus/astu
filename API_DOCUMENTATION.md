@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **297 routes** (248 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **303 routes** (254 web + 47 API v1 + 2 provider
 callbacks).
 
 ## 2. Authentication model
@@ -164,7 +164,13 @@ on both create and update.
 | GET | `/students` | `students.index` | students.view |
 | GET/POST | `/students/create/form`, `/students` | `students.create/store` | students.create |
 | GET | `/students/export` | `students.export` | students.export |
-| POST | `/students/import` | `students.import` | students.import |
+| GET | `/students/import` | `students.import.form` | students.import (upload screen; `?token=` resumes mapping/preview) |
+| GET | `/students/import/template` | `students.import.template` | students.import (CSV template download) |
+| POST | `/students/import/analyze` | `students.import.analyze` | students.import (`file`, `academic_year_id`; stores a private per-user token and redirects to mapping) |
+| POST | `/students/import/preview` | `students.import.preview` | students.import (`token`, `mapping[]`; dry-run only, saves preview summary/sample) |
+| POST | `/students/import/confirm` | `students.import.confirm` | students.import (`token`; requires stored preview, imports valid rows, audits `student.imported`) |
+| GET | `/students/import/{token}/errors` | `students.import.errors` | students.import (CSV error report for invalid preview rows) |
+| POST | `/students/import` | `students.import` | students.import (legacy direct import; auto-maps headers through the same service) |
 | GET/PUT | `/students/{student}`, `/students/{student}/edit` | `students.show/update/edit` | students.view / students.edit |
 | DELETE | `/students/{student}` | `students.archive` | students.delete (archives the student; no hard delete) |
 | GET | `/students/{student}/photo`, `/students/{student}/id-card` | `students.photo/id-card` | students.view |

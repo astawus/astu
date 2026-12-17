@@ -282,8 +282,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 149 passed / 2462 assertions (33 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 297 routes (248 web + 47 API v1 + 2 callbacks)
+C:\xampp\php\php.exe artisan test --compact        # expect 153 passed / 2553 assertions (34 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 303 routes (254 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about

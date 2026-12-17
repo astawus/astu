@@ -42,6 +42,7 @@ use App\Http\Controllers\SmsCampaignController;
 use App\Http\Controllers\SmsNotificationController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\UserManagementController;
@@ -141,6 +142,14 @@ Route::middleware('auth')->group(function () {
     /*
     | Students and guardians
     */
+    Route::middleware('can:students.import')->group(function () {
+        Route::get('/students/import', [StudentImportController::class, 'create'])->name('students.import.form');
+        Route::get('/students/import/template', [StudentImportController::class, 'template'])->name('students.import.template');
+        Route::post('/students/import/analyze', [StudentImportController::class, 'analyze'])->name('students.import.analyze');
+        Route::post('/students/import/preview', [StudentImportController::class, 'preview'])->name('students.import.preview');
+        Route::post('/students/import/confirm', [StudentImportController::class, 'confirm'])->name('students.import.confirm');
+        Route::get('/students/import/{token}/errors', [StudentImportController::class, 'errors'])->name('students.import.errors');
+    });
     Route::middleware('can:students.view')->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');
         Route::get('/students/export', [StudentController::class, 'export'])->middleware(['can:students.export', 'throttle:exports'])->name('students.export');

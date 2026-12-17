@@ -56,8 +56,11 @@ is available on the Users & roles screen
 (create role, edit permissions, delete unused non-system roles); the deletion is blocked for
 system roles, platform roles for non-platform admins, and roles assigned to users. User-role
 removal is not implemented. Student archive, CSV export and CSV import are implemented behind
-`students.delete`, `students.export` and `students.import`. Users can edit their own
-name/email/phone on the profile page (`profile.update`).
+`students.delete`, `students.export` and `students.import`. The pass 13 CSV import wizard
+(`GET /students/import`, template, `analyze`, `preview`, `confirm` and `{token}/errors`) is
+guarded by the existing `students.import` permission; temporary upload state is private to the
+uploading user and active school. Users can edit their own name/email/phone on the profile
+page (`profile.update`).
 
 ## 3. Permission catalogue (81 entries)
 

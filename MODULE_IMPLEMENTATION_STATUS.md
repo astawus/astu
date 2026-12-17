@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-17 (hardening pass 12) - Test suite: `php artisan test --compact` → **149 passed, 2462 assertions** across 33 classes; 297 routes (248 web + 47 REST API v1 + 2 provider callbacks); 17 migrations (14 application + 3 framework); 81 permissions
+Last verified: 2026-12-17 (hardening pass 13) - Test suite: `php artisan test --compact` → **153 passed, 2553 assertions** across 34 classes; 303 routes (254 web + 47 REST API v1 + 2 provider callbacks); 17 migrations (14 application + 3 framework); 81 permissions
 
 Status legend:
 
@@ -24,7 +24,7 @@ Status legend:
 | 6 | Admissions / student numbers / duplicates | **Verified** | Admission, duplicate confirmation, guardian, portal accounts tested |
 | 7 | Guardians / parent accounts | **Verified** | Phone verification → absence alerts, account provisioning tested |
 | 8 | Teachers / staff / assignments | **Verified** | Teacher/staff directory CRUD, assignment clash/duplicate/tenant rules and optional account provisioning tested |
-| 8b | Student archive / CSV import / CSV export | **Verified** | Archive soft-delete + portal suspension, CSV import row/validation handling, CSV export scoping/filtering tested |
+| 8b | Student archive / CSV import / CSV export | **Verified** | Archive soft-delete + portal suspension, legacy CSV import row/validation handling, CSV export scoping/filtering tested (`StudentRecordsAndAnnouncementsTest`); pass 13 adds the CSV import wizard: upload/template, header mapping, dry-run preview, error report, confirm and legacy import delegation (`StudentImportWizardTest` 4/91) |
 | 8c | Staff attendance / leave requests | **Verified** | Daily register upsert, inactive/future/cross-school rejection, leave validation/approval/rejection, approved leave auto-marks attendance across its date range while skipping locked dates (including overlap updates, colleague/school isolation, rejected-leave no-op), re-review 422, tenant scoping, view-only role; staff attendance register locking (`staff.attendance.lock`, 423 on direct save, 422 re-lock/empty), correction requests on locked dates (`staff.attendance.correct`, locked-only, no-op/duplicate rejection) and approve/reject review (`staff.attendance.approve`, 422 re-review, tenant 404, audit, transactional apply/unchanged on reject) tested |
 | 9 | Timetable | **Verified** | Periods and sessions CRUD; section/teacher/classroom overlap rejection, valid slot, removal tested |
 | 10 | Attendance registers / corrections / locking | **Verified** | Alert test covers submission + correction; school-level SMS suppression, register lock (423/422) and reports tested |
@@ -61,6 +61,7 @@ Status legend:
 | 40 | Email notifications | **Verified** | School-scoped email templates, `EmailNotifier`, queued `SendEmailJob` with 3 attempts, honest `EmailLog` statuses (`queued`/`sending`/`sent`/`failed`/`unconfigured`), settings test email and recent log tested; real SMTP delivery requires configured transport |
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
 | 42 | In-app notifications / inbox (F-26) | **Verified** | Framework `notifications` database inbox (K-09 closed): `AbsenceRecordedNotification`, `AnnouncementPublishedNotification`, `PaymentVerifiedNotification`, `PaymentRejectedNotification` + `NotificationService` triggers on register absence save (respects school switch, linked active same-school student/guardian users, dedupe per session/student), published announcements (audience scoping, author excluded, no edit duplicates) and finance verify/reject (linked portal accounts, pending payments silent, dedupe per payment/status); `/notifications` inbox for any authenticated user with unread badge, filter, mark read/read-all, ownership 404s and safe internal deep links tested (`NotificationInboxTest` 4/81). Local in-app only; no external delivery claim and no new permission |
+| 43 | Student CSV import wizard (F-28) | **Verified** | `StudentImportController` + `StudentImportService` behind `students.import` (no new permission/migration): `GET /students/import` upload + academic-year selector, `GET /students/import/template` CSV template, `POST /students/import/analyze` private school/user token storage + BOM stripping + header alias auto-mapping, mapping validation (duplicate/missing required fields), `POST /students/import/preview` dry-run with row validation, capacity check and 25-row sample, `POST /students/import/confirm` preview-gated transactional import of valid rows with guardian linking (unverified primary), confirm-time capacity re-check, temp-state deletion and `student.imported` audit, `GET /students/import/{token}/errors` CSV error report; token ownership/school 404s and legacy `POST /students/import` delegation tested (`StudentImportWizardTest` 4/91) |
 
 ## 2. Detail per module
 
@@ -127,11 +128,16 @@ locked dates with no-op/duplicate rejection, approval updates the record, reject
 it unchanged, reviewed corrections cannot be re-reviewed, cross-school review 404, audit
 rows).
 
-### Student records — Verified
-`StudentController` archive/import/export. Tests: `StudentRecordsAndAnnouncementsTest`
-(archive soft-delete + portal suspension + audit + list removal + cross-school 404; CSV import
-validation, valid/mixed rows with warning counts, enrolment/guardian creation and audit;
-CSV export scoping and grade filter; registrar import/export permissions).
+### Student records - Verified
+`StudentController` archive/import/export; `StudentImportController` + `StudentImportService`
+CSV wizard (pass 13, F-28). Tests: `StudentRecordsAndAnnouncementsTest`
+(archive soft-delete + portal suspension + audit + list removal + cross-school 404; legacy
+CSV import validation, valid/mixed rows with warning counts, enrolment/guardian creation and
+audit; CSV export scoping and grade filter; registrar import/export permissions) and
+`StudentImportWizardTest` (4 tests / 91 assertions: permission/template boundaries, upload
+ownership and tenant checks, mapping validation, dry-run no writes, preview/error report,
+confirm import/guardian/enrollment/audit, temp-state cleanup, preview gate, dry-run and
+confirm-time section capacity checks).
 
 ### Attendance and SMS — Verified (live provider delivery blocked)
 `AttendanceController`, `AttendanceAlertService`, `SendSmsJob`, `SmsNotificationController`,
@@ -350,7 +356,7 @@ role-without-permission). Off-site upload uses any configured Laravel filesystem
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 297 routes: 248 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 303 routes: 254 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup, backup:files, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help

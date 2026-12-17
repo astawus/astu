@@ -12,7 +12,7 @@
         <a href="{{ route('students.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Export CSV</a>
     @endcan
     @can('students.import')
-        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#importModal"><i class="bi bi-upload me-1"></i>Import CSV</button>
+        <a href="{{ route('students.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upload me-1"></i>Import CSV</a>
     @endcan
 @endsection
 
@@ -146,34 +146,4 @@
         <div class="card-body py-2">{{ $students->links() }}</div>
     @endif
 </div>
-
-@can('students.import')
-    <div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-            <form method="POST" action="{{ route('students.import') }}" enctype="multipart/form-data" class="modal-content">
-                @csrf
-                <div class="modal-header"><h5 class="modal-title">Import students from CSV</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body">
-                    <p class="small text-muted">Required columns: <code>first_name</code>, <code>last_name</code>, <code>gender</code>, <code>grade</code>. Optional: <code>middle_name</code>, <code>date_of_birth</code>, <code>section</code>, <code>guardian_name</code>, <code>guardian_phone</code>, <code>guardian_relationship</code>.</p>
-                    <div class="mb-3">
-                        <label class="form-label">Academic year</label>
-                        <select name="academic_year_id" class="form-select form-select-sm" required>
-                            @foreach ($currentYear ? [$currentYear] : [] as $year)
-                                <option value="{{ $year->id }}">{{ $year->name }}</option>
-                            @endforeach
-                            @foreach (\App\Models\AcademicYear::query()->where('is_current', false)->orderByDesc('start_date')->get() as $year)
-                                <option value="{{ $year->id }}">{{ $year->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="form-label">CSV file</label>
-                        <input type="file" name="file" accept=".csv,text/csv" class="form-control form-control-sm" required>
-                    </div>
-                </div>
-                <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Import</button></div>
-            </form>
-        </div>
-    </div>
-@endcan
 @endsection

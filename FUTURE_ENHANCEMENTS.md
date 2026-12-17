@@ -60,6 +60,14 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > are live provider delivery (K-01), live gateway wiring (K-03/K-52) and live SMTP/off-site
 > verification (K-43).
 >
+> Pass 13 implemented F-28 (student CSV import wizard): a `students.import`-guarded wizard
+> with CSV upload/template, header alias auto-mapping, column-mapping validation, dry-run
+> preview with per-row validation and section capacity checks, confirm-time re-validation,
+> CSV error report download, per-school/per-user temporary token storage and audit; the legacy
+> `POST /students/import` endpoint delegates to the same service. Covered by
+> `StudentImportWizardTest` (4 tests / 91 assertions; suite 153 tests / 2553 assertions /
+> 34 classes; 303 routes: 254 web + 47 API v1 + 2 callbacks; no new permission or migration).
+>
 > Completed and removed from this list: F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
@@ -106,7 +114,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |
-| F-28 | Student number/CSV import wizard improvements | Basic import exists | Column mapping UI, dry-run preview, error report download |
 | F-29 | Timetable substitutions and exam invigilation | Current timetable covers regular sessions | Substitution requests, invigilation rosters |
 | F-30 | Library catalogue with barcode/QR | Materials are course files today | Book copies, lending, fines (finance integration) |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
