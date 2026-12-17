@@ -24,6 +24,15 @@ erDiagram
     SCHOOLS ||--o{ EDUCATIONAL_INDICATORS : reports
     SCHOOLS ||--o{ SMS_CAMPAIGNS : sends
     SCHOOLS ||--o{ STAFF_ATTENDANCE_LOCKS : locks
+    SCHOOLS ||--o{ TIMETABLE_SUBSTITUTIONS : records
+    SCHOOLS ||--o{ EXAM_INVIGILATIONS : records
+    TIMETABLE_SESSIONS ||--o{ TIMETABLE_SUBSTITUTIONS : covered_by
+    TEACHERS ||--o{ TIMETABLE_SUBSTITUTIONS : "absent/substitute"
+    EXAMS ||--o{ EXAM_INVIGILATIONS : staffed_by
+    TEACHERS ||--o{ EXAM_INVIGILATIONS : invigilates
+    CLASSROOMS ||--o{ EXAM_INVIGILATIONS : hosts
+    USERS ||--o{ TIMETABLE_SUBSTITUTIONS : creates
+    USERS ||--o{ EXAM_INVIGILATIONS : creates
     STAFF ||--o{ STAFF_ATTENDANCE : marked
     STAFF ||--o{ LEAVE_RECORDS : requests
     STAFF_ATTENDANCE ||--o{ STAFF_ATTENDANCE_CORRECTIONS : corrects
@@ -132,6 +141,9 @@ erDiagram
 | School ↔ staff attendance locks | 1:N per date | One lock per `(school_id, date)` (unique); blocks direct register saves for that date |
 | Staff attendance ↔ corrections | 1:N | Requests captured on locked dates, reviewed approve/reject; approval updates the attendance row in a transaction |
 | Student/parent ↔ portal payments | 1:N via invoices | Portal web/API initiation creates only a `pending` payment; finance verification (`finance.verify`) remains the only path to `verified` |
+| Timetable session + substitutions | 1:N | Each substitution belongs to one session/date (unique per school/session/date) with its regular teacher as absent teacher and an optional substitute status `pending|assigned` |
+| Exam + invigilations | 1:N | Unique teacher per exam; role `lead_invigilator|invigilator|reliever` with at most one lead per exam and optional same-school classroom |
+| Teacher + substitutions/invigilations | 1:N | A teacher can be the absent regular teacher, a substitute (conflict-checked), or an invigilator; same-date other-exam invigilation is warned, not blocked |
 
 Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)
 live in the standalone key/value `system_settings` table (no foreign keys) and are managed

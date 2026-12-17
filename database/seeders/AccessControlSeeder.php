@@ -28,6 +28,7 @@ class AccessControlSeeder extends Seeder
         'academic.manage' => ['Manage academic years, grades and subjects', 'Academics'],
         'timetable.view' => ['View timetables', 'Academics'],
         'timetable.manage' => ['Manage timetables', 'Academics'],
+        'timetable.substitutions' => ['Manage timetable substitutions', 'Academics'],
 
         'students.view' => ['View students', 'Students'],
         'students.create' => ['Admit students', 'Students'],
@@ -63,6 +64,7 @@ class AccessControlSeeder extends Seeder
         'exams.approve' => ['Review and approve results', 'Examinations'],
         'exams.publish' => ['Publish results', 'Examinations'],
         'exams.lock' => ['Lock published results', 'Examinations'],
+        'exams.invigilation' => ['Manage exam invigilation rosters', 'Examinations'],
         'exams.item_analysis' => ['Run item analysis', 'Examinations'],
         'question_bank.manage' => ['Manage question bank', 'Examinations'],
         'results.view' => ['View results and report cards', 'Examinations'],
@@ -138,9 +140,9 @@ class AccessControlSeeder extends Seeder
         ]],
         'academic_director' => ['Academic Director', 'school', [
             'school.dashboard.view', 'academic.view', 'academic.manage', 'timetable.view',
-            'timetable.manage', 'students.view', 'teachers.view', 'exams.view',
+            'timetable.manage', 'timetable.substitutions', 'students.view', 'teachers.view', 'exams.view',
             'exams.create', 'exams.approve', 'exams.publish', 'exams.item_analysis',
-            'question_bank.manage', 'results.view', 'promotion.view', 'reports.view',
+            'exams.invigilation', 'question_bank.manage', 'results.view', 'promotion.view', 'reports.view',
             'reports.export', 'analytics.view', 'analytics.predict',
             'indicators.manage', 'lms.view', 'lms.courses.publish',
             'certificates.view', 'announcements.manage',
@@ -168,7 +170,7 @@ class AccessControlSeeder extends Seeder
         'exam_officer' => ['Examination Officer', 'school', [
             'school.dashboard.view', 'academic.view', 'students.view', 'exams.view',
             'exams.create', 'exams.marks', 'exams.approve', 'exams.publish',
-            'exams.lock', 'exams.item_analysis', 'question_bank.manage', 'results.view',
+            'exams.lock', 'exams.invigilation', 'exams.item_analysis', 'question_bank.manage', 'results.view',
             'promotion.view', 'certificates.view', 'reports.view', 'reports.export',
             'analytics.view', 'timetable.view',
         ]],

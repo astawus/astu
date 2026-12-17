@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-17 (hardening pass 13) - Test suite: `php artisan test --compact` → **153 passed, 2553 assertions** across 34 classes; 303 routes (254 web + 47 REST API v1 + 2 provider callbacks); 17 migrations (14 application + 3 framework); 81 permissions
+Last verified: 2026-12-17 (hardening pass 14) - Test suite: `php artisan test --compact` → **155 passed, 2690 assertions** across 35 classes; 310 routes (261 web + 47 REST API v1 + 2 provider callbacks); 19 migrations (16 application + 3 framework); 83 permissions
 
 Status legend:
 
@@ -26,11 +26,11 @@ Status legend:
 | 8 | Teachers / staff / assignments | **Verified** | Teacher/staff directory CRUD, assignment clash/duplicate/tenant rules and optional account provisioning tested |
 | 8b | Student archive / CSV import / CSV export | **Verified** | Archive soft-delete + portal suspension, legacy CSV import row/validation handling, CSV export scoping/filtering tested (`StudentRecordsAndAnnouncementsTest`); pass 13 adds the CSV import wizard: upload/template, header mapping, dry-run preview, error report, confirm and legacy import delegation (`StudentImportWizardTest` 4/91) |
 | 8c | Staff attendance / leave requests | **Verified** | Daily register upsert, inactive/future/cross-school rejection, leave validation/approval/rejection, approved leave auto-marks attendance across its date range while skipping locked dates (including overlap updates, colleague/school isolation, rejected-leave no-op), re-review 422, tenant scoping, view-only role; staff attendance register locking (`staff.attendance.lock`, 423 on direct save, 422 re-lock/empty), correction requests on locked dates (`staff.attendance.correct`, locked-only, no-op/duplicate rejection) and approve/reject review (`staff.attendance.approve`, 422 re-review, tenant 404, audit, transactional apply/unchanged on reject) tested |
-| 9 | Timetable | **Verified** | Periods and sessions CRUD; section/teacher/classroom overlap rejection, valid slot, removal tested |
+| 9 | Timetable | **Verified** | Periods and sessions CRUD; section/teacher/classroom overlap rejection, valid slot, removal tested; substitution requests/assignment with regular/substitution conflicts, weekday/year/date rules, pending/assigned states, tenant isolation and audit tested (`TimetableSubstitutionsAndInvigilationTest`) |
 | 10 | Attendance registers / corrections / locking | **Verified** | Alert test covers submission + correction; school-level SMS suppression, register lock (423/422) and reports tested |
 | 11 | Absence SMS outbox + test SMS + sandbox/receipts | **Verified** | Idempotency, verified-guardian filter, queue assertions, pending_configuration, disabled toggle tested; Settings test SMS action (`sms.configure`) records `sms.test` outbox/`sms_logs`/audit, reports `accepted`/`sandbox_accepted`/`failed`/`pending_configuration` honestly; sandbox driver (`sandbox:{provider}`, no network), signed delivery-receipt webhook (`POST /sms/callback/{provider}`) with idempotent `delivered` updates, invalid-signature rejection, inbound `sms_logs`, and `sandbox:configure`/`sms:simulate-delivery`/`sms:simulate-bulk` tested (`SmsSandboxWebhookTest`) |
 | 12 | SMS live delivery / provider credentials | **Blocked** | No Ethio telecom/Afromessage credentials or authorization; live HTTP adapters tested only with fakes; campaign dispatch uses the provider `sendBulk` contract and is sandbox-verified only (real per-recipient provider credentials still pending K-01) |
-| 13 | Examinations lifecycle | **Verified** | draft→submitted→approved→published and immutability tested |
+| 13 | Examinations lifecycle | **Verified** | draft→submitted→approved→published and immutability tested; invigilation roster roles, active same-school teachers/classrooms, duplicate/single-lead rules, same-date warnings and audit tested |
 | 14 | Item analysis | Implemented | Descriptive stats tested; discrimination needs question responses |
 | 15 | Report cards / transcripts (PDF) | **Verified** | dompdf views wired; smoke tests assert PDF responses for report cards, transcripts and receipts; visual layout manual |
 | 16 | Certificates + public verification | **Verified** | Issuance record + valid/invalid verify pages tested |
@@ -96,7 +96,15 @@ academic screen inputs and quick setup.
 
 ### Timetable — Verified
 `TimetableController` + views. Tests: `AcademicOperationsTest` (section/teacher/classroom
-clash rejection, non-overlapping slot, slot removal).
+clash rejection, non-overlapping slot, slot removal). Pass 14 adds F-29 timetable
+substitutions: `TimetableSubstitution`, `TimetableSubstitutionController` and
+`timetable/substitutions.blade.php` - `timetable.substitutions.index` (`timetable.view`)
+with date/section filters; `store`/`assign`/`destroy` under `timetable.substitutions`
+(session must have a teacher, date inside academic year and matching session weekday,
+duplicate session/date rejected, substitute must be active same school, not the absent
+teacher, free of overlapping regular sessions and same-date substitutions, pending or
+assigned creation, replacement with self-exclusion, cross-school 404, audits); tested in
+`TimetableSubstitutionsAndInvigilationTest`.
 
 ### Admissions and guardians — Verified
 `StudentController`, `StudentAdmissionService`, `StudentNumberGenerator`,
@@ -184,7 +192,14 @@ analysis), `ResultService`, `ItemAnalysisService`, `ResultController`, `Certific
 Tests: `ExamResultsTest` (full lifecycle, summary averages, item analysis count/mean/min/max,
 immutability after publication), `PublicSiteTest` (verify) and `AdminAndDocumentsTest`
 (PDF response smoke tests for report card, transcript and receipt; unverified receipt 404;
-certificate issuance + public verification). Visual PDF layout remains manual QA.
+certificate issuance + public verification). Visual PDF layout remains manual QA. Pass 14
+adds exam invigilation rosters: `ExamInvigilation`, `ExamInvigilationController`,
+`exams/invigilation.blade.php` and links from the exam detail page — `exams.invigilation.index`
+(`exams.view`), `exams.invigilation.store`/`destroy` (`exams.invigilation`): active
+same-school teachers, roles `lead_invigilator|invigilator|reliever`, optional same-school
+classroom/notes, duplicate teacher and second-lead rejection, non-blocking same-date
+cross-exam warnings, wrong-exam/cross-school 404s, audits; tested in
+`TimetableSubstitutionsAndInvigilationTest`.
 
 ### Promotion — Verified
 `PromotionController::index/decide/approveAll`.
@@ -356,7 +371,7 @@ role-without-permission). Off-site upload uses any configured Laravel filesystem
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 303 routes: 254 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 310 routes: 261 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup, backup:files, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help

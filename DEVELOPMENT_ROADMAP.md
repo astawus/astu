@@ -20,7 +20,7 @@ test.
   audit entry.
 - Platform school context switching.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
-- Custom RBAC (81 permissions, 17 roles) with scope-stripping so school roles never hold
+- Custom RBAC (83 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
 - Username/email login, forced password change, suspension handling.
 - Tests: `SchoolRegistrationTest`, `TenantIsolationTest`, `AccessControlTest`.
@@ -29,7 +29,8 @@ test.
 
 - Academic years/terms, Grades 7–12 structure, sections, subjects, classrooms.
 - Teachers, staff, staff attendance and leave screens, teacher assignments, timetables with
-  clash detection.
+  clash detection, timetable substitution requests/assignment and exam invigilation rosters
+  (pass 14, F-29).
 - Admissions with permanent numbers, duplicate detection, guardian linking and phone
   verification, student/parent portal accounts.
 - Attendance registers, locking, corrections with approval.
@@ -219,6 +220,34 @@ Hardening pass 13 implemented F-28 (student CSV import wizard):
   remain **81**; no migration. K-43 remains deferred; live SMS/payment/SMTP integration remains
   blocked on credentials. Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions
   CI run `49973652067` passed all three jobs (`tests` 153/2553, `lint`, `static`).
+
+Hardening pass 14 implemented F-29 (timetable substitutions and exam invigilation rosters):
+- `TimetableSubstitution` + `timetable_substitutions` (unique school/session/date) and
+  `TimetableSubstitutionController` with `timetable.substitutions.index` (`timetable.view`),
+  plus `store`, `assign` and `destroy` under the new `timetable.substitutions` permission.
+  Requests require a session with a regular teacher, a date inside the session's academic
+  year on its weekday, and reject duplicates. Substitutes must be active same-school
+  teachers other than the absent teacher and must be free of overlapping regular timetable
+  sessions and same-date substitutions; `store` can create pending or assigned records,
+  `assign` replaces the substitute, cross-school access returns 404, and audits are
+  `timetable.substitution.created/assigned/deleted`.
+- `ExamInvigilation` + `exam_invigilations` (unique exam/teacher) and
+  `ExamInvigilationController` with `exams.invigilation.index` (`exams.view`),
+  `exams.invigilation.store` and `exams.invigilation.destroy` (new `exams.invigilation`
+  permission). Assigns active same-school teachers with role
+  `lead_invigilator|invigilator|reliever`, optional same-school classroom and notes; rejects
+  duplicate teachers per exam and a second lead invigilator; warns (non-blocking) when a
+  teacher has another same-date exam; removes with wrong-exam/cross-school 404 and audits
+  `exam.invigilation_assigned/removed`.
+- New permissions `timetable.substitutions` (granted `academic_director`) and
+  `exams.invigilation` (granted `academic_director`, `exam_officer`; `school_admin` via
+  wildcard); catalogue **81 -> 83**, roles remain 17. Views added at
+  `timetable/substitutions.blade.php` and `exams/invigilation.blade.php` with links from the
+  timetable index, exam detail page and sidebar; 7 new web routes.
+- New `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137 assertions). Suite is
+  **155 tests / 2690 assertions** across 35 classes; **310 routes** (261 web + 47 API + 2
+  callbacks); 19 migrations (16 app + 3 framework); 88 tables; 73 models; 27 factories.
+  K-43 remains deferred; live SMS/payment/SMTP integration remains blocked on credentials.
 
 Priority order for remaining work:
 

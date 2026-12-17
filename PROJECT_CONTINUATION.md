@@ -3,7 +3,7 @@
 Session hand-off for engineers picking this build up. Read this first, then
 `MODULE_IMPLEMENTATION_STATUS.md` and `KNOWN_ISSUES.md`.
 
-Last updated: 2026-12-17 (hardening pass 13 complete — student CSV import wizard, F-28)
+Last updated: 2026-12-17 (hardening pass 14 complete - timetable substitutions and exam invigilation, F-29)
 
 ## 1. Current state at a glance
 
@@ -12,21 +12,22 @@ Last updated: 2026-12-17 (hardening pass 13 complete — student CSV import wiza
 | Location | `C:\xampp\htdocs\iems` (git repository on `main`, GitHub SHA-256 object format; `origin` = `https://github.com/astawus/astu.git`; synced with `origin/main`) |
 | Framework | Laravel 13.46, PHP 8.3.37 |
 | Database | MariaDB 10.11.19 via XAMPP, database `iems` (seeded); tests use SQLite in-memory |
-| Test suite | **153 passed, 2553 assertions** across 34 classes (`php artisan test --compact`, ~118 s) |
-| Routes | 303 non-vendor routes: 254 web + 47 REST API v1 (`/api/v1`) + 2 provider callbacks (`/sms/callback/{provider}`, `/payments/callback/{provider}`); scheduled commands `db:backup` 01:30, `backup:files` 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
-| Schema | 17 migrations (14 app + 3 framework), 86 tables; pass 10 added `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` (`staff_attendance_locks`, `staff_attendance_corrections`, applied on local MariaDB); pass 9 added `2026_12_16_181638_add_scheduling_to_sms_campaigns_table`; pass 8 added `2026_12_16_180000_create_sms_campaigns_table`; pass 7 added Sanctum `2026_12_16_165914_create_personal_access_tokens_table` and `2026_12_16_170000_extend_payment_webhooks_for_callbacks` |
-| Permissions / roles | 81 permissions, 17 roles (pass 11 grants only: `finance_officer` gains `finance.configure`, `principal` gains `messages.oversight`; passes 12 and 13 unchanged) |
-| Documentation | 18 required root docs + `README.md` + this file (all synced to pass 13) |
+| Test suite | **155 passed, 2690 assertions** across 35 classes (`php artisan test --compact`, ~228 s) |
+| Routes | 310 non-vendor routes: 261 web + 47 REST API v1 (`/api/v1`) + 2 provider callbacks (`/sms/callback/{provider}`, `/payments/callback/{provider}`); scheduled commands `db:backup` 01:30, `backup:files` 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Schema | 19 migrations (16 app + 3 framework), 88 tables; pass 14 added `2026_12_17_170423_create_timetable_substitutions_table` and `2026_12_17_170424_create_exam_invigilations_table` (applied on local MariaDB); pass 10 added `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` (`staff_attendance_locks`, `staff_attendance_corrections`, applied on local MariaDB); pass 9 added `2026_12_16_181638_add_scheduling_to_sms_campaigns_table`; pass 8 added `2026_12_16_180000_create_sms_campaigns_table`; pass 7 added Sanctum `2026_12_16_165914_create_personal_access_tokens_table` and `2026_12_16_170000_extend_payment_webhooks_for_callbacks` |
+| Permissions / roles | 83 permissions, 17 roles (pass 14 added `timetable.substitutions` and `exams.invigilation` and granted them to `academic_director`, plus `exams.invigilation` to `exam_officer`; `school_admin` via wildcard; pass 11 added grants only: `finance_officer` gains `finance.configure`, `principal` gains `messages.oversight`; passes 12 and 13 unchanged) |
+| Documentation | 18 required root docs + `README.md` + this file (all synced to pass 14) |
 | Dependencies | Laravel 13.46, `laravel/sanctum` 4.5.0 (approved in pass 7), `barryvdh/laravel-dompdf` 3.1.2; no npm/Vite |
 | Formatter | `vendor/bin/pint --format agent` run on the changed code |
 | Public URL | `http://localhost/iems/public` (`APP_URL` in `.env`) |
 | Storage link | `public/storage` created (`php artisan storage:link`) |
 | `.env.example` | Updated to IEMS defaults (MariaDB, local URL, database queue/cache/session), email honesty note, database + files backup/off-site variables, and a pass 7 note that SMS/payment credentials live per school in encrypted integrations (not in `.env`) and no extra env is needed for Sanctum |
 | Backups | `db:backup` (MariaDB `mysqldump` / SQLite `VACUUM INTO`, daily 01:30, retention, audit) and `backup:files` (encrypted/checksummed archive of `storage/app/private`, `storage/app/public`, `.env`, daily 01:45, retention, optional off-site disk, audit), plus `backup:verify`, `backup:restore-files` and platform-only Backups screen (`backups.manage`). Real remote off-site storage is not configured/tested (K-43 deferred) |
-| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`, latest run `49973652067`, tests 153/2553) with `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
+| CI | `.github/workflows/ci.yml` (pass 8; replaced `tests.yml`): PHP 8.3 `tests` (SQLite suite), `lint` (Pint `--test`) and `static` (Composer validate, `php -l`, route/view cache) jobs; passing on GitHub (`astawus/astu`), latest verified run `49973652067` (pass 13, tests 153/2553); pass 14 run recorded in `CHANGELOG.md`; uses `actions/checkout@v7` (SHA-256 repo support), `actions/cache@v5` and tracked `tests/Unit/.gitkeep`; K-44 closed |
 | Email | School-scoped template + `SendEmailJob` + `email_logs` with honest statuses; default `log` mailer records `unconfigured`, real SMTP credentials are not configured (K-43 deferred) |
 | In-app notifications | Framework `notifications` database inbox via `NotificationService` + 4 notification classes (absences, published announcements, verified/rejected payments); `/notifications` for any authenticated user (unread badge, filter, read/read-all, ownership checks, safe internal links); local in-app only, no external delivery claim (pass 12, F-26/K-09 closed) |
 | Student CSV import | `students.import`-guarded wizard (F-28, pass 13): upload/template, header alias auto-mapping, column mapping, no-write dry-run preview with row validation and section capacity, CSV error report, preview-gated transactional confirm with guardian linking and `student.imported` audit; private per-school/per-user token storage with 24-hour pruning; legacy `POST /students/import` delegates to the same service |
+| Timetable substitutions & invigilation | `TimetableSubstitution` + `timetable_substitutions` and `TimetableSubstitutionController` (`timetable.substitutions.index` under `timetable.view`; `store`/`assign`/`destroy` under `timetable.substitutions`) with date/section filters, pending/assigned requests, weekday/academic-year checks, substitute conflict checks (absent teacher, inactive/cross-school, regular timetable overlap, same-date substitution conflict), tenant 404s and audits; `ExamInvigilation` + `exam_invigilations` and `ExamInvigilationController` (`exams.invigilation.index` under `exams.view`; `store`/`destroy` under `exams.invigilation`) with lead/invigilator/reliever roles, same-school active teachers/classrooms, single-lead and duplicate-teacher rejection, same-date cross-exam warnings, tenant/ wrong-exam 404s and audits (F-29, pass 14) |
 | REST API | `/api/v1` with Sanctum bearer tokens (login/logout/logout-all/token list/revoke), 12 API Resources, permission middleware, `api` 60/min + `api-auth` 5/min limiters, school context + `X-School-Id` for platform admins, portal endpoints, pending-only payment recording/initiation |
 | Integrations | Per-school `integrations.mode` supports `test`, `sandbox`, `live`; SMS sandbox driver (`sandbox_accepted`) + signed delivery receipts (`SmsWebhookService`) + bulk SMS campaign composer/audience filters/draft/schedule/dispatch/status history (`sms.campaigns` permission, `SendSmsCampaignJob` chunked `sendBulk`) + per-school campaign switch/max-recipients/daily-limit controls (`SmsCampaignLimits`, Settings `settings.manage`) + every-minute `sms:dispatch-scheduled` with honest deferral/failure handling; payment gateway contract/manager/live HTTP/sandbox drivers + pending-only portal web and API initiation + signed callbacks with quarantine/idempotency (`PaymentWebhookService`) + `payments:reconcile` flag-only job; staff attendance register lock/correction workflow (`staff.attendance.lock/correct/approve`); local commands `sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback` and fixtures in `database/fixtures/`. Live provider credentials/official wire specs still blocked |
 | Deferred | K-43 (live SMTP/off-site verification) deferred until credentials exist; live Ethio telecom/merchant credentials pending authorization (K-44 GitHub CI closed — passing on `astawus/astu`) |
@@ -123,7 +124,7 @@ php artisan payments:reconcile --help
 ### Key files
 
 - Routes: `routes/web.php` (web), `routes/api.php` (REST API v1, 47 routes), callback routes in `bootstrap/app.php`
-- Migrations: `database/migrations/2026_12_14_000001..000008_*.php` plus `2026_12_16_161124_add_unique_payment_reference_to_payments.php`, `2026_12_16_165914_create_personal_access_tokens_table.php`, `2026_12_16_170000_extend_payment_webhooks_for_callbacks.php`, `2026_12_16_180000_create_sms_campaigns_table.php`, `2026_12_16_181638_add_scheduling_to_sms_campaigns_table.php`, `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables.php` (14 application + 3 framework migrations on disk)
+- Migrations: `database/migrations/2026_12_14_000001..000008_*.php` plus `2026_12_16_161124_add_unique_payment_reference_to_payments.php`, `2026_12_16_165914_create_personal_access_tokens_table.php`, `2026_12_16_170000_extend_payment_webhooks_for_callbacks.php`, `2026_12_16_180000_create_sms_campaigns_table.php`, `2026_12_16_181638_add_scheduling_to_sms_campaigns_table.php`, `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables.php`, `2026_12_17_170423_create_timetable_substitutions_table.php`, `2026_12_17_170424_create_exam_invigilations_table.php` (16 application + 3 framework migrations on disk)
 - Seeders: `database/seeders/AccessControlSeeder.php`, `DatabaseSeeder.php`
 - Support: `app/Support/TenantContext.php`, `app/Support/Audit.php`,
   `app/Models/Concerns/BelongsToSchool.php`
@@ -132,13 +133,14 @@ php artisan payments:reconcile --help
 - API: `app/Http/Controllers/Api/*` (13 resource controllers + `WebhookController`), `app/Http/Resources/*` (12 resources)
 - Notifications: `app/Http/Controllers/NotificationController.php`, `app/Services/NotificationService.php`, `app/Notifications/{AbsenceRecorded,AnnouncementPublished,PaymentVerified,PaymentRejected}Notification.php`, `resources/views/notifications/index.blade.php`, routes `notifications.*`
 - Student CSV import: `app/Http/Controllers/StudentImportController.php`, `app/Services/StudentImportService.php`, `resources/views/students/import.blade.php`, routes `students.import.*`, legacy `StudentController@import` delegation
-- Tests: `tests/TestCase.php` helpers + `tests/Feature/*Test.php` (34 classes; pass 8 added `SmsCampaignTest`, extended in pass 9; pass 7 added `ApiV1Test`, `SmsSandboxWebhookTest`, `PaymentSandboxWebhookTest`; pass 10 extended `PaymentSandboxWebhookTest` 12/218 and `StaffAttendanceAndLeaveTest` 6/138; pass 11 added `AdministrationSurfacesTest` 3/62; pass 12 added `NotificationInboxTest` 4/81; pass 13 added `StudentImportWizardTest` 4/91)
+- Substitutions/invigilation: `app/Http/Controllers/TimetableSubstitutionController.php`, `app/Http/Controllers/ExamInvigilationController.php`, `resources/views/timetable/substitutions.blade.php`, `resources/views/exams/invigilation.blade.php`, routes `timetable.substitutions.*`, `exams.invigilation.*`
+- Tests: `tests/TestCase.php` helpers + `tests/Feature/*Test.php` (35 classes; pass 14 added `TimetableSubstitutionsAndInvigilationTest` 2/137; pass 8 added `SmsCampaignTest`, extended in pass 9; pass 7 added `ApiV1Test`, `SmsSandboxWebhookTest`, `PaymentSandboxWebhookTest`; pass 10 extended `PaymentSandboxWebhookTest` 12/218 and `StaffAttendanceAndLeaveTest` 6/138; pass 11 added `AdministrationSurfacesTest` 3/62; pass 12 added `NotificationInboxTest` 4/81; pass 13 added `StudentImportWizardTest` 4/91)
 - Administration surfaces: `app/Http/Controllers/Platform/SettingsController.php` + `resources/views/platform/settings/index.blade.php`, `app/Http/Controllers/Finance/SettingsController.php` + `resources/views/finance/settings.blade.php`, `app/Http/Controllers/MessageController.php` (`oversight`) + `resources/views/messages/oversight.blade.php`, `app/Models/SystemSetting.php` (`values()` helper)
 - Campaigns: `app/Http/Controllers/SmsCampaignController.php`, `app/Models/SmsCampaign.php`, `app/Jobs/SendSmsCampaignJob.php`, views `resources/views/sms/campaigns/{index,create,show}.blade.php`, routes `sms.campaigns.*`
 - Console: `app/Console/Commands/{DatabaseBackup,FilesBackup,BackupVerify,RestoreFilesBackup,SandboxConfigure,SmsSimulateDelivery,SmsSimulateBulk,SmsDispatchScheduled,PaymentsSimulateCallback,ReconcilePayments}Command.php`, `app/Console/Commands/Concerns/InteractsWithSandbox.php`, `config/backup.php`, `routes/console.php`
 - Fixtures: `database/fixtures/{sms-delivery-callback,payment-callback-success,payment-callback-failed}.json`
 - CI: `.github/workflows/ci.yml`; Mail: `app/Mail/SchoolNotificationMail.php`, `resources/views/emails/notification.blade.php`, `app/Jobs/SendEmailJob.php`
-- Factories: 24 files in `database/factories/`
+- Factories: 27 files in `database/factories/`
 
 ## 5. What was completed in this build
 
@@ -341,6 +343,35 @@ php artisan payments:reconcile --help
       deferred.
     - Pushed commit `c79c672` to `astawus/astu` (`main`); GitHub Actions CI run `49973652067`
       passed all three jobs (`tests` 153/2553, `lint`, `static`).
+21. Hardening pass 14 (2026-12-17): timetable substitutions and exam invigilation (F-29 implemented):
+    - `timetable_substitutions` (unique `(school_id, timetable_session_id, date)`) and
+      `TimetableSubstitution` + `TimetableSubstitutionController`: date/section-filtered
+      index (`timetable.substitutions.index`, `timetable.view`), request creation
+      (`timetable.substitutions.store`) for sessions with a regular teacher on a date
+      inside the session's academic year matching its weekday, duplicate rejection,
+      pending or directly `assigned` substitute, `assign` replacement and `destroy` under
+      the new `timetable.substitutions` permission. Substitute validation rejects the
+      absent teacher, inactive/cross-school teachers, overlapping regular timetable
+      sessions and conflicting same-date substitutions; cross-school records return 404;
+      audits `timetable.substitution.created`, `timetable.substitution.assigned` and
+      `timetable.substitution.deleted`.
+    - `exam_invigilations` (unique `(exam_id, teacher_id)`) and `ExamInvigilation` +
+      `ExamInvigilationController`: roster view (`exams.invigilation.index`, `exams.view`)
+      with exam overview, roles (`lead_invigilator|invigilator|reliever`), optional
+      same-school classroom/notes and non-blocking warnings for same-date other exams;
+      assignment (`exams.invigilation.store`) and removal (`exams.invigilation.destroy`)
+      under the new `exams.invigilation` permission, active same-school teacher checks,
+      duplicate teacher and second-lead rejection, wrong-exam/cross-school 404s, audits
+      `exam.invigilation_assigned` and `exam.invigilation_removed`.
+    - Permissions catalogue 81 -> 83 (`timetable.substitutions` granted to
+      `academic_director`; `exams.invigilation` granted to `academic_director` and
+      `exam_officer`; `school_admin` via wildcard); roles remain 17. Views
+      `timetable/substitutions.blade.php` and `exams/invigilation.blade.php` linked from
+      timetable index, exam detail page and sidebar; 7 new web routes.
+    - New `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137 assertions). Suite is
+      **155 tests / 2690 assertions** across 35 classes; **310 routes** (261 web + 47 API
+      + 2 callbacks); **19 migrations** (16 app + 3 framework); 88 tables; 73 models; 27
+      factories. K-43 and live SMS/payment credentials remain deferred.
 
 ## 6. What is deliberately NOT done
 
@@ -394,9 +425,11 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 7. After seeding on MariaDB, note that `AccessControlSeeder` is idempotent; re-run it after
    permission catalogue changes (pass 8 added `sms.campaigns`; pass 10 added
    `staff.attendance.lock`, `staff.attendance.correct` and `staff.attendance.approve`,
-   catalogue now 81 permissions; pass 11 changed grants only — `finance_officer` gained
-   `finance.configure` and `principal` gained `messages.oversight`, so re-run the seeder on
-   existing databases; passes 12 and 13 made no permission changes).
+   catalogue then 81; pass 11 changed grants only - `finance_officer` gained
+   `finance.configure` and `principal` gained `messages.oversight`; passes 12 and 13 made no
+   permission changes; pass 14 added `timetable.substitutions` and `exams.invigilation` and
+   granted them to `academic_director` plus `exams.invigilation` to `exam_officer`, so
+   re-run the seeder on existing databases - catalogue now 83 permissions).
 8. Keep `BACKUP_ENCRYPTION_KEY` (or `APP_KEY` if unset) backed up separately — encrypted
    files archives cannot be restored without it. Rotating `APP_KEY` also invalidates
    encrypted `integrations.config` secrets and Sanctum tokens are unaffected (hashed).
@@ -405,17 +438,18 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 
 | Command | Result |
 | --- | --- |
-| `php artisan test --compact` | 153 passed, 2553 assertions (34 classes, ~118 s); `StudentImportWizardTest` 4/91, `NotificationInboxTest` 4/81, `AdministrationSurfacesTest` 3/62, `PaymentSandboxWebhookTest` 12/218, `StaffAttendanceAndLeaveTest` 6/138 |
-| `php artisan route:list --except-vendor --json` | 303 non-vendor routes (254 web + 47 API v1 + 2 callbacks); pass 13 added 6 wizard web routes |
-| `php artisan migrate --force` (local MariaDB) | 17 migrations total (14 application + 3 framework), 86 tables; no new migration in pass 13 |
-| `php artisan db:seed --class=AccessControlSeeder` (local) | 81 permissions, 17 roles (idempotent; no changes in pass 13) |
+| `php artisan test --compact` | 155 passed, 2690 assertions (35 classes, ~228 s); `TimetableSubstitutionsAndInvigilationTest` 2/137, `StudentImportWizardTest` 4/91, `NotificationInboxTest` 4/81, `AdministrationSurfacesTest` 3/62, `PaymentSandboxWebhookTest` 12/218, `StaffAttendanceAndLeaveTest` 6/138 |
+| `php artisan route:list --except-vendor --json` | 310 non-vendor routes (261 web + 47 API v1 + 2 callbacks); pass 14 added 7 web routes |
+| `php artisan migrate --force` (local MariaDB) | 19 migrations total (16 application + 3 framework), 88 tables; pass 14 added `timetable_substitutions` and `exam_invigilations` |
+| `php artisan db:seed --class=AccessControlSeeder` (local) | 83 permissions, 17 roles (idempotent; pass 14 added 2 permissions and grants) |
 | `php artisan schedule:list` | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
-| `php artisan view:cache` then `view:clear` | Compiled successfully after pass 13 views (students/import, updated students index) |
+| `php artisan view:cache` then `view:clear` | Compiled successfully after pass 14 views (timetable/substitutions, exams/invigilation, updated timetable index, exam show, sidebar) |
 | `vendor/bin/pint --format agent <changed files>` | Passed |
-| `php artisan test --compact tests/Feature/StudentImportWizardTest.php` | 4 passed, 91 assertions |
+| `php artisan test --compact tests/Feature/TimetableSubstitutionsAndInvigilationTest.php` | 2 passed, 137 assertions |
 | `php artisan test --compact tests/Feature/StudentImportWizardTest.php tests/Feature/StudentRecordsAndAnnouncementsTest.php` | 6 passed, 182 assertions (legacy import/export remains green) |
 | GitHub Actions CI run `49970976489` (`astawus/astu`, `main`) | Pass 12 CI (historical): all three jobs passed (`tests` 149/2462, `lint`, `static`) |
-| GitHub Actions CI run `49973652067` (`astawus/astu`, `main`, commit `c79c672`) | Pass 13 CI: all three jobs passed (`tests` 153 passed / 2553 assertions, `lint`, `static`) |
+| GitHub Actions CI run `49973652067` (`astawus/astu`, `main`, commit `c79c672`) | Pass 13 CI (historical): all three jobs passed (`tests` 153 passed / 2553 assertions, `lint`, `static`) |
+| GitHub Actions CI run for pass 14 (`astawus/astu`, `main`) | Pending after push; result recorded in `CHANGELOG.md` |
 | Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
 | `php artisan storage:link` | Link created (earlier session) |
 

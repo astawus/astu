@@ -3,7 +3,67 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
-## [Unreleased] — hardening pass 13 (2026-12-17)
+## [Unreleased] - hardening pass 14 (2026-12-17)
+
+### Added
+
+- **Timetable substitutions (F-29)**: `TimetableSubstitution` model,
+  `timetable_substitutions` table (unique `(school_id, timetable_session_id, date)` and
+  indexes on `(school_id, date)` / `(school_id, substitute_teacher_id, date)`) and
+  `TimetableSubstitutionController`:
+  - `GET /timetable/substitutions` (`timetable.substitutions.index`, `timetable.view`) shows
+    weekday timetable sessions for a selected date (default today) and optional section,
+    with substitutions recorded for that date.
+  - `POST /timetable/substitutions` (`timetable.substitutions.store`,
+    `timetable.substitutions`) records a cover request for a session that has a regular
+    teacher, on a date inside the session's academic year matching its weekday, and rejects
+    duplicate session/date records. It optionally assigns a same-school active substitute
+    (`assigned`) or leaves the request `pending` (nullable substitute). Substitute rules
+    reject the absent teacher, inactive/cross-school teachers, regular timetable overlaps
+    (same academic year, weekday and overlapping times) and conflicts with another
+    substitution on the same date.
+  - `POST /timetable/substitutions/{substitution}/assign` replaces the substitute (same
+    conflict checks, excluding the record itself) and sets status `assigned`;
+    `DELETE /timetable/substitutions/{substitution}` removes the record. Both enforce
+    tenant scope (cross-school 404).
+  - Audits `timetable.substitution.created`, `timetable.substitution.assigned` and
+    `timetable.substitution.deleted`; view `timetable/substitutions.blade.php` linked from
+    the timetable index and sidebar.
+- **Exam invigilation rosters (F-29)**: `ExamInvigilation` model, `exam_invigilations` table
+  (unique `(exam_id, teacher_id)`, index `(school_id, teacher_id)`) and
+  `ExamInvigilationController`:
+  - `GET /exams/{exam}/invigilation` (`exams.invigilation.index`, `exams.view`) shows the
+    exam overview, roster (role `lead_invigilator|invigilator|reliever`, optional same-school
+    classroom and notes) and non-blocking warnings when a teacher is also assigned to
+    another exam on the same date.
+  - `POST /exams/{exam}/invigilation` (`exams.invigilation.store`, `exams.invigilation`)
+    assigns an active same-school teacher, rejects duplicate teachers per exam and a second
+    `lead_invigilator`, and validates same-school classrooms.
+  - `DELETE /exams/{exam}/invigilation/{invigilation}` (`exams.invigilation.destroy`)
+    removes a roster entry with tenant checks (wrong exam or cross-school returns 404).
+  - Audits `exam.invigilation_assigned` and `exam.invigilation_removed`; view
+    `exams/invigilation.blade.php` linked from the exam detail page.
+- **Permissions (catalogue 81 -> 83, roles remain 17)**: `timetable.substitutions`
+  (Academics; granted to `academic_director`) and `exams.invigilation` (Examinations;
+  granted to `academic_director` and `exam_officer`); `school_admin` receives both via `*`.
+  Reading uses the existing `timetable.view`/`exams.view` permissions.
+
+### Tests
+
+- New `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137 assertions): substitution
+  permission boundaries, academic-year/weekday/date and session-without-teacher validation,
+  inactive/cross-school/absent/busy substitute rejection, pending and directly assigned
+  creation, duplicate guard, assign/replace conflict checks including overlapping
+  substitutions, index filtering and invalid-date fallback, tenant 404s, delete permission
+  and audits; invigilation permission boundaries, active same-school teacher/classroom
+  validation, duplicate teacher and single-lead rules, role validation, wrong-exam/tenant
+  404s, same-date cross-exam warning, roster/read-only rendering, remove permissions and
+  audits.
+- Full suite: **155 tests / 2690 assertions** across 35 classes; **310 routes** (261 web +
+  47 API v1 + 2 callbacks); 19 migrations (16 application + 3 framework); 88 tables;
+  83 permissions; 17 roles; 73 models; 27 factories; `view:cache` and Pint passed.
+
+## [Unreleased] - hardening pass 13 (2026-12-17)
 
 ### Added
 

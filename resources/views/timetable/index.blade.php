@@ -5,6 +5,7 @@
 @section('subtitle', 'Weekly periods per section with section, teacher and classroom conflict detection.')
 
 @section('actions')
+    <a href="{{ route('timetable.substitutions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1"></i>Substitutions</a>
     @can('academic.view')
         <a href="{{ route('academic.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1"></i>Academic setup</a>
     @endcan

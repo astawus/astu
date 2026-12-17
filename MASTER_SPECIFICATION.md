@@ -53,7 +53,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Academic years (one current per school) and terms (ordered, one current).
 - Grade levels with numeric level, sections per grade, classrooms, subjects per grade
   (code, credit, max/pass marks).
-- Timetable periods and per-section timetable sessions.
+- Timetable periods and per-section timetable sessions. Timetable substitution requests
+  (F-29, pass 14): pending or assigned cover for a dated weekday session with a regular
+  teacher, with duplicate-session/date rejection and substitute conflict checks against
+  regular periods and other same-date substitutions, audited and tenant-scoped.
 - Teachers and staff records linked optionally to system users.
 
 ### 3.3 Admission and guardians
@@ -106,6 +109,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   responses exist.
 - Report cards and transcripts (PDF), certificates with unique verification numbers and a
   public verification page.
+- Exam invigilation rosters (F-29, pass 14): active same-school teachers assigned as lead
+  invigilator, invigilator or reliever with optional same-school classroom and notes; one
+  lead per exam; duplicate teacher per exam rejected; warnings (non-blocking) when a teacher
+  is also assigned to another exam on the same date; audited and tenant-scoped.
 
 ### 3.7 Promotion and graduation
 

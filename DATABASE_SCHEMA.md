@@ -2,7 +2,7 @@
 
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
-migrations `database/migrations/2026_12_16_*.php`.
+migrations `database/migrations/2026_12_16_*.php` and `database/migrations/2026_12_17_*.php`.
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -198,6 +198,15 @@ unique `(teacher_id, subject_id, section_id, academic_year_id)`.
 `day_of_week`, `start_time`, `end_time`; indexes `(school_id, teacher_id, day_of_week)` and
 `(school_id, section_id, day_of_week)`.
 
+### `timetable_substitutions` (migration `2026_12_17_170423`)
+`school_id`, `timetable_session_id`, `date`, `absent_teacher_id`,
+`substitute_teacher_id` (nullable; null on delete), `status` (`pending|assigned`, default
+`pending`), `reason` (nullable), `created_by` (nullable FK users, null on delete); unique
+`(school_id, timetable_session_id, date)`; indexes `(school_id, date)` and
+`(school_id, substitute_teacher_id, date)`. The absent teacher is the session's regular
+teacher; substitute checks reject the absent teacher, inactive/cross-school teachers,
+overlapping regular timetable sessions and other same-date substitutions.
+
 ## 6. Attendance and notifications (`000005`)
 
 ### `attendance_sessions`
@@ -276,6 +285,13 @@ E 50–59.99 (0.5), F 0–49.99 (0).
 ### `result_approvals`
 `school_id`, `exam_id`, `user_id`, `action` (`submitted|approved|published|locked`),
 `remarks`.
+
+### `exam_invigilations` (migration `2026_12_17_170424`)
+`school_id`, `exam_id`, `teacher_id`, `role` (`lead_invigilator|invigilator|reliever`,
+default `invigilator`), `classroom_id` (nullable FK classrooms, null on delete), `notes`
+(nullable), `created_by` (nullable FK users, null on delete); unique `(exam_id, teacher_id)`;
+index `(school_id, teacher_id)`. Only one `lead_invigilator` per exam is allowed by the
+application; same-date assignments on other exams are surfaced as non-blocking warnings.
 
 ## 8. LMS (`000007`)
 
@@ -430,3 +446,5 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Campaign scheduling and per-school limits | `SmsCampaignLimits` enforces `sms_campaigns_enabled`, `sms_campaign_max_recipients` and UTC daily `sms_campaign_daily_limit` (counting `sms.campaign` outbox rows) at queue time; `sms:dispatch-scheduled` defers temporary blockers (`disabled`/`daily_limit`) and fails permanent ones with audit |
 | Staff attendance lock integrity | `staff_attendance_locks` unique `(school_id, date)`; `StaffController@storeAttendance` aborts 423 on a locked date; approved leave auto-marking skips locked dates; corrections are accepted only for locked dates and pending duplicates are rejected |
 | Staff attendance corrections | Approval applies status/remarks to the record in a DB transaction; reviewed corrections cannot be re-reviewed (422); cross-school review is tenant-scoped (404); no-op requests are rejected (422) |
+| Timetable substitution uniqueness and conflicts | Unique `(school_id, timetable_session_id, date)`; `TimetableSubstitutionController` requires a teacher on the session, a date inside the academic year matching the session weekday, and a same-school active substitute other than the absent teacher with no overlapping regular session or same-date substitution |
+| Exam invigilation roster rules | Unique `(exam_id, teacher_id)`; application enforces active same-school teachers, same-school classrooms, one `lead_invigilator` per exam, and tenant/wrong-exam 404s on removal |

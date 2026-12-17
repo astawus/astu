@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-17 (hardening pass 13 - student CSV import wizard, F-28)
+Last run: 2026-12-17 (hardening pass 14 - timetable substitutions and exam invigilation, F-29)
 Command: `php artisan test --compact`
-Result: **153 passed, 2553 assertions, 0 failures** (34 classes, ~118 s, in-memory SQLite)
+Result: **155 passed, 2690 assertions, 0 failures** (35 classes, ~228 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -25,7 +25,7 @@ Result: **153 passed, 2553 assertions, 0 failures** (34 classes, ~118 s, in-memo
 
 | Helper | Purpose |
 | --- | --- |
-| `seedAccessControl()` | Runs `AccessControlSeeder` (81 permissions, 17 roles, super admin) |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (83 permissions, 17 roles, super admin) |
 | `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
 | `platformAdmin()` | Creates a user with `super_admin` |
 | `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
@@ -70,7 +70,8 @@ Result: **153 passed, 2553 assertions, 0 failures** (34 classes, ~118 s, in-memo
 | `AdministrationSurfacesTest` | 3 | 62 | Platform settings permission boundary, persistence to `system_settings`, audit, validation, platform name in titles and maintenance notice banner rendering/clearing; finance payment instructions permission boundary, per-school isolation, validation, audit and student portal invoice rendering; message oversight permission boundary, school isolation, search filtering/empty state and moderator access to non-participant threads |
 | `NotificationInboxTest` | 4 | 81 | Absence register save creates idempotent in-app notifications for linked student/guardian accounts (same school, active only, portal attendance deep links, foreign guardian excluded, school switch suppression); announcement notifications respect audiences (`students`/`staff`/`public`), active/school scope, author exclusion, draft suppression, draft→published transition and no duplicates on edit; payment verify/reject notify linked portal accounts with invoice links and rejection reason while pending payments stay silent; inbox auth redirect, own-notification listing, unread filter/counts, mark read/read-all, cross-user 404 and safe internal `open` redirect (unsafe URLs fall back to inbox) |
 | `StudentImportWizardTest` | 4 | 91 | Import wizard/template permission boundaries; cross-school academic year and empty-file rejection; BOM/export-style headers and auto-suggested mapping; token ownership and tenant 404s; mapping duplicate/missing-required validation; dry-run makes no writes; preview/error-report CSV contents; confirm imports only valid rows with enrollment/guardian/audit and deletes temp state; confirm requires preview; dry-run capacity rejection; confirm-time capacity re-check when the section fills after preview |
-| **Total** | **153** | **2553** | 34 classes |
+| `TimetableSubstitutionsAndInvigilationTest` | 2 | 137 | Substitutions: permission boundaries, academic-year/weekday/date and session-without-teacher validation, inactive/cross-school/absent/busy substitute rejection, pending and direct-assigned creation, duplicate guard, assign/replace conflict checks including overlapping substitutions, index filtering and invalid-date fallback, tenant 404s, delete permission and audits; invigilation: permission boundaries, active same-school teacher/classroom validation, duplicate teacher and single-lead rules, role validation, wrong-exam/tenant 404s, same-date cross-exam warning, roster/read-only rendering, remove permissions and audits |
+| **Total** | **155** | **2690** | 35 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -99,6 +100,14 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   reported in CSV with row-level messages, confirm imports only valid rows transactionally
   (with enrollment/guardian creation and audit), and section capacity is enforced both in
   preview and again at confirm time.
+- **Timetable substitutions and invigilation**: substitution requests require a session
+  with a regular teacher, a date within its academic year on the session weekday and reject
+  duplicates; substitutes must be active same-school teachers who are not the absent teacher
+  and are free of overlapping regular periods and same-date substitutions; pending/assigned
+  states, replacement, tenant 404s, permissions and audits are asserted. Invigilation rosters
+  enforce active same-school teachers/classrooms, allowed roles, duplicate-teacher rejection,
+  a single lead invigilator, wrong-exam/tenant 404s, same-date cross-exam warnings, read-only
+  view rendering, permissions and audits.
 - **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
   locked attendance registers reject re-submission; timetable clashes are rejected; promotion
   refuses invalid target years; regression refuses thin or singular data.
@@ -269,7 +278,8 @@ vendor\bin\phpunit --filter=PromotionTest
   `view:cache`). The workflow runs on GitHub in `astawus/astu` (`main`); GitHub Actions run
   `49970976489` passed all three jobs (`tests` 149 tests / 2462 assertions, `lint`, `static`)
   on 2026-12-17 (pass 12, K-44 closed); pass 13 run `49973652067` on commit `c79c672` passed
-  all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17.
+  all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17;
+  pass 14 run is recorded in `CHANGELOG.md` after push.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

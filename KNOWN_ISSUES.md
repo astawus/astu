@@ -100,12 +100,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (303 routes: 254 web + 47 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (310 routes: 261 web + 47 API v1 + 2 callback
   routes) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 17 migrations (14 application + 3 framework) and
+- `DATABASE_SCHEMA.md` reflects the 19 migrations (16 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (153 tests / 2553 assertions / 34 test classes at last verification).
+  should match it (155 tests / 2690 assertions / 35 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -149,6 +149,20 @@ The High items below are blocked external integrations, not regressions.
   / 2553 assertions across 34 classes). No new permissions (81), roles (17) or migration (17).
   Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
   passed all three jobs (`tests` 153/2553, `lint`, `static`).
+- Pass 14 implemented F-29 (timetable substitutions and exam invigilation rosters):
+  `TimetableSubstitution` + `timetable_substitutions` and `ExamInvigilation` +
+  `exam_invigilations` migrations/tables, `TimetableSubstitutionController` and
+  `ExamInvigilationController`, views `timetable/substitutions.blade.php` and
+  `exams/invigilation.blade.php`, links from the timetable index/exam detail/sidebar, and 7
+  new web routes (total 310 routes: 261 web + 47 API v1 + 2 callbacks). Substitutions enforce
+  session-teacher, weekday, academic-year and duplicate rules and check substitutes against
+  regular periods and same-date substitutions; invigilation enforces active same-school
+  teachers/classrooms, duplicate-teacher and single-lead rules and warns on same-date
+  cross-exam assignments; mutations are tenant-scoped and audited. Two new permissions
+  `timetable.substitutions` and `exams.invigilation` bring the catalogue to 83 (roles remain
+  17; `academic_director` gets both, `exam_officer` gets `exams.invigilation`, `school_admin`
+  via wildcard). Covered by `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137
+  assertions; suite 155 tests / 2690 assertions across 35 classes).
 
 ## 8. How to report a new issue
 

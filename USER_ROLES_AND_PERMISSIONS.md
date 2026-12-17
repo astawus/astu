@@ -29,11 +29,11 @@ one school.
 | `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
 | `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
-| `academic_director` | Academic Director | School | Academic + timetable manage, students/teachers view, exam create/approve/publish/item analysis, question bank, results, promotion view, reports, analytics + indicators manage, LMS view/publish, certificates view, announcements |
+| `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports, analytics + indicators manage, LMS view/publish, certificates view, announcements |
 | `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports, LMS enrol, announcements, timetable view |
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
 | `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/publish/grade/library, messages |
-| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/item analysis, question bank, results, promotion view, certificates view, reports, analytics, timetable view |
+| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports, analytics, timetable view |
 | `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
 | `librarian` | Librarian | School | LMS view/library manage, students view, reports, messages |
@@ -62,7 +62,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (81 entries)
+## 3. Permission catalogue (83 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -75,7 +75,11 @@ hold it.
 
 ### School and academics
 `school.dashboard.view`, `school.settings.manage`, `academic.view`, `academic.manage`,
-`timetable.view`, `timetable.manage`
+`timetable.view`, `timetable.manage`, `timetable.substitutions`
+
+`timetable.substitutions` (pass 14) guards recording, assigning and removing timetable
+substitutions on `/timetable/substitutions`; listing the substitution screen uses
+`timetable.view`. `academic_director` holds it and `school_admin` receives it via wildcard.
 
 ### Students
 `students.view`, `students.create`, `students.edit`, `students.delete`, `students.import`,
@@ -111,8 +115,13 @@ via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 ### Examinations
 `exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,
-`exams.item_analysis`, `question_bank.manage`, `results.view`, `promotion.view`,
-`promotion.approve`, `certificates.view`, `certificates.issue`, `certificates.verify`
+`exams.item_analysis`, `exams.invigilation`, `question_bank.manage`, `results.view`,
+`promotion.view`, `promotion.approve`, `certificates.view`, `certificates.issue`,
+`certificates.verify`
+
+`exams.invigilation` (pass 14) guards assigning and removing exam invigilators on
+`/exams/{exam}/invigilation`; viewing the roster uses `exams.view`. `academic_director` and
+`exam_officer` hold it and `school_admin` receives it via wildcard.
 
 ### Learning
 `lms.view`, `lms.manage`, `lms.courses.create`, `lms.courses.publish`, `lms.enroll`,
@@ -164,9 +173,13 @@ conversations) and allows opening threads the moderator does not participate in.
 | SMS logs | `sms.index`, `sms.show` | `sms.view` |
 | SMS campaigns list/detail | `sms.campaigns.index`, `sms.campaigns.show` | `sms.view` |
 | Compose/preview/save/schedule/dispatch/delete SMS campaigns | `sms.campaigns.create/preview/store/dispatch/destroy` | `sms.campaigns` |
+| View timetable substitutions | `timetable.substitutions.index` | `timetable.view` |
+| Record/assign/remove timetable substitutions | `timetable.substitutions.store/assign/destroy` | `timetable.substitutions` |
 | Create exam | `exams.create`, `exams.store` | `exams.create` |
 | Enter marks | `exams.marks.store` | `exams.marks` |
 | Approve/publish/lock | `exams.approve/publish/lock` | matching `exams.*` |
+| View exam invigilation roster | `exams.invigilation.index` | `exams.view` |
+| Assign/remove invigilators | `exams.invigilation.store/destroy` | `exams.invigilation` |
 | Item analysis | `exams.analysis` | `exams.item_analysis` |
 | Promotion decisions | `promotion.decide` | `promotion.approve` |
 | Certificates | `certificates.*` | `certificates.view/issue` |

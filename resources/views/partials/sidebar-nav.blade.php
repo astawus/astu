@@ -47,8 +47,11 @@
             <a class="nav-link {{ request()->routeIs('academic.*') ? 'active' : '' }}" href="{{ route('academic.index') }}">
                 <i class="bi bi-diagram-3"></i> Academic setup
             </a>
-            <a class="nav-link {{ request()->routeIs('timetable.*') ? 'active' : '' }}" href="{{ route('timetable.index') }}">
+            <a class="nav-link {{ request()->routeIs('timetable.index') ? 'active' : '' }}" href="{{ route('timetable.index') }}">
                 <i class="bi bi-calendar3"></i> Timetable
+            </a>
+            <a class="nav-link {{ request()->routeIs('timetable.substitutions.*') ? 'active' : '' }}" href="{{ route('timetable.substitutions.index') }}">
+                <i class="bi bi-arrow-left-right"></i> Substitutions
             </a>
         @endcan
 

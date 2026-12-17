@@ -70,7 +70,25 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
 > passed all three jobs (`tests` 153/2553, `lint`, `static`).
 >
-> Completed and removed from this list: F-01 (driver-aware analytics SQL), F-02 (tests for
+> Pass 14 implemented F-29 (timetable substitutions and exam invigilation rosters):
+> `timetable_substitutions` + `TimetableSubstitutionController` (weekday/date-filtered
+> index, request creation for sessions with a regular teacher on their weekday inside the
+> academic year, pending or directly assigned substitutes, assign/replace, delete) and
+> `exam_invigilations` + `ExamInvigilationController` (roster with roles lead
+> invigilator/invigilator/reliever, optional classroom and notes, single lead per exam,
+> duplicate teacher rejection, non-blocking same-date cross-exam warnings, remove).
+> Substitute conflict checks reject the absent teacher, inactive/cross-school teachers,
+> overlapping regular timetable sessions and conflicting same-date substitutions; all
+> mutations are tenant-scoped (404) and audited. Two new permissions
+> (`timetable.substitutions` for `academic_director`; `exams.invigilation` for
+> `academic_director` and `exam_officer`; `school_admin` wildcard) bring the catalogue to
+> 83; roles remain 17. Covered by `TimetableSubstitutionsAndInvigilationTest` (2 tests / 137
+> assertions; suite 155 tests / 2690 assertions / 35 classes; 310 routes: 261 web + 47 API
+> v1 + 2 callbacks; 19 migrations; 88 tables; 73 models; 27 factories). Live SMS/payment
+> and SMTP/off-site verification remain deferred on credentials (K-01/K-03/K-43/K-52).
+>
+> Completed and removed from this list: F-29 (timetable substitutions and exam invigilation
+> rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
 > users, settings, audit, reports, PDF smoke tests), F-03 (PDF smoke tests), F-04 (student
@@ -116,7 +134,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |
-| F-29 | Timetable substitutions and exam invigilation | Current timetable covers regular sessions | Substitution requests, invigilation rosters |
 | F-30 | Library catalogue with barcode/QR | Materials are course files today | Book copies, lending, fines (finance integration) |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
 | F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |

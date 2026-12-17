@@ -6,6 +6,7 @@
 
 @section('actions')
     <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Examinations</a>
+    <a href="{{ route('exams.invigilation.index', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-check me-1"></i>Invigilation roster</a>
     @can('exams.item_analysis')
         <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1"></i>Item analysis</a>
     @endcan

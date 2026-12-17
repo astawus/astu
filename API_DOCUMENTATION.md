@@ -4,8 +4,8 @@
 
 IEMS exposes two HTTP interfaces:
 
-1. **Web interface** — server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (248 routes). Sections 4–7 of this document are its contract.
+1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
+   `routes/web.php` (261 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **303 routes** (254 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **310 routes** (261 web + 47 API v1 + 2 provider
 callbacks).
 
 ## 2. Authentication model
@@ -152,6 +152,18 @@ automatically.
 | GET | `/teacher/dashboard` | `teacher.dashboard` | school.dashboard.view |
 | GET/POST | `/academic` | `academic.index/store` | academic.view / academic.manage |
 | GET/POST | `/timetable` | `timetable.*` | timetable.view / timetable.manage |
+| GET | `/timetable/substitutions` | `timetable.substitutions.index` | timetable.view (date/section filters) |
+| POST | `/timetable/substitutions` | `timetable.substitutions.store` | timetable.substitutions |
+| POST | `/timetable/substitutions/{substitution}/assign` | `timetable.substitutions.assign` | timetable.substitutions |
+| DELETE | `/timetable/substitutions/{substitution}` | `timetable.substitutions.destroy` | timetable.substitutions |
+
+Timetable substitution payload: `timetable_session_id`, `date` (`Y-m-d` inside the session's
+academic year and matching its weekday; the session must have a regular teacher), optional
+`substitute_teacher_id` (same-school active teacher other than the absent teacher and free of
+overlapping regular/substitution periods) and optional `reason` (max 255). `assign` takes
+`substitute_teacher_id`; `store`/`assign` reject conflicts with message on the relevant field.
+`timetable.substitutions.index` returns 200 with the current weekday sessions and recorded
+substitutions; cross-school records return 404 on assign/destroy.
 
 Grade payload: `name` (required, max 60) and `level` (required integer between 7 and 12;
 unique per school). Levels below 7 or above 12 are rejected with a `level` validation error
@@ -294,6 +306,9 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 | POST | `/exams/{exam}/approve` | `exams.approve` | exams.approve |
 | POST | `/exams/{exam}/publish` | `exams.publish` | exams.publish |
 | POST | `/exams/{exam}/lock` | `exams.lock` | exams.lock |
+| GET | `/exams/{exam}/invigilation` | `exams.invigilation.index` | exams.view |
+| POST | `/exams/{exam}/invigilation` | `exams.invigilation.store` | exams.invigilation |
+| DELETE | `/exams/{exam}/invigilation/{invigilation}` | `exams.invigilation.destroy` | exams.invigilation |
 | POST/DELETE | `/exams/{exam}/questions…` | `exams.questions.*` | question_bank.manage |
 | GET/POST | `/exams/{exam}/responses` | `exams.responses.*` | exams.marks |
 | GET | `/exams/{exam}/analysis` | `exams.analysis` | exams.item_analysis |
@@ -311,6 +326,11 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 Exam payload: `academic_year_id`, `section_id`, `subject_id`, `title`, `type`
 (one of the `Exam::TYPES`), `max_marks`, `pass_marks`, `weight`; optional `academic_term_id`,
 `exam_date`, `duration_minutes`, `instructions`.
+
+Invigilation payload: `teacher_id` (active same-school teacher), `role`
+(`lead_invigilator|invigilator|reliever`; one lead per exam), optional `classroom_id`
+(same-school classroom) and `notes` (max 255). A duplicate teacher on the same exam and a
+second lead are rejected with validation errors; cross-school exams/records return 404.
 Marks payload: `marks[student_id][marks]`, `marks[student_id][absent]`.
 
 Promotion payload: `academic_year_id`, `decision` (`promote|repeat|graduate`),

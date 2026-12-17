@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamController;
+use App\Http\Controllers\ExamInvigilationController;
 use App\Http\Controllers\Finance\FeeController;
 use App\Http\Controllers\Finance\InvoiceController;
 use App\Http\Controllers\Finance\PaymentController;
@@ -45,6 +46,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TimetableController;
+use App\Http\Controllers\TimetableSubstitutionController;
 use App\Http\Controllers\UserManagementController;
 use Illuminate\Support\Facades\Route;
 
@@ -198,6 +200,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/timetable', [TimetableController::class, 'index'])->middleware('can:timetable.view')->name('timetable.index');
     Route::post('/timetable', [TimetableController::class, 'store'])->middleware('can:timetable.manage')->name('timetable.store');
     Route::delete('/timetable/{session}', [TimetableController::class, 'destroy'])->middleware('can:timetable.manage')->name('timetable.destroy');
+    Route::get('/timetable/substitutions', [TimetableSubstitutionController::class, 'index'])->middleware('can:timetable.view')->name('timetable.substitutions.index');
+    Route::post('/timetable/substitutions', [TimetableSubstitutionController::class, 'store'])->middleware('can:timetable.substitutions')->name('timetable.substitutions.store');
+    Route::post('/timetable/substitutions/{substitution}/assign', [TimetableSubstitutionController::class, 'assign'])->middleware('can:timetable.substitutions')->name('timetable.substitutions.assign');
+    Route::delete('/timetable/substitutions/{substitution}', [TimetableSubstitutionController::class, 'destroy'])->middleware('can:timetable.substitutions')->name('timetable.substitutions.destroy');
 
     /*
     | Attendance and SMS
@@ -238,6 +244,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/exams/{exam}/approve', [ExamController::class, 'approve'])->middleware('can:exams.approve')->name('exams.approve');
     Route::post('/exams/{exam}/publish', [ExamController::class, 'publish'])->middleware('can:exams.publish')->name('exams.publish');
     Route::post('/exams/{exam}/lock', [ExamController::class, 'lock'])->middleware('can:exams.lock')->name('exams.lock');
+    Route::get('/exams/{exam}/invigilation', [ExamInvigilationController::class, 'index'])->middleware('can:exams.view')->name('exams.invigilation.index');
+    Route::post('/exams/{exam}/invigilation', [ExamInvigilationController::class, 'store'])->middleware('can:exams.invigilation')->name('exams.invigilation.store');
+    Route::delete('/exams/{exam}/invigilation/{invigilation}', [ExamInvigilationController::class, 'destroy'])->middleware('can:exams.invigilation')->name('exams.invigilation.destroy');
     Route::post('/exams/{exam}/questions', [ExamController::class, 'storeQuestion'])->middleware('can:question_bank.manage')->name('exams.questions.store');
     Route::delete('/exams/{exam}/questions/{question}', [ExamController::class, 'destroyQuestion'])->middleware('can:question_bank.manage')->name('exams.questions.destroy');
     Route::get('/exams/{exam}/responses', [ExamController::class, 'responses'])->middleware('can:exams.marks')->name('exams.responses');

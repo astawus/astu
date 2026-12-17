@@ -11,16 +11,16 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (254) ── routes/api.php (47) ── callback routes (2) = 303 routes
+Laravel 13 ── routes/web.php (261) ── routes/api.php (47) ── callback routes (2) = 310 routes
         │
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 14 API controllers + 12 API Resources
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
-        ├── Eloquent models (71) + BelongsToSchool global scope
+        ├── Eloquent models (73) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
         ├── Scheduler: db:backup (01:30) + backup:files (01:45) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
-        └── MariaDB 10.11 (86 tables, incl. Sanctum/framework tables)
+        └── MariaDB 10.11 (88 tables, incl. Sanctum/framework tables)
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
@@ -53,14 +53,14 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit` |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 17 migrations total: 14 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections) + 3 framework |
+| `database/migrations` | 19 migrations total: 16 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
-| `database/seeders` | `AccessControlSeeder` (81 permissions, 17 roles, super admin) |
-| `database/factories` | 24 factories used by tests |
+| `database/seeders` | `AccessControlSeeder` (83 permissions, 17 roles, super admin) |
+| `database/factories` | 27 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 34 feature test classes (153 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, latest run `49973652067`, tests 153/2553) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `tests/Feature` | 35 feature test classes (155 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, latest verified run `49973652067` with tests 153/2553 for pass 13; pass 14 result in `CHANGELOG.md`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
