@@ -367,8 +367,8 @@ Hardening pass 18 implemented F-38 (file upload scanning and type allow-lists):
   across 39 classes. Limitations recorded as K-58 (no bundled antivirus engine, archive
   entries not decompressed/scanned, legacy Office formats share the OLE signature, public
   logos remain public by design). Live SMS/payment/SMTP integration remains blocked on
-  credentials. Pushed to `astawus/astu` (`main`); GitHub Actions CI verification pending
-  docs update.
+  credentials. Pushed to `astawus/astu` (`main`, commit `53a80d4`); GitHub Actions CI run
+  `50372023461` passed all three jobs (`tests` 184/3269, `lint`, `static`).
 
 Priority order for remaining work:
 

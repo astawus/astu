@@ -243,8 +243,9 @@ The High items below are blocked external integrations, not regressions.
   after the new one validates and stores. No new routes, permissions, roles, migration or
   tables (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged); new
   `FileUploadSafetyTest` (6 tests / 87 assertions); suite 184 tests / 3269 assertions across
-  39 classes. Limitations recorded as K-58. Pushed to `astawus/astu` (`main`); GitHub
-  Actions CI run pending verification in the docs pass-18 CI commit.
+  39 classes. Limitations recorded as K-58. Pushed to `astawus/astu` (`main`, commit
+  `53a80d4`); GitHub Actions CI run `50372023461` passed all three jobs (`tests` 184/3269,
+  `lint`, `static`).
 
 ## 8. How to report a new issue
 

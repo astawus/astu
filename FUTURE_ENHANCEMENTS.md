@@ -166,7 +166,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > suite 184 tests / 3269 assertions across 39 classes. Limitations recorded as K-58 (no
 > bundled antivirus engine, archive entries not decompressed/scanned, legacy Office formats
 > share the OLE signature, public logos remain public by design). Pushed to `astawus/astu`
-> (`main`); GitHub Actions CI verification pending docs update.
+> (`main`, commit `53a80d4`); GitHub Actions CI run `50372023461` passed all three jobs
+> (`tests` 184/3269, `lint`, `static`).
 >
 > Completed and removed from this list: F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles

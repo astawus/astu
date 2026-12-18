@@ -299,8 +299,9 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`; pass 17); pass 18
-run pending verification in the docs pass-18 CI commit. Note: the
+`50372023461` (commit `53a80d4`) passed all three jobs (`tests` 184/3269, `lint`, `static`;
+pass 18); previous pass 17 run `50224255588` passed all three jobs (`tests` 178/3182, `lint`,
+`static`). Note: the
 repository uses GitHub's SHA-256 object format, so the workflow uses `actions/checkout@v7`
 and `tests/Unit/.gitkeep` is tracked (K-44 closed).
 
