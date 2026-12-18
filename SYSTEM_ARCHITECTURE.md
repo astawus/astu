@@ -61,7 +61,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
 | `tests/Feature` | 37 feature test classes (172 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; pass 15 latest verified run `50137574478` with tests 158/2859, pass 16 run pending) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50222004195`, pass 16, tests 172/3121, commit `c75dfbf`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
@@ -374,9 +374,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest verified run `50137574478` passed all
-  jobs (pass 15, tests 158/2859; K-44 closed). Pass 16 adds two-factor authentication and
-  keeps the same three jobs.
+  on GitHub for the `astawus/astu` repository; latest verified run `50222004195` passed all
+  jobs (pass 16, tests 172/3121, commit `c75dfbf`; K-44 closed).
 
 ## 12. Extension points
 

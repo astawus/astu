@@ -126,7 +126,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > 261 assertions) and updated `ApiV1Test` (13/150); suite 172 tests / 3121 assertions / 37
 > classes. Limitations: web-only enrolment, no WebAuthn/push, existing API tokens
 > unaffected, no recovery-code regeneration screen, optional for non-privileged users
-> (K-56). Pushed to `astawus/astu` (`main`); CI recorded in `CHANGELOG.md`.
+> (K-56). Pushed to `astawus/astu` (`main`, commit `c75dfbf`); GitHub Actions CI run
+> `50222004195` passed all three jobs (`tests` 172/3121, `lint`, `static`).
 >
 > Completed and removed from this list: F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,

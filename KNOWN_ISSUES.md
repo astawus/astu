@@ -208,7 +208,9 @@ The High items below are blocked external integrations, not regressions.
   (14 tests / 261 assertions); updated `ApiV1Test` (13/150); suite 172 tests / 3121
   assertions across 37 classes. Limitations recorded as K-56 (web-only enrolment, no
   WebAuthn/push, existing API tokens unaffected, no recovery-code regeneration screen,
-  2FA optional for non-privileged users).
+  2FA optional for non-privileged users). Pushed to `astawus/astu` (`main`, commit
+  `c75dfbf`); GitHub Actions CI run `50222004195` passed all three jobs (`tests` 172/3121,
+  `lint`, `static`).
 
 ## 8. How to report a new issue
 

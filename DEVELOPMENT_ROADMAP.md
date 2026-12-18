@@ -318,7 +318,9 @@ Hardening pass 16 implemented F-34 (two-factor authentication for privileged rol
   migrations (18 app + 3 framework); 91 tables; 76 models; 30 factories. K-43 remains
   deferred; live SMS/payment/SMTP integration remains blocked on credentials. Limitations
   recorded as K-56 (web-only enrolment, no WebAuthn/push, existing API tokens unaffected,
-  no recovery-code regeneration screen).
+  no recovery-code regeneration screen). Pushed to `astawus/astu` (`main`, commit
+  `c75dfbf`); GitHub Actions CI run `50222004195` passed all three jobs (`tests` 172/3121,
+  `lint`, `static`).
 
 Priority order for remaining work:
 

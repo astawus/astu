@@ -70,6 +70,12 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   are not revoked by enabling 2FA; no separate recovery-code regeneration screen;
   non-privileged 2FA is optional.
 
+### CI / repository
+
+- GitHub Actions CI run `50222004195` (commit `c75dfbf`, `astawus/astu` `main`) passed all
+  three jobs: `tests` (172 passed / 3121 assertions on SQLite), `lint` (Pint) and `static`
+  (Composer validation, `php -l`, route/view cache compile).
+
 ## [Unreleased] - hardening pass 15 (2026-12-17)
 
 ### Added
