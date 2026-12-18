@@ -6,6 +6,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AccountProvisioner;
+use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -155,6 +156,29 @@ class UserManagementController extends Controller
         $this->audit('user.password_reset', $user, "Password reset for {$user->name}");
 
         return back()->with('success', "Temporary password for {$user->name}: “{$password}”. Share it securely; the user must change it at next sign-in.");
+    }
+
+    public function resetTwoFactor(Request $request, User $user, TwoFactorService $twoFactor): RedirectResponse
+    {
+        $this->authorizeUser($request, $user);
+
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'You cannot reset your own two-factor authentication. Use your profile settings instead.');
+        }
+
+        if ($user->isPlatformAdmin() && ! $request->user()->isPlatformAdmin()) {
+            abort(403, 'Only platform administrators can reset platform administrators.');
+        }
+
+        if (! $user->hasTwoFactorConfigured()) {
+            return back()->with('error', "Two-factor authentication is not configured for {$user->name}.");
+        }
+
+        $twoFactor->disable($user);
+
+        $this->audit('user.two_factor_reset', $user, "Two-factor authentication reset for {$user->name}");
+
+        return back()->with('success', "Two-factor authentication reset for {$user->name}. They must enrol again at next sign-in if required.");
     }
 
     public function toggleStatus(Request $request, User $user): RedirectResponse

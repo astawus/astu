@@ -422,12 +422,15 @@ notes:
 | CSRF | Framework `web` middleware (no exemptions) |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…` |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
-| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
+| Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; no env var required |
+| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; no stateful/cookie API auth is configured |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
 
 Rotating `APP_KEY` without re-encrypting integration configs makes stored credentials
-unreadable. Back up `.env` and re-enter credentials after a key rotation.
+unreadable; it also renders stored 2FA secrets/recovery codes unreadable (affected users
+must have an administrator reset their 2FA and re-enrol). Back up `.env` and re-enter
+credentials after a key rotation.
 
 ## 10. Changing configuration safely
 

@@ -65,6 +65,7 @@
                             <div class="fw-semibold">{{ $user->name }}</div>
                             <small class="text-muted">{{ $user->username }}@if ($user->email) · {{ $user->email }}@endif</small>
                             @if ($user->must_change_password)<span class="badge-soft amber ms-1">Password change required</span>@endif
+                            @if ($user->hasTwoFactorEnabled())<span class="badge-soft green ms-1">2FA enabled</span>@endif
                         </td>
                         <td>
                             @forelse ($user->roles as $role)
@@ -84,6 +85,12 @@
                                         @csrf
                                         <button class="btn btn-sm btn-outline-secondary">Reset password</button>
                                     </form>
+                                    @if ($user->hasTwoFactorConfigured() && $user->id !== auth()->id())
+                                        <form method="POST" action="{{ route('users.reset-two-factor', $user) }}" onsubmit="return confirm('Reset two-factor authentication for {{ $user->name }}? They must enrol again.')">
+                                            @csrf
+                                            <button class="btn btn-sm btn-outline-secondary">Reset 2FA</button>
+                                        </form>
+                                    @endif
                                     @if ($user->id !== auth()->id())
                                         <form method="POST" action="{{ route('users.status', $user) }}" onsubmit="return confirm('Toggle the status for {{ $user->name }}?')">
                                             @csrf

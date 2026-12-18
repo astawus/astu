@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (271 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (278 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **320 routes** (271 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **327 routes** (278 web + 47 API v1 + 2 provider
 callbacks).
 
 ## 2. Authentication model
@@ -35,6 +35,15 @@ callbacks).
 - Session cookie based (`web` middleware), CSRF token required for all state-changing
   requests (`_token` field or `X-CSRF-TOKEN` header).
 - Sign-in: `POST /login` with `login` (username or email) and `password`.
+- Two-factor authentication (F-34): when 2FA is enabled, a valid password does not create an
+  authenticated session; the user is redirected to `GET /two-factor/challenge` and must
+  submit `code` (6-digit TOTP or a recovery code) to `POST /two-factor/challenge` (5
+  attempts/60 s per user+IP). `remember` and forced-password-change redirects are
+  preserved. Privileged roles (`super_admin`, `multi_school_admin`, `school_admin`,
+  `principal`, `vice_principal`, `academic_director`, `registrar`, `exam_officer`,
+  `finance_officer`, `hr_officer`, `ict_admin`, and any platform-scoped role) without 2FA
+  are redirected to `/profile/two-factor` after sign-in until they enrol, except profile
+  password/2FA and logout routes.
 - Sign-out: `POST /logout`.
 - Unauthenticated browser requests redirect to `/login`; JSON requests receive 401/419 as
   appropriate.
@@ -43,9 +52,14 @@ callbacks).
 
 **API bearer token**
 
-- Sign-in: `POST /api/v1/auth/login` with `login` (username or email), `password` and
-  optional `device_name`. Returns a Sanctum personal access token (`token_type: Bearer`,
-  `token`, `user`) once. Login is limited to 5 attempts per minute per `login|ip`.
+- Sign-in: `POST /api/v1/auth/login` with `login` (username or email), `password`, optional
+  `device_name` and `two_factor_code` (required when the account has 2FA enabled). Returns
+  a Sanctum personal access token (`token_type: Bearer`, `token`, `user`) once. Login is
+  limited to 5 attempts per minute per `login|ip` (`api-auth`). Privileged accounts without
+  2FA receive `403` asking them to enrol through the web interface. 2FA-enabled accounts
+  without a code or with an invalid code receive `422` on `two_factor_code`; failed
+  verification is throttled at 5 attempts per 60 seconds per user+IP (`api-two-factor:`).
+  No token is issued on failure.
 - Send `Authorization: Bearer <token>` on every other endpoint. Requests without a valid
   token receive `401`.
 - Tokens are stored hashed in `personal_access_tokens`. `POST /api/v1/auth/logout` revokes
@@ -78,7 +92,7 @@ callbacks).
 | API content type | `application/json` (send `Accept: application/json`) |
 | API success | JSON body (`data`, or `data` + `links`/`meta` for paginated collections); create returns `201` |
 | API validation failure | `422` with `message` and `errors` object |
-| API rate limits | `api`: 60 requests/minute per user/IP; login also `api-auth`: 5/minute keyed by login + IP; `429` when exceeded |
+| API rate limits | `api`: 60 requests/minute per user/IP; login also `api-auth`: 5/minute keyed by login + IP; 2FA verification failures throttled 5/60 s per user+IP (`api-two-factor:` API, `two-factor:` web challenge); `429` when exceeded |
 | Authorization failure | 403 (HTML error page or JSON) |
 | Missing or cross-tenant record | 404 |
 | Locked register | 423 |
@@ -98,7 +112,9 @@ callbacks).
 | Method | URI | Name | Input |
 | --- | --- | --- | --- |
 | GET | `/login` | `login` | — |
-| POST | `/login` | `login.attempt` | `login` (username or email), `password`, `remember` |
+| POST | `/login` | `login.attempt` | `login` (username or email), `password`, `remember`; redirects to `/two-factor/challenge` when 2FA is enabled |
+| GET | `/two-factor/challenge` | `two-factor.challenge` | Guest; pending 2FA challenge form (expired/suspended/school-inactive pending sessions return to login with an error) |
+| POST | `/two-factor/challenge` | `two-factor.verify` | Guest; `code` (6-digit TOTP or recovery code); throttled 5 attempts/60 s per user+IP; completes login, audits, preserves `remember` and forced-password-change redirect |
 | POST | `/logout` | `logout` | — |
 | GET | `/notifications` | `notifications.index` | Authenticated user's own in-app notifications; optional `filter=unread`; paginated (20) with unread/total counts |
 | POST | `/notifications/read-all` | `notifications.read-all` | Marks all of the authenticated user's unread notifications as read |
@@ -108,13 +124,19 @@ callbacks).
 | PUT | `/profile` | `profile.update` | `name`, `email` (unique ignoring self), `phone?`; privileged fields (role/status/school) are ignored; writes audit `profile.updated` |
 | GET | `/profile/password` | `profile.password.edit` | Forced-change page when `must_change_password` |
 | PUT | `/profile/password` | `profile.password.update` | `current_password`, `password` (min 10, letters + numbers, confirmed) |
+| GET | `/profile/two-factor` | `profile.two-factor.edit` | Two-factor setup/status screen; when pending, shows QR SVG, manual secret, provisioning URI and confirmation form |
+| POST | `/profile/two-factor/setup` | `profile.two-factor.setup` | `current_password`; generates a new pending secret (requires password confirmation), audits `auth.two_factor_setup_started` |
+| POST | `/profile/two-factor/confirm` | `profile.two-factor.confirm` | `code` (6-digit TOTP); confirms pending secret, enables 2FA, flashes 8 one-time recovery codes, audits `auth.two_factor_enabled` (failures audited `auth.two_factor_confirm_failed`) |
+| DELETE | `/profile/two-factor` | `profile.two-factor.disable` | `current_password`; disables 2FA for non-privileged accounts only (privileged accounts are refused), audits `auth.two_factor_disabled` |
 | GET | `/student/dashboard` | `student.dashboard` | Student landing page |
 | GET | `/parent/dashboard` | `parent.dashboard` | Parent landing page |
 | GET | `/dashboard` | `dashboard` | Redirects by role/context |
 
 Name/email/phone can be edited via `PUT /profile` (`profile.update`); the password is changed
 separately via `profile.password.update` (clears `must_change_password` and writes an audit
-row).
+row). Two-factor setup and disable both require `current_password`; recovery codes are
+bcrypt-hashed in an encrypted column and shown once after confirmation. Privileged accounts
+cannot disable 2FA in the profile.
 
 ## 6. Platform administration
 
@@ -471,6 +493,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
 | GET/POST/PUT | `/users…` | `users.*` | users.view / users.manage |
 | POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage |
+| POST | `/users/{user}/reset-two-factor` | `users.reset-two-factor` | users.manage (tenant-scoped; refuses self-reset; only platform admins may reset platform-admin targets; clears 2FA so the user must re-enrol; audits `user.two_factor_reset`) |
 | POST | `/roles`, `/roles/{role}/permissions` | `roles.store`, `roles.permissions` | roles.manage |
 | DELETE | `/roles/{role}` | `roles.destroy` | roles.manage (blocks system roles, platform roles for non-platform admins, and roles assigned to users) |
 | GET/POST/PUT/DELETE | `/indicators…` | `indicators.index/store/update/destroy` | analytics.view (list) / indicators.manage (mutations; codes unique per school) |
@@ -554,12 +577,17 @@ another school return `404`. Validation failures return `422` JSON with `message
 | Method | URI | Name | Access / notes |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | `api.v1.health` | Public. `{status: ok, api_version: v1, database: connected}`; reports `503`/degraded if the DB check fails |
-| POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`; returns `token_type`, `token`, `user` (`201`) |
+| POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`, `two_factor_code?` (required when 2FA is enabled: 6-digit TOTP or recovery code). Returns `token_type`, `token`, `user` (`201`). Privileged accounts without 2FA → `403` (enrol via web first); missing/invalid `two_factor_code` → `422`; failures throttled at 5 attempts/60 s per user+IP (`api-two-factor:`). `user` includes `two_factor_enabled` and `two_factor_enrollment_required` |
 | GET | `/api/v1/auth/me` | `api.v1.auth.me` | Current user with roles/permissions and school |
 | POST | `/api/v1/auth/logout` | `api.v1.auth.logout` | Revokes current token |
 | POST | `/api/v1/auth/logout-all` | `api.v1.auth.logout-all` | Revokes all of the user's tokens; returns `revoked` count |
 | GET | `/api/v1/auth/tokens` | `api.v1.auth.tokens.index` | Lists caller's tokens with `current` flag; never returns plaintext |
 | DELETE | `/api/v1/auth/tokens/{token}` | `api.v1.auth.tokens.destroy` | Revokes one token owned by the caller (`404` otherwise) |
+
+User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`, `status`,
+`locale`, `school_id`, `must_change_password`, `two_factor_enabled`,
+`two_factor_enrollment_required`, `last_login_at`, `primary_role` and roles (when loaded);
+2FA secrets and recovery codes are never serialized.
 
 ### 8.2 School, academics, students and staff
 
@@ -733,13 +761,13 @@ php artisan route:list --except-vendor
 | --- | --- | --- |
 | 400 | Webhook callback with missing/invalid signature (logged, no processing) | JSON |
 | 401 | JSON/web request without a valid session/token; suspended API user; revoked token | HTML/JSON |
-| 403 | Missing permission, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change | HTML/JSON |
+| 403 | Missing permission, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change, API login for privileged account without 2FA | HTML/JSON |
 | 404 | Unknown route, cross-tenant implicit binding, inactive school page, unknown callback integration, unmatched SMS callback | HTML/JSON |
 | 409 | API action on already-paid invoice/conflicting state | JSON |
 | 419 | Missing/expired CSRF token | HTML error page |
-| 422 | Validation failure; invalid state transitions (verify/reject/release); API login failure; unsupported webhook payload/ambiguous integration | HTML/JSON |
+| 422 | Validation failure; invalid state transitions (verify/reject/release); API login failure or missing/invalid `two_factor_code`; unsupported webhook payload/ambiguous integration | HTML/JSON |
 | 423 | Locked attendance register | HTML |
-| 429 | Rate limited: login (5 attempts/60 s per login+IP), API `api` limiter (60/min), or named web per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) | HTML/JSON |
+| 429 | Rate limited: login (5 attempts/60 s per login+IP), API `api` limiter (60/min), 2FA failures (5/60 s per user+IP), or named web per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) | HTML/JSON |
 | 500 | Unhandled exception (check `storage/logs/laravel.log`) | HTML error page |
 | 503 | Maintenance mode; API health check when database unavailable | HTML/JSON |
 

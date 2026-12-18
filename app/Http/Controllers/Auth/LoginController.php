@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -76,7 +77,28 @@ class LoginController extends Controller
             ]);
         }
 
+        if ($user->hasTwoFactorEnabled()) {
+            $remember = $request->boolean('remember');
+
+            $this->audit('auth.two_factor_challenge_issued', $user, 'Two-factor authentication challenge issued');
+
+            Auth::logout();
+            $request->session()->regenerate();
+            $request->session()->forget(TwoFactorService::ENROLLMENT_REQUIRED_SESSION_KEY);
+            $request->session()->put(TwoFactorService::PENDING_USER_SESSION_KEY, $user->id);
+            $request->session()->put(TwoFactorService::PENDING_REMEMBER_SESSION_KEY, $remember);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         $request->session()->regenerate();
+
+        if ($user->isPrivileged()) {
+            $request->session()->put(TwoFactorService::ENROLLMENT_REQUIRED_SESSION_KEY, true);
+        } else {
+            $request->session()->forget(TwoFactorService::ENROLLMENT_REQUIRED_SESSION_KEY);
+        }
+
         $user->forceFill(['last_login_at' => now()])->save();
 
         $this->audit('auth.login', $user, 'User signed in');

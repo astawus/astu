@@ -100,7 +100,7 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 20 migrations in total (17 application plus the 3 framework ones) —
+- `migrate` creates 21 migrations in total (18 application plus the 3 framework ones) —
   91 tables in total including framework/Sanctum tables.
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 85 permissions, 17 roles and one
   platform super administrator.
@@ -282,8 +282,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 158 passed / 2859 assertions (36 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 320 routes (271 web + 47 API v1 + 2 callbacks)
+C:\xampp\php\php.exe artisan test --compact        # expect 172 passed / 3121 assertions (37 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 327 routes (278 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about

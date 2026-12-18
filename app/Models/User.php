@@ -24,7 +24,20 @@ class User extends Authenticatable
         'last_login_at', 'email_verified_at',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = [
+        'password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes',
+    ];
+
+    /**
+     * Roles that must enrol in two-factor authentication.
+     *
+     * @var array<int, string>
+     */
+    public const PRIVILEGED_ROLE_SLUGS = [
+        'super_admin', 'multi_school_admin', 'school_admin', 'principal',
+        'vice_principal', 'academic_director', 'registrar', 'exam_officer',
+        'finance_officer', 'hr_officer', 'ict_admin',
+    ];
 
     /** @var array<string, bool>|null */
     protected ?array $permissionCache = null;
@@ -36,6 +49,10 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_last_timestep' => 'integer',
         ];
     }
 
@@ -69,6 +86,28 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function isPrivileged(): bool
+    {
+        $this->loadMissing('roles');
+
+        return $this->roles->contains(fn (Role $role) => $role->scope === 'platform'
+            || in_array($role->slug, self::PRIVILEGED_ROLE_SLUGS, true));
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null
+            && is_string($this->two_factor_secret)
+            && $this->two_factor_secret !== '';
+    }
+
+    public function hasTwoFactorConfigured(): bool
+    {
+        $raw = $this->getRawOriginal('two_factor_secret');
+
+        return is_string($raw) && $raw !== '';
     }
 
     /**

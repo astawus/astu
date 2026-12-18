@@ -7,8 +7,9 @@ one identity, shared by enrolment, attendance, examinations, finance, LMS progre
 analytics.
 
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
-> bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum). The automated test suite
-> passes (**158 tests / 2859 assertions**, 36 classes). Real SMS delivery and real online
+> bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
+> authentication for privileged accounts. The automated test suite
+> passes (**172 tests / 3121 assertions**, 37 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -26,7 +27,7 @@ analytics.
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
 | UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (no npm build required) |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
-| Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), custom RBAC, school-level tenancy |
+| Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
 | Scheduler | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
 
@@ -151,6 +152,12 @@ absence SMS and email templates, the student number format and an audit row.
   exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
   pending manual payment submission and pending-only online payment initiation, platform
   `X-School-Id` school context, per-endpoint permissions and tenant isolation.
+- Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
+  with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
+  encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
+  step and API `two_factor_code` enforcement (403 for unenrolled privileged accounts,
+  throttled failures). Privileged/platform roles must enrol via `/profile/two-factor`;
+  non-privileged users may opt in; admins with `users.manage` can reset another user's 2FA.
 - Sandbox/local integration readiness for SMS and payments: per-school integration modes
   `test|sandbox|live`, sandbox driver outcomes (`sandbox_accepted` / `sandbox_initiated`,
   no network calls), signed HMAC callback endpoints for SMS delivery receipts and payment
@@ -159,8 +166,8 @@ absence SMS and email templates, the student number format and an audit row.
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50137574478`
-  with `tests` 158/2859); **158 feature tests** across
-  36 classes covering tenancy, RBAC, admissions, the student CSV import wizard,
+  with `tests` 158/2859); **172 feature tests** across
+  37 classes covering tenancy, RBAC, two-factor authentication, admissions, the student CSV import wizard,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and

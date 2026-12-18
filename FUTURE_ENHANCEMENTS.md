@@ -110,7 +110,26 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `9ec5406`); GitHub Actions CI run `50137574478` passed all three jobs (`tests` 158/2859,
 > `lint`, `static`).
 >
-> Completed and removed from this list: F-30 (physical library catalogue, barcode/QR labels,
+> Pass 16 implemented F-34 (two-factor authentication for privileged roles): dependency-free
+> RFC 6238 TOTP (`Totp`: SHA-1, 6 digits, 30 s, ±1 step, base32, provisioning URI) and
+> `TwoFactorService` (encrypted secret and 8 bcrypt-hashed single-use recovery codes,
+> replay protection), migration `2026_12_17_194719_add_two_factor_columns_to_users_table`
+> (4 users columns), mandatory web enrolment for privileged/platform roles via
+> `EnsureTwoFactorEnrollment`, throttled `/two-factor/challenge` web sign-in and
+> `/profile/two-factor` setup/confirm/disable routes, admin reset
+> (`POST /users/{user}/reset-two-factor`, `users.manage`, tenant/self/platform-admin
+> guards, `user.two_factor_reset` audit), API `two_factor_code` enforcement (403 for
+> unenrolled privileged accounts, 422 + `api-two-factor:` throttle on failures,
+> `two_factor_enabled`/`two_factor_enrollment_required` fields) and audit actions. No new
+> permissions/roles (85/17); 7 new web routes (327 routes: 278 web + 47 API v1 + 2
+> callbacks); 21 migrations; 91 tables. Covered by `TwoFactorAuthenticationTest` (14 tests /
+> 261 assertions) and updated `ApiV1Test` (13/150); suite 172 tests / 3121 assertions / 37
+> classes. Limitations: web-only enrolment, no WebAuthn/push, existing API tokens
+> unaffected, no recovery-code regeneration screen, optional for non-privileged users
+> (K-56). Pushed to `astawus/astu` (`main`); CI recorded in `CHANGELOG.md`.
+>
+> Completed and removed from this list: F-34 (two-factor authentication for privileged roles
+> in pass 16), F-30 (physical library catalogue, barcode/QR labels,
 > lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
@@ -137,8 +156,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty; remaining items are integration completion (credentials pending), product expansion
-> and later hardening.
+> empty (F-34 was the last core hardening item and is complete as of pass 16); remaining
+> items are integration completion (credentials pending), product expansion
+> (F-24, F-25, F-27, F-31–F-33, F-35–F-50) and later hardening.
 
 ## 2. Integration completion
 
@@ -166,7 +186,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-34 | Two-factor authentication for privileged roles | Platform and finance accounts are high value |
 | F-35 | SSO / OIDC for schools | Centralised identity management |
 | F-36 | Fine-grained audit retention and export | Long-term auditability; PII minimisation |
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |

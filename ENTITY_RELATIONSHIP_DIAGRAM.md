@@ -154,6 +154,7 @@ erDiagram
 | Teacher + substitutions/invigilations | 1:N | A teacher can be the absent regular teacher, a substitute (conflict-checked), or an invigilator; same-date other-exam invigilation is warned, not blocked |
 | Library title ↔ copies ↔ loans | 1:N / 1:N | A title has copies (`(school_id, barcode)` unique); a copy can have many loans but only one active `borrowed` loan; copies with loan history cannot be deleted |
 | Student + library loans | 1:N | Only active same-school students can borrow; one active loan per title per student; overdue returns create an unpaid `library_fine` invoice linked by `fine_invoice_id` |
+| User ↔ two-factor authentication | 1:0..1 | Pass 16 adds no new table: `users` carries encrypted `two_factor_secret`, encrypted JSON `two_factor_recovery_codes` (8 bcrypt hashes), `two_factor_confirmed_at` and `two_factor_last_timestep`; privileged roles require a confirmed secret |
 
 Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)
 live in the standalone key/value `system_settings` table (no foreign keys) and are managed
@@ -164,6 +165,12 @@ In-app notifications use Laravel's framework `notifications` table (omitted from
 one row per `User` (`notifiable` morph) with `type`, `data` (`title`, `body`, `category`,
 `url`, `school_id`, dedupe keys) and nullable `read_at`. Notifications are generated in-app
 only; they do not create outbox rows or claim external delivery.
+
+Two-factor authentication state is stored on `users` (no separate table): encrypted
+`two_factor_secret`, encrypted `two_factor_recovery_codes` JSON (8 bcrypt hashes), nullable
+`two_factor_confirmed_at` and nullable `two_factor_last_timestep` for TOTP replay
+protection. Both secret columns are hidden from serialization; recovery codes are consumed
+on use.
 
 ## Identity rule
 

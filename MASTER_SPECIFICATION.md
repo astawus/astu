@@ -193,11 +193,32 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Public certificate verification by verification number; explicitly states that it
   confirms the record, not the physical document.
 
+### 3.12 Two-factor authentication (F-34, pass 16)
+
+- Dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30-second period, ±1 timestep window)
+  with QR/manual provisioning URI, plus 8 single-use recovery codes stored as bcrypt
+  hashes in encrypted columns; secrets and recovery codes are never serialized.
+- Privileged roles (`super_admin`, `multi_school_admin`, `school_admin`, `principal`,
+  `vice_principal`, `academic_director`, `registrar`, `exam_officer`, `finance_officer`,
+  `hr_officer`, `ict_admin`, plus any platform-scoped role) must enrol via the web profile
+  before continuing; other roles may opt in. Privileged accounts cannot disable 2FA in the
+  profile; an administrator with `users.manage` can reset another user's 2FA within tenant
+  and platform-admin bounds, audited as `user.two_factor_reset`.
+- Sign-in with 2FA enabled requires the password and then a throttled TOTP or recovery-code
+  challenge (5 attempts/minute per user+IP) before any authenticated session, `auth.login`
+  audit or `last_login_at` update; TOTP replay is rejected.
+- API login requires `two_factor_code` when 2FA is enabled, refuses privileged accounts
+  without 2FA (403), throttles failed verification (422, 5 attempts/minute per user+IP) and
+  adds `two_factor_enabled`/`two_factor_enrollment_required` to user resources.
+- No new permissions or roles. Limitations: web-only enrolment, no WebAuthn/push factor,
+  existing API tokens unaffected until revoked, no recovery-code regeneration screen
+  (K-56).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, granular permissions, no universal school-admin bypass of tenant scope |
+| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only |
@@ -247,3 +268,6 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 11. A librarian can catalogue physical copies, print barcode/QR labels, issue/return loans
     with overdue fines invoiced as unpaid `library_fine` records; cross-school records
     return 404 and no fine is marked paid without finance verification.
+12. Privileged accounts must configure TOTP two-factor authentication before using
+    protected web/API routes; TOTP/recovery verification is throttled and replay-protected,
+    and administrators can reset another user's 2FA with tenant/platform guards and audit.

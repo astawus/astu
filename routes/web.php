@@ -6,6 +6,7 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Platform\SettingsController as PlatformSettingsControll
 use App\Http\Controllers\Portal\ParentPortalController;
 use App\Http\Controllers\Portal\StudentPortalController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfileTwoFactorController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\ReportController;
@@ -69,6 +71,8 @@ Route::get('/verify/{number}', [PublicSiteController::class, 'verify'])->name('p
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+    Route::get('/two-factor/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
+    Route::post('/two-factor/challenge', [TwoFactorChallengeController::class, 'verify'])->name('two-factor.verify');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -94,6 +98,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/password', [ProfileController::class, 'passwordEdit'])->name('profile.password.edit');
     Route::put('/profile/password', [ProfileController::class, 'passwordUpdate'])->name('profile.password.update');
+    Route::get('/profile/two-factor', [ProfileTwoFactorController::class, 'edit'])->name('profile.two-factor.edit');
+    Route::post('/profile/two-factor/setup', [ProfileTwoFactorController::class, 'setup'])->name('profile.two-factor.setup');
+    Route::post('/profile/two-factor/confirm', [ProfileTwoFactorController::class, 'confirm'])->name('profile.two-factor.confirm');
+    Route::delete('/profile/two-factor', [ProfileTwoFactorController::class, 'disable'])->name('profile.two-factor.disable');
 
     Route::get('/platform/context/{school?}', [SchoolContextController::class, 'switch'])
         ->name('platform.context');
@@ -388,6 +396,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/users', [UserManagementController::class, 'store'])->middleware('can:users.manage')->name('users.store');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->middleware('can:users.manage')->name('users.update');
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->middleware('can:users.manage')->name('users.reset-password');
+    Route::post('/users/{user}/reset-two-factor', [UserManagementController::class, 'resetTwoFactor'])->middleware('can:users.manage')->name('users.reset-two-factor');
     Route::post('/users/{user}/status', [UserManagementController::class, 'toggleStatus'])->middleware('can:users.manage')->name('users.status');
     Route::post('/roles', [UserManagementController::class, 'storeRole'])->middleware('can:roles.manage')->name('roles.store');
     Route::post('/roles/{role}/permissions', [UserManagementController::class, 'updateRolePermissions'])->middleware('can:roles.manage')->name('roles.permissions');

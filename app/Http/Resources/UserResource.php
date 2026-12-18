@@ -26,6 +26,8 @@ class UserResource extends JsonResource
             'locale' => $this->locale,
             'school_id' => $this->school_id,
             'must_change_password' => (bool) $this->must_change_password,
+            'two_factor_enabled' => $this->hasTwoFactorEnabled(),
+            'two_factor_enrollment_required' => $this->isPrivileged() && ! $this->hasTwoFactorEnabled(),
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'primary_role' => $this->primaryRoleSlug(),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->map(fn ($role) => [

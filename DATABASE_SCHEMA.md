@@ -2,7 +2,8 @@
 
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
-migrations `database/migrations/2026_12_16_*.php` and `database/migrations/2026_12_17_*.php`.
+migrations `database/migrations/2026_12_16_*.php` and `database/migrations/2026_12_17_*.php`
+(21 migrations on disk: 18 application + 3 framework; 91 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -27,6 +28,15 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   optional dedupe identifiers in `data`; `read_at` drives the unread count/read actions.
 
 ## 2. Platform tables (`000001`)
+
+### `users` (base migration `0001_01_01_000000` + `2026_12_17_194719`)
+`name`, `username` (unique), `email` (unique nullable), `phone`, `password` (hashed),
+`school_id` (nullable), `status`, `must_change_password`, `locale`, `last_login_at`,
+`remember_token`; pass 16 adds `two_factor_secret` (text, encrypted),
+`two_factor_recovery_codes` (text, encrypted JSON array of 8 bcrypt hashes),
+`two_factor_confirmed_at` (timestamp nullable) and `two_factor_last_timestep`
+(unsigned bigint nullable, TOTP replay guard). Secret and recovery-code columns are hidden
+from model serialization.
 
 ### `schools` **SD**
 `name`, `code` (unique, ≤40), `slug` (unique, ≤80), `registration_number`, `type`,
@@ -473,3 +483,4 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Library barcode uniqueness and deletion guards | Unique `(school_id, barcode)`; application blocks deleting copies that have loan history and titles that have copies; cross-school mutations return 404 |
 | Library circulation integrity | `LibraryService` locks the copy transactionally, requires an `available` copy and active same-school student, and rejects a second active loan of the same title for the same student |
 | Library fine honesty | Late returns compute `fine_per_day * days_late` and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and returning the book does not settle the fine |
+| Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |

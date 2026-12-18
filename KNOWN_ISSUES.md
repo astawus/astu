@@ -29,6 +29,7 @@ The High items below are blocked external integrations, not regressions.
 | K-52 | Medium (feature) | Live payment provider wire formats/signature schemes are generic | `HttpPaymentGateway` speaks a configurable generic contract (initiate/verify paths, bearer key, HMAC `X-IEMS-Signature` callbacks); official Telebirr/CBE Birr/eBirr payload and signature schemes are not yet known, so provider-specific adapters may be required before live use | Obtain official API documents with credentials; subclass/extend `HttpPaymentGateway` per provider; see `PAYMENT_INTEGRATION_GUIDE.md` §5.4 |
 | K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
 | K-55 | Low | Physical library is web-only with no renewal/lost-copy workflow or PDF label-sheet export | Catalogue/circulation/labels (Code 128B + QR SVG in printable HTML) and late fines computed on return work; there are no `/api/v1` library endpoints; copy statuses `lost`/`damaged`/`withdrawn` exist in schema/views but have no dedicated status-transition UI; fines are not renewed/accrued daily while overdue | Add API resources, label PDF sheets, renewal/status transition actions and daily accrual if required |
+| K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor or recovery-code regeneration screen | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; existing API tokens are unaffected when 2FA is enabled/disabled; no separate recovery-code regeneration screen (admin reset disables 2FA so the user re-enrols); non-privileged 2FA is optional | Add WebAuthn/push factors, recovery-code regeneration and optional API token revocation on 2FA changes if required |
 
 ## 3. Analytics and reporting limitations
 
@@ -101,12 +102,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (320 routes: 271 web + 47 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (327 routes: 278 web + 47 API v1 + 2 callback
   routes) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 20 migrations (17 application + 3 framework) and
+- `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (158 tests / 2859 assertions / 36 test classes at last verification).
+  should match it (172 tests / 3121 assertions / 37 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -186,6 +187,28 @@ The High items below are blocked external integrations, not regressions.
   assertions across 36 classes). Pushed to `astawus/astu` (`main`, commit `9ec5406`);
   GitHub Actions CI run `50137574478` passed all three jobs (`tests` 158/2859, `lint`,
   `static`). K-43 and live SMS/payment credentials remain deferred.
+- Pass 16 implemented F-34 (two-factor authentication for privileged roles): migration
+  `2026_12_17_194719_add_two_factor_columns_to_users_table` adds encrypted
+  `two_factor_secret`/`two_factor_recovery_codes` (hidden), `two_factor_confirmed_at` and
+  `two_factor_last_timestep` to `users`; pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s,
+  ±1 step, base32, provisioning URI) and `TwoFactorService` (prepare/confirm/enable/disable,
+  8 bcrypt-hashed single-use recovery codes, TOTP/recovery verification, replay protection)
+  back web and API login. `User::PRIVILEGED_ROLE_SLUGS` and platform-scoped roles must
+  enrol; `EnsureTwoFactorEnrollment` redirects enrolled-less privileged sessions to
+  `GET /profile/two-factor` (exempting profile password/2FA and logout); `GET/POST
+  /two-factor/challenge` provides the throttled sign-in challenge; profile setup/confirm/
+  disable routes require the current password and privileged accounts cannot disable 2FA;
+  `POST /users/{user}/reset-two-factor` (`users.manage`, tenant/self/platform-admin guards,
+  `user.two_factor_reset` audit) lets admins reset another user's 2FA. API login requires
+  `two_factor_code` for enabled accounts (422 + `api-two-factor:` throttle on failures),
+  refuses unenrolled privileged accounts with 403, and `UserResource` adds
+  `two_factor_enabled`/`two_factor_enrollment_required`. No new permissions/roles
+  (85/17); 7 new web routes (total 327 routes: 278 web + 47 API v1 + 2 callbacks); 21
+  migrations (18 application + 3 framework); 91 tables. New `TwoFactorAuthenticationTest`
+  (14 tests / 261 assertions); updated `ApiV1Test` (13/150); suite 172 tests / 3121
+  assertions across 37 classes. Limitations recorded as K-56 (web-only enrolment, no
+  WebAuthn/push, existing API tokens unaffected, no recovery-code regeneration screen,
+  2FA optional for non-privileged users).
 
 ## 8. How to report a new issue
 

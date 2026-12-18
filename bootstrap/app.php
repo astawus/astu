@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
+use App\Http\Middleware\EnsureTwoFactorEnrollment;
 use App\Http\Middleware\ResolveTenant;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             ResolveTenant::class,
             EnsurePasswordIsCurrent::class,
+            EnsureTwoFactorEnrollment::class,
         ]);
 
         // Resolve the tenant before route model binding so implicit bindings are

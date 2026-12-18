@@ -26,7 +26,17 @@
                     <dt class="col-5 text-muted">Roles</dt><dd class="col-7">{{ $user->applicableRoles()->pluck('name')->implode(', ') ?: '-' }}</dd>
                     <dt class="col-5 text-muted">Last login</dt><dd class="col-7">{{ $user->last_login_at?->format('d M Y H:i') ?? '-' }}</dd>
                 </dl>
-                <a href="{{ route('profile.password.edit') }}" class="btn btn-outline-primary btn-sm mt-3"><i class="bi bi-key me-1"></i> Change password</a>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a href="{{ route('profile.password.edit') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-key me-1"></i> Change password</a>
+                    <a href="{{ route('profile.two-factor.edit') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-shield-lock me-1"></i> Two-factor authentication
+                        @if ($user->hasTwoFactorEnabled())
+                            <span class="badge-soft green ms-1">On</span>
+                        @elseif ($user->isPrivileged())
+                            <span class="badge-soft amber ms-1">Required</span>
+                        @endif
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -63,6 +73,7 @@
                 <p class="text-muted mb-2">For security, always sign out when using a shared computer. Sessions expire after a period of inactivity.</p>
                 <ul class="small text-muted mb-0">
                     <li>Passwords are stored using strong one-way hashing.</li>
+                    <li>Two-factor authentication is required for privileged roles and optional for other accounts.</li>
                     <li>Five failed sign-in attempts temporarily lock the sign-in form for that account.</li>
                     <li>Contact your school administrator to change your username or role.</li>
                 </ul>

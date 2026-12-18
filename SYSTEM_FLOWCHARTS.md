@@ -9,15 +9,24 @@ application intentionally refuses or defers an action.
 flowchart TD
     A[Login form: username or email + password] --> B{Credentials valid?}
     B -- no --> C[Return error, keep form]
-    B -- yes --> D{User status active?}
-    D -- no --> E[Reject: account suspended]
-    D -- yes --> F{must_change_password?}
+    B -- yes --> D{User active and school active?}
+    D -- no --> E[Reject: suspended user/school]
+    D -- yes --> H{Two-factor enabled?}
+    H -- yes --> H1[Logout, store pending user in session, audit challenge issued]
+    H1 --> H2[GET/POST /two-factor/challenge: TOTP or recovery code]
+    H2 -- invalid/throttled --> H3[Reject with error, audit failure]
+    H3 --> H2
+    H2 -- valid --> H4[Login with remember flag, clear pending, audit auth.login + two_factor_passed]
+    H4 --> F
+    H -- no --> F{must_change_password?}
     F -- yes --> G[Force profile password change]
-    F -- no --> H{Platform admin?}
-    H -- yes --> I{active_school_id in session?}
+    F -- no --> P2{Privileged role without confirmed 2FA?}
+    P2 -- yes --> P3[EnsureTwoFactorEnrollment redirects to /profile/two-factor]
+    P2 -- no --> H8{Platform admin?}
+    H8 -- yes --> I{active_school_id in session?}
     I -- yes --> J[TenantScope = selected school]
     I -- no --> K[Platform-wide context]
-    H -- no --> L[TenantScope = user.school_id or first role school]
+    H8 -- no --> L[TenantScope = user.school_id or first role school]
     L --> M{School resolved?}
     M -- no --> N{Student or parent role?}
     N -- yes --> O[Portal context without school]
@@ -25,6 +34,7 @@ flowchart TD
     J --> Q[Dashboard by role]
     K --> Q
     O --> Q
+    G --> P2
 ```
 
 ## 2. School registration and provisioning
@@ -308,3 +318,30 @@ flowchart TD
 
 Copy statuses `lost`, `damaged` and `withdrawn` exist in the schema and views; no dedicated
 status-transition UI exists yet (K-55).
+
+## 13. Two-factor authentication and API login (F-34)
+
+```mermaid
+flowchart TD
+    A[Profile /profile/two-factor] --> B[POST setup with current password]
+    B --> C[Generate secret; show QR SVG + manual key/URI]
+    C --> D[POST confirm with 6-digit TOTP]
+    D -- invalid --> E[422 + audit auth.two_factor_confirm_failed]
+    E --> D
+    D -- valid --> F[Enable 2FA + flash 8 recovery codes once + audit]
+    F --> G{User privileged?}
+    G -- yes --> H[Disable blocked; admin reset only]
+    G -- no --> I[DELETE /profile/two-factor with current password disables + audit]
+
+    J[Admin with users.manage] --> K[POST /users/user/reset-two-factor]
+    K -- self or cross-school or non-platform admin targeting platform admin --> L[Refuse: error/403/404]
+    K -- valid target with configured 2FA --> M[Disable 2FA + audit user.two_factor_reset]
+
+    N[POST /api/v1/auth/login: login + password + two_factor_code?] --> O{Privileged without 2FA?}
+    O -- yes --> P[403: enrol via web first]
+    O -- no --> Q{2FA enabled?}
+    Q -- no --> R[Issue Sanctum token + audit auth.api_login]
+    Q -- yes --> S{Code valid and not throttled?}
+    S -- no --> T[422 two_factor_code + audit api_two_factor_failed + throttle]
+    S -- yes --> U[Consume recovery code or advance timestep + audit two_factor_passed + issue token]
+```

@@ -22,8 +22,11 @@ test.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
 - Custom RBAC (85 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
-- Username/email login, forced password change, suspension handling.
-- Tests: `SchoolRegistrationTest`, `TenantIsolationTest`, `AccessControlTest`.
+- Username/email login, forced password change, suspension handling, and TOTP two-factor
+  authentication (mandatory web enrolment for privileged/platform roles, throttled web/API
+  2FA challenge, recovery codes, admin reset — pass 16, F-34).
+- Tests: `SchoolRegistrationTest`, `TenantIsolationTest`, `AccessControlTest`,
+  `TwoFactorAuthenticationTest`.
 
 ## Phase 2 — Academic operations (completed, tested core)
 
@@ -287,6 +290,36 @@ Hardening pass 15 implemented F-30 (physical library catalogue, barcode/QR label
   Pushed to `astawus/astu` (`main`, commit `9ec5406`); GitHub Actions CI run `50137574478`
   passed all three jobs (`tests` 158/2859, `lint`, `static`).
 
+Hardening pass 16 implemented F-34 (two-factor authentication for privileged roles):
+- `App\Support\Totp` (dependency-free RFC 6238 SHA-1, 6 digits, 30 s, ±1 step, base32 and
+  provisioning URI) and `TwoFactorService` (encrypted secret/recovery codes, 8
+  bcrypt-hashed single-use recovery codes, replay protection via
+  `two_factor_last_timestep`); migration `2026_12_17_194719_add_two_factor_columns_to_users_table`
+  adds encrypted `two_factor_secret`/`two_factor_recovery_codes` (hidden),
+  `two_factor_confirmed_at` and `two_factor_last_timestep` to `users`.
+- `User::PRIVILEGED_ROLE_SLUGS` and platform-scoped roles require 2FA;
+  `EnsureTwoFactorEnrollment` redirects privileged sessions without confirmed 2FA to
+  `GET /profile/two-factor` (exempting profile password/2FA and logout).
+- Web login with enabled 2FA uses the throttled `GET/POST /two-factor/challenge` step
+  before session login/`auth.login`/`last_login_at`; profile routes
+  `GET /profile/two-factor`, `POST /profile/two-factor/setup|confirm`,
+  `DELETE /profile/two-factor` require the current password and privileged accounts cannot
+  disable 2FA; recovery codes are flashed once after confirmation.
+- Admin reset `POST /users/{user}/reset-two-factor` (`users.manage`) enforces tenant scope,
+  refuses self-reset, allows only platform admins to reset platform admins and audits
+  `user.two_factor_reset`; users index shows a 2FA badge and Reset 2FA action.
+- API login (`POST /api/v1/auth/login`) refuses privileged accounts without 2FA (403),
+  requires `two_factor_code` for enabled accounts, throttles failed verification at 5
+  attempts/60 s per user+IP (`api-two-factor:`) with 422 validation errors, and
+  `UserResource` adds `two_factor_enabled`/`two_factor_enrollment_required`.
+- Permissions/roles unchanged (85/17); 7 new web routes. New `TwoFactorAuthenticationTest`
+  (14 tests / 261 assertions); updated `ApiV1Test` (13/150). Suite is **172 tests / 3121
+  assertions** across 37 classes; **327 routes** (278 web + 47 API + 2 callbacks); 21
+  migrations (18 app + 3 framework); 91 tables; 76 models; 30 factories. K-43 remains
+  deferred; live SMS/payment/SMTP integration remains blocked on credentials. Limitations
+  recorded as K-56 (web-only enrolment, no WebAuthn/push, existing API tokens unaffected,
+  no recovery-code regeneration screen).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -325,7 +358,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`, run 50137574478), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

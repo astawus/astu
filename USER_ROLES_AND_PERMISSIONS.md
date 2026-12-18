@@ -19,6 +19,14 @@ one school.
   only authentication (any active signed-in user); every query is restricted to the
   authenticated user's own `notifications` rows and cross-user access returns 404. No new
   permission was added for it.
+- Two-factor authentication (F-34, pass 16) is orthogonal to permissions: it is enforced for
+  the privileged role slugs `super_admin`, `multi_school_admin`, `school_admin`, `principal`,
+  `vice_principal`, `academic_director`, `registrar`, `exam_officer`, `finance_officer`,
+  `hr_officer`, `ict_admin` and for any platform-scoped role; other roles may opt in.
+  Privileged accounts cannot disable 2FA in the profile. Resetting another user's 2FA uses
+  the existing `users.manage` permission (tenant-scoped, self-reset refused, platform-admin
+  targets restricted to platform admins) and is audited. No new permission or role was added
+  (catalogue remains 85, roles 17).
 
 ## 2. Role catalogue
 
@@ -259,7 +267,9 @@ never grants more than the user's roles. Token routes (`login`, `logout`, `logou
 | `/api/v1/portal/student/*`, `/api/v1/portal/parent/*` | Authentication + ownership checks only (no staff permission required; school context mandatory) |
 
 API rate limits: `api` 60 requests/minute per user/IP on all API routes; login additionally
-uses `api-auth` 5 attempts/minute per `login|ip`. Platform administrators have no implicit
+uses `api-auth` 5 attempts/minute per `login|ip`, and 2FA verification failures are throttled
+at 5 attempts/60 s per user+IP (`api-two-factor:`; the web challenge uses `two-factor:`).
+Platform administrators have no implicit
 school context on the API and must send `X-School-Id`; school-linked users resolve their
 own school. Callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`)
 are unauthenticated by design and rely on the signed integration secret (`webhook_secret`).

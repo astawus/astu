@@ -5,20 +5,23 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, TwoFactorService $twoFactor): JsonResponse
     {
         $data = $request->validate([
             'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:100'],
+            'two_factor_code' => ['nullable', 'string', 'max:30'],
         ]);
 
         $login = trim($data['login']);
@@ -53,12 +56,63 @@ class AuthController extends Controller
             ], 403);
         }
 
+        if ($user->isPrivileged() && ! $user->hasTwoFactorEnabled()) {
+            return response()->json([
+                'message' => 'Two-factor authentication must be enabled before using the API. Sign in through the web interface to set it up.',
+            ], 403);
+        }
+
+        $twoFactorMethod = null;
+
+        if ($user->hasTwoFactorEnabled()) {
+            $throttleKey = 'api-two-factor:'.$user->id.'|'.$request->ip();
+
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+
+                throw ValidationException::withMessages([
+                    'two_factor_code' => "Too many authentication attempts. Please try again in {$seconds} seconds.",
+                ]);
+            }
+
+            $code = trim((string) ($data['two_factor_code'] ?? ''));
+
+            if ($code === '') {
+                throw ValidationException::withMessages([
+                    'two_factor_code' => 'A two-factor authentication code is required for this account.',
+                ]);
+            }
+
+            $result = $twoFactor->verify($user, $code);
+
+            if (! $result['valid']) {
+                RateLimiter::hit($throttleKey, 60);
+                $this->audit('auth.api_two_factor_failed', $user, 'API two-factor authentication failed');
+
+                throw ValidationException::withMessages([
+                    'two_factor_code' => 'The authentication code is invalid.',
+                ]);
+            }
+
+            RateLimiter::clear($throttleKey);
+            $twoFactorMethod = $result['method'];
+
+            $this->audit(
+                'auth.two_factor_passed',
+                $user,
+                'API two-factor authentication passed via '.$twoFactorMethod,
+            );
+        }
+
         $deviceName = trim((string) ($data['device_name'] ?? '')) ?: 'api-client';
         $token = $user->createToken($deviceName, ['api']);
 
         $user->forceFill(['last_login_at' => now()])->save();
 
-        $this->audit('auth.api_login', $user, "API token issued for {$deviceName}");
+        $description = "API token issued for {$deviceName}"
+            .($twoFactorMethod ? " after {$twoFactorMethod} two-factor verification" : '');
+
+        $this->audit('auth.api_login', $user, $description);
 
         return response()->json([
             'token_type' => 'Bearer',

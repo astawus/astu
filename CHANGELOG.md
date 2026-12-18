@@ -3,6 +3,73 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 16 (2026-12-17)
+
+### Added
+
+- **Two-factor authentication for privileged roles (F-34)**: dependency-free RFC 6238
+  TOTP (`App\Support\Totp`, SHA-1, 6 digits, 30-second period, ±1 timestep window, base32
+  secret encoding and `otpauth://totp/IEMS?secret=...` provisioning URI) and
+  `TwoFactorService` (setup preparation, confirmation returning 8 one-time recovery codes
+  stored as bcrypt hashes in an encrypted array, enable/disable, TOTP or recovery-code
+  verification, replay protection via `two_factor_last_timestep`, recovery-code
+  normalization and consumption):
+  - Migration `2026_12_17_194719_add_two_factor_columns_to_users_table` adds encrypted
+    `two_factor_secret` and `two_factor_recovery_codes`, `two_factor_confirmed_at` and
+    `two_factor_last_timestep` to `users`. Both secret columns are hidden from
+    serialization.
+  - `User::PRIVILEGED_ROLE_SLUGS` (`super_admin`, `multi_school_admin`, `school_admin`,
+    `principal`, `vice_principal`, `academic_director`, `registrar`, `exam_officer`,
+    `finance_officer`, `hr_officer`, `ict_admin`) plus any platform-scoped role require
+    2FA; `isPrivileged()`, `hasTwoFactorEnabled()` and `hasTwoFactorConfigured()` helpers.
+  - Web sign-in: when 2FA is enabled, the password check ends with an
+    `auth.two_factor_challenge_issued` audit and a guest challenge screen
+    (`GET/POST /two-factor/challenge`) rather than an authenticated session; the challenge
+    re-checks active status and school status, throttles at 5 attempts per 60 seconds per
+    user+IP (`two-factor:`), audits failures/passes, preserves remember-me and
+    forced-password-change redirects, and only then records `auth.login`/`last_login_at`.
+  - Privileged users without 2FA are signed in but `EnsureTwoFactorEnrollment` redirects
+    them to `GET /profile/two-factor` until they enrol (exempting profile password/2FA
+    and logout routes); `profile.two-factor` routes cover setup (current password
+    required, QR SVG via the existing `QrCode` generator and manual key/URI), confirm and
+    disable (non-privileged only; privileged accounts cannot disable 2FA).
+  - `UserManagementController::resetTwoFactor` (`POST /users/{user}/reset-two-factor`,
+    `users.manage`) resets a target's 2FA with tenant scoping, self-reset refusal,
+    platform-admin-only guard for platform admin targets and `user.two_factor_reset`
+    audit; users index shows a 2FA badge and Reset 2FA action.
+  - API login (`POST /api/v1/auth/login`): privileged accounts without 2FA receive 403
+    requiring web enrolment; enabled 2FA requires `two_factor_code` (TOTP or recovery
+    code), throttles failed/invalid verification at 5 attempts per 60 seconds per user+IP
+    (`api-two-factor:`) with 422 validation errors, audits `auth.api_two_factor_failed`
+    and `auth.two_factor_passed`, and notes the method in `auth.api_login`.
+    `UserResource` adds `two_factor_enabled` and `two_factor_enrollment_required`.
+  - Audit actions: `auth.two_factor_challenge_issued`, `auth.two_factor_failed`,
+    `auth.two_factor_passed` (includes method), `auth.two_factor_setup_started`,
+    `auth.two_factor_confirm_failed`, `auth.two_factor_enabled`,
+    `auth.two_factor_disabled`, `auth.api_two_factor_failed` and
+    `user.two_factor_reset`.
+- **Permissions unchanged (85 permissions, 17 roles)**: 2FA uses existing authenticated
+  profile routes and `users.manage` for administrator resets; no new permissions or roles.
+  7 new web routes (`/two-factor/challenge` GET/POST, `/profile/two-factor` GET,
+  `/profile/two-factor/setup` POST, `/profile/two-factor/confirm` POST,
+  `/profile/two-factor` DELETE, `/users/{user}/reset-two-factor` POST).
+
+### Tests
+
+- New `TwoFactorAuthenticationTest` (14 tests / 261 assertions): TOTP/secret/provisioning
+  URI helpers, mandatory privileged enrolment redirect/exemptions, setup requiring current
+  password and QR/secret display, confirmation and one-time recovery-code display,
+  challenge throttling and replay rejection, recovery-code consumption, forced-password
+  change redirect, cross-school/admin reset guards and audits, API privileged 403,
+  `two_factor_code` 422s, API recovery-code login and API 2FA rate limiting; updated
+  `ApiV1Test` (13 tests / 150 assertions) for 2FA-enabled API login.
+- Full suite: **172 tests / 3121 assertions** across 37 classes; **327 routes** (278 web +
+  47 API v1 + 2 callbacks); 21 migrations (18 application + 3 framework); 91 tables;
+  85 permissions; 17 roles; 76 models; 30 factories; `view:cache` and Pint passed.
+- Accepted limitations: web-only enrolment; no WebAuthn/push factor; existing API tokens
+  are not revoked by enabling 2FA; no separate recovery-code regeneration screen;
+  non-privileged 2FA is optional.
+
 ## [Unreleased] - hardening pass 15 (2026-12-17)
 
 ### Added

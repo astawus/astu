@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-17 (hardening pass 15) - Test suite: `php artisan test --compact` → **158 passed, 2859 assertions** across 36 classes; 320 routes (271 web + 47 REST API v1 + 2 provider callbacks); 20 migrations (17 application + 3 framework); 91 tables; 85 permissions
+Last verified: 2026-12-17 (hardening pass 16) - Test suite: `php artisan test --compact` → **172 passed, 3121 assertions** across 37 classes; 327 routes (278 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 85 permissions; 17 roles
 
 Status legend:
 
@@ -18,7 +18,7 @@ Status legend:
 | --- | --- | --- | --- |
 | 1 | Platform / school registration | **Verified** | Provisioning, defaults, duplicate code, authorization tested |
 | 2 | Multi-tenancy | **Verified** | List scoping, cross-school 404, platform context, invoice isolation, route-binding isolation tested |
-| 3 | Authentication / forced password change / profile | **Verified** | Username login, suspended user, forced change, throttling, profile update (name/email/phone + audit) tested |
+| 3 | Authentication / forced password change / profile / 2FA | **Verified** | Username login, suspended user, forced change, throttling, profile update (name/email/phone + audit) tested; pass 16 adds two-factor authentication: RFC 6238 TOTP, QR provisioning, 8 bcrypt-hashed single-use recovery codes, mandatory enrolment for privileged roles/platform roles (`EnsureTwoFactorEnrollment`), throttled 2FA login challenge, profile setup/confirm/disable, admin reset (`users.manage`, tenant/self/platform guards), API `two_factor_code` with 403/422/throttle and audits (`TwoFactorAuthenticationTest` 14/261) |
 | 4 | RBAC | **Verified** | School roles hold no `platform.*`; finance/teacher/user/staff-viewer boundaries tested; role deletion guard rails tested |
 | 5 | Academic structure (7–12) | **Verified** | Years, terms, grades, sections, subjects, classrooms CRUD, validation, audit, delete guards and cross-school 404 tested; grade level validation hard-limited to 7–12 |
 | 6 | Admissions / student numbers / duplicates | **Verified** | Admission, duplicate confirmation, guardian, portal accounts tested |
@@ -52,17 +52,18 @@ Status legend:
 | 31 | Reports / CSV export | **Verified** | School reports index + CSV student/attendance/finance/results exports; permissions/404 tested |
 | 32 | Announcements | **Verified** | CRUD, audience/date/public visibility rules, audit, tenant boundaries and public site display tested; published announcements also fan out in-app notifications by audience/school (author excluded, draft→published only), tested (`NotificationInboxTest`) |
 | 33 | Public site | **Verified** | Active-school filtering, inactive 404, verify pages (certificates and course certificates) tested |
-| 34 | User management / roles UI | **Verified** | Create/update/reset/status/self-suspend, role create/permissions/guarded deletion (system, platform, assigned-user blocks), cross-school/platform restrictions tested |
+| 34 | User management / roles UI | **Verified** | Create/update/reset/status/self-suspend, role create/permissions/guarded deletion (system, platform, assigned-user blocks), cross-school/platform restrictions, and pass 16 admin two-factor reset (`POST /users/{user}/reset-two-factor`, `users.manage`, self-reset refusal, platform-admin-only guard for platform-admin targets, tenant scoping, 2FA badge/Reset 2FA UI, `user.two_factor_reset` audit) tested |
 | 35 | Settings / integrations | **Verified** | School settings including student number format (preview, validation, locked after issuance), bulk SMS campaign switch/max recipients/daily limit, SMS and email templates, test SMS action, test email queueing, recent SMS log, encrypted integration config, disabled vs live provider resolution tested; pass 11 adds platform settings (`/platform/settings`, `system_settings`: platform name in titles, support contacts, maintenance notice banner, audit), finance payment instructions (`/finance/settings`, shown on portal invoices, audit) and message oversight (`/messages/oversight`) tested (`AdministrationSurfacesTest`); heavy endpoints throttled |
 | 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested |
 | 37 | Error pages | Implemented | 403/404/419/429/500/503 views; 404/403/422/429 asserted in tests |
 | 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested) + encrypted/checksummed `backup:files` archives, optional off-site upload, verify/restore commands, retention, schedules and platform-only `backups.manage` list/download screen tested |
-| 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens, `/api/v1` (47 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min), API Resources, student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview; tested in `ApiV1Test` (13 tests/149 assertions) |
+| 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens, `/api/v1` (47 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview; tested in `ApiV1Test` (13 tests/150 assertions) and `TwoFactorAuthenticationTest` |
 | 40 | Email notifications | **Verified** | School-scoped email templates, `EmailNotifier`, queued `SendEmailJob` with 3 attempts, honest `EmailLog` statuses (`queued`/`sending`/`sent`/`failed`/`unconfigured`), settings test email and recent log tested; real SMTP delivery requires configured transport |
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
 | 42 | In-app notifications / inbox (F-26) | **Verified** | Framework `notifications` database inbox (K-09 closed): `AbsenceRecordedNotification`, `AnnouncementPublishedNotification`, `PaymentVerifiedNotification`, `PaymentRejectedNotification` + `NotificationService` triggers on register absence save (respects school switch, linked active same-school student/guardian users, dedupe per session/student), published announcements (audience scoping, author excluded, no edit duplicates) and finance verify/reject (linked portal accounts, pending payments silent, dedupe per payment/status); `/notifications` inbox for any authenticated user with unread badge, filter, mark read/read-all, ownership 404s and safe internal deep links tested (`NotificationInboxTest` 4/81). Local in-app only; no external delivery claim and no new permission |
 | 43 | Student CSV import wizard (F-28) | **Verified** | `StudentImportController` + `StudentImportService` behind `students.import` (no new permission/migration): `GET /students/import` upload + academic-year selector, `GET /students/import/template` CSV template, `POST /students/import/analyze` private school/user token storage + BOM stripping + header alias auto-mapping, mapping validation (duplicate/missing required fields), `POST /students/import/preview` dry-run with row validation, capacity check and 25-row sample, `POST /students/import/confirm` preview-gated transactional import of valid rows with guardian linking (unverified primary), confirm-time capacity re-check, temp-state deletion and `student.imported` audit, `GET /students/import/{token}/errors` CSV error report; token ownership/school 404s and legacy `POST /students/import` delegation tested (`StudentImportWizardTest` 4/91) |
 | 44 | Physical library catalogue / lending (F-30) | **Verified** | `LibraryTitle`, `LibraryCopy`, `LibraryLoan` and `library_titles`/`library_copies`/`library_loans` tables; catalogue browse/search/filter (any `lms.view`), staff management (`library.catalogue.manage`: title/copy CRUD, school-unique uppercase or auto-generated barcodes, deletion guards, tenant 404s, audits), dependency-free pure-PHP Code 128B barcode + QR (`IEMS:CP:{copyId}`) SVG labels; circulation (`library.loans.manage`: barcode/QR issue to active same-school students, one active loan per title per student, transactional copy locking, overdue display, idempotent return, late fine `days_late * fine_per_day` creating an unpaid `library_fine` invoice via `FinanceService::nextInvoiceNumber` awaiting manual finance verification); finance invoice filter/create/show support for `library_fine`; tested in `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions) |
+| 45 | Two-factor authentication (F-34, pass 16) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `ApiV1Test` |
 
 ## 2. Detail per module
 
@@ -85,7 +86,47 @@ roles, suspended login, username login, forced change), `AdminAndDocumentsTest` 
 password change clears `must_change_password`, login throttling), `StaffAttendanceAndLeaveTest`
 (view-only role cannot mutate), `IndicatorsAndAccountManagementTest` (profile update with
 unique email and ignored privileged fields, audit row; role deletion blocks system/platform/
-assigned roles and detaches permissions for unused roles).
+assigned roles and detaches permissions for unused roles). Pass 16 adds two-factor
+authentication (`Totp`, `TwoFactorService`, `TwoFactorChallengeController`,
+`ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`): tested in
+`TwoFactorAuthenticationTest` (see section below).
+
+### Two-factor authentication — Verified (pass 16, F-34)
+`App\Support\Totp`, `App\Services\TwoFactorService`,
+`App\Http\Controllers\Auth\TwoFactorChallengeController`,
+`App\Http\Controllers\ProfileTwoFactorController`,
+`App\Http\Middleware\EnsureTwoFactorEnrollment` (appended after `EnsurePasswordIsCurrent`),
+views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, migration
+`2026_12_17_194719_add_two_factor_columns_to_users_table`.
+
+- `User::PRIVILEGED_ROLE_SLUGS` (`super_admin`, `multi_school_admin`, `school_admin`,
+  `principal`, `vice_principal`, `academic_director`, `registrar`, `exam_officer`,
+  `finance_officer`, `hr_officer`, `ict_admin`) and any platform-scoped role are
+  privileged; `two_factor_secret` and `two_factor_recovery_codes` are encrypted and hidden.
+- TOTP is RFC 6238 SHA-1, 6 digits, 30-second period with ±1 step tolerance; replay
+  protection records `two_factor_last_timestep`. 8 recovery codes are stored as bcrypt
+  hashes in the encrypted array and consumed on use; provisioning URI and QR SVG use the
+  existing pure-PHP `QrCode` generator.
+- `GET/POST /two-factor/challenge` (guest) verifies TOTP or recovery code after password
+  check, re-checks active user and school status, throttles at 5 attempts/60 s per user+IP
+  (`two-factor:`), preserves remember-me and forced-password-change redirect, and only then
+  logs the user in (`auth.login`, `last_login_at`).
+- Privileged users without confirmed 2FA are redirected by `EnsureTwoFactorEnrollment` to
+  `GET /profile/two-factor` until enrolment, with profile 2FA/password and logout exempt.
+  Profile routes require the current password for setup and disable; privileged accounts
+  cannot disable 2FA; recovery codes are flashed once after confirmation. Admin reset
+  (`POST /users/{user}/reset-two-factor`, `users.manage`) refuses self-reset and
+  platform-admin targets for non-platform admins, is tenant-scoped and audits.
+- API login requires `two_factor_code` for enabled accounts, returns 403 for unenrolled
+  privileged accounts and throttles failed/invalid verification (422) at 5 attempts/60 s
+  per user+IP (`api-two-factor:`); tokens are only issued after valid verification.
+- Audit actions: `auth.two_factor_challenge_issued`, `auth.two_factor_failed`,
+  `auth.two_factor_passed`, `auth.two_factor_setup_started`,
+  `auth.two_factor_confirm_failed`, `auth.two_factor_enabled`,
+  `auth.two_factor_disabled`, `auth.api_two_factor_failed`, `user.two_factor_reset`.
+- Limitations: web-only enrolment; no WebAuthn/push; existing API tokens unaffected when
+  2FA is enabled/disabled; no recovery-code regeneration screen; optional for
+  non-privileged users. Tests: `TwoFactorAuthenticationTest` (14 tests / 261 assertions).
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.
@@ -352,11 +393,12 @@ login/logout/logout-all/token list/revoke, health, school summary, academic refe
 students/results, teachers/staff, attendance, exams, LMS courses, finance invoices/payments
 (record pending, verify, reject, release reference), SMS outbox/logs, analytics overview and
 student/parent portal resources including pending manual payments and pending-only online
-initiation. Tests: `ApiV1Test` (13 tests, 149 assertions: health, token lifecycle and
-revocation, invalid/suspended/forced-password rejection, login rate limit 429, permissions and
-cross-school isolation, platform school context, endpoint responses, finance boundaries and
-duplicate references, portal ownership and staff-role restrictions, unknown token/orphan
-school context).
+initiation. Tests: `ApiV1Test` (13 tests, 150 assertions: health, token lifecycle and
+revocation, invalid/suspended/forced-password rejection, login rate limit 429, 2FA-enabled
+admin login with TOTP codes, permissions and cross-school isolation, platform school
+context, endpoint responses, finance boundaries and duplicate references, portal ownership
+and staff-role restrictions, unknown token/orphan school context); 2FA API cases are also
+covered in `TwoFactorAuthenticationTest`.
 
 ### Public site — Verified
 `PublicSiteController`; tests cover active-only listing, inactive 404, certificate
@@ -392,7 +434,7 @@ role-without-permission). Off-site upload uses any configured Laravel filesystem
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 320 routes: 271 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 327 routes: 278 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup, backup:files, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help

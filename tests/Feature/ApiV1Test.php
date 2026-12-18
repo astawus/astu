@@ -13,6 +13,8 @@ use App\Models\Payment;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\TwoFactorService;
+use App\Support\Totp;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\Sanctum;
@@ -45,14 +47,19 @@ class ApiV1Test extends TestCase
             'password' => 'Password@123',
         ]);
 
+        $secret = Totp::generateSecret();
+        app(TwoFactorService::class)->enable($admin, $secret);
+
         $login = $this->postJson('/api/v1/auth/login', [
             'login' => 'apiadmin@example.test',
             'password' => 'Password@123',
             'device_name' => 'phpunit',
+            'two_factor_code' => Totp::currentCode($secret),
         ])->assertCreated()
             ->assertJsonPath('token_type', 'Bearer')
             ->assertJsonPath('user.username', 'apiadmin')
-            ->assertJsonPath('user.primary_role', 'school_admin');
+            ->assertJsonPath('user.primary_role', 'school_admin')
+            ->assertJsonPath('user.two_factor_enabled', true);
 
         $token = $login->json('token');
         $this->assertIsString($token);
@@ -85,6 +92,7 @@ class ApiV1Test extends TestCase
         $second = $this->postJson('/api/v1/auth/login', [
             'login' => 'apiadmin',
             'password' => 'Password@123',
+            'two_factor_code' => Totp::currentCode($secret, time() + 30),
         ])->assertCreated();
 
         $secondHeaders = ['Authorization' => 'Bearer '.$second->json('token')];

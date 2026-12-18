@@ -11,9 +11,9 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (271) ── routes/api.php (47) ── callback routes (2) = 320 routes
+Laravel 13 ── routes/web.php (278) ── routes/api.php (47) ── callback routes (2) = 327 routes
         │
-        ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → auth/can gates → named throttles
+        ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 14 API controllers + 12 API Resources
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
@@ -44,7 +44,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`) and circulation/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
-| `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent` |
+| `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
 | `app/Services` | Domain services (admission, student CSV import, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
@@ -52,16 +52,16 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
 | `app/Services/Backup` | `BackupFileService` encryption/decryption, checksum sidecars, encrypted/plain ZIP access |
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
-| `app/Support` | `TenantContext`, `Audit`, dependency-free `Code128Barcode` and `QrCode` SVG generators |
+| `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 20 migrations total: 17 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending) + 3 framework |
+| `database/migrations` | 21 migrations total: 18 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (85 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 36 feature test classes (158 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`, latest verified run `50137574478` with tests 158/2859 at pass 15) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `tests/Feature` | 37 feature test classes (172 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; pass 15 latest verified run `50137574478` with tests 158/2859, pass 16 run pending) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
@@ -79,7 +79,9 @@ Blade forms. There is no SPA or mobile app in this repository.
    - The resolved tenant is stored in the `TenantContext` singleton and shared with views
      (`tenantSchool`, `isPlatformAdmin`).
 4. `EnsurePasswordIsCurrent` redirects users whose `must_change_password` flag is set to the
-   profile page (except profile/logout routes).
+   profile page (except profile/logout routes). `EnsureTwoFactorEnrollment` then redirects
+   privileged users without confirmed 2FA to `GET /profile/two-factor` (except profile
+   password/2FA and logout routes).
 5. `auth` and `can:` middleware enforce authentication and permissions. The `Gate::before`
    hook grants access when the user holds the requested permission through any role.
 6. The controller validates input, calls a service, writes an audit entry and redirects with
@@ -136,6 +138,19 @@ account can reach platform routes or platform-wide data.
 ## 5. Authentication and RBAC
 
 - Username **or** email login (`LoginController`), password hashing with bcrypt.
+- Two-factor authentication (pass 16, F-34): `Totp` implements dependency-free RFC 6238
+  TOTP (SHA-1, 6 digits, 30 s, ±1 step, base32 and provisioning URI);
+  `TwoFactorService` stores the encrypted secret and 8 bcrypt-hashed single-use recovery
+  codes in encrypted `users` columns and rejects replayed TOTP timesteps. Sign-in with 2FA
+  enabled is completed through the throttled `GET/POST /two-factor/challenge` guest
+  screen (5 attempts/60 s per user+IP) before an authenticated session, `auth.login` or
+  `last_login_at`. Privileged roles (`User::PRIVILEGED_ROLE_SLUGS`) and platform-scoped
+  roles must enrol through `/profile/two-factor`; `EnsureTwoFactorEnrollment` enforces
+  this after login. Profile setup/confirm/disable require the current password and
+  privileged accounts cannot disable 2FA; admins with `users.manage` can reset another
+  user's 2FA within tenant/platform-admin guards. API login requires `two_factor_code` for
+  enabled accounts, refuses unenrolled privileged accounts (403) and throttles failures
+  (422, `api-two-factor:` 5/60 s per user+IP).
 - `must_change_password` forces a password change before other pages.
 - Suspended users (`status != active`) are rejected at login and logged out mid-session.
 - Tables: `roles` (slug, scope `platform|school`), `permissions` (slug, group),
@@ -162,6 +177,7 @@ account can reach platform routes or platform-wide data.
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
 | `LibraryService` | Transactional physical library issue/return, barcode generation, single active title loan guard and overdue fine invoicing |
+| `TwoFactorService` | TOTP setup/confirm/disable, recovery-code hashing/consumption, replay-checked verification and session pending/enrollment keys |
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
@@ -267,7 +283,8 @@ queue:work → SendEmailJob::handle(EmailManager)
   downloads are path-contained and audited.
 - Named rate limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min,
   `reports` 30/min, plus API `api` 60/min and `api-auth` 5/min (per `login|ip`), keyed per
-  user/IP; web login remains 5/60 s.
+  user/IP; web login remains 5/60 s. Two-factor challenge/API verification failures are
+  throttled at 5 attempts/60 s per user+IP (`two-factor:` and `api-two-factor:`).
 - `payments:reconcile` (hourly at :15, `withoutOverlapping()`) inspects stale pending
   online payments and only writes `finance.reconciliation_flagged` audit findings; it never
   changes payment status.
@@ -358,7 +375,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
   on GitHub for the `astawus/astu` repository; latest verified run `50137574478` passed all
-  jobs (pass 15, tests 158/2859; K-44 closed).
+  jobs (pass 15, tests 158/2859; K-44 closed). Pass 16 adds two-factor authentication and
+  keeps the same three jobs.
 
 ## 12. Extension points
 
@@ -374,12 +392,15 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
+| Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 
 ## 13. Security posture summary
 
 - Tenant isolation at query scope and controller boundary; portals add ownership checks.
 - Permission checks on every mutating route; finance verification is privileged.
-- Passwords hashed; forced rotation; session invalidation on suspension.
+- Passwords hashed; forced rotation; session invalidation on suspension; optional TOTP
+  2FA with encrypted secrets/recovery codes, replay protection and throttled challenge/API
+  verification (mandatory enrolment for privileged roles, admin reset audited).
 - App keys and integration configs live in `.env`/encrypted casts.
 - Audit trail for sensitive operations.
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.
