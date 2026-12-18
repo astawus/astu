@@ -3,6 +3,29 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - dashboard routing fix (2026-12-19)
+
+### Fixed
+
+- **Post-login dashboard redirects**: `User::dashboardRoute()` returned route names that
+  are not defined (`dashboard.platform`, `dashboard.school`, `dashboard.teacher`,
+  `dashboard.student`, `dashboard.parent`), while `routes/web.php` defines
+  `platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard` and
+  `parent.dashboard`. Opening `/dashboard` after login therefore failed with
+  `RouteNotFoundException: Route [dashboard.platform] not defined` for platform
+  administrators, and would fail equivalently for the other roles. The helper now returns
+  the actual route names.
+- **Regression coverage**: new `DashboardRoutingTest` (5 tests / 55 assertions) requests
+  `/dashboard` for platform administrators (`super_admin`, `multi_school_admin`), sample
+  school roles, all teaching role slugs, students and parents, asserts the expected
+  redirect target and follows through to verify each dashboard view renders. Full suite:
+  **194 tests / 3411 assertions** across 41 classes; 328 routes, 86 permissions, 17 roles,
+  21 migrations and 91 tables unchanged.
+
+### CI / repository
+
+- Post-pass 19 bug-fix CI pending verification in the next commit.
+
 ## [Unreleased] - hardening pass 19 (2026-12-18)
 
 ### Added

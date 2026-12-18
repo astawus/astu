@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-18 (hardening pass 19 - Content Security Policy and browser security headers, F-39)
+Last run: 2026-12-19 (post-pass 19 dashboard routing fix)
 Command: `php artisan test --compact`
-Result: **189 passed, 3356 assertions, 0 failures** (40 classes, ~158 s, in-memory SQLite)
+Result: **194 passed, 3411 assertions, 0 failures** (41 classes, ~124 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -75,13 +75,18 @@ Result: **189 passed, 3356 assertions, 0 failures** (40 classes, ~158 s, in-memo
 | `TwoFactorAuthenticationTest` | 14 | 261 | Pure-PHP TOTP/secret/provisioning URI; privileged-role mandatory enrolment redirects and profile/password/logout exemptions; setup requiring current password with QR/secret display; confirm and one-time recovery-code flashing; TOTP replay rejection and recovery-code consumption/normalization; sign-in challenge issue/verify, 5-attempt throttle, inactive/suspended guards and forced-password-change redirect; disabling (blocked for privileged), admin reset tenant/self/platform-admin guards and audits; API privileged 403, missing/invalid `two_factor_code` 422s, recovery-code login and API 2FA rate limiting |
 | `AuditLogExportAndRetentionTest` | 6 | 61 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
 | `FileUploadSafetyTest` | 6 | 87 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection |
+| `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `SecurityHeadersTest` | 5 | 87 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'unsafe-inline'`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS |
-| **Total** | **189** | **3356** | 40 classes |
+| **Total** | **194** | **3411** | 41 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
 ## 4. What the suite proves
 
+- **Dashboard routing**: authenticated users hitting `/dashboard` are redirected to the
+  valid role dashboard route and each role dashboard renders (platform, school, teacher,
+  student, parent); regression coverage added after the local XAMPP
+  `Route [dashboard.platform] not defined` failure.
 - **Browser hardening**: every response carries a fresh nonce CSP (no script
   `unsafe-inline`/`unsafe-eval`) and baseline headers; rendered pages have no inline event
   handlers, inline scripts match the request nonce, error/API responses are covered, and
@@ -326,7 +331,8 @@ vendor\bin\phpunit --filter=PromotionTest
   assertions, `lint`, `static`) on 2026-12-18. Pass 18 run `50372023461` on commit `53a80d4`
   passed all three jobs (`tests` 184 passed / 3269 assertions, `lint`, `static`) on
   2026-12-18. Pass 19 run `50386256365` on commit `e628589` passed all three jobs
-  (`tests` 189 passed / 3356 assertions, `lint`, `static`) on 2026-12-18.
+  (`tests` 189 passed / 3356 assertions, `lint`, `static`) on 2026-12-18. Post-pass 19
+  dashboard routing fix run pending verification in the next CI docs commit.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

@@ -191,6 +191,12 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `app.js`). Pushed to `astawus/astu` (`main`, commit `e628589`); GitHub Actions CI run
 > `50386256365` passed all three jobs (`tests` 189/3356, `lint`, `static`).
 >
+> Post-pass 19 fix (2026-12-19): dashboard role redirects corrected (`User::dashboardRoute()`
+> now returns the defined `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
+> `student.dashboard`/`parent.dashboard` routes instead of undefined `dashboard.*` names).
+> New `DashboardRoutingTest` (5 tests / 55 assertions); suite 194 tests / 3411 assertions
+> across 41 classes. Post-fix CI run pending verification.
+>
 > Completed and removed from this list: F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles

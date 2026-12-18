@@ -61,7 +61,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 40 feature test classes (189 tests) |
+| `tests/Feature` | 41 feature test classes (194 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50386256365`, pass 19, tests 189/3356, commit `e628589`; previous pass 18 run `50372023461` and docs run `50372463780`, tests 184/3269, commit `53a80d4`; pass 17 run `50224255588`, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
@@ -394,7 +394,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   on GitHub for the `astawus/astu` repository; latest verified run `50386256365` passed all
   three jobs (pass 19, tests 189/3356, commit `e628589`; previous pass 18 run `50372023461`
   and docs run `50372463780` passed with tests 184/3269; pass 17 run `50224255588` passed
-  with tests 178/3182; K-44 closed).
+  with tests 178/3182; K-44 closed). Post-pass 19 dashboard routing fix: `User::dashboardRoute()`
+  now matches routes `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
+  `student.dashboard`/`parent.dashboard` (regression test `DashboardRoutingTest` 5/55;
+  suite 194/3411 across 41 classes). Fix run pending verification.
 
 ## 12. Extension points
 

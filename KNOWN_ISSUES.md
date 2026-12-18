@@ -110,7 +110,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (189 tests / 3356 assertions / 40 test classes at last verification).
+  should match it (194 tests / 3411 assertions / 41 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -264,6 +264,12 @@ The High items below are blocked external integrations, not regressions.
   assertions across 40 classes. Limitations recorded as K-59. Pushed to `astawus/astu`
   (`main`, commit `e628589`); GitHub Actions CI run `50386256365` passed all three jobs
   (`tests` 189/3356, `lint`, `static`).
+- Post-pass 19 dashboard routing bug fix (2026-12-19): local XAMPP reproduced
+  `RouteNotFoundException: Route [dashboard.platform] not defined` on `/dashboard`;
+  `User::dashboardRoute()` now returns defined route names (`platform.dashboard`,
+  `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`).
+  New `DashboardRoutingTest` (5 tests / 55 assertions); suite 194 tests / 3411 assertions
+  across 41 classes. No new routes, permissions, roles or migration. Post-fix CI run pending.
 
 ## 8. How to report a new issue
 

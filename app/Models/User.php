@@ -201,12 +201,12 @@ class User extends Authenticatable
         $role = $this->primaryRoleSlug();
 
         return match (true) {
-            in_array($role, ['super_admin', 'multi_school_admin'], true) => 'dashboard.platform',
-            $role === 'teacher', $role === 'instructor', $role === 'external_instructor' => 'dashboard.teacher',
-            $role === 'student' => 'dashboard.student',
-            $role === 'parent' => 'dashboard.parent',
+            in_array($role, ['super_admin', 'multi_school_admin'], true) => 'platform.dashboard',
+            $role === 'teacher', $role === 'instructor', $role === 'external_instructor' => 'teacher.dashboard',
+            $role === 'student' => 'student.dashboard',
+            $role === 'parent' => 'parent.dashboard',
             $role === null => 'profile.edit',
-            default => 'dashboard.school',
+            default => 'school.dashboard',
         };
     }
 }

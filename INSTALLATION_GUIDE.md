@@ -294,7 +294,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 189 passed / 3356 assertions (40 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 194 passed / 3411 assertions (41 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -308,7 +308,8 @@ SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`compos
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
 `50372023461` (commit `53a80d4`) passed all three jobs (`tests` 184/3269, `lint`, `static`;
 pass 18; docs-only run `50372463780` passed too); pass 19 run `50386256365` (commit
-`e628589`) passed all three jobs (`tests` 189/3356, `lint`, `static`); previous pass 17
+`e628589`) passed all three jobs (`tests` 189/3356, `lint`, `static`); post-pass 19
+dashboard routing fix run pending verification; previous pass 17
 run `50224255588` passed all three jobs (`tests` 178/3182, `lint`,
 `static`). Note: the
 repository uses GitHub's SHA-256 object format, so the workflow uses `actions/checkout@v7`

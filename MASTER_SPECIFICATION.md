@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ## 1. Vision
 
@@ -295,6 +295,19 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   endpoint, HSTS depends on the app seeing HTTPS behind TLS termination, and JS-dependent
   confirm/print/auto-submit controls are progressive enhancement over normal form submission.
 
+### 3.16 Role-aware dashboard routing (2026-12-19 fix)
+
+- `GET /dashboard` redirects authenticated users to the dashboard route for their primary
+  role: platform administrators (`super_admin`, `multi_school_admin`) to
+  `platform.dashboard`, teaching roles (`teacher`, `instructor`, `external_instructor`) to
+  `teacher.dashboard`, students to `student.dashboard`, parents to `parent.dashboard` and
+  other school roles to `school.dashboard`.
+- `User::dashboardRoute()` returns these actual route names defined in `routes/web.php`
+  (previously it returned undefined `dashboard.*` names, causing
+  `RouteNotFoundException` after login on local XAMPP).
+- Regression coverage: `DashboardRoutingTest` (5 tests / 55 assertions) follows the
+  redirect for every role family and asserts the target dashboard renders.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -368,3 +381,6 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HSTS only on HTTPS;
     rendered pages load delegated behavior from `public/assets/app.js` and contain no inline
     event-handler attributes.
+16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
+    their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
+    `student.dashboard` or `parent.dashboard`) and each target renders for its role.

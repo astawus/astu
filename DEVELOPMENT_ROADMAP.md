@@ -395,6 +395,14 @@ Hardening pass 19 implemented F-39 (Content Security Policy and browser security
   `astawus/astu` (`main`, commit `e628589`); GitHub Actions CI run `50386256365` passed all
   three jobs (`tests` 189/3356, `lint`, `static`).
 
+Post-pass 19 dashboard routing fix (2026-12-19): local XAMPP raised
+`RouteNotFoundException: Route [dashboard.platform] not defined` after login. `User::dashboardRoute()`
+was returning undefined `dashboard.*` route names; it now returns `platform.dashboard`,
+`school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`. New
+`DashboardRoutingTest` (5 tests / 55 assertions) verifies redirects and target rendering
+for every role family; suite is **194 tests / 3411 assertions** across 41 classes. No new
+routes, permissions, roles or migration. Post-fix CI run pending verification.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio

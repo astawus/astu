@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-18 (hardening pass 19) - Test suite: `php artisan test --compact` → **189 passed, 3356 assertions** across 40 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (post-pass 19 dashboard routing fix) - Test suite: `php artisan test --compact` → **194 passed, 3411 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -67,6 +67,7 @@ Status legend:
 | 46 | Audit log export and retention (F-36, pass 17) | **Verified** | `GET /audit/export` (`audit.export`, `throttle:exports` 10/min) streams filtered CSV with tenant scoping, formula-injection neutralisation and `audit.exported` audit; `audit:prune` deletes entries older than `AUDIT_RETENTION_DAYS` (default 365, min 30 unless `--force`), supports `--dry-run`/`--days`, audits `system.audit_pruned`, scheduled daily 02:15; Export CSV button on audit screen; tested in `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) |
 | 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
 | 48 | Browser security headers and CSP (F-39, pass 19) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self' 'unsafe-inline'`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; tested in `SecurityHeadersTest` (5 tests / 87 assertions) |
+| 49 | Role-aware dashboard routing (2026-12-19 fix) | **Verified** | `User::dashboardRoute()` now returns the route names actually defined in `routes/web.php` (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`) instead of undefined `dashboard.*` names that broke `/dashboard` after login; redirect and target rendering tested for every role family in `DashboardRoutingTest` (5 tests / 55 assertions) |
 
 ## 2. Detail per module
 
@@ -214,7 +215,11 @@ directive), `public/assets/app.js` and layout script includes.
   style attributes still allow inline styles, no CSP reporting endpoint, HSTS depends on
   HTTPS being visible to Laravel, and confirmation/print/auto-submit controls require
   `app.js` (server-side authorization and normal form submission are unchanged). Tests:
-  `SecurityHeadersTest` (5 tests / 87 assertions).
+  `SecurityHeadersTest` (5 tests / 87 assertions). Dashboard routing fix (2026-12-19):
+  `User::dashboardRoute()` corrected to the real `platform.dashboard`/`school.dashboard`/
+  `teacher.dashboard`/`student.dashboard`/`parent.dashboard` route names after local XAMPP
+  reported `Route [dashboard.platform] not defined`; tested in `DashboardRoutingTest`
+  (5 tests / 55 assertions).
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.

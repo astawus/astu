@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**189 tests / 3356 assertions**, 40 classes). Real SMS delivery and real online
+> passes (**194 tests / 3411 assertions**, 41 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -171,11 +171,11 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50372023461`
   with `tests` 184/3269, commit `53a80d4`, pass 18 and docs run `50372463780`; pass 19 run
-  `50386256365` passed with `tests` 189/3356, commit `e628589`; previous pass 17 run
-  `50224255588` passed with `tests` 178/3182); **189 feature
-  tests** across 40 classes covering tenancy, RBAC, two-factor authentication, admissions, the
-  student CSV import wizard, file upload safety and scanning, browser security headers and
-  CSP enforcement,
+  `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard
+  routing fix run pending; previous pass 17 run `50224255588` passed with `tests`
+  178/3182); **194 feature tests** across 41 classes covering tenancy, RBAC, two-factor
+  authentication, admissions, the student CSV import wizard, file upload safety and
+  scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
@@ -214,7 +214,7 @@ absence SMS and email templates, the student number format and an audit row.
   GitHub in `astawus/astu` and passes all jobs (`tests` 184/3269, `lint`, `static`;
   latest verified run `50386256365`, commit `e628589`, pass 19; previous pass 18 run
   `50372023461` passed with `tests` 184/3269; previous pass 17 run `50224255588` with
-  `tests` 178/3182 also passed).
+  `tests` 178/3182 also passed; post-pass 19 dashboard routing fix run pending).
 
 ## Documentation
 
