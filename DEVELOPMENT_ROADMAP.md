@@ -391,7 +391,9 @@ Hardening pass 19 implemented F-39 (Content Security Policy and browser security
   `SecurityHeadersTest` (5 tests / 87 assertions); suite is **189 tests / 3356 assertions**
   across 40 classes. Limitations recorded as K-59 (style-src allows inline styles, no CSP
   report endpoint, HTTPS-dependent HSTS, JS-enhanced confirmation/print/auto-submit
-  controls). Live SMS/payment/SMTP integration remains blocked on credentials.
+  controls). Live SMS/payment/SMTP integration remains blocked on credentials. Pushed to
+  `astawus/astu` (`main`, commit `e628589`); GitHub Actions CI run `50386256365` passed all
+  three jobs (`tests` 189/3356, `lint`, `static`).
 
 Priority order for remaining work:
 

@@ -188,7 +188,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > (5 tests / 87 assertions); suite 189 tests / 3356 assertions across 40 classes.
 > Limitations recorded as K-59 (style-src still allows inline styles, no CSP report
 > endpoint, HSTS relies on Laravel seeing HTTPS, confirm/print/auto-submit UI depends on
-> `app.js`).
+> `app.js`). Pushed to `astawus/astu` (`main`, commit `e628589`); GitHub Actions CI run
+> `50386256365` passed all three jobs (`tests` 189/3356, `lint`, `static`).
 >
 > Completed and removed from this list: F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in

@@ -47,7 +47,9 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 
 ### CI / repository
 
-- Feature commit and GitHub Actions CI verification pending for pass 19.
+- Pushed to `astawus/astu` (`main`, commit `e628589`). GitHub Actions CI run `50386256365`
+  passed all three jobs: `tests` (189 passed / 3356 assertions on SQLite), `lint` (Pint)
+  and `static` (Composer validation, `php -l`, route/view cache compile).
 
 ## [Unreleased] - hardening pass 18 (2026-12-18)
 

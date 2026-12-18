@@ -171,7 +171,8 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50372023461`
   with `tests` 184/3269, commit `53a80d4`, pass 18 and docs run `50372463780`; pass 19 run
-  pending; previous pass 17 run `50224255588` passed with `tests` 178/3182); **189 feature
+  `50386256365` passed with `tests` 189/3356, commit `e628589`; previous pass 17 run
+  `50224255588` passed with `tests` 178/3182); **189 feature
   tests** across 40 classes covering tenancy, RBAC, two-factor authentication, admissions, the
   student CSV import wizard, file upload safety and scanning, browser security headers and
   CSP enforcement,
@@ -211,8 +212,9 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (`tests` 184/3269, `lint`, `static`;
-  latest verified run `50372023461`, commit `53a80d4`, pass 18; pass 19 run pending;
-  previous pass 17 run `50224255588` with `tests` 178/3182 also passed).
+  latest verified run `50386256365`, commit `e628589`, pass 19; previous pass 18 run
+  `50372023461` passed with `tests` 184/3269; previous pass 17 run `50224255588` with
+  `tests` 178/3182 also passed).
 
 ## Documentation
 

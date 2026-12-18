@@ -261,8 +261,9 @@ The High items below are blocked external integrations, not regressions.
   `nonce="@cspNonce"` (Blade directive in `AppServiceProvider`). No new routes, permissions,
   roles, migration or tables (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables
   unchanged); new `SecurityHeadersTest` (5 tests / 87 assertions); suite 189 tests / 3356
-  assertions across 40 classes. Limitations recorded as K-59. Feature commit and CI run
-  pending at the time of writing.
+  assertions across 40 classes. Limitations recorded as K-59. Pushed to `astawus/astu`
+  (`main`, commit `e628589`); GitHub Actions CI run `50386256365` passed all three jobs
+  (`tests` 189/3356, `lint`, `static`).
 
 ## 8. How to report a new issue
 
