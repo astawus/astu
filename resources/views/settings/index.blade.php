@@ -314,7 +314,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="@cspNonce">
 (function () {
     const input = document.getElementById('studentNumberFormat');
     const preview = document.getElementById('studentNumberPreview');

@@ -21,7 +21,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-5">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="section_id" class="form-select form-select-sm" data-auto-submit>
                     @forelse ($sections as $item)
                         <option value="{{ $item->id }}" @selected($section?->id == $item->id)>{{ $item->gradeLevel?->name }} {{ $item->name }}</option>
                     @empty
@@ -74,7 +74,7 @@
                                                 <div class="text-muted">{{ $period->teacher?->fullName() ?? 'No teacher' }}</div>
                                                 <div class="text-muted">{{ $period->classroom?->name }}</div>
                                                 @can('timetable.manage')
-                                                    <form method="POST" action="{{ route('timetable.destroy', $period) }}" onsubmit="return confirm('Remove this period?')" class="mt-1">
+                                                    <form method="POST" action="{{ route('timetable.destroy', $period) }}" data-confirm="Remove this period?" class="mt-1">
                                                         @csrf @method('DELETE')
                                                         <button class="btn btn-sm btn-link text-danger p-0 small">Remove</button>
                                                     </form>

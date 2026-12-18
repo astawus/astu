@@ -73,7 +73,7 @@
                                 <td class="small text-muted">{{ $invigilation->notes ?: '-' }}</td>
                                 <td class="text-end">
                                     @if ($canManage)
-                                        <form method="POST" action="{{ route('exams.invigilation.destroy', [$exam, $invigilation]) }}" onsubmit="return confirm('Remove this teacher from the invigilation roster?')">
+                                        <form method="POST" action="{{ route('exams.invigilation.destroy', [$exam, $invigilation]) }}" data-confirm="Remove this teacher from the invigilation roster?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger">Remove</button>
                                         </form>

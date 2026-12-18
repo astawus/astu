@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**184 tests / 3269 assertions**, 39 classes). Real SMS delivery and real online
+> passes (**189 tests / 3356 assertions**, 40 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (no npm build required) |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` and app assets in `public/assets` (`app.css`, delegated `app.js`); no npm build required. Every response carries a per-request nonce CSP and browser security headers |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -170,10 +170,11 @@ absence SMS and email templates, the student number format and an audit row.
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50372023461`
-  with `tests` 184/3269, commit `53a80d4`, pass 18; previous pass 17 run `50224255588`
-  passed with `tests` 178/3182); **184 feature tests**
-  across 39 classes covering tenancy, RBAC, two-factor authentication, admissions, the
-  student CSV import wizard, file upload safety and scanning,
+  with `tests` 184/3269, commit `53a80d4`, pass 18 and docs run `50372463780`; pass 19 run
+  pending; previous pass 17 run `50224255588` passed with `tests` 178/3182); **189 feature
+  tests** across 40 classes covering tenancy, RBAC, two-factor authentication, admissions, the
+  student CSV import wizard, file upload safety and scanning, browser security headers and
+  CSP enforcement,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
@@ -210,8 +211,8 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (`tests` 184/3269, `lint`, `static`;
-  latest verified run `50372023461`, commit `53a80d4`, pass 18; previous pass 17 run
-  `50224255588` with `tests` 178/3182 also passed).
+  latest verified run `50372023461`, commit `53a80d4`, pass 18; pass 19 run pending;
+  previous pass 17 run `50224255588` with `tests` 178/3182 also passed).
 
 ## Documentation
 

@@ -93,7 +93,7 @@
                                 <td>{{ $assignment->academicYear?->name }}</td>
                                 <td class="text-end">
                                     @can('teachers.manage')
-                                        <form method="POST" action="{{ route('teachers.assignments.destroy', $assignment) }}" onsubmit="return confirm('Remove this assignment?')">
+                                        <form method="POST" action="{{ route('teachers.assignments.destroy', $assignment) }}" data-confirm="Remove this assignment?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-link text-danger p-0">Remove</button>
                                         </form>

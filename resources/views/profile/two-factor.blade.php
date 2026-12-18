@@ -53,7 +53,7 @@
                             Two-factor authentication is required for privileged accounts and cannot be disabled here. Contact a platform administrator if you need help.
                         </div>
                     @else
-                        <form method="POST" action="{{ route('profile.two-factor.disable') }}" class="row g-2 align-items-end" onsubmit="return confirm('Disable two-factor authentication for your account?')">
+                        <form method="POST" action="{{ route('profile.two-factor.disable') }}" class="row g-2 align-items-end" data-confirm="Disable two-factor authentication for your account?">
                             @csrf
                             @method('DELETE')
                             <div class="col-md-8">

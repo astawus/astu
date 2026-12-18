@@ -109,6 +109,7 @@
         <a href="{{ route('public.home') }}" class="text-decoration-none">All schools</a>
     </div>
 </footer>
+<script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>
 </html>

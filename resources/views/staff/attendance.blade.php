@@ -54,7 +54,7 @@
                 <span class="badge-soft gray"><i class="bi bi-lock me-1"></i>Locked</span>
             @elseif ($records->isNotEmpty())
                 @can('staff.attendance.lock')
-                    <form method="POST" action="{{ route('staff.attendance.lock') }}" onsubmit="return confirm('Lock this staff attendance register? Further changes will require an approved correction.')">
+                    <form method="POST" action="{{ route('staff.attendance.lock') }}" data-confirm="Lock this staff attendance register? Further changes will require an approved correction.">
                         @csrf
                         <input type="hidden" name="date" value="{{ $date }}">
                         <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1"></i>Lock register</button>

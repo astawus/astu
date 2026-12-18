@@ -165,7 +165,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="@cspNonce">
     (function () {
         const grade = document.getElementById('gradeSelect');
         const sections = document.getElementById('sectionSelect');

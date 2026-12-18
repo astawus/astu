@@ -68,8 +68,8 @@
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span><i class="bi bi-journal-check me-1"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
                 <div class="d-flex gap-2 no-print">
-                    <button type="button" class="btn btn-sm btn-outline-success" onclick="markAll('present')">All present</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('absent')">All absent</button>
+                    <button type="button" class="btn btn-sm btn-outline-success" data-mark-all="present">All present</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-mark-all="absent">All absent</button>
                 </div>
             </div>
             <div class="table-responsive">
@@ -123,13 +123,3 @@
     </div>
 @endif
 @endsection
-
-@push('scripts')
-<script>
-    function markAll(status) {
-        document.querySelectorAll('input[type=radio][value="' + status + '"]').forEach(function (input) {
-            if (!input.disabled) { input.checked = true; }
-        });
-    }
-</script>
-@endpush

@@ -65,7 +65,7 @@
                                 <td><span class="badge-soft {{ $category->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($category->status) }}</span></td>
                                 <td class="text-end">
                                     @can('lms.manage')
-                                        <form method="POST" action="{{ route('lms.categories.destroy', $category) }}" onsubmit="return confirm('Delete this category?')">
+                                        <form method="POST" action="{{ route('lms.categories.destroy', $category) }}" data-confirm="Delete this category?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-link text-danger p-0">Delete</button>
                                         </form>

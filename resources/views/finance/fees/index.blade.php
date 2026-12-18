@@ -67,7 +67,7 @@
                                         <div class="col-md-8 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="feeTypeActive{{ $type->id }}" @checked($type->is_active)><label class="form-check-label small" for="feeTypeActive{{ $type->id }}">Active</label></div></div>
                                         <div class="col-md-4 d-grid"><button class="btn btn-sm btn-outline-primary">Save type</button></div>
                                     </form>
-                                    <form method="POST" action="{{ route('finance.fee-types.destroy', $type) }}" class="mt-2" onsubmit="return confirm('Delete this fee type?')">
+                                    <form method="POST" action="{{ route('finance.fee-types.destroy', $type) }}" class="mt-2" data-confirm="Delete this fee type?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger" @disabled($type->structures_count > 0)>Delete fee type</button>
                                         @if ($type->structures_count > 0)<span class="small text-muted ms-1">Remove its structures first.</span>@endif
@@ -135,7 +135,7 @@
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span><i class="bi bi-list-check me-1"></i> Fee structures</span>
                 <form method="GET" class="d-flex gap-2 align-items-center">
-                    <select name="academic_year_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
                         @foreach ($years as $item)
                             <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}</option>
                         @endforeach
@@ -197,7 +197,7 @@
                                                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="feeStructureActive{{ $structure->id }}" @checked($structure->is_active)><label class="form-check-label small" for="feeStructureActive{{ $structure->id }}">Active</label></div></div>
                                                 <div class="col-12 d-grid"><button class="btn btn-sm btn-outline-primary">Save structure</button></div>
                                             </form>
-                                            <form method="POST" action="{{ route('finance.fee-structures.destroy', $structure) }}" class="mt-2" onsubmit="return confirm('Delete this fee structure?')">
+                                            <form method="POST" action="{{ route('finance.fee-structures.destroy', $structure) }}" class="mt-2" data-confirm="Delete this fee structure?">
                                                 @csrf @method('DELETE')
                                                 <button class="btn btn-sm btn-outline-danger">Delete structure</button>
                                             </form>
@@ -222,7 +222,7 @@
                         <div class="fw-semibold">Generate invoices from structures</div>
                         <div class="small text-muted">Creates one invoice per active student for each structure matching their grade. Existing invoices are skipped.</div>
                     </div>
-                    <form method="POST" action="{{ route('finance.invoices.generate') }}" onsubmit="return confirm('Generate invoices for all matching active students?')">
+                    <form method="POST" action="{{ route('finance.invoices.generate') }}" data-confirm="Generate invoices for all matching active students?">
                         @csrf
                         <input type="hidden" name="academic_year_id" value="{{ $year?->id }}">
                         <button class="btn btn-sm btn-primary" @disabled(! $year)><i class="bi bi-lightning-charge me-1"></i>Generate invoices</button>

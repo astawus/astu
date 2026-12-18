@@ -119,7 +119,7 @@
                     <h5 class="mb-1">Verify a certificate</h5>
                     <p class="small text-muted mb-0">Every issued certificate has a verification number that can be checked publicly.</p>
                 </div>
-                <form method="GET" action="{{ route('public.home') }}" class="d-flex gap-2" onsubmit="event.preventDefault(); window.location='{{ url('/verify') }}/' + encodeURIComponent(this.number.value);">
+                <form method="GET" action="{{ route('public.home') }}" class="d-flex gap-2" data-verify-search="{{ url('/verify') }}">
                     <input name="number" class="form-control form-control-sm" placeholder="Verification number" required style="min-width:220px">
                     <button class="btn btn-sm btn-primary">Verify</button>
                 </form>
@@ -134,6 +134,7 @@
         <span>School management · Learning management · Monitoring & evaluation</span>
     </div>
 </footer>
+<script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>
 </html>

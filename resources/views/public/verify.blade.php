@@ -74,6 +74,7 @@
         <a href="{{ route('public.home') }}" class="btn btn-outline-secondary btn-sm">Back to public site</a>
     </div>
 </main>
+<script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>
 </html>

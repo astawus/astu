@@ -5,7 +5,7 @@
 @section('subtitle', $certificate->verification_number.' · '.$certificate->student?->fullName())
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print certificate</button>
+    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1"></i>Print certificate</button>
     <a href="{{ route('certificates.index') }}" class="btn btn-sm btn-outline-secondary">Back</a>
 @endsection
 

@@ -31,7 +31,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Status</label>
-                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="status" class="form-select form-select-sm" data-auto-submit>
                     <option value="">All statuses</option>
                     @foreach ($statuses as $option)
                         <option value="{{ $option }}" @selected($status === $option)>{{ ucfirst($option) }}</option>
@@ -71,12 +71,12 @@
                             @if ($record->status === 'pending')
                                 @can('staff.manage')
                                     <div class="d-inline-flex gap-1">
-                                        <form method="POST" action="{{ route('staff.leave.review', $record) }}" onsubmit="return confirm('Approve this leave request?')">
+                                        <form method="POST" action="{{ route('staff.leave.review', $record) }}" data-confirm="Approve this leave request?">
                                             @csrf
                                             <input type="hidden" name="decision" value="approved">
                                             <button class="btn btn-sm btn-outline-success">Approve</button>
                                         </form>
-                                        <form method="POST" action="{{ route('staff.leave.review', $record) }}" onsubmit="return confirm('Reject this leave request?')">
+                                        <form method="POST" action="{{ route('staff.leave.review', $record) }}" data-confirm="Reject this leave request?">
                                             @csrf
                                             <input type="hidden" name="decision" value="rejected">
                                             <button class="btn btn-sm btn-outline-danger">Reject</button>

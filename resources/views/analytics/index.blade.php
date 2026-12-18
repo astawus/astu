@@ -6,7 +6,7 @@
 
 @section('actions')
     @if ($canTrain)
-        <form method="POST" action="{{ route('analytics.train') }}" onsubmit="return confirm('Train a regression model on the current school data? This creates a new model version.')">
+        <form method="POST" action="{{ route('analytics.train') }}" data-confirm="Train a regression model on the current school data? This creates a new model version.">
             @csrf
             <button class="btn btn-sm btn-primary"><i class="bi bi-cpu me-1"></i>Train regression model</button>
         </form>
@@ -23,7 +23,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year</label>
-                <select name="academic_year_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
                     @foreach ($years as $item)
                         <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
                     @endforeach
@@ -237,7 +237,7 @@
 
 @push('scripts')
 <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
-<script>
+<script nonce="@cspNonce">
     @if ($attendanceByMonth->isNotEmpty())
     new Chart(document.getElementById('monthChart'), {
         type: 'bar',

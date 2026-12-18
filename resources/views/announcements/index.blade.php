@@ -25,7 +25,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Audience</label>
-                <select name="audience" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="audience" class="form-select form-select-sm" data-auto-submit>
                     <option value="">All audiences</option>
                     @foreach ($audiences as $audience)
                         <option value="{{ $audience }}" @selected(request('audience') === $audience)>{{ ucfirst($audience) }}</option>
@@ -59,7 +59,7 @@
                     </div>
                     <div class="d-flex gap-1 align-items-start">
                         <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#edit-{{ $announcement->id }}">Edit</button>
-                        <form method="POST" action="{{ route('announcements.destroy', $announcement) }}" onsubmit="return confirm('Delete this announcement?')">
+                        <form method="POST" action="{{ route('announcements.destroy', $announcement) }}" data-confirm="Delete this announcement?">
                             @csrf @method('DELETE')
                             <button class="btn btn-sm btn-outline-danger">Delete</button>
                         </form>

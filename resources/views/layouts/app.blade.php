@@ -15,11 +15,11 @@
 <div class="app-shell">
     @include('partials.sidebar')
 
-    <div class="sidebar-overlay" onclick="document.body.classList.remove('sidebar-open')"></div>
+    <div class="sidebar-overlay" data-sidebar-close></div>
 
     <div class="main-area">
         <header class="topbar">
-            <button class="btn btn-sm btn-light d-lg-none" type="button" onclick="document.body.classList.toggle('sidebar-open')" aria-label="Toggle navigation">
+            <button class="btn btn-sm btn-light d-lg-none" type="button" data-sidebar-toggle aria-label="Toggle navigation">
                 <i class="bi bi-list"></i>
             </button>
 
@@ -98,6 +98,7 @@
     </div>
 </div>
 
+<script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 @stack('scripts')
 </body>

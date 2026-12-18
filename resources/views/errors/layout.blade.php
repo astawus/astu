@@ -30,6 +30,7 @@
         @endauth
     </div>
 </main>
+<script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>
 </html>

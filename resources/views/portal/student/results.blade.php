@@ -15,7 +15,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year</label>
-                <select name="academic_year_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
                     @forelse ($years as $item)
                         <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}</option>
                     @empty

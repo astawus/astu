@@ -124,7 +124,7 @@
                                 <div class="small text-muted">{{ ucfirst($lesson->lesson_type) }}{{ $lesson->duration_minutes ? ' · '.$lesson->duration_minutes.' min' : '' }} @if (! $lesson->is_published)<span class="badge-soft amber">Draft</span>@endif</div>
                             </div>
                             @if ($canManage)
-                                <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" onsubmit="return confirm('Remove this lesson?')">
+                                <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" data-confirm="Remove this lesson?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-sm btn-link text-danger p-0">Remove</button>
                                 </form>
@@ -152,7 +152,7 @@
                                 <div class="small text-muted">{{ ucfirst($lesson->lesson_type) }}{{ $lesson->duration_minutes ? ' · '.$lesson->duration_minutes.' min' : '' }}</div>
                             </div>
                             @if ($canManage)
-                                <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" onsubmit="return confirm('Remove this lesson?')">
+                                <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" data-confirm="Remove this lesson?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-sm btn-link text-danger p-0">Remove</button>
                                 </form>
@@ -213,7 +213,7 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span><i class="bi bi-pencil-square me-1"></i> Edit course details</span>
             @can('lms.manage')
-                <form method="POST" action="{{ route('lms.courses.destroy', $course) }}" onsubmit="return confirm('Delete this course and its lessons? This cannot be undone.')">
+                <form method="POST" action="{{ route('lms.courses.destroy', $course) }}" data-confirm="Delete this course and its lessons? This cannot be undone.">
                     @csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger" @disabled($enrollments->isNotEmpty()) title="{{ $enrollments->isNotEmpty() ? 'Courses with enrolled students cannot be deleted' : '' }}"><i class="bi bi-trash me-1"></i>Delete course</button>
                 </form>

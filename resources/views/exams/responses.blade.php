@@ -14,7 +14,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-5">
                 <label class="form-label">Student</label>
-                <select name="student_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="student_id" class="form-select form-select-sm" data-auto-submit>
                     <option value="">Select a student…</option>
                     @foreach ($roster as $item)
                         <option value="{{ $item->id }}" @selected($student?->id == $item->id)>{{ $item->fullName() }} ({{ $item->student_number }})</option>

@@ -171,7 +171,7 @@
         @endif
         <div class="card-body d-flex flex-wrap gap-2 border-top">
             @if ($preview['valid'] > 0)
-                <form method="POST" action="{{ route('students.import.confirm') }}" onsubmit="return confirm('Import {{ $preview['valid'] }} valid student record(s)?');">
+                <form method="POST" action="{{ route('students.import.confirm') }}" data-confirm="Import {{ $preview['valid'] }} valid student record(s)?">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
                     <button class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Import {{ $preview['valid'] }} valid student(s)</button>

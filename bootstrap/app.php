@@ -4,12 +4,14 @@ use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsureTwoFactorEnrollment;
 use App\Http\Middleware\ResolveTenant;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Browser hardening applies to every response, including API and provider callbacks.
+        $middleware->append(SecurityHeaders::class);
+
         $middleware->web(append: [
             ResolveTenant::class,
             EnsurePasswordIsCurrent::class,
@@ -44,5 +49,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // Error responses are rendered outside the middleware pipeline, so apply
+        // the same hardening headers here.
+        $exceptions->respond(
+            fn (Response $response) => SecurityHeaders::apply($response),
         );
     })->create();

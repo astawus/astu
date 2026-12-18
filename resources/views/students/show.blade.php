@@ -107,7 +107,7 @@
                                             @unless ($guardian->user)
                                                 <form method="POST" action="{{ route('students.guardians.account', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create account</button></form>
                                             @endunless
-                                            <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" onsubmit="return confirm('Unlink this guardian from the student?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Unlink</button></form>
+                                            <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" data-confirm="Unlink this guardian from the student?">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Unlink</button></form>
                                         </div>
                                     @endcan
                                 </div>

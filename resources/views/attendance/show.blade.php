@@ -8,7 +8,7 @@
     <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Registers</a>
     @if (! $session->locked_at)
         @can('attendance.lock')
-            <form method="POST" action="{{ route('attendance.sessions.lock', $session) }}" onsubmit="return confirm('Lock this register? Further changes will require an approved correction.')">
+            <form method="POST" action="{{ route('attendance.sessions.lock', $session) }}" data-confirm="Lock this register? Further changes will require an approved correction.">
                 @csrf
                 <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1"></i>Lock register</button>
             </form>

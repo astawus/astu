@@ -99,7 +99,7 @@
                                     </div>
                                 </div>
                             @elseif ($payment->status === 'rejected' && $canVerify && $payment->provider_transaction_id)
-                                <form method="POST" action="{{ route('finance.payments.release-reference', $payment) }}" onsubmit="return confirm('Release this provider transaction reference so the same transaction ID can be submitted again?')">
+                                <form method="POST" action="{{ route('finance.payments.release-reference', $payment) }}" data-confirm="Release this provider transaction reference so the same transaction ID can be submitted again?">
                                     @csrf
                                     <button class="btn btn-sm btn-outline-secondary">Release reference</button>
                                 </form>

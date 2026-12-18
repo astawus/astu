@@ -96,7 +96,7 @@
                                             </select>
                                             <button class="btn btn-sm btn-outline-primary">{{ $substitution->isAssigned() ? 'Update' : 'Assign' }}</button>
                                         </form>
-                                        <form method="POST" action="{{ route('timetable.substitutions.destroy', $substitution) }}" onsubmit="return confirm('Remove this substitution record?')">
+                                        <form method="POST" action="{{ route('timetable.substitutions.destroy', $substitution) }}" data-confirm="Remove this substitution record?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger">Remove</button>
                                         </form>

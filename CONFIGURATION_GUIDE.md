@@ -471,6 +471,33 @@ Validation and storage enforce the same policy:
   OLE signature, and uploads remain served from private storage (logos are public by design).
   Configure an external scanner such as ClamAV for stronger detection.
 
+### 7.5 Browser security headers and CSP (F-39, pass 19)
+
+These headers are emitted automatically by `App\Http\Middleware\SecurityHeaders` on every
+response (web, `/api/v1`, provider callbacks and error pages) and are not configured through
+`.env`:
+
+- `Content-Security-Policy`: `default-src 'self'`; `script-src 'self' 'nonce-{per-request}'`
+  (no `unsafe-inline`/`unsafe-eval` for scripts); `style-src 'self' 'unsafe-inline'`;
+  `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`; `media-src 'self'`;
+  `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`;
+  `worker-src 'self'`; `manifest-src 'self'`.
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera,
+  microphone, geolocation, payment and usb disabled), `Cross-Origin-Opener-Policy:
+  same-origin`, `X-Permitted-Cross-Domain-Policies: none`.
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` is added only when Laravel
+  treats the request as HTTPS; configure trusted proxies / HTTPS forwarding at the TLS
+  terminator so HSTS is sent in production.
+- Blade inline scripts must carry `nonce="@cspNonce"` (directive registered in
+  `AppServiceProvider`); event handlers belong in `public/assets/app.js` via `data-confirm`,
+  `data-auto-submit`, `data-print`, `data-mark-all`, `data-sidebar-toggle`,
+  `data-sidebar-close`, `data-refund-payment`/`data-refund-form`/`data-refund-base` or
+  `data-verify-search` attributes. Do not add inline `on*` handlers.
+- Limitations (K-59): `style-src` still allows inline style attributes used in Blade views,
+  there is no CSP report-only/report-uri collector, and confirm/print/auto-submit controls
+  rely on `assets/app.js` (normal form submission and server authorization are unchanged).
+
 ## 8. PDF configuration
 
 PDFs (report cards, transcripts, certificates, receipts) use `barryvdh/laravel-dompdf` with
@@ -491,7 +518,8 @@ notes:
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
 | Session invalidation | `SESSION_DRIVER=database`; suspension logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
-| HTTPS | Terminate at the web server; set `APP_URL` to `https://…` |
+| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
+| HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; no env var required |
 | Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |

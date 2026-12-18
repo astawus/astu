@@ -128,7 +128,7 @@
                                         @csrf
                                         <button class="btn btn-sm btn-outline-secondary">{{ $scholarship->is_active ? 'Deactivate' : 'Activate' }}</button>
                                     </form>
-                                    <form method="POST" action="{{ route('finance.scholarships.destroy', $scholarship) }}" onsubmit="return confirm('Remove this scholarship record?')">
+                                    <form method="POST" action="{{ route('finance.scholarships.destroy', $scholarship) }}" data-confirm="Remove this scholarship record?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger">Delete</button>
                                     </form>

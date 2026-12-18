@@ -75,7 +75,7 @@
                             @endif
                         </td>
                         <td class="text-end">
-                            <form method="POST" action="{{ route('library.loans.return', $loan) }}" onsubmit="return confirm('Register this copy as returned?')">
+                            <form method="POST" action="{{ route('library.loans.return', $loan) }}" data-confirm="Register this copy as returned?">
                                 @csrf
                                 <button class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-in-left me-1"></i>Return</button>
                             </form>

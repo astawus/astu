@@ -111,7 +111,7 @@
                                     <a href="{{ route('finance.payments.receipt', $payment) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>Receipt</a>
                                 @endif
                                 @if ($canVerify && $payment->status === 'pending')
-                                    <form method="POST" action="{{ route('finance.payments.verify', $payment) }}" onsubmit="return confirm('Verify this payment and update the invoice balance?')">
+                                    <form method="POST" action="{{ route('finance.payments.verify', $payment) }}" data-confirm="Verify this payment and update the invoice balance?">
                                         @csrf
                                         <button class="btn btn-sm btn-success w-100"><i class="bi bi-check2 me-1"></i>Verify</button>
                                     </form>

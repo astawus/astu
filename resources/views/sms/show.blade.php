@@ -11,7 +11,7 @@
             <form method="POST" action="{{ route('sms.retry', $message) }}">@csrf<button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-clockwise me-1"></i>Retry</button></form>
         @endif
         @if (! in_array($message->status, ['delivered', 'accepted', 'sandbox_accepted'], true) && $message->status !== 'cancelled')
-            <form method="POST" action="{{ route('sms.cancel', $message) }}" onsubmit="return confirm('Cancel this message?')">@csrf<button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Cancel</button></form>
+            <form method="POST" action="{{ route('sms.cancel', $message) }}" data-confirm="Cancel this message?">@csrf<button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Cancel</button></form>
         @endif
     @endcan
 @endsection

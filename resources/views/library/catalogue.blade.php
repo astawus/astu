@@ -70,7 +70,7 @@
                 <span class="small text-muted ms-1">{{ $title->author ?: 'Unknown author' }}</span>
                 <span class="badge-soft gray ms-1">{{ $title->copies_count }} copy/copies</span>
             </div>
-            <form method="POST" action="{{ route('library.titles.destroy', $title) }}" onsubmit="return confirm('Remove this title from the catalogue?')">
+            <form method="POST" action="{{ route('library.titles.destroy', $title) }}" data-confirm="Remove this title from the catalogue?">
                 @csrf
                 @method('DELETE')
                 <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Remove title</button>
@@ -116,7 +116,7 @@
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-2">
                                         <a href="{{ route('library.copies.label', $copy) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upc-scan me-1"></i>Label</a>
-                                        <form method="POST" action="{{ route('library.copies.destroy', $copy) }}" onsubmit="return confirm('Delete this copy?')">
+                                        <form method="POST" action="{{ route('library.copies.destroy', $copy) }}" data-confirm="Delete this copy?">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>

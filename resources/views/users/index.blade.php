@@ -81,18 +81,18 @@
                             @can('users.manage')
                                 <div class="d-flex flex-wrap gap-1 justify-content-end">
                                     <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#edit-user-{{ $user->id }}">Edit</button>
-                                    <form method="POST" action="{{ route('users.reset-password', $user) }}" onsubmit="return confirm('Reset the password for {{ $user->name }}?')">
+                                    <form method="POST" action="{{ route('users.reset-password', $user) }}" data-confirm="Reset the password for {{ $user->name }}?">
                                         @csrf
                                         <button class="btn btn-sm btn-outline-secondary">Reset password</button>
                                     </form>
                                     @if ($user->hasTwoFactorConfigured() && $user->id !== auth()->id())
-                                        <form method="POST" action="{{ route('users.reset-two-factor', $user) }}" onsubmit="return confirm('Reset two-factor authentication for {{ $user->name }}? They must enrol again.')">
+                                        <form method="POST" action="{{ route('users.reset-two-factor', $user) }}" data-confirm="Reset two-factor authentication for {{ $user->name }}? They must enrol again.">
                                             @csrf
                                             <button class="btn btn-sm btn-outline-secondary">Reset 2FA</button>
                                         </form>
                                     @endif
                                     @if ($user->id !== auth()->id())
-                                        <form method="POST" action="{{ route('users.status', $user) }}" onsubmit="return confirm('Toggle the status for {{ $user->name }}?')">
+                                        <form method="POST" action="{{ route('users.status', $user) }}" data-confirm="Toggle the status for {{ $user->name }}?">
                                             @csrf
                                             <button class="btn btn-sm {{ $user->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }}">{{ $user->status === 'active' ? 'Suspend' : 'Activate' }}</button>
                                         </form>
@@ -164,7 +164,7 @@
                         <td class="text-end">
                             @can('roles.manage')
                                 @if (! $role->is_system && ($role->users_count ?? 0) === 0)
-                                    <form method="POST" action="{{ route('roles.destroy', $role) }}" class="d-inline" onsubmit="return confirm('Delete this custom role?')">
+                                    <form method="POST" action="{{ route('roles.destroy', $role) }}" class="d-inline" data-confirm="Delete this custom role?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger">Delete</button>
                                     </form>

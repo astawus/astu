@@ -13,6 +13,7 @@ Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Pro
         ▼                                            ▼                                 ▼
 Laravel 13 ── routes/web.php (279) ── routes/api.php (47) ── callback routes (2) = 328 routes
         │
+        ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 14 API controllers + 12 API Resources
@@ -32,7 +33,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | --- | --- |
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
-| `bootstrap/app.php` | Middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
+| `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
 | `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30, `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and CSV export |
@@ -44,7 +45,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`) and circulation/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
-| `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
+| `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
 | `app/Services` | Domain services (admission, student CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
@@ -59,14 +60,19 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/seeders` | `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 39 feature test classes (184 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50372023461`, pass 18, tests 184/3269, commit `53a80d4`; previous pass 17 run `50224255588`, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
+| `tests/Feature` | 40 feature test classes (189 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50372023461`, pass 18, tests 184/3269, commit `53a80d4`; pass 19 run pending; previous pass 17 run `50224255588`, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
 1. `public/index.php` boots Laravel.
-2. Global web middleware runs, including the appended `ResolveTenant` and
+2. Global middleware runs first: `SecurityHeaders` generates a per-request CSP nonce
+   (shared with views / `@cspNonce`), then appends the CSP, `X-Content-Type-Options`,
+   `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
+   `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies` and (HTTPS only) HSTS
+   headers to every response, including API, callbacks and exception-rendered errors.
+   Global web middleware then runs, including the appended `ResolveTenant` and
    `EnsurePasswordIsCurrent`. `bootstrap/app.php` prepends `ResolveTenant` before
    `SubstituteBindings` in the middleware priority list, so tenant context is resolved
    before implicit route-model binding (cross-school bindings resolve to 404).
@@ -361,9 +367,14 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 
 ## 10. Front end
 
-- Blade layouts (`layouts/app`, `layouts/guest`, error layout) with a role-aware sidebar.
+- Blade layouts (`layouts/app`, auth/public standalone layouts, error layout) with a
+  role-aware sidebar.
 - Bootstrap 5.3.3, Bootstrap Icons and Chart.js 4.4.4 are served from `public/vendor`;
-  application styles live in `public/assets/app.css`.
+  application styles live in `public/assets/app.css` and delegated UI behavior (confirmation
+  prompts, auto-submit selects, print buttons, mark-all, sidebar toggle, refund form action,
+  public verify redirect) lives in `public/assets/app.js` loaded by every HTML layout. Blade
+  views emit matching `data-*` attributes instead of inline event handlers; inline script
+  blocks carry the request nonce (`nonce="@cspNonce"`).
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error/info messages; pagination uses Bootstrap 5.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
@@ -382,7 +393,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
   on GitHub for the `astawus/astu` repository; latest verified run `50372023461` passed all
   jobs (pass 18, tests 184/3269, commit `53a80d4`; previous pass 17 run `50224255588` passed
-  with tests 178/3182; K-44 closed).
+  with tests 178/3182; K-44 closed; pass 19 run pending verification).
 
 ## 12. Extension points
 
@@ -400,6 +411,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
+| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; update `SecurityHeadersTest` with policy changes (keep `style-src` note K-59 in mind) |
 
 ## 13. Security posture summary
 
@@ -413,4 +425,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Uploads enforce named extension/size/filename/content-signature profiles, are stored under
   UUID filenames with canonical MIME types, and pass built-in EICAR/script-tag scanning plus
   optional fail-closed external scanning; scanner blocks are audited (K-58 limitations).
+- Every response carries a per-request nonce CSP (nonce-based `script-src`, no script
+  `unsafe-inline`/`unsafe-eval`) and baseline browser hardening headers; Blade views have no
+  inline event-handler attributes and use external `public/assets/app.js` (K-59 notes inline
+  style allowance, HTTPS-dependent HSTS and JS-enhanced confirmation/print controls).
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.

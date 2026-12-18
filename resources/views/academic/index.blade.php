@@ -43,7 +43,7 @@
                                                 <form method="POST" action="{{ route('academic.years.activate', $year) }}">@csrf<button class="btn btn-sm btn-outline-success">Activate</button></form>
                                             @endunless
                                             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#yearEdit{{ $year->id }}">Edit</button>
-                                            <form method="POST" action="{{ route('academic.years.destroy', $year) }}" onsubmit="return confirm('Archive or delete this academic year?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">{{ $year->status === 'archived' ? 'Delete' : 'Archive' }}</button></form>
+                                            <form method="POST" action="{{ route('academic.years.destroy', $year) }}" data-confirm="Archive or delete this academic year?">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">{{ $year->status === 'archived' ? 'Delete' : 'Archive' }}</button></form>
                                         </div>
                                     @endif
                                 </div>
@@ -79,7 +79,7 @@
                                                             <input type="hidden" name="is_current" value="1">
                                                             <button class="btn btn-sm btn-link p-0" @disabled($term->is_current)>Set current</button>
                                                         </form>
-                                                        <form method="POST" action="{{ route('academic.terms.destroy', $term) }}" onsubmit="return confirm('Delete this term?')">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+                                                        <form method="POST" action="{{ route('academic.terms.destroy', $term) }}" data-confirm="Delete this term?">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
                                                     </span>
                                                 @endif
                                             </div>
@@ -166,7 +166,7 @@
                                                 <td class="text-end small">{{ $section->capacity ?? '—' }}</td>
                                                 <td class="text-end">
                                                     @if ($canManage)
-                                                        <form method="POST" action="{{ route('academic.sections.destroy', $section) }}" onsubmit="return confirm('Delete section {{ $section->name }}?')">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+                                                        <form method="POST" action="{{ route('academic.sections.destroy', $section) }}" data-confirm="Delete section {{ $section->name }}?">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -191,7 +191,7 @@
                                     <div class="col-12 d-flex gap-2 align-items-center">
                                         <button class="btn btn-sm btn-outline-primary">+ Add section</button>
                                         <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-auto" data-bs-toggle="collapse" data-bs-target="#gradeEdit{{ $grade->id }}">Edit grade</button>
-                                        <form method="POST" action="{{ route('academic.grades.destroy', $grade) }}" onsubmit="return confirm('Delete {{ $grade->name }}?')">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete grade</button></form>
+                                        <form method="POST" action="{{ route('academic.grades.destroy', $grade) }}" data-confirm="Delete {{ $grade->name }}?">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete grade</button></form>
                                     </div>
                                 </form>
                                 <div class="collapse mt-2" id="gradeEdit{{ $grade->id }}">
@@ -284,7 +284,7 @@
                                     <td class="text-end text-nowrap">
                                         @if ($canManage)
                                             <button class="btn btn-sm btn-link p-0" data-bs-toggle="collapse" data-bs-target="#subjectEdit{{ $subject->id }}">Edit</button>
-                                            <form method="POST" action="{{ route('academic.subjects.destroy', $subject) }}" class="d-inline" onsubmit="return confirm('Delete or archive this subject?')">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+                                            <form method="POST" action="{{ route('academic.subjects.destroy', $subject) }}" class="d-inline" data-confirm="Delete or archive this subject?">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
                                         @endif
                                     </td>
                                 </tr>
@@ -332,7 +332,7 @@
                                     <td class="text-end">{{ $room->capacity ?? '—' }}</td>
                                     <td class="text-end">
                                         @if ($canManage)
-                                            <form method="POST" action="{{ route('academic.classrooms.destroy', $room) }}" onsubmit="return confirm('Delete this classroom?')">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+                                            <form method="POST" action="{{ route('academic.classrooms.destroy', $room) }}" data-confirm="Delete this classroom?">@csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
                                         @endif
                                     </td>
                                 </tr>

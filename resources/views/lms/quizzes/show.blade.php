@@ -120,7 +120,7 @@
                 @endforeach
             </div>
             <div class="card-footer d-flex justify-content-end">
-                <button class="btn btn-sm btn-primary" onclick="return confirm('Submit this attempt? You cannot change answers after submission.')"><i class="bi bi-send me-1"></i>Submit attempt</button>
+                <button class="btn btn-sm btn-primary" data-confirm="Submit this attempt? You cannot change answers after submission."><i class="bi bi-send me-1"></i>Submit attempt</button>
             </div>
         </div>
     </form>

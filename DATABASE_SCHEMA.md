@@ -81,7 +81,8 @@ writes a `system.audit_pruned` row afterwards. Audit CSV export reads this table
 filters and tenant scope as the audit screen and writes an `audit.exported` row. No schema
 change was needed for export or retention (pass 17). No schema change was needed for file
 upload hardening (F-38, pass 18): upload metadata already lives on `students.photo_path`,
-`schools.logo_path`, `lms_materials` and the LMS file columns.
+`schools.logo_path`, `lms_materials` and the LMS file columns. Browser security headers/CSP
+(F-39, pass 19) also needed no schema change.
 
 ### `integrations`
 `school_id`, `type` (`sms|payment`), `provider`, `is_enabled`, `mode`

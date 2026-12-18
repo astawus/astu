@@ -65,12 +65,12 @@
                 @elseif ($exam->status === 'approved')
                     <p class="small text-muted mb-1">Approved by {{ $exam->approved_at?->format('d M Y H:i') }}. Publish to release to students and parents.</p>
                     @can('exams.publish')
-                        <form method="POST" action="{{ route('exams.publish', $exam) }}" onsubmit="return confirm('Publish these results to students and parents?')">@csrf<button class="btn btn-sm btn-success w-100"><i class="bi bi-broadcast me-1"></i>Publish results</button></form>
+                        <form method="POST" action="{{ route('exams.publish', $exam) }}" data-confirm="Publish these results to students and parents?">@csrf<button class="btn btn-sm btn-success w-100"><i class="bi bi-broadcast me-1"></i>Publish results</button></form>
                     @endcan
                 @elseif ($exam->published_at !== null && $exam->locked_at === null)
                     <p class="small text-muted mb-1">Published on {{ $exam->published_at->format('d M Y H:i') }}. Lock to make results permanently read-only.</p>
                     @can('exams.lock')
-                        <form method="POST" action="{{ route('exams.lock', $exam) }}" onsubmit="return confirm('Lock results permanently?')">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1"></i>Lock results</button></form>
+                        <form method="POST" action="{{ route('exams.lock', $exam) }}" data-confirm="Lock results permanently?">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1"></i>Lock results</button></form>
                     @endcan
                 @else
                     <p class="small text-muted mb-1">This examination is locked. Results are read-only.</p>
@@ -162,7 +162,7 @@
                                 @endif
                             </div>
                             @can('question_bank.manage')
-                                <form method="POST" action="{{ route('exams.questions.destroy', [$exam, $question]) }}" onsubmit="return confirm('Remove this question?')">
+                                <form method="POST" action="{{ route('exams.questions.destroy', [$exam, $question]) }}" data-confirm="Remove this question?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-sm btn-link text-danger p-0">Remove</button>
                                 </form>

@@ -3,6 +3,52 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 19 (2026-12-18)
+
+### Added
+
+- **Content Security Policy and browser security headers (F-39)**: new global
+  `App\Http\Middleware\SecurityHeaders` (appended in `bootstrap/app.php`, also applied to
+  exception-rendered responses via `withExceptions()->respond`) sets a per-request nonce
+  Content Security Policy and hardening headers on every response (web, `/api/v1`,
+  provider callbacks and error pages):
+  - CSP: `default-src 'self'`; `script-src 'self' 'nonce-{random}'` (no `unsafe-inline` or
+    `unsafe-eval` for scripts); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data:`;
+    `font-src 'self'`; `connect-src 'self'`; `media-src 'self'`; `object-src 'none'`;
+    `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`; `worker-src 'self'`;
+    `manifest-src 'self'`.
+  - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+    `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`
+    (camera/microphone/geolocation/payment/usb disabled), `Cross-Origin-Opener-Policy:
+    same-origin`, `X-Permitted-Cross-Domain-Policies: none`; `Strict-Transport-Security:
+    max-age=31536000; includeSubDomains` only when the request is HTTPS.
+- **Delegated front-end behavior**: all 68 inline event handlers across 38 Blade view files
+  (`onsubmit`/`onclick`/`onchange` confirmations, auto-submit selects, print buttons,
+  mark-all attendance buttons, sidebar toggle, refund-payment form action and public
+  certificate-verify redirect) were replaced with `data-*` attributes served by a new
+  external `public/assets/app.js` loaded from the app layout, auth/public layouts and error
+  layout. The remaining five inline `<script>` blocks (settings number preview, campaign
+  composer, student admission grade filter, attendance reports chart, analytics charts) carry
+  `nonce="@cspNonce"` backed by a Blade directive in `AppServiceProvider`; the standalone
+  `markAll` script was removed.
+- Tests: new `SecurityHeadersTest` (5 tests / 87 assertions) covering baseline headers and
+  CSP directives on public pages, matching nonce on rendered inline scripts, absence of
+  inline event handlers, `assets/app.js` inclusion, per-request nonce uniqueness, headers on
+  API 401 and 404 error responses, and HSTS only for HTTPS requests. Full suite:
+  **189 tests / 3356 assertions** across 40 classes; **328 routes** (279 web + 47 API v1 + 2
+  callbacks), 86 permissions, 17 roles, 21 migrations (18 application + 3 framework), 91
+  tables unchanged.
+- Limitations (K-59): `style-src` still allows inline styles because Blade views use inline
+  `style` attributes widely; CSP is not a substitute for input escaping; there is no CSP
+  report-only/report-uri collection; HSTS relies on the app seeing HTTPS (correct proxy/TLS
+  configuration required); confirmation prompts, print buttons and auto-submit controls
+  depend on `assets/app.js` (server-side authorization and normal form submission remain
+  authoritative). No new dependencies, routes, permissions, roles or migrations.
+
+### CI / repository
+
+- Feature commit and GitHub Actions CI verification pending for pass 19.
+
 ## [Unreleased] - hardening pass 18 (2026-12-18)
 
 ### Added

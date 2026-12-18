@@ -205,7 +205,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="@cspNonce">
 (function () {
     const form = document.getElementById('campaignForm');
     if (!form) return;

@@ -27,7 +27,12 @@ Web JSON is only produced automatically for error responses when the request exp
 
 Authoritative non-vendor route totals: **328 routes** (279 web + 47 API v1 + 2 provider
 callbacks). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
-web upload forms.
+web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
+API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
+nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`,
+`X-Permitted-Cross-Domain-Policies: none` and (HTTPS only) HSTS. The CSP is aimed at the
+Blade web UI; it does not alter the JSON contract.
 
 ## 2. Authentication model
 

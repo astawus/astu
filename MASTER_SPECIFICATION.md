@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ## 1. Vision
 
@@ -268,11 +268,38 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   decompressed/scanned, legacy Office extensions share the OLE signature and public logos
   remain publicly served by design; configure an external scanner for stronger detection.
 
+### 3.15 Browser security headers and CSP (F-39, pass 19)
+
+- `App\Http\Middleware\SecurityHeaders` is registered as a global middleware in
+  `bootstrap/app.php` and is also applied to exception-rendered responses, so every
+  response (web, API v1, provider callbacks and error pages) carries browser hardening
+  headers and a per-request CSP nonce.
+- The Content Security Policy is `default-src 'self'`; `script-src 'self' 'nonce-...'`
+  (unique nonce per request, no script `unsafe-inline`/`unsafe-eval`); `style-src 'self'
+  'unsafe-inline'`; `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`;
+  `media-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`;
+  `frame-ancestors 'none'`; `worker-src 'self'`; `manifest-src 'self'`.
+- Additional headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` disabling
+  camera/microphone/geolocation/payment/usb, `Cross-Origin-Opener-Policy: same-origin`,
+  `X-Permitted-Cross-Domain-Policies: none`, and HSTS (`max-age=31536000;
+  includeSubDomains`) only on HTTPS requests.
+- All inline Blade event handlers were moved to `data-confirm`, `data-auto-submit`,
+  `data-print`, `data-mark-all`, `data-sidebar-toggle`, `data-sidebar-close`,
+  `data-refund-payment`/`data-refund-form`/`data-refund-base` and `data-verify-search`
+  attributes handled by external `public/assets/app.js`, loaded by every HTML layout. The
+  remaining inline scripts carry `nonce="@cspNonce"` (Blade directive in
+  `AppServiceProvider`).
+- No new routes, permissions, roles, migration or table. Limitations recorded as K-59:
+  inline style attributes remain allowed (`style-src 'unsafe-inline'`), no CSP report-only
+  endpoint, HSTS depends on the app seeing HTTPS behind TLS termination, and JS-dependent
+  confirm/print/auto-submit controls are progressive enhancement over normal form submission.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope |
+| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only |
@@ -335,3 +362,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     EICAR/script-tag checks or optional external scanner, failing closed) are rejected before
     storage and audited as `security.upload_blocked`, and accepted files are stored under
     randomized names with canonical MIME types.
+15. Every application response sends a nonce-based Content Security Policy (no inline script
+    without the request nonce, no `unsafe-inline`/`unsafe-eval` in `script-src`) plus
+    `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
+    `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HSTS only on HTTPS;
+    rendered pages load delegated behavior from `public/assets/app.js` and contain no inline
+    event-handler attributes.

@@ -30,7 +30,8 @@ one school.
   export, granted to `multi_school_admin`, `principal` and `ict_admin` (plus the
   `super_admin`/`school_admin` wildcards), bringing the catalogue to 86 permissions; roles
   remain 17. Pass 18 (F-38) changes no permissions or roles; it applies central upload
-  validation and scanning to existing upload routes.
+  validation and scanning to existing upload routes. Pass 19 (F-39) changes no permissions
+  or roles; security headers and CSP apply globally to every response.
 
 ## 2. Role catalogue
 

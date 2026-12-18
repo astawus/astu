@@ -120,7 +120,7 @@
 @push('scripts')
 @if ($byDate->isNotEmpty())
 <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
-<script>
+<script nonce="@cspNonce">
     new Chart(document.getElementById('attendanceChart'), {
         type: 'line',
         data: {

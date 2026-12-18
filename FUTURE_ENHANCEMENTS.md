@@ -169,7 +169,29 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > (`main`, commit `53a80d4`); GitHub Actions CI run `50372023461` passed all three jobs
 > (`tests` 184/3269, `lint`, `static`).
 >
-> Completed and removed from this list: F-38 (file upload scanning and type allow-lists in
+> Pass 19 implemented F-39 (Content Security Policy and browser security headers):
+> `App\Http\Middleware\SecurityHeaders` is appended as global middleware and registered on
+> exception-rendered responses, generating a fresh per-request nonce and sending
+> `Content-Security-Policy` (`default-src 'self'`; `script-src 'self' 'nonce-...'` with no
+> script `unsafe-inline`/`unsafe-eval`; `style-src 'self' 'unsafe-inline'`; `img-src 'self'
+> data:`; self-only fonts/connect/media/worker/manifest; `object-src 'none'`; `base-uri
+> 'self'`; `form-action 'self'`; `frame-ancestors 'none'`) plus `X-Content-Type-Options:
+> nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
+> `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`,
+> `X-Permitted-Cross-Domain-Policies: none`, and HTTPS-only HSTS (`max-age=31536000;
+> includeSubDomains`). All 68 inline Blade handlers across 38 views moved to `data-confirm`,
+> `data-auto-submit`, `data-print`, `data-mark-all`, sidebar toggle, refund-payment form and
+> verify-search attributes handled by new external `public/assets/app.js` loaded by every
+> HTML layout; remaining inline scripts carry `nonce="@cspNonce"` via a Blade directive in
+> `AppServiceProvider`. No new routes, permissions, roles, migration or tables (328 routes,
+> 86 permissions, 17 roles, 21 migrations, 91 tables unchanged). New `SecurityHeadersTest`
+> (5 tests / 87 assertions); suite 189 tests / 3356 assertions across 40 classes.
+> Limitations recorded as K-59 (style-src still allows inline styles, no CSP report
+> endpoint, HSTS relies on Laravel seeing HTTPS, confirm/print/auto-submit UI depends on
+> `app.js`).
+>
+> Completed and removed from this list: F-39 (Content Security Policy and browser security
+> headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,
 > lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
@@ -198,9 +220,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-38 was the last core hardening item and is complete as of pass 18); remaining
+> empty (F-39 was the last core hardening item and is complete as of pass 19); remaining
 > items are integration completion (credentials pending), product expansion
-> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-39–F-50) and later hardening.
+> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-40–F-50) and later hardening.
 
 ## 2. Integration completion
 
@@ -230,7 +252,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | --- | --- | --- |
 | F-35 | SSO / OIDC for schools | Centralised identity management |
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
-| F-39 | Content Security Policy headers | Harden against XSS; requires auditing inline scripts in Blade |
 | F-40 | Encryption-at-rest guidance for database dumps and code archives | Files archives are already encrypted by `backup:files`; database `.sql` dumps remain plain on disk unless the deployment wraps `BACKUP_PATH`/off-site storage with encryption |
 
 ## 5. Performance and scale

@@ -9,7 +9,7 @@
     <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Outbox</a>
     @can('sms.campaigns')
         @if ($campaign->isDraft() || $campaign->isScheduled())
-            <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" onsubmit="return confirm('{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }} Recipients are resolved from the saved audience filters.')">
+            <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }} Recipients are resolved from the saved audience filters.">
                 @csrf
                 <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
             </form>
@@ -118,7 +118,7 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-list-check me-1"></i> Recipient delivery status</span>
         <form method="GET" class="d-flex gap-2 align-items-center">
-            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <select name="status" class="form-select form-select-sm" data-auto-submit>
                 <option value="">Any status</option>
                 @foreach ($statuses as $status)
                     <option value="{{ $status }}" @selected($filterStatus === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>
@@ -195,12 +195,12 @@
                     Dispatching resolves the saved filters again, checks the school's campaign switch and limits, queues one outbox message per unique recipient phone, and submits the batch through the provider <code>sendBulk()</code> contract (or the local sandbox driver).
                 </div>
                 <div class="d-flex gap-2">
-                    <form method="POST" action="{{ route('sms.campaigns.destroy', $campaign) }}" onsubmit="return confirm('{{ $campaign->isScheduled() ? 'Cancel this scheduled campaign?' : 'Delete this draft campaign?' }}')">
+                    <form method="POST" action="{{ route('sms.campaigns.destroy', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Cancel this scheduled campaign?' : 'Delete this draft campaign?' }}">
                         @csrf
                         @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>{{ $campaign->isScheduled() ? 'Cancel schedule' : 'Delete draft' }}</button>
                     </form>
-                    <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" onsubmit="return confirm('{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }}')">
+                    <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }}">
                         @csrf
                         <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
                     </form>

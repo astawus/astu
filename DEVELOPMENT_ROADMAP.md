@@ -370,6 +370,29 @@ Hardening pass 18 implemented F-38 (file upload scanning and type allow-lists):
   credentials. Pushed to `astawus/astu` (`main`, commit `53a80d4`); GitHub Actions CI run
   `50372023461` passed all three jobs (`tests` 184/3269, `lint`, `static`).
 
+Hardening pass 19 implemented F-39 (Content Security Policy and browser security headers):
+- `App\Http\Middleware\SecurityHeaders` is appended as global middleware and registered on
+  exception responses; it generates a fresh per-request base64 nonce (shared with views and
+  `@cspNonce` in `AppServiceProvider`) and sends a nonce CSP (`default-src 'self'`,
+  `script-src 'self' 'nonce-...'` without `unsafe-inline`/`unsafe-eval`, `style-src 'self'
+  'unsafe-inline'`, `img-src 'self' data:`, self-only fonts/connect/media/worker/manifest,
+  `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`)
+  plus `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy:
+  strict-origin-when-cross-origin`, `Permissions-Policy`, `Cross-Origin-Opener-Policy:
+  same-origin`, `X-Permitted-Cross-Domain-Policies: none` and HTTPS-only HSTS
+  (`max-age=31536000; includeSubDomains`).
+- All inline Blade event handlers (confirmation prompts, auto-submit selects, print buttons,
+  mark-all attendance, sidebar toggle, refund-payment form action, public verify redirect)
+  were moved from inline `on*` attributes to `data-*` attributes handled by new external
+  `public/assets/app.js`, loaded by the app/auth/public/error layouts. Remaining inline
+  scripts carry `nonce="@cspNonce"` and the standalone `markAll` script was removed.
+- No new routes, permissions, roles or migration (328 routes: 279 web + 47 API v1 + 2
+  callbacks; 86 permissions; 17 roles; 21 migrations; 91 tables unchanged). New
+  `SecurityHeadersTest` (5 tests / 87 assertions); suite is **189 tests / 3356 assertions**
+  across 40 classes. Limitations recorded as K-59 (style-src allows inline styles, no CSP
+  report endpoint, HTTPS-dependent HSTS, JS-enhanced confirmation/print/auto-submit
+  controls). Live SMS/payment/SMTP integration remains blocked on credentials.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio

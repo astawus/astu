@@ -37,7 +37,7 @@
                     @csrf
                     <div class="col-md-5">
                         <label class="form-label">Verified payment *</label>
-                        <select name="payment_id" class="form-select form-select-sm" required onchange="document.getElementById('refundForm').action = '{{ url('finance/payments') }}/' + this.value + '/refunds'">
+                        <select name="payment_id" class="form-select form-select-sm" required data-refund-payment data-refund-form="refundForm" data-refund-base="{{ url('finance/payments') }}">
                             <option value="">Select payment</option>
                             @foreach ($payments as $payment)
                                 <option value="{{ $payment->id }}" @selected(old('payment_id') == $payment->id)>
@@ -117,11 +117,11 @@
                         <td class="text-end">
                             @if ($canApprove && $refund->isPending())
                                 <div class="d-flex gap-1 justify-content-end">
-                                    <form method="POST" action="{{ route('finance.refunds.approve', $refund) }}" onsubmit="return confirm('Approve this refund as an administrative record? The invoice balance will not change.')">
+                                    <form method="POST" action="{{ route('finance.refunds.approve', $refund) }}" data-confirm="Approve this refund as an administrative record? The invoice balance will not change.">
                                         @csrf
                                         <button class="btn btn-sm btn-success">Approve</button>
                                     </form>
-                                    <form method="POST" action="{{ route('finance.refunds.reject', $refund) }}" onsubmit="return confirm('Reject this refund request?')">
+                                    <form method="POST" action="{{ route('finance.refunds.reject', $refund) }}" data-confirm="Reject this refund request?">
                                         @csrf
                                         <button class="btn btn-sm btn-outline-danger">Reject</button>
                                     </form>

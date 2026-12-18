@@ -8,7 +8,7 @@
     @if ($certificate->course && $certificate->course->status !== 'draft')
         <a href="{{ route('lms.courses.show', $certificate->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Course overview</a>
     @endif
-    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    <button type="button" class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1"></i>Print</button>
 @endsection
 
 @section('content')

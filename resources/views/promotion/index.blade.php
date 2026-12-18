@@ -6,7 +6,7 @@
 
 @section('actions')
     @can('promotion.approve')
-        <form method="POST" action="{{ route('promotion.approve-all') }}" onsubmit="return confirm('Record proposed decisions for all eligible students without applying enrollment changes?')">
+        <form method="POST" action="{{ route('promotion.approve-all') }}" data-confirm="Record proposed decisions for all eligible students without applying enrollment changes?">
             @csrf
             <input type="hidden" name="academic_year_id" value="{{ $year->id }}">
             <button class="btn btn-sm btn-outline-primary"><i class="bi bi-lightning-charge me-1"></i>Record all proposals</button>
@@ -24,7 +24,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year under review</label>
-                <select name="academic_year_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
                     @foreach ($years as $item)
                         <option value="{{ $item->id }}" @selected($year->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
                     @endforeach

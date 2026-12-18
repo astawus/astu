@@ -76,7 +76,7 @@
                             @can('indicators.manage')
                                 <div class="d-flex gap-1 justify-content-end">
                                     <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#indicatorEdit-{{ $indicator->id }}">Edit</button>
-                                    <form method="POST" action="{{ route('indicators.destroy', $indicator) }}" onsubmit="return confirm('Delete this indicator?')">
+                                    <form method="POST" action="{{ route('indicators.destroy', $indicator) }}" data-confirm="Delete this indicator?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger">Delete</button>
                                     </form>
