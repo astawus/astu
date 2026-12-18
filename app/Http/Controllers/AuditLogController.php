@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AuditLogController extends Controller
 {
@@ -14,7 +16,78 @@ class AuditLogController extends Controller
         $schoolId = $this->schoolId();
         $isPlatform = $request->user()->isPlatformAdmin();
 
-        $query = AuditLog::query()->with(['user', 'school']);
+        return view('audit.index', [
+            'logs' => $this->filteredQuery($request)->with(['user', 'school'])->latest('id')->paginate(30)->withQueryString(),
+            'users' => User::query()
+                ->when(! $isPlatform, fn ($q) => $q->where('school_id', $schoolId))
+                ->orderBy('name')->get(),
+            'actionGroups' => AuditLog::query()
+                ->when(! $isPlatform, fn ($q) => $q->where('school_id', $schoolId))
+                ->whereNotNull('action')
+                ->distinct()
+                ->orderBy('action')
+                ->limit(200)
+                ->pluck('action'),
+            'isPlatform' => $isPlatform,
+            'retentionDays' => (int) config('audit.retention_days', 365),
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $this->schoolId();
+
+        $query = $this->filteredQuery($request)->with(['user:id,name,email', 'school:id,name']);
+        $maxId = (clone $query)->max('id') ?? 0;
+        $query->where('id', '<=', $maxId);
+
+        $this->audit('audit.exported', null, 'Audit log exported as CSV', [], [
+            'action' => $request->string('action')->toString() ?: null,
+            'user_id' => $request->filled('user_id') ? $request->integer('user_id') : null,
+            'from' => $request->date('from')?->toDateString(),
+            'to' => $request->date('to')?->toDateString(),
+            'q' => trim((string) $request->string('q')) ?: null,
+            'platform_scope' => $request->user()->isPlatformAdmin(),
+        ]);
+
+        return response()->streamDownload(function () use ($query): void {
+            $out = fopen('php://output', 'w');
+
+            fputcsv($out, [
+                'When', 'Actor', 'Actor email', 'Action', 'Description', 'Target type', 'Target ID',
+                'School', 'IP address', 'Old values', 'New values',
+            ]);
+
+            foreach ($query->orderBy('id')->cursor() as $log) {
+                fputcsv($out, [
+                    $log->created_at?->toDateTimeString(),
+                    $this->csvCell($log->user?->name ?? 'System'),
+                    $this->csvCell($log->user?->email),
+                    $this->csvCell($log->action),
+                    $this->csvCell($log->description),
+                    $this->csvCell($log->model_type ? class_basename($log->model_type) : null),
+                    $log->model_id,
+                    $this->csvCell($log->school?->name ?? 'Platform'),
+                    $this->csvCell($log->ip_address),
+                    $this->csvCell($log->old_values ? json_encode($log->old_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null),
+                    $this->csvCell($log->new_values ? json_encode($log->new_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null),
+                ]);
+            }
+
+            fclose($out);
+        }, 'audit-log-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Apply the audit screen filters. Tenant users only see their school; platform
+     * administrators see every school.
+     */
+    protected function filteredQuery(Request $request): Builder
+    {
+        $schoolId = $this->schoolId();
+        $isPlatform = $request->user()->isPlatformAdmin();
+
+        $query = AuditLog::query();
 
         if (! $isPlatform) {
             $query->where('school_id', $schoolId);
@@ -43,19 +116,18 @@ class AuditLogController extends Controller
             });
         }
 
-        return view('audit.index', [
-            'logs' => $query->latest('id')->paginate(30)->withQueryString(),
-            'users' => User::query()
-                ->when(! $isPlatform, fn ($q) => $q->where('school_id', $schoolId))
-                ->orderBy('name')->get(),
-            'actionGroups' => AuditLog::query()
-                ->when(! $isPlatform, fn ($q) => $q->where('school_id', $schoolId))
-                ->whereNotNull('action')
-                ->distinct()
-                ->orderBy('action')
-                ->limit(200)
-                ->pluck('action'),
-            'isPlatform' => $isPlatform,
-        ]);
+        return $query;
+    }
+
+    /**
+     * Neutralise spreadsheet formula injection in exported text cells.
+     */
+    protected function csvCell(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 }

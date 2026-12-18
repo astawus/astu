@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (278 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (279 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **327 routes** (278 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **328 routes** (279 web + 47 API v1 + 2 provider
 callbacks).
 
 ## 2. Authentication model
@@ -505,6 +505,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | POST | `/settings/email-test` | `settings.email.test` | settings.manage (queues a test email via `EmailNotifier`/`SendEmailJob`, logs as `queued` → `unconfigured`/`sent`/`failed`) |
 | POST | `/settings/integration` | `settings.integration.update` | integrations.manage |
 | GET | `/audit` | `audit.index` | audit.view |
+| GET | `/audit/export` | `audit.export` | audit.export, throttled `exports` 10/min; streams a filtered UTF-8 CSV (columns `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) using the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`; tenant-scoped (platform administrators export all schools), formula-prefixed cells neutralised, audited `audit.exported` |
 | GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use |
 | GET | `/messages/oversight` | `messages.oversight` | messages.oversight (school-scoped list of every conversation with creator, participants, message count and latest message; `q` searches subject, message body or creator name; registered before `{thread}`) |
 | GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; replies still require participation) |
@@ -518,8 +519,8 @@ Settings payload (school): `name`, `address` (required), `description?`, `teleph
 re-saving the same value is allowed, changing it returns 422).
 
 Rate limits: several heavy GET/POST endpoints carry named per-user limiters — `exports`
-(10/min, e.g. `/students/export`), `analytics` (20/min, `/analytics`, `/analytics/predict`),
-`reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
+(10/min, e.g. `/students/export`, `/audit/export`), `analytics` (20/min, `/analytics`,
+`/analytics/predict`), `reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
 reports). Exceeding a limiter returns 429.
 
 Integration payload: `type` (`sms|payment`), `provider`, `mode` (`test|sandbox|live`),

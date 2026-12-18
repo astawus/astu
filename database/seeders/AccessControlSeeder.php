@@ -108,6 +108,7 @@ class AccessControlSeeder extends Seeder
         'messages.use' => ['Use internal messaging', 'Administration'],
         'messages.oversight' => ['Audit internal communications', 'Administration'],
         'audit.view' => ['View audit logs', 'Administration'],
+        'audit.export' => ['Export audit logs', 'Administration'],
         'backups.manage' => ['Manage backups', 'Administration'],
         'integrations.manage' => ['Manage integrations', 'Administration'],
     ];
@@ -121,7 +122,7 @@ class AccessControlSeeder extends Seeder
         'super_admin' => ['Platform Super Administrator', 'platform', ['*']],
         'multi_school_admin' => ['Multi-School Administrator', 'platform', [
             'platform.*', 'analytics.view', 'reports.view', 'reports.export',
-            'users.view', 'audit.view', 'announcements.manage',
+            'users.view', 'audit.view', 'audit.export', 'announcements.manage',
         ]],
         'school_admin' => ['School Administrator', 'school', ['*']],
         'principal' => ['Principal', 'school', [
@@ -132,7 +133,7 @@ class AccessControlSeeder extends Seeder
             'promotion.view', 'promotion.approve', 'certificates.view', 'reports.view',
             'reports.export', 'analytics.view', 'indicators.manage', 'lms.view',
             'announcements.manage', 'users.view', 'messages.use', 'messages.oversight',
-            'audit.view', 'timetable.view',
+            'audit.view', 'audit.export', 'timetable.view',
         ]],
         'vice_principal' => ['Vice Principal', 'school', [
             'school.dashboard.view', 'academic.view', 'students.view', 'teachers.view',
@@ -193,7 +194,7 @@ class AccessControlSeeder extends Seeder
         'ict_admin' => ['ICT Administrator', 'school', [
             'school.dashboard.view', 'school.settings.manage', 'users.view', 'users.manage',
             'settings.view', 'settings.manage', 'integrations.manage', 'sms.configure',
-            'sms.view', 'sms.campaigns', 'audit.view', 'backups.manage', 'lms.manage', 'reports.view',
+            'sms.view', 'sms.campaigns', 'audit.view', 'audit.export', 'backups.manage', 'lms.manage', 'reports.view',
         ]],
         'student' => ['Student', 'school', [
             'lms.view', 'lms.quizzes.attempt', 'messages.use', 'certificates.view',

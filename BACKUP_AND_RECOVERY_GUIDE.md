@@ -365,3 +365,8 @@ Remaining operator hardening (see `KNOWN_ISSUES.md` K-43):
 - Keep one copy of `BACKUP_ENCRYPTION_KEY`/`.env`/`APP_KEY` outside the backup location;
   losing it makes encrypted files archives unrecoverable.
 - Never store backup files under `public/`.
+
+Related retention note: scheduled `audit:prune` deletes audit rows older than the configured
+`AUDIT_RETENTION_DAYS` window in chunks and records `system.audit_pruned`; pruned audit rows
+are only recoverable from database backups, so keep backups consistent with any shortened
+retention window.

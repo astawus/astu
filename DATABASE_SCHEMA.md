@@ -74,6 +74,12 @@ written with `SystemSetting::put()`.
 ### `audit_logs`
 `school_id`, `user_id`, `action`, `model_type`, `model_id`, `description`,
 `old_values` (JSON), `new_values` (JSON), `ip_address`; index `(model_type, model_id)`.
+Entries are append-only from the application; `audit:prune` removes rows with
+`created_at < cutoff` in 1,000-row chunks according to `config/audit.php`
+(`retention_days`, default 365 via `AUDIT_RETENTION_DAYS`, minimum 30 unless `--force`) and
+writes a `system.audit_pruned` row afterwards. Audit CSV export reads this table with the same
+filters and tenant scope as the audit screen and writes an `audit.exported` row. No schema
+change was needed for export or retention (pass 17).
 
 ### `integrations`
 `school_id`, `type` (`sms|payment`), `provider`, `is_enabled`, `mode`
@@ -484,3 +490,4 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Library circulation integrity | `LibraryService` locks the copy transactionally, requires an `available` copy and active same-school student, and rejects a second active loan of the same title for the same student |
 | Library fine honesty | Late returns compute `fine_per_day * days_late` and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and returning the book does not settle the fine |
 | Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
+| Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |

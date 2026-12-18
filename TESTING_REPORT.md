@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-17 (hardening pass 16 - two-factor authentication for privileged roles, F-34)
+Last run: 2026-12-18 (hardening pass 17 - audit log export and retention, F-36)
 Command: `php artisan test --compact`
-Result: **172 passed, 3121 assertions, 0 failures** (37 classes, ~121 s, in-memory SQLite)
+Result: **178 passed, 3182 assertions, 0 failures** (38 classes, ~90 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -25,7 +25,7 @@ Result: **172 passed, 3121 assertions, 0 failures** (37 classes, ~121 s, in-memo
 
 | Helper | Purpose |
 | --- | --- |
-| `seedAccessControl()` | Runs `AccessControlSeeder` (85 permissions, 17 roles, super admin) |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
 | `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
 | `platformAdmin()` | Creates a user with `super_admin` |
 | `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
@@ -73,7 +73,8 @@ Result: **172 passed, 3121 assertions, 0 failures** (37 classes, ~121 s, in-memo
 | `TimetableSubstitutionsAndInvigilationTest` | 2 | 137 | Substitutions: permission boundaries, academic-year/weekday/date and session-without-teacher validation, inactive/cross-school/absent/busy substitute rejection, pending and direct-assigned creation, duplicate guard, assign/replace conflict checks including overlapping substitutions, index filtering and invalid-date fallback, tenant 404s, delete permission and audits; invigilation: permission boundaries, active same-school teacher/classroom validation, duplicate teacher and single-lead rules, role validation, wrong-exam/tenant 404s, same-date cross-exam warning, roster/read-only rendering, remove permissions and audits |
 | `LibraryCatalogueAndLendingTest` | 3 | 169 | Catalogue permissions/role grants, guest redirect, tenant-scoped catalogue/cross-school 404s, title validation/audit, copy barcode normalization/duplicate/malformed rejection, auto-generated `LIB-{CODE}-00001` barcode, deletion guards and audits, label page with Code 128B barcode and QR (`IEMS:CP:{id}`) SVG; circulation invalid copy/cross-school/inactive student rejection, lowercase barcode issue, locked copy/duplicate active title rejection, student loan view, overdue display/fine preview, cross-tenant return 404, return with 3-day late fine (`7.50`) creating unpaid `library_fine` invoice (`LIB-` prefix, fields, audit), idempotent duplicate return, on-time reissue/return with no invoice, finance `library_fine` filter/create/show support; dependency-free barcode/QR SVG output and matrix finder/timing/alignment checks |
 | `TwoFactorAuthenticationTest` | 14 | 261 | Pure-PHP TOTP/secret/provisioning URI; privileged-role mandatory enrolment redirects and profile/password/logout exemptions; setup requiring current password with QR/secret display; confirm and one-time recovery-code flashing; TOTP replay rejection and recovery-code consumption/normalization; sign-in challenge issue/verify, 5-attempt throttle, inactive/suspended guards and forced-password-change redirect; disabling (blocked for privileged), admin reset tenant/self/platform-admin guards and audits; API privileged 403, missing/invalid `two_factor_code` 422s, recovery-code login and API 2FA rate limiting |
-| **Total** | **172** | **3121** | 37 classes |
+| `AuditLogExportAndRetentionTest` | 6 | 61 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
+| **Total** | **178** | **3182** | 38 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -132,6 +133,12 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   session or `auth.login` audit; API login requires `two_factor_code` for enabled accounts,
   refuses privileged accounts without 2FA (403), throttles failed 2FA attempts (422) and
   never issues a token on failure.
+- **Audit export and retention**: CSV export requires `audit.export` (granted to
+  audit-viewing admin roles), applies the audit screen filters and tenant scoping (platform
+  administrators export all schools), neutralises spreadsheet
+  formula prefixes and records `audit.exported`; `audit:prune` defaults to configured
+  retention (365 days, minimum 30 without `--force`), deletes only entries older than the
+  cutoff and records `system.audit_pruned` afterwards.
 - **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
   locked attendance registers reject re-submission; timetable clashes are rejected; promotion
   refuses invalid target years; regression refuses thin or singular data.
@@ -415,7 +422,11 @@ vendor\bin\phpunit --filter=PromotionTest
       limit so a due campaign is deferred (remains `scheduled` with a clear command output),
       then lower the per-campaign limit below its audience and confirm it becomes `failed`
       with a visible `failure_reason`.
-- [ ] Scheduler: `php artisan schedule:list` shows `payments:reconcile` hourly at :15 and
-      `sms:dispatch-scheduled` every minute alongside the daily backup tasks; run
-      `php artisan schedule:run` manually if needed.
+- [ ] Scheduler: `php artisan schedule:list` shows `audit:prune` daily at 02:15,
+      `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute alongside
+      the daily backup tasks; run `php artisan schedule:run` manually if needed.
+- [ ] Audit export/retention: as a user with `audit.export` export filtered audit CSV from
+      `/audit` and confirm headers, tenant scoping and an `audit.exported` audit row; run
+      `php artisan audit:prune --dry-run` and confirm the count without deletion; confirm a
+      `--days` window below 30 is refused without `--force`.
 - [ ] Audit log lists the actions performed above.

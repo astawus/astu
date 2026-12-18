@@ -36,6 +36,7 @@ Configuration is split into three layers:
 | `BACKUP_ENCRYPTION_KEY` | recommended | falls back to `APP_KEY` | Dedicated files-backup encryption key; keep it separately from backups. Changing it makes older archives unreadable |
 | `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
+| `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
 
 Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
 they are entered per school under Settings → Integrations and encrypted at rest
@@ -342,12 +343,14 @@ Monitoring: `php artisan queue:failed`, `php artisan queue:retry all`, or the SM
 (`/sms` and `/sms/campaigns`), which lists statuses and per-attempt logs.
 
 Scheduled tasks in `routes/console.php`: `db:backup` daily at 01:30, `backup:files` daily
-at 01:45, `payments:reconcile` hourly at minute 15, and `sms:dispatch-scheduled` every
-minute (all `withoutOverlapping()`). The reconciliation task only flags pending-payment
-findings for manual finance review and never changes payment status; the SMS task queues due
-scheduled campaigns, deferring those blocked by a disabled school switch or daily limit and
-failing permanent blockers honestly. Run the scheduler (`php artisan schedule:work` locally
-or cron `schedule:run` every minute) for these to fire automatically.
+at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at minute 15, and
+`sms:dispatch-scheduled` every minute (all `withoutOverlapping()`). The audit prune task removes
+entries older than the configured retention window and records `system.audit_pruned`; the
+reconciliation task only flags pending-payment findings for manual finance review and never
+changes payment status; the SMS task queues due scheduled campaigns, deferring those blocked
+by a disabled school switch or daily limit and failing permanent blockers honestly. Run the
+scheduler (`php artisan schedule:work` locally or cron `schedule:run` every minute) for these
+to fire automatically.
 
 Manually running the scheduled-campaign dispatcher:
 
@@ -399,6 +402,31 @@ plain `.zip`. Every archive gets a `.sha256` sidecar; old archives beyond
   audit row (`system.backup_downloaded`). It does not trigger backups.
 
 See `BACKUP_AND_RECOVERY_GUIDE.md` for full recovery procedures.
+
+### 7.3 Audit log export and retention
+
+Audit entries are append-only from the application and viewable/filterable on `/audit`
+(`audit.view`). Users holding `audit.export` can export the filtered trail as CSV from the
+audit screen (`GET /audit/export`, route `audit.export`, throttled by the `exports` limiter
+at 10/min per user/IP). Tenant users export only their own school; platform administrators
+export all schools. The same `action`, `user_id`, `from`, `to`
+and `q` filters apply, and each export is audited as `audit.exported` (without including its
+own audit row). Exported text cells beginning with `=`, `+`, `-`, `@`, tab or carriage return
+are prefixed with `'` to neutralise spreadsheet formula injection.
+
+Retention lives in `config/audit.php`:
+
+- `retention_days` — from `AUDIT_RETENTION_DAYS` (default `365`).
+- `minimum_retention_days` — fixed at `30`; `audit:prune` refuses a shorter window unless
+  `--force` is supplied.
+
+`php artisan audit:prune` is scheduled daily at 02:15 in `routes/console.php`. It deletes
+entries older than the window in 1,000-row chunks and then records `system.audit_pruned` with
+the cutoff, retention days and deleted count. Run it manually with `--dry-run` to count what
+would be deleted, `--days=N` to override the configured window, or `--force` to allow a
+shorter-than-minimum window. Pruning is destructive: keep database backups if pruned entries
+may be needed for forensic recovery. Exported CSVs contain PII and should be stored/transferred
+as sensitively as the audit database itself.
 
 ## 8. PDF configuration
 

@@ -214,13 +214,35 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   existing API tokens unaffected until revoked, no recovery-code regeneration screen
   (K-56).
 
+### 3.13 Audit log export and retention (F-36, pass 17)
+
+- The audit screen (`/audit`, `audit.view`) allows explicit-role holders with
+  `audit.export` (`multi_school_admin`, `principal`, `ict_admin`, plus wildcards) to export
+  the filtered trail as a UTF-8 CSV at `GET /audit/export` (throttled `exports` 10/min).
+  Columns: `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`,
+  `Target ID`, `School`, `IP address`, `Old values`, `New values`.
+- Export honours the screen filters (`action`, `user_id`, `from`, `to`, `q`) and tenant
+  isolation: school users export only their school; platform administrators export all
+  schools. The snapshot excludes its own export audit
+  row; exports are audited as `audit.exported`. Text cells starting with `=`, `+`, `-`, `@`,
+  tab or carriage return are prefixed with `'` to neutralise spreadsheet formula injection.
+- `config/audit.php` sets `retention_days` from `AUDIT_RETENTION_DAYS` (default 365) and a
+  fixed minimum of 30 days. `php artisan audit:prune` runs daily at 02:15, deletes entries
+  older than the cutoff in 1,000-row chunks, supports `--dry-run`, `--days=` and `--force`
+  (required to go below the minimum), and records `system.audit_pruned` with the cutoff,
+  retention days and deleted count. Pruning is destructive and relies on database backups
+  for forensic recovery.
+- Limitations recorded as K-57: exports have no row cap beyond rate limiting, formula
+  neutralisation prefixes rather than strips, and pruning only runs while the Laravel
+  scheduler runs.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
 | Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
-| Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning |
+| Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
@@ -271,3 +293,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 12. Privileged accounts must configure TOTP two-factor authentication before using
     protected web/API routes; TOTP/recovery verification is throttled and replay-protected,
     and administrators can reset another user's 2FA with tenant/platform guards and audit.
+13. Audit logs can be filtered and exported as CSV only by users with `audit.export` within
+    their tenant scope, with formula-injection prefixes neutralised and the export audited;
+    scheduled pruning enforces the configured retention window, refuses windows below the
+    minimum unless `--force` is given, and records its own `system.audit_pruned` entry.

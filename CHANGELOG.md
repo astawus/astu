@@ -3,6 +3,44 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 17 (2026-12-18)
+
+### Added
+
+- **Audit log export and retention (F-36)**: `AuditLogController::export`
+  (`GET /audit/export`, route `audit.export`, permission `audit.export`, throttled
+  `exports` 10/min) streams a UTF-8 CSV of the filtered audit trail (`When`, `Actor`,
+  `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`,
+  `IP address`, `Old values`, `New values`) with the same `action`, `user_id`, `from`,
+  `to` and `q` filters as the audit screen:
+  - Tenant users only export their own school; platform administrators export every
+    school. Snapshots are bounded to rows existing before
+    the export and text cells starting with `=`, `+`, `-`, `@`, tab or carriage return
+    are prefixed with `'` to neutralise spreadsheet formula injection.
+  - Every export is audited as `audit.exported` with the filter values; the audit screen
+    adds an `Export CSV` button (preserving current filters) and a retention note.
+  - New permission `audit.export` granted to `multi_school_admin`, `principal` and
+    `ict_admin` (plus wildcards `super_admin`/`school_admin`); catalogue **85 -> 86**,
+    roles remain 17.
+- **Audit retention pruning**: `config/audit.php` (`AUDIT_RETENTION_DAYS`, default 365,
+  minimum 30) and `php artisan audit:prune` scheduled daily at 02:15
+  (`routes/console.php`):
+  - Deletes audit entries older than the retention window in 1,000-row chunks, supports
+    `--dry-run`, `--days=` and refuses a window below the configured minimum without
+    `--force`, and records the prune itself as `system.audit_pruned` with the cutoff,
+    retention days and deleted count.
+- Tests: new `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) covering export
+  permission boundaries, tenant scoping, filters, export audit snapshot isolation,
+  spreadsheet formula neutralisation, role grants, dry-run/retention guards, chunked
+  deletion with `system.audit_pruned` audit and scheduling. Full suite: **178 tests /
+  3182 assertions** across 38 classes; **328 routes** (279 web + 47 API v1 + 2 callbacks);
+  21 migrations (18 application + 3 framework) unchanged; 91 tables; 85 -> 86 permissions;
+  17 roles; 76 models; 30 factories.
+- Limitations: `audit:prune` only runs when the Laravel scheduler runs; exports stream
+  all matching rows with no row cap (rate-limited 10/min); formula neutralisation prefixes
+  risky cells rather than stripping content; pruning is destructive by design and relies
+  on database backups for forensic recovery of pruned rows.
+
 ## [Unreleased] - hardening pass 16 (2026-12-17)
 
 ### Added

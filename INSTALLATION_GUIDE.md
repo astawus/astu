@@ -89,8 +89,9 @@ CACHE_STORE=database
 inline (acceptable for development, not for production).
 
 `.env.example` now ships with the IEMS defaults shown above (MariaDB database `iems`,
-`APP_URL=http://localhost/iems/public`, database sessions/cache/queue). Copy it to `.env`, run
-`php artisan key:generate`, and adjust credentials for your environment.
+`APP_URL=http://localhost/iems/public`, database sessions/cache/queue) plus optional operations
+keys such as `AUDIT_RETENTION_DAYS` (default `365`; minimum `30` unless `--force`). Copy it to
+`.env`, run `php artisan key:generate`, and adjust credentials for your environment.
 
 ### 2.5 Migrate, seed and link storage
 
@@ -102,8 +103,9 @@ C:\xampp\php\php.exe artisan storage:link
 
 - `migrate` creates 21 migrations in total (18 application plus the 3 framework ones) —
   91 tables in total including framework/Sanctum tables.
-- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 85 permissions, 17 roles and one
-  platform super administrator.
+- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
+  platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
+  database after upgrading so new permission grants such as pass 17 `audit.export` are applied).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 
@@ -243,9 +245,11 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl sta
 `php artisan payments:reconcile` hourly at minute 15 (flag-only reconciliation of stale
 pending online payments; never changes payment status), `php artisan backup:files` daily at
 01:45 (encrypted/checksummed archive of `storage/app/private`, `storage/app/public` and
-`.env`, with retention and optional off-site upload) and `php artisan sms:dispatch-scheduled`
-every minute (queues due scheduled SMS campaigns subject to per-school limits; temporary
-blockers are deferred to the next run). Set
+`.env`, with retention and optional off-site upload), `php artisan audit:prune` daily at
+02:15 (removes audit entries older than `AUDIT_RETENTION_DAYS` in chunks and records
+`system.audit_pruned`) and `php artisan sms:dispatch-scheduled` every minute (queues due
+scheduled SMS campaigns subject to per-school limits; temporary blockers are deferred to the
+next run). Set
 `BACKUP_ENCRYPTION_KEY` to a dedicated key and keep a copy outside the backup location; see
 `BACKUP_AND_RECOVERY_GUIDE.md`. For the schedule to run automatically, either run the
 scheduler loop (`php artisan schedule:work` in development) or add the cron entry:
@@ -282,9 +286,9 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 172 passed / 3121 assertions (37 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 327 routes (278 web + 47 API v1 + 2 callbacks)
-C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
+C:\xampp\php\php.exe artisan test --compact        # expect 178 passed / 3182 assertions (38 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
+C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```

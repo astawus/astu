@@ -411,6 +411,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/integration', [SettingsController::class, 'updateIntegration'])->middleware('can:integrations.manage')->name('settings.integration.update');
 
     Route::get('/audit', [AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit.index');
+    Route::get('/audit/export', [AuditLogController::class, 'export'])
+        ->middleware(['can:audit.export', 'throttle:exports'])
+        ->name('audit.export');
 
     /*
     | Messaging

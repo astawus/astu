@@ -5,6 +5,9 @@
 @section('subtitle', 'Every sensitive action recorded with actor, target and timestamp.')
 
 @section('actions')
+    @can('audit.export')
+        <a href="{{ route('audit.export', request()->query()) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Export CSV</a>
+    @endcan
     @can('settings.manage')
         <a href="{{ route('settings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1"></i>Settings</a>
     @endcan
@@ -106,6 +109,6 @@
 </div>
 
 <div class="alert alert-light border small mt-3">
-    <i class="bi bi-info-circle me-1"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery.
+    <i class="bi bi-info-circle me-1"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery. The scheduled <code>audit:prune</code> command removes entries older than {{ $retentionDays }} days (retention is configurable via <code>AUDIT_RETENTION_DAYS</code>), records the prune itself as <code>system.audit_pruned</code>, and CSV exports are recorded as <code>audit.exported</code>.
 </div>
 @endsection

@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-17 (hardening pass 16) - Test suite: `php artisan test --compact` → **172 passed, 3121 assertions** across 37 classes; 327 routes (278 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 85 permissions; 17 roles
+Last verified: 2026-12-18 (hardening pass 17) - Test suite: `php artisan test --compact` → **178 passed, 3182 assertions** across 38 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -54,7 +54,7 @@ Status legend:
 | 33 | Public site | **Verified** | Active-school filtering, inactive 404, verify pages (certificates and course certificates) tested |
 | 34 | User management / roles UI | **Verified** | Create/update/reset/status/self-suspend, role create/permissions/guarded deletion (system, platform, assigned-user blocks), cross-school/platform restrictions, and pass 16 admin two-factor reset (`POST /users/{user}/reset-two-factor`, `users.manage`, self-reset refusal, platform-admin-only guard for platform-admin targets, tenant scoping, 2FA badge/Reset 2FA UI, `user.two_factor_reset` audit) tested |
 | 35 | Settings / integrations | **Verified** | School settings including student number format (preview, validation, locked after issuance), bulk SMS campaign switch/max recipients/daily limit, SMS and email templates, test SMS action, test email queueing, recent SMS log, encrypted integration config, disabled vs live provider resolution tested; pass 11 adds platform settings (`/platform/settings`, `system_settings`: platform name in titles, support contacts, maintenance notice banner, audit), finance payment instructions (`/finance/settings`, shown on portal invoices, audit) and message oversight (`/messages/oversight`) tested (`AdministrationSurfacesTest`); heavy endpoints throttled |
-| 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested |
+| 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested; pass 17 adds filtered CSV export (`GET /audit/export`, `audit.export`, `throttle:exports` 10/min, tenant-scoped/platform-wide, formula neutralisation, `audit.exported` audit) and `audit:prune` retention command (config 365 days/min 30, `--dry-run`/`--days`/`--force`, chunked deletion, `system.audit_pruned` audit, daily 02:15), tested in `AuditLogExportAndRetentionTest` (6/61) |
 | 37 | Error pages | Implemented | 403/404/419/429/500/503 views; 404/403/422/429 asserted in tests |
 | 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested) + encrypted/checksummed `backup:files` archives, optional off-site upload, verify/restore commands, retention, schedules and platform-only `backups.manage` list/download screen tested |
 | 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens, `/api/v1` (47 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview; tested in `ApiV1Test` (13 tests/150 assertions) and `TwoFactorAuthenticationTest` |
@@ -64,6 +64,7 @@ Status legend:
 | 43 | Student CSV import wizard (F-28) | **Verified** | `StudentImportController` + `StudentImportService` behind `students.import` (no new permission/migration): `GET /students/import` upload + academic-year selector, `GET /students/import/template` CSV template, `POST /students/import/analyze` private school/user token storage + BOM stripping + header alias auto-mapping, mapping validation (duplicate/missing required fields), `POST /students/import/preview` dry-run with row validation, capacity check and 25-row sample, `POST /students/import/confirm` preview-gated transactional import of valid rows with guardian linking (unverified primary), confirm-time capacity re-check, temp-state deletion and `student.imported` audit, `GET /students/import/{token}/errors` CSV error report; token ownership/school 404s and legacy `POST /students/import` delegation tested (`StudentImportWizardTest` 4/91) |
 | 44 | Physical library catalogue / lending (F-30) | **Verified** | `LibraryTitle`, `LibraryCopy`, `LibraryLoan` and `library_titles`/`library_copies`/`library_loans` tables; catalogue browse/search/filter (any `lms.view`), staff management (`library.catalogue.manage`: title/copy CRUD, school-unique uppercase or auto-generated barcodes, deletion guards, tenant 404s, audits), dependency-free pure-PHP Code 128B barcode + QR (`IEMS:CP:{copyId}`) SVG labels; circulation (`library.loans.manage`: barcode/QR issue to active same-school students, one active loan per title per student, transactional copy locking, overdue display, idempotent return, late fine `days_late * fine_per_day` creating an unpaid `library_fine` invoice via `FinanceService::nextInvoiceNumber` awaiting manual finance verification); finance invoice filter/create/show support for `library_fine`; tested in `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions) |
 | 45 | Two-factor authentication (F-34, pass 16) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `ApiV1Test` |
+| 46 | Audit log export and retention (F-36, pass 17) | **Verified** | `GET /audit/export` (`audit.export`, `throttle:exports` 10/min) streams filtered CSV with tenant scoping, formula-injection neutralisation and `audit.exported` audit; `audit:prune` deletes entries older than `AUDIT_RETENTION_DAYS` (default 365, min 30 unless `--force`), supports `--dry-run`/`--days`, audits `system.audit_pruned`, scheduled daily 02:15; Export CSV button on audit screen; tested in `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) |
 
 ## 2. Detail per module
 
@@ -127,6 +128,31 @@ views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, migration
 - Limitations: web-only enrolment; no WebAuthn/push; existing API tokens unaffected when
   2FA is enabled/disabled; no recovery-code regeneration screen; optional for
   non-privileged users. Tests: `TwoFactorAuthenticationTest` (14 tests / 261 assertions).
+
+### Audit log export and retention — Verified (pass 17, F-36)
+`AuditLogController` (`index`, `export`), `AuditPruneCommand`, `config/audit.php`,
+`resources/views/audit/index.blade.php`, route `audit.export` (`GET /audit/export`),
+permission `audit.export`, schedule `audit:prune` daily 02:15.
+
+- CSV export uses the same `action`, `user_id`, `from`, `to` and `q` filters as the audit
+  screen, streams rows in UTF-8 (`When`, `Actor`, `Actor email`, `Action`, `Description`,
+  `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) and is
+  bounded to rows existing before the export; text cells starting with `=`, `+`, `-`, `@`,
+  tab or CR are prefixed with `'`.
+- Tenant users export only their school; platform administrators export all schools. Every
+  export writes `audit.exported` with the filter values;
+  the route is throttled by the `exports` limiter (10/min).
+- `audit.export` is granted to `multi_school_admin`, `principal` and `ict_admin` (plus the
+  `super_admin`/`school_admin` wildcards); catalogue **85 -> 86**, roles remain 17.
+- `config/audit.php` sets `retention_days` from `AUDIT_RETENTION_DAYS` (default 365) and
+  `minimum_retention_days` (30). `audit:prune` refuses a shorter window without `--force`,
+  supports `--dry-run` and `--days=`, deletes in 1,000-row chunks and records
+  `system.audit_pruned` with cutoff, days and deleted count. The audit screen shows an
+  anchor-preserving Export CSV button and a retention note.
+- Limitations: pruning depends on the Laravel scheduler; exports have no row cap beyond
+  the 10/min rate limit; formula neutralisation prefixes content instead of stripping it;
+  pruned rows are only recoverable from database backups. Tests:
+  `AuditLogExportAndRetentionTest` (6 tests / 61 assertions).
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.
@@ -434,9 +460,9 @@ role-without-permission). Off-site upload uses any configured Laravel filesystem
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 327 routes: 278 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 328 routes: 279 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
-php artisan schedule:list                        # db:backup, backup:files, payments:reconcile, sms:dispatch-scheduled every minute
+php artisan schedule:list                        # db:backup, backup:files, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help
 php artisan sms:simulate-delivery --help
 php artisan sms:dispatch-scheduled --help

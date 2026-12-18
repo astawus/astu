@@ -20,7 +20,7 @@ test.
   audit entry.
 - Platform school context switching.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
-- Custom RBAC (85 permissions, 17 roles) with scope-stripping so school roles never hold
+- Custom RBAC (86 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
 - Username/email login, forced password change, suspension handling, and TOTP two-factor
   authentication (mandatory web enrolment for privileged/platform roles, throttled web/API
@@ -321,6 +321,29 @@ Hardening pass 16 implemented F-34 (two-factor authentication for privileged rol
   no recovery-code regeneration screen). Pushed to `astawus/astu` (`main`, commit
   `c75dfbf`); GitHub Actions CI run `50222004195` passed all three jobs (`tests` 172/3121,
   `lint`, `static`).
+
+Hardening pass 17 implemented F-36 (audit log export and retention):
+- `AuditLogController::export` (`GET /audit/export`, route `audit.export`, permission
+  `audit.export`, `throttle:exports` 10/min) streams a filtered UTF-8 CSV of audit rows using
+  the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`; tenant users see only
+  their school, platform administrators export all schools, and
+  the snapshot is bounded before the `audit.exported` audit row. Text cells beginning with
+  `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` to neutralise spreadsheet formula
+  injection. The audit screen adds an Export CSV button preserving filters and a retention
+  note.
+- `config/audit.php` defines `retention_days` (`AUDIT_RETENTION_DAYS`, default 365, minimum
+  30) and `AuditPruneCommand` (`audit:prune`, scheduled daily at 02:15 in
+  `routes/console.php`) supports `--dry-run`, `--days=` and `--force`, refuses windows below
+  the minimum without `--force`, deletes in 1,000-row chunks and records
+  `system.audit_pruned` with cutoff, retention days and deleted count.
+- New permission `audit.export` granted to `multi_school_admin`, `principal` and `ict_admin`
+  (plus `super_admin`/`school_admin` wildcards), catalogue **85 -> 86**, roles remain 17; 1 new
+  web route (total 328: 279 web + 47 API v1 + 2 callbacks); 21 migrations and 91 tables
+  unchanged. New `AuditLogExportAndRetentionTest` (6 tests / 61 assertions); suite is
+  **178 tests / 3182 assertions** across 38 classes. Limitations recorded as K-57 (exports
+  uncapped but rate-limited, formula prefixing rather than stripping, pruning depends on the
+  scheduler and is recoverable only from backups). Live SMS/payment/SMTP integration remains
+  blocked on credentials.
 
 Priority order for remaining work:
 

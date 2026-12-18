@@ -345,3 +345,27 @@ flowchart TD
     S -- no --> T[422 two_factor_code + audit api_two_factor_failed + throttle]
     S -- yes --> U[Consume recovery code or advance timestep + audit two_factor_passed + issue token]
 ```
+
+## 14. Audit CSV export and retention pruning (F-36)
+
+```mermaid
+flowchart TD
+    A[GET /audit/export with optional action/user_id/from/to/q filters] --> B{User has audit.export and within exports 10/min?}
+    B -- no --> C[403 or 429]
+    B -- yes --> D[Scope query: tenant school, or all schools for platform administrators]
+    D --> E[Capture max id snapshot bound and audit audit.exported with filter values]
+    E --> F[Stream UTF-8 CSV header and rows in id order]
+    F --> G{Text cell starts with = + - @ tab or CR?}
+    G -- yes --> H[Prefix cell with apostrophe]
+    G -- no --> I[Write cell via fputcsv]
+    H --> I
+    I --> J[Close response stream]
+
+    K[Scheduled audit:prune daily 02:15] --> L{Window below 1 day or below minimum 30 without --force?}
+    L -- yes --> M[Fail without deleting]
+    L -- no --> N[Compute cutoff startOfDay and count older rows]
+    N --> O{--dry-run?}
+    O -- yes --> P[Report count and exit]
+    O -- no --> Q[Delete older rows in 1,000-row chunks]
+    Q --> R[Audit system.audit_pruned with cutoff, retention_days and deleted count]
+```

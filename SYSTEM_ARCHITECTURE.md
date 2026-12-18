@@ -11,7 +11,7 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (278) ── routes/api.php (47) ── callback routes (2) = 327 routes
+Laravel 13 ── routes/web.php (279) ── routes/api.php (47) ── callback routes (2) = 328 routes
         │
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
@@ -19,7 +19,7 @@ Laravel 13 ── routes/web.php (278) ── routes/api.php (47) ── callbac
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
-        ├── Scheduler: db:backup (01:30) + backup:files (01:45) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
+        ├── Scheduler: db:backup (01:30) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
         └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
@@ -33,9 +33,9 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
 | `bootstrap/app.php` | Middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30, `backup:files` daily at 01:45, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
-| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:restore-files`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
-| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30, `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download and platform settings (`system_settings`) |
@@ -56,11 +56,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
 | `database/migrations` | 21 migrations total: 18 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
-| `database/seeders` | `AccessControlSeeder` (85 permissions, 17 roles, super admin) |
+| `database/seeders` | `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 37 feature test classes (172 tests) |
+| `tests/Feature` | 38 feature test classes (178 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50222004195`, pass 16, tests 172/3121, commit `c75dfbf`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
@@ -285,6 +285,11 @@ queue:work → SendEmailJob::handle(EmailManager)
   `reports` 30/min, plus API `api` 60/min and `api-auth` 5/min (per `login|ip`), keyed per
   user/IP; web login remains 5/60 s. Two-factor challenge/API verification failures are
   throttled at 5 attempts/60 s per user+IP (`two-factor:` and `api-two-factor:`).
+- `audit:prune` (daily 02:15, `withoutOverlapping()`) removes audit rows older than
+  `config('audit.retention_days')` (`AUDIT_RETENTION_DAYS`, default 365; minimum 30 unless
+  `--force`) in 1,000-row chunks and writes a `system.audit_pruned` audit row; the audit
+  screen also supports filtered CSV export under `audit.export`/`throttle:exports` with
+  formula neutralisation and an `audit.exported` audit row.
 - `payments:reconcile` (hourly at :15, `withoutOverlapping()`) inspects stale pending
   online payments and only writes `finance.reconciliation_flagged` audit findings; it never
   changes payment status.

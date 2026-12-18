@@ -129,7 +129,23 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > (K-56). Pushed to `astawus/astu` (`main`, commit `c75dfbf`); GitHub Actions CI run
 > `50222004195` passed all three jobs (`tests` 172/3121, `lint`, `static`).
 >
-> Completed and removed from this list: F-34 (two-factor authentication for privileged roles
+> Pass 17 implemented F-36 (audit log export and retention): `GET /audit/export` (`audit.export`,
+> `throttle:exports` 10/min) streams filtered UTF-8 CSV (`action`, `user_id`, `from`, `to`, `q`
+> filters; tenant-scoped or platform-wide; snapshot bounded before the
+> export audit row; spreadsheet formula prefixes neutralised) and records `audit.exported`;
+> the audit screen adds an Export CSV button preserving filters and a retention note.
+> `config/audit.php` (`AUDIT_RETENTION_DAYS`, default 365, minimum 30) and
+> `audit:prune` (scheduled daily 02:15, `--dry-run`/`--days=`/`--force`, 1,000-row chunks,
+> `system.audit_pruned` audit) provide configurable retention. Permission `audit.export`
+> (granted to `multi_school_admin`, `principal`, `ict_admin`; `super_admin`/`school_admin` via
+> wildcard) brings the catalogue 85 -> 86, roles remain 17; 1 new web route (328 routes: 279
+> web + 47 API v1 + 2 callbacks); 21 migrations; 91 tables. Covered by
+> `AuditLogExportAndRetentionTest` (6 tests / 61 assertions; suite 178 tests / 3182 assertions /
+> 38 classes). Limitations: exports uncapped but rate-limited, formula neutralisation prefixes
+> rather than strips, pruned rows recoverable only from backups, prune relies on the scheduler
+> (K-57).
+>
+> Completed and removed from this list: F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,
 > lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
@@ -157,9 +173,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-34 was the last core hardening item and is complete as of pass 16); remaining
+> empty (F-36 was the last core hardening item and is complete as of pass 17); remaining
 > items are integration completion (credentials pending), product expansion
-> (F-24, F-25, F-27, F-31–F-33, F-35–F-50) and later hardening.
+> (F-24, F-25, F-27, F-31–F-33, F-35, F-37–F-50) and later hardening.
 
 ## 2. Integration completion
 
@@ -188,7 +204,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | # | Enhancement | Why |
 | --- | --- | --- |
 | F-35 | SSO / OIDC for schools | Centralised identity management |
-| F-36 | Fine-grained audit retention and export | Long-term auditability; PII minimisation |
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
 | F-38 | File upload scanning and type allow-lists | Library/assignment uploads are stored privately but not malware-scanned |
 | F-39 | Content Security Policy headers | Harden against XSS; requires auditing inline scripts in Blade |

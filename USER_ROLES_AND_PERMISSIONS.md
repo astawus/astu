@@ -26,16 +26,19 @@ one school.
   Privileged accounts cannot disable 2FA in the profile. Resetting another user's 2FA uses
   the existing `users.manage` permission (tenant-scoped, self-reset refused, platform-admin
   targets restricted to platform admins) and is audited. No new permission or role was added
-  (catalogue remains 85, roles 17).
+  in pass 16 (catalogue 85, roles 17). Pass 17 adds `audit.export` for filtered audit CSV
+  export, granted to `multi_school_admin`, `principal` and `ict_admin` (plus the
+  `super_admin`/`school_admin` wildcards), bringing the catalogue to 86 permissions; roles
+  remain 17.
 
 ## 2. Role catalogue
 
 | Slug | Name | Scope | Effective permissions |
 | --- | --- | --- | --- |
 | `super_admin` | Platform Super Administrator | Platform | All permissions (`*`) |
-| `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `users.view`, `audit.view`, `announcements.manage` |
+| `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `users.view`, `audit.view`, `audit.export`, `announcements.manage` |
 | `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
-| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit, timetable view |
+| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit view/export, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
 | `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports, analytics + indicators manage, LMS view/publish, certificates view, announcements |
 | `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports, LMS enrol, announcements, timetable view |
@@ -45,7 +48,7 @@ one school.
 | `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
 | `librarian` | Librarian | School | LMS view/library manage, physical library catalogue manage + loans manage, students view, reports, messages |
-| `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
+| `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit view/export, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
 | `student` | Student | School | LMS view, quizzes attempt, messages, certificates view |
 | `parent` | Parent / Guardian | School | Messages, certificates view |
 | `external_instructor` | External Instructor | School | LMS view/create/grade, messages, discussions moderate |
@@ -70,7 +73,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (85 entries)
+## 3. Permission catalogue (86 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -161,8 +164,14 @@ on the Settings screen.
 
 ### Administration
 `users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,
-`announcements.manage`, `messages.use`, `messages.oversight`, `audit.view`, `backups.manage`,
-`integrations.manage`
+`announcements.manage`, `messages.use`, `messages.oversight`, `audit.view`, `audit.export`,
+`backups.manage`, `integrations.manage`
+
+`audit.view` guards the audit screen (`GET /audit`). Pass 17 adds `audit.export`
+(`GET /audit/export`, throttled 10/min): it exports the filtered audit trail as CSV with
+tenant scoping, spreadsheet-formula neutralisation and an `audit.exported` audit entry.
+It is granted to `multi_school_admin`, `principal` and `ict_admin` (plus `super_admin` and
+`school_admin` via wildcard); `teacher` and other non-audit roles do not receive it.
 
 `messages.oversight` guards `GET /messages/oversight` (school-scoped searchable list of all
 conversations) and allows opening threads the moderator does not participate in. Held by
@@ -230,10 +239,12 @@ conversations) and allows opening threads the moderator does not participate in.
 | Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
 | Message oversight list | `messages.oversight` | `messages.oversight` |
 | Audit log | `audit.index` | `audit.view` |
+| Audit log CSV export | `audit.export` | `audit.export` (same filters and tenant scoping as the audit screen; platform administrators export all schools; audited `audit.exported`) |
 
 Heavy endpoints carry per-user rate limiters in addition to permissions: student export 10/min
-(`exports`), analytics/index+train 20/min (`analytics`), and reports/attendance reports/finance
-reports/platform reports 30/min (`reports`). Exceeding them returns 429.
+and audit CSV export 10/min (`exports`), analytics/index+train 20/min (`analytics`), and
+reports/attendance reports/finance reports/platform reports 30/min (`reports`). Exceeding
+them returns 429.
 
 Portal routes do not use staff permissions: student routes require an authenticated user
 linked to a `students` record (and `lms.view` for the student group); parent routes require a

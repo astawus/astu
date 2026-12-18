@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**172 tests / 3121 assertions**, 37 classes). Real SMS delivery and real online
+> passes (**178 tests / 3182 assertions**, 38 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -29,7 +29,7 @@ analytics.
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30, `backup:files` daily 01:45, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Scheduler | `db:backup` daily 01:30, `backup:files` daily 01:45, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
 
 ## Quick start (XAMPP on Windows)
 
@@ -140,11 +140,15 @@ absence SMS and email templates, the student number format and an audit row.
 - M&E: dashboards, per-school analytics, OLS regression training with persisted
   predictions, platform-wide reports and CSV exports.
 - Public site: school directory, school pages, announcements and certificate verification.
-- Audit log for privileged actions; scheduled database backups (`php artisan db:backup`,
-  daily 01:30) and encrypted, checksummed files/`.env` archives (`php artisan backup:files`,
-  daily 01:45) with retention, optional off-site upload (`BACKUP_OFFSITE_DISK`),
-  `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip rejection) and a
-  platform-only Backups screen (`backups.manage`) for listing/downloading.
+- Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
+  permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
+  neutralisation and `audit.exported` audit) and scheduled retention pruning
+  (`php artisan audit:prune` daily 02:15, `AUDIT_RETENTION_DAYS` default 365 days, minimum
+  30 unless `--force`, records `system.audit_pruned`); scheduled database backups
+  (`php artisan db:backup`, daily 01:30) and encrypted, checksummed files/`.env` archives
+  (`php artisan backup:files`, daily 01:45) with retention, optional off-site upload
+  (`BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip
+  rejection) and a platform-only Backups screen (`backups.manage`) for listing/downloading.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
 - REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens with login/logout/
@@ -166,8 +170,8 @@ absence SMS and email templates, the student number format and an audit row.
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50222004195`
-  with `tests` 172/3121); **172 feature tests** across
-  37 classes covering tenancy, RBAC, two-factor authentication, admissions, the student CSV import wizard,
+  with `tests` 178/3182); **178 feature tests** across
+  38 classes covering tenancy, RBAC, two-factor authentication, admissions, the student CSV import wizard,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
@@ -175,8 +179,8 @@ absence SMS and email templates, the student number format and an audit row.
   admin/settings/audit, student number format, email channel, throttling,
   analytics/reports, database and files backups, promotion, regression, public pages,
   REST API v1, SMS sandbox/callbacks, payment sandbox/callbacks/reconciliation,
-  administration surfaces and the in-app notification inbox (absences, announcements,
-  payment verify/reject, unread/read/ownership rules).
+  administration surfaces, audit log export/retention pruning and the in-app notification
+  inbox (absences, announcements, payment verify/reject, unread/read/ownership rules).
 
 ## What is not live yet
 
