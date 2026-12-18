@@ -37,6 +37,8 @@ Configuration is split into three layers:
 | `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
+| `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
+| `UPLOAD_SCANNER_TIMEOUT` | no | `30` | Seconds allowed for the external scanner process before the upload is rejected |
 
 Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
 they are entered per school under Settings → Integrations and encrypted at rest
@@ -427,6 +429,47 @@ would be deleted, `--days=N` to override the configured window, or `--force` to 
 shorter-than-minimum window. Pruning is destructive: keep database backups if pruned entries
 may be needed for forensic recovery. Exported CSVs contain PII and should be stored/transferred
 as sensitively as the audit database itself.
+
+### 7.4 Upload safety profiles and scanning (F-38, pass 18)
+
+`config/uploads.php` defines the central allow-list used by validation (`App\Rules\ValidUpload`)
+and storage (`App\Services\UploadService`). Every extension maps to a content kind and canonical
+MIME type; profiles set allowed extensions, maximum size and disk:
+
+| Profile | Used by | Allowed extensions | Max size | Disk |
+| --- | --- | --- | --- | --- |
+| `student_photo` | Student admission/update photo | `jpg`, `jpeg`, `png`, `webp` | 2 MB | `local` (private) |
+| `school_logo` | Settings school logo | `jpg`, `jpeg`, `png`, `webp` | 2 MB | `public` |
+| `library_material` | LMS library material upload | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `xls`, `xlsx`, `zip`, `jpg`, `jpeg`, `png`, `mp4` | 50 MB | `local` (private) |
+| `lesson_material` | LMS lesson file | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `mp4`, `jpg`, `jpeg`, `png` | 50 MB | `local` (private) |
+| `assignment_attachment` | LMS assignment attachment | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
+| `assignment_submission` | Student assignment submission | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
+| `student_csv` | Legacy CSV import and CSV import wizard analyze | `csv`, `txt` | 4 MB | validated in place |
+
+Validation and storage enforce the same policy:
+
+- The client-supplied extension must be in the profile. Names with path separators, control
+  characters, leading dots, blocked executable/script segments (for example `notes.php.pdf`)
+  or more than 180 characters are rejected.
+- File content must match the extension: PDFs need a `%PDF-` header, images are checked with
+  `getimagesize` against their exact type plus a 40-million-pixel cap, legacy Office files
+  need an OLE header, `docx`/`pptx`/`xlsx` must be real ZIP containers containing their
+  expected Office entry, generic ZIPs must be readable archives and MP4s need an `ftyp` box.
+  CSV/TXT uploads must be non-empty, NUL-free UTF-8.
+- The built-in scanner reads every file in chunks and rejects the EICAR test signature and
+  embedded server script tags (`<?php`, `<?=`), regardless of extension. Scanner-blocked
+  uploads are rejected before storage and audited as `security.upload_blocked` with the
+  original name, extension and reason.
+- When `UPLOAD_SCANNER_COMMAND` is set, the file is also passed to the external scanner after
+  built-in checks; a non-zero exit, timeout or missing/non-runnable command rejects the upload
+  (fail closed) and audits `security.upload_blocked`.
+- Stored files use randomized UUID names with the verified extension (`UploadService::store`);
+  controller metadata stores the sanitized original name and canonical MIME type. Replacing a
+  file deletes the old stored file only after the replacement validates and stores.
+- Limitations (K-58): no antivirus engine is bundled, ZIP/Office archives are validated as
+  containers but their compressed entries are not inspected, legacy Office types share the
+  OLE signature, and uploads remain served from private storage (logos are public by design).
+  Configure an external scanner such as ClamAV for stronger detection.
 
 ## 8. PDF configuration
 

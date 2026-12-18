@@ -146,7 +146,30 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > (K-57). Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions CI run
 > `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
 >
-> Completed and removed from this list: F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
+> Pass 18 implemented F-38 (file upload scanning and type allow-lists): `config/uploads.php`
+> defines named profiles (`student_photo`, `school_logo`, `library_material`,
+> `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`) with
+> allowed extensions, maximum sizes, disks and canonical MIME types; `App\Rules\ValidUpload`
+> and `App\Services\UploadService` enforce safe filenames (path/control characters, leading
+> dots, over-long names, blocked script/executable segments), size limits, allowed extensions
+> and content signatures (PDF header, image `getimagesize` + 40M-pixel cap, OLE header,
+> ZIP/Office expected internal entry, readable ZIP, MP4 `ftyp`, NUL-free UTF-8 CSV/TXT), and
+> store accepted files under UUID names with verified extensions and canonical MIME.
+> `App\Services\UploadScanner` performs chunked built-in EICAR and `<?php`/`<?=` script-tag
+> checks and optionally runs a fail-closed external scanner via `UPLOAD_SCANNER_COMMAND` /
+> `UPLOAD_SCANNER_TIMEOUT`; blocked scans audit `security.upload_blocked`. Applied to student
+> admission/update photos, school logo, legacy CSV import, CSV wizard analyze, LMS library
+> materials, lesson files, assignment attachments and student submission replacements, with
+> old files deleted only after the replacement validates and stores. No new routes,
+> permissions, roles, migration or tables (328 routes, 86 permissions, 17 roles, 21
+> migrations, 91 tables unchanged). New `FileUploadSafetyTest` (6 tests / 87 assertions);
+> suite 184 tests / 3269 assertions across 39 classes. Limitations recorded as K-58 (no
+> bundled antivirus engine, archive entries not decompressed/scanned, legacy Office formats
+> share the OLE signature, public logos remain public by design). Pushed to `astawus/astu`
+> (`main`); GitHub Actions CI verification pending docs update.
+>
+> Completed and removed from this list: F-38 (file upload scanning and type allow-lists in
+> pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,
 > lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
@@ -174,9 +197,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-36 was the last core hardening item and is complete as of pass 17); remaining
+> empty (F-38 was the last core hardening item and is complete as of pass 18); remaining
 > items are integration completion (credentials pending), product expansion
-> (F-24, F-25, F-27, F-31–F-33, F-35, F-37–F-50) and later hardening.
+> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-39–F-50) and later hardening.
 
 ## 2. Integration completion
 
@@ -206,7 +229,6 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | --- | --- | --- |
 | F-35 | SSO / OIDC for schools | Centralised identity management |
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
-| F-38 | File upload scanning and type allow-lists | Library/assignment uploads are stored privately but not malware-scanned |
 | F-39 | Content Security Policy headers | Harden against XSS; requires auditing inline scripts in Blade |
 | F-40 | Encryption-at-rest guidance for database dumps and code archives | Files archives are already encrypted by `backup:files`; database `.sql` dumps remain plain on disk unless the deployment wraps `BACKUP_PATH`/off-site storage with encryption |
 

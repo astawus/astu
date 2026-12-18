@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Services\StudentImportService;
+use App\Services\UploadService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,12 +53,12 @@ class StudentImportController extends Controller
         ]);
     }
 
-    public function analyze(Request $request, StudentImportService $service): RedirectResponse
+    public function analyze(Request $request, StudentImportService $service, UploadService $uploads): RedirectResponse
     {
         $schoolId = $this->schoolId();
 
         $data = $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:4096'],
+            'file' => $uploads->rules('student_csv', true),
             'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
         ]);
 

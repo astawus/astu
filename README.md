@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**178 tests / 3182 assertions**, 38 classes). Real SMS delivery and real online
+> passes (**184 tests / 3269 assertions**, 39 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -170,8 +170,9 @@ absence SMS and email templates, the student number format and an audit row.
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50224255588`
-  with `tests` 178/3182); **178 feature tests** across
-  38 classes covering tenancy, RBAC, two-factor authentication, admissions, the student CSV import wizard,
+  with `tests` 178/3182 for pass 17; pass 18 run pending verification); **184 feature tests**
+  across 39 classes covering tenancy, RBAC, two-factor authentication, admissions, the
+  student CSV import wizard, file upload safety and scanning,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
@@ -208,7 +209,7 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (`tests` 178/3182, `lint`, `static`;
-  latest verified run `50224255588`).
+  latest verified run `50224255588` for pass 17; pass 18 run pending verification).
 
 ## Documentation
 

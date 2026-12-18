@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\GradeLevel;
 use App\Models\LmsMaterial;
 use App\Models\Subject;
+use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -51,7 +52,7 @@ class LibraryController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, UploadService $uploads): RedirectResponse
     {
         $schoolId = $this->schoolId();
 
@@ -62,11 +63,11 @@ class LibraryController extends Controller
             'course_id' => ['nullable', Rule::exists('courses', 'id')->where('school_id', $schoolId)],
             'subject_id' => ['nullable', Rule::exists('subjects', 'id')->where('school_id', $schoolId)],
             'grade_level_id' => ['nullable', Rule::exists('grade_levels', 'id')->where('school_id', $schoolId)],
-            'file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,jpg,jpeg,png,mp4', 'max:51200'],
+            'file' => $uploads->rules('library_material', true),
         ]);
 
         $file = $request->file('file');
-        $path = $file->store('library', 'local');
+        $stored = $uploads->store($file, 'library_material', 'library');
 
         $material = LmsMaterial::query()->create([
             'school_id' => $schoolId,
@@ -76,11 +77,11 @@ class LibraryController extends Controller
             'uploaded_by' => $request->user()->id,
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
-            'category' => $data['category'] ?? null,
-            'file_path' => $path,
-            'original_name' => $file->getClientOriginalName(),
-            'mime_type' => $file->getClientMimeType(),
-            'size_bytes' => $file->getSize(),
+            'category' => $data['category'] ?? 'book',
+            'file_path' => $stored['path'],
+            'original_name' => $stored['original_name'],
+            'mime_type' => $stored['mime_type'],
+            'size_bytes' => $stored['size_bytes'],
             'download_count' => 0,
             'status' => 'active',
         ]);

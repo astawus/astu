@@ -12,6 +12,7 @@ use App\Models\StudentEnrollment;
 use App\Services\AccountProvisioner;
 use App\Services\StudentAdmissionService;
 use App\Services\StudentImportService;
+use App\Services\UploadService;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -85,11 +86,11 @@ class StudentController extends Controller
         ]);
     }
 
-    public function store(Request $request, StudentAdmissionService $service): RedirectResponse
+    public function store(Request $request, StudentAdmissionService $service, UploadService $uploads): RedirectResponse
     {
         $schoolId = $this->schoolId();
 
-        $data = $this->validateStudent($request, $schoolId);
+        $data = $this->validateStudent($request, $schoolId, $uploads);
 
         $section = $data['section_id'] ? Section::query()->findOrFail($data['section_id']) : null;
 
@@ -108,13 +109,21 @@ class StudentController extends Controller
             ])->all())->with('warning', 'A student with the same name and date of birth already exists. Review the possible duplicate(s) below, then tick “Confirm duplicate admission” if this is a different student.');
         }
 
-        if ($request->hasFile('photo')) {
-            $data['photo_path'] = $request->file('photo')->store('students/photos', 'local');
+        $photoPath = $request->hasFile('photo')
+            ? $uploads->store($request->file('photo'), 'student_photo', 'students/photos')['path']
+            : null;
+
+        if ($photoPath !== null) {
+            $data['photo_path'] = $photoPath;
         }
 
         try {
             $student = $service->admit($data, $schoolId);
         } catch (\RuntimeException $e) {
+            if ($photoPath !== null) {
+                Storage::disk('local')->delete($photoPath);
+            }
+
             return back()->withInput()->withErrors(['section_id' => $e->getMessage()]);
         }
 
@@ -168,7 +177,7 @@ class StudentController extends Controller
         ]);
     }
 
-    public function update(Request $request, Student $student): RedirectResponse
+    public function update(Request $request, Student $student, UploadService $uploads): RedirectResponse
     {
         $this->ensureTenant($student);
         $schoolId = $this->schoolId();
@@ -192,14 +201,15 @@ class StudentController extends Controller
             'residence_type' => ['nullable', 'string', 'max:60'],
             'support_needs' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', Rule::in(['active', 'transferred', 'graduated', 'archived'])],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => $uploads->rules('student_photo'),
         ]);
 
         if ($request->hasFile('photo')) {
+            $stored = $uploads->store($request->file('photo'), 'student_photo', 'students/photos');
             if ($student->photo_path) {
                 Storage::disk('local')->delete($student->photo_path);
             }
-            $data['photo_path'] = $request->file('photo')->store('students/photos', 'local');
+            $data['photo_path'] = $stored['path'];
         }
 
         unset($data['photo'], $data['living_with'], $data['household_size'], $data['residence_type'], $data['support_needs']);
@@ -273,12 +283,12 @@ class StudentController extends Controller
         }, 'students-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function import(Request $request, StudentImportService $importService): RedirectResponse
+    public function import(Request $request, StudentImportService $importService, UploadService $uploads): RedirectResponse
     {
         $schoolId = $this->schoolId();
 
         $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:4096'],
+            'file' => $uploads->rules('student_csv', true),
             'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
         ]);
 
@@ -463,7 +473,7 @@ class StudentController extends Controller
     /**
      * @return array<string, mixed>
      */
-    protected function validateStudent(Request $request, int $schoolId): array
+    protected function validateStudent(Request $request, int $schoolId, UploadService $uploads): array
     {
         return $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
@@ -483,7 +493,7 @@ class StudentController extends Controller
             'household_size' => ['nullable', 'integer', 'min:1', 'max:40'],
             'residence_type' => ['nullable', 'string', 'max:60'],
             'support_needs' => ['nullable', 'string', 'max:1000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => $uploads->rules('student_photo'),
             'academic_year_id' => ['required', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
             'grade_level_id' => ['required', Rule::exists('grade_levels', 'id')->where('school_id', $schoolId)],
             'section_id' => ['nullable', Rule::exists('sections', 'id')->where('school_id', $schoolId)],

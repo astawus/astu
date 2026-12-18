@@ -281,7 +281,7 @@ class LmsModulesTest extends TestCase
                 'title' => 'Physics notes',
                 'description' => 'Chapter 1',
                 'category' => 'Notes',
-                'file' => UploadedFile::fake()->create('physics.pdf', 10, 'application/pdf'),
+                'file' => UploadedFile::fake()->createWithContent('physics.pdf', "%PDF-1.4\n% physics notes\n"),
             ])
             ->assertRedirect()
             ->assertSessionHas('success');

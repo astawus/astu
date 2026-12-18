@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-18 (hardening pass 17) - Test suite: `php artisan test --compact` → **178 passed, 3182 assertions** across 38 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-18 (hardening pass 18) - Test suite: `php artisan test --compact` → **184 passed, 3269 assertions** across 39 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -65,6 +65,7 @@ Status legend:
 | 44 | Physical library catalogue / lending (F-30) | **Verified** | `LibraryTitle`, `LibraryCopy`, `LibraryLoan` and `library_titles`/`library_copies`/`library_loans` tables; catalogue browse/search/filter (any `lms.view`), staff management (`library.catalogue.manage`: title/copy CRUD, school-unique uppercase or auto-generated barcodes, deletion guards, tenant 404s, audits), dependency-free pure-PHP Code 128B barcode + QR (`IEMS:CP:{copyId}`) SVG labels; circulation (`library.loans.manage`: barcode/QR issue to active same-school students, one active loan per title per student, transactional copy locking, overdue display, idempotent return, late fine `days_late * fine_per_day` creating an unpaid `library_fine` invoice via `FinanceService::nextInvoiceNumber` awaiting manual finance verification); finance invoice filter/create/show support for `library_fine`; tested in `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions) |
 | 45 | Two-factor authentication (F-34, pass 16) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `ApiV1Test` |
 | 46 | Audit log export and retention (F-36, pass 17) | **Verified** | `GET /audit/export` (`audit.export`, `throttle:exports` 10/min) streams filtered CSV with tenant scoping, formula-injection neutralisation and `audit.exported` audit; `audit:prune` deletes entries older than `AUDIT_RETENTION_DAYS` (default 365, min 30 unless `--force`), supports `--dry-run`/`--days`, audits `system.audit_pruned`, scheduled daily 02:15; Export CSV button on audit screen; tested in `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) |
+| 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
 
 ## 2. Detail per module
 
@@ -153,6 +154,36 @@ permission `audit.export`, schedule `audit:prune` daily 02:15.
   the 10/min rate limit; formula neutralisation prefixes content instead of stripping it;
   pruned rows are only recoverable from database backups. Tests:
   `AuditLogExportAndRetentionTest` (6 tests / 61 assertions).
+
+### File upload safety — Verified (pass 18, F-38)
+`config/uploads.php`, `App\Rules\ValidUpload`, `App\Services\UploadService`,
+`App\Services\UploadScanner`, `StudentController`, `StudentImportController`,
+`SettingsController`, `Lms\LibraryController`, `Lms\CourseController`,
+`Lms\AssignmentController`.
+
+- Named profiles set allowed extensions, maximum size and disk for all upload surfaces.
+  `UploadService::check()` rejects unsafe filenames (path/control characters, leading dots,
+  over-long names, blocked script/executable segments such as `notes.php.pdf`), disallowed
+  extensions, empty/oversized files and content that does not match the extension: PDF
+  header, image type via `getimagesize` plus 40M-pixel cap, OLE header for legacy Office,
+  ZIP + expected internal entry for `docx`/`pptx`/`xlsx`, readable ZIP, MP4 `ftyp` box, and
+  NUL-free UTF-8 for CSV/TXT. Client-supplied MIME is ignored.
+- `UploadScanner` reads in 64 KB chunks for the EICAR test signature and `<?php`/`<?=`
+  script tags; scanner failures are audited as `security.upload_blocked` with original name,
+  extension and reason. When `UPLOAD_SCANNER_COMMAND` is configured, the external command
+  runs after built-in checks with `UPLOAD_SCANNER_TIMEOUT` (default 30 s); non-zero exit,
+  timeout or execution failure rejects the upload (fail closed).
+- `UploadService::store()` stores accepted files under a UUID filename with the verified
+  extension on the profile disk and returns the sanitized original name, canonical MIME
+  type and size; LMS materials persist the canonical MIME and original name. Replacement
+  deletes the previous stored file only after the new one validates and stores.
+- Applied to student admission/update photo, school logo, legacy CSV import, CSV wizard
+  analyze, LMS library materials, lesson files, assignment attachments and student
+  submission replacement; existing permissions/routes enforce ownership and tenant scope
+  (e.g. cross-school lesson upload returns 404). No new routes, permissions, roles or
+  migrations. Limitations (K-58): no bundled antivirus engine, ZIP/Office entries are not
+  decompressed and scanned, legacy Office formats share the OLE signature, public logos
+  remain publicly served by design. Tests: `FileUploadSafetyTest` (6 tests / 87 assertions).
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.

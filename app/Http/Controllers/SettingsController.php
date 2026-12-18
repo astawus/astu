@@ -15,6 +15,7 @@ use App\Services\Email\EmailNotifier;
 use App\Services\Sms\SmsCampaignLimits;
 use App\Services\Sms\SmsManager;
 use App\Services\StudentNumberGenerator;
+use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -100,7 +101,7 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function updateSchool(Request $request, StudentNumberGenerator $generator): RedirectResponse
+    public function updateSchool(Request $request, StudentNumberGenerator $generator, UploadService $uploads): RedirectResponse
     {
         $school = $this->currentSchool();
         abort_unless($school, 403);
@@ -117,7 +118,7 @@ class SettingsController extends Controller
             'city' => ['nullable', 'string', 'max:100'],
             'region' => ['nullable', 'string', 'max:100'],
             'principal_name' => ['nullable', 'string', 'max:120'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'logo' => $uploads->rules('school_logo'),
             'promotion_min_average' => ['required', 'numeric', 'min:0', 'max:100'],
             'promotion_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
             'lms_access_fee' => ['required', 'numeric', 'min:0', 'max:100000'],
@@ -149,11 +150,11 @@ class SettingsController extends Controller
         $logoPath = $school->logo_path;
 
         if ($request->hasFile('logo')) {
+            $newLogoPath = $uploads->store($request->file('logo'), 'school_logo', 'schools/logos')['path'];
             if ($logoPath) {
                 Storage::disk('public')->delete($logoPath);
             }
-
-            $logoPath = $request->file('logo')->store('schools/logos', 'public');
+            $logoPath = $newLogoPath;
         }
 
         $settings = $school->settings ?? [];

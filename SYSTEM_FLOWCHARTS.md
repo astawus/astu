@@ -369,3 +369,26 @@ flowchart TD
     O -- no --> Q[Delete older rows in 1,000-row chunks]
     Q --> R[Audit system.audit_pruned with cutoff, retention_days and deleted count]
 ```
+
+## 15. File upload validation and scanning (F-38)
+
+```mermaid
+flowchart TD
+    A[Upload form: student photo, school logo, library material, lesson file, assignment attachment/submission or CSV] --> B[Resolve named profile from config/uploads.php]
+    B --> C{Extension allowed, size within max and filename safe?}
+    C -- no --> D[422 validation error; nothing stored]
+    C -- yes --> E{Content signature matches extension?}
+    E -- no --> D
+    E -- yes --> F[Built-in scan in chunks: EICAR signature or server script tags]
+    F -- found --> G[Reject + audit security.upload_blocked]
+    F -- clean --> H{UPLOAD_SCANNER_COMMAND configured?}
+    H -- no --> J[Store under UUID filename with verified extension on profile disk]
+    H -- yes --> I[Run external scanner with timeout]
+    I -- non-zero exit, timeout or error --> G
+    I -- exit 0 --> J
+    J --> K[Save canonical MIME and original name; delete replaced old file after store]
+```
+
+Limitation K-58: no bundled antivirus engine; archive entries are not decompressed/scanned and
+legacy Office formats share the OLE container signature. Configure an external scanner for
+stronger detection.

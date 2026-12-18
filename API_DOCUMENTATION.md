@@ -26,7 +26,8 @@ Web JSON is only produced automatically for error responses when the request exp
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
 Authoritative non-vendor route totals: **328 routes** (279 web + 47 API v1 + 2 provider
-callbacks).
+callbacks). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
+web upload forms.
 
 ## 2. Authentication model
 

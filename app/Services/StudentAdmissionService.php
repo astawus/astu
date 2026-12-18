@@ -33,6 +33,7 @@ class StudentAdmissionService
                 'last_name' => $data['last_name'],
                 'gender' => $data['gender'],
                 'date_of_birth' => $data['date_of_birth'] ?? null,
+                'photo_path' => $data['photo_path'] ?? null,
                 'nationality' => $data['nationality'] ?? null,
                 'national_id' => $data['national_id'] ?? null,
                 'language' => $data['language'] ?? null,

@@ -29,7 +29,8 @@ one school.
   in pass 16 (catalogue 85, roles 17). Pass 17 adds `audit.export` for filtered audit CSV
   export, granted to `multi_school_admin`, `principal` and `ict_admin` (plus the
   `super_admin`/`school_admin` wildcards), bringing the catalogue to 86 permissions; roles
-  remain 17.
+  remain 17. Pass 18 (F-38) changes no permissions or roles; it applies central upload
+  validation and scanning to existing upload routes.
 
 ## 2. Role catalogue
 

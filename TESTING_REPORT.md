@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-18 (hardening pass 17 - audit log export and retention, F-36)
+Last run: 2026-12-18 (hardening pass 18 - file upload scanning and type allow-lists, F-38)
 Command: `php artisan test --compact`
-Result: **178 passed, 3182 assertions, 0 failures** (38 classes, ~90 s, in-memory SQLite)
+Result: **184 passed, 3269 assertions, 0 failures** (39 classes, ~98 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -74,7 +74,8 @@ Result: **178 passed, 3182 assertions, 0 failures** (38 classes, ~90 s, in-memor
 | `LibraryCatalogueAndLendingTest` | 3 | 169 | Catalogue permissions/role grants, guest redirect, tenant-scoped catalogue/cross-school 404s, title validation/audit, copy barcode normalization/duplicate/malformed rejection, auto-generated `LIB-{CODE}-00001` barcode, deletion guards and audits, label page with Code 128B barcode and QR (`IEMS:CP:{id}`) SVG; circulation invalid copy/cross-school/inactive student rejection, lowercase barcode issue, locked copy/duplicate active title rejection, student loan view, overdue display/fine preview, cross-tenant return 404, return with 3-day late fine (`7.50`) creating unpaid `library_fine` invoice (`LIB-` prefix, fields, audit), idempotent duplicate return, on-time reissue/return with no invoice, finance `library_fine` filter/create/show support; dependency-free barcode/QR SVG output and matrix finder/timing/alignment checks |
 | `TwoFactorAuthenticationTest` | 14 | 261 | Pure-PHP TOTP/secret/provisioning URI; privileged-role mandatory enrolment redirects and profile/password/logout exemptions; setup requiring current password with QR/secret display; confirm and one-time recovery-code flashing; TOTP replay rejection and recovery-code consumption/normalization; sign-in challenge issue/verify, 5-attempt throttle, inactive/suspended guards and forced-password-change redirect; disabling (blocked for privileged), admin reset tenant/self/platform-admin guards and audits; API privileged 403, missing/invalid `two_factor_code` 422s, recovery-code login and API 2FA rate limiting |
 | `AuditLogExportAndRetentionTest` | 6 | 61 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
-| **Total** | **178** | **3182** | 38 classes |
+| `FileUploadSafetyTest` | 6 | 87 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection |
+| **Total** | **184** | **3269** | 39 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -317,7 +318,8 @@ vendor\bin\phpunit --filter=PromotionTest
   on 2026-12-17; pass 16 run `50222004195` on commit `c75dfbf` passed all three jobs
   (`tests` 172 passed / 3121 assertions, `lint`, `static`) on 2026-12-18; pass 17 run
   `50224255588` on commit `4db29cb` passed all three jobs (`tests` 178 passed / 3182
-  assertions, `lint`, `static`) on 2026-12-18.
+  assertions, `lint`, `static`) on 2026-12-18. Pass 18 run pending verification in the docs
+  pass-18 CI commit.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

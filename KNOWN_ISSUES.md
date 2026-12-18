@@ -31,6 +31,7 @@ The High items below are blocked external integrations, not regressions.
 | K-55 | Low | Physical library is web-only with no renewal/lost-copy workflow or PDF label-sheet export | Catalogue/circulation/labels (Code 128B + QR SVG in printable HTML) and late fines computed on return work; there are no `/api/v1` library endpoints; copy statuses `lost`/`damaged`/`withdrawn` exist in schema/views but have no dedicated status-transition UI; fines are not renewed/accrued daily while overdue | Add API resources, label PDF sheets, renewal/status transition actions and daily accrual if required |
 | K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor or recovery-code regeneration screen | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; existing API tokens are unaffected when 2FA is enabled/disabled; no separate recovery-code regeneration screen (admin reset disables 2FA so the user re-enrols); non-privileged 2FA is optional | Add WebAuthn/push factors, recovery-code regeneration and optional API token revocation on 2FA changes if required |
 | K-57 | Low | Audit export streams all matching rows and retention pruning is destructive | CSV export has no row cap beyond the `exports` limiter (10/min), only prefixes risky spreadsheet cells with `'` instead of stripping content, and excludes its own `audit.exported` row; `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups); formula neutralisation is a mitigation, not a guarantee for every client | Add row/chunk caps and a cursor parameter if exports become large; keep database backups before shortening retention; treat exported CSVs as sensitive PII |
+| K-58 | Low | Upload scanning is signature/heuristic-based with no bundled antivirus engine | Built-in checks validate extension/content signatures, blocked filename segments, PDF/image/Office/ZIP/MP4 structure, NUL-free UTF-8 CSV, EICAR pattern and embedded `<?php`/`<?=` tags, and audit scanner blocks; ZIP/Office entries are not decompressed/scanned, legacy `doc`/`ppt`/`xls` share the OLE header, client MIME is ignored in favour of extension + content, and public school logos remain publicly served by design. External scanning runs only when `UPLOAD_SCANNER_COMMAND` is configured and fails closed | Configure an external scanner such as ClamAV/recommended engine via `UPLOAD_SCANNER_COMMAND` (with `{file}`) and `UPLOAD_SCANNER_TIMEOUT` in production; add archive-entry scanning if ZIP uploads become untrusted external content |
 
 ## 3. Analytics and reporting limitations
 
@@ -108,7 +109,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (178 tests / 3182 assertions / 38 test classes at last verification).
+  should match it (184 tests / 3269 assertions / 39 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -226,6 +227,24 @@ The High items below are blocked external integrations, not regressions.
   assertions); suite 178 tests / 3182 assertions across 38 classes. Limitations recorded as
   K-57. Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions CI run
   `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
+- Pass 18 implemented F-38 (file upload scanning and type allow-lists): `config/uploads.php`
+  defines per-surface profiles (`student_photo`, `school_logo`, `library_material`,
+  `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`) with
+  extensions, maximum KB, disk and canonical MIME per type; `UploadService` + `ValidUpload`
+  enforce safe filenames (blocked script/executable segments, path/control characters),
+  allowed extensions, non-empty/size limits, content signatures (PDF header, image
+  `getimagesize` + 40M-pixel cap, OLE, ZIP/Office expected entry, MP4 `ftyp`, UTF-8 NUL-free
+  CSV/TXT) and store accepted files under UUID names with verified extensions and canonical
+  MIME; `UploadScanner` performs chunked built-in EICAR and script-tag checks and runs an
+  optional `UPLOAD_SCANNER_COMMAND` (with `UPLOAD_SCANNER_TIMEOUT`, fail closed) with
+  scanner blocks audited `security.upload_blocked`. Applied to student admission/update
+  photos, school logo, legacy and wizard CSV uploads, LMS library materials, lesson files,
+  assignment attachments and student submissions; replacement deletes the old file only
+  after the new one validates and stores. No new routes, permissions, roles, migration or
+  tables (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged); new
+  `FileUploadSafetyTest` (6 tests / 87 assertions); suite 184 tests / 3269 assertions across
+  39 classes. Limitations recorded as K-58. Pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run pending verification in the docs pass-18 CI commit.
 
 ## 8. How to report a new issue
 

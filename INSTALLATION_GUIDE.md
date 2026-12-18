@@ -105,7 +105,8 @@ C:\xampp\php\php.exe artisan storage:link
   91 tables in total including framework/Sanctum tables.
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
-  database after upgrading so new permission grants such as pass 17 `audit.export` are applied).
+  database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
+  pass 18 made no permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 
@@ -286,7 +287,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 178 passed / 3182 assertions (38 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 184 passed / 3269 assertions (39 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -298,7 +299,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`; pass 17). Note: the
+`50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`; pass 17); pass 18
+run pending verification in the docs pass-18 CI commit. Note: the
 repository uses GitHub's SHA-256 object format, so the workflow uses `actions/checkout@v7`
 and `tests/Unit/.gitkeep` is tracked (K-44 closed).
 

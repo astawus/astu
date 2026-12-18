@@ -45,7 +45,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 12 API Resources for JSON output |
@@ -60,8 +60,8 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js and app CSS |
-| `tests/Feature` | 38 feature test classes (178 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50224255588`, pass 17, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `tests/Feature` | 39 feature test classes (184 tests) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50224255588`, pass 17, tests 178/3182, commit `4db29cb`; pass 18 run pending verification) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
@@ -183,6 +183,7 @@ account can reach platform routes or platform-wide data.
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
 | `BackupFileService` | Files archive encryption (`IEMSENC1` + AES-256-CBC), decryption, SHA-256 sidecars, ZIP access |
 | `Audit` (support) | Central audit-log writer with school/user/request context |
+| `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning and optional fail-closed external scanner |
 
 Services are resolved from the container; there are no facades wrapping domain logic.
 
@@ -380,7 +381,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
   on GitHub for the `astawus/astu` repository; latest verified run `50224255588` passed all
-  jobs (pass 17, tests 178/3182, commit `4db29cb`; K-44 closed).
+  jobs (pass 17, tests 178/3182, commit `4db29cb`; K-44 closed); pass 18 run pending
+  verification.
 
 ## 12. Extension points
 
@@ -397,6 +399,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
+| File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 
 ## 13. Security posture summary
 
@@ -407,4 +410,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   verification (mandatory enrolment for privileged roles, admin reset audited).
 - App keys and integration configs live in `.env`/encrypted casts.
 - Audit trail for sensitive operations.
+- Uploads enforce named extension/size/filename/content-signature profiles, are stored under
+  UUID filenames with canonical MIME types, and pass built-in EICAR/script-tag scanning plus
+  optional fail-closed external scanning; scanner blocks are audited (K-58 limitations).
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.

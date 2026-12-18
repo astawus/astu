@@ -346,6 +346,30 @@ Hardening pass 17 implemented F-36 (audit log export and retention):
   blocked on credentials. Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions
   CI run `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
 
+Hardening pass 18 implemented F-38 (file upload scanning and type allow-lists):
+- `config/uploads.php` defines named profiles (`student_photo`, `school_logo`,
+  `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`,
+  `student_csv`) with allowed extensions, maximum sizes, disks and canonical MIME types;
+  `UploadService` + `ValidUpload` enforce safe filenames (path/control characters, leading
+  dots, over-long names, blocked script/executable segments), size limits, allowed extensions
+  and content signatures (PDF header, image `getimagesize` + 40M-pixel cap, OLE header,
+  ZIP/Office expected internal entry, readable ZIP, MP4 `ftyp`, NUL-free UTF-8 CSV/TXT), and
+  store accepted files under UUID names with verified extensions and canonical MIME.
+- `UploadScanner` performs chunked built-in EICAR and `<?php`/`<?=` script-tag checks and
+  optionally runs a fail-closed external scanner via `UPLOAD_SCANNER_COMMAND` /
+  `UPLOAD_SCANNER_TIMEOUT`; blocked scans audit `security.upload_blocked`. Wired into student
+  admission/update photos, school logo, legacy CSV import, CSV wizard analyze, LMS library
+  materials, lesson files, assignment attachments and student submission replacements; old
+  files are deleted only after the replacement validates and stores.
+- No new routes, permissions, roles or migration (328 routes: 279 web + 47 API v1 + 2
+  callbacks; 86 permissions; 17 roles; 21 migrations; 91 tables unchanged). New
+  `FileUploadSafetyTest` (6 tests / 87 assertions); suite is **184 tests / 3269 assertions**
+  across 39 classes. Limitations recorded as K-58 (no bundled antivirus engine, archive
+  entries not decompressed/scanned, legacy Office formats share the OLE signature, public
+  logos remain public by design). Live SMS/payment/SMTP integration remains blocked on
+  credentials. Pushed to `astawus/astu` (`main`); GitHub Actions CI verification pending
+  docs update.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio

@@ -3,6 +3,51 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 18 (2026-12-18)
+
+### Added
+
+- **File upload scanning and type allow-lists (F-38)**: `config/uploads.php` defines named
+  upload profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`,
+  `assignment_attachment`, `assignment_submission`, `student_csv`) with allowed extensions,
+  maximum sizes, disks, canonical MIME types per extension and blocked filename segments.
+  - `App\Services\UploadService` and `App\Rules\ValidUpload` enforce safe filenames
+    (path/control characters, leading dots, names over 180 characters, blocked
+    script/executable segments such as `notes.php.pdf`), allowed extensions, non-empty and
+    maximum sizes, and actual content matching the extension: PDF `%PDF-` header, image
+    `getimagesize` type + 40M-pixel cap, legacy Office OLE header, OOXML ZIP container with
+    expected internal entry (`word/document.xml`, `ppt/presentation.xml`,
+    `xl/workbook.xml`), readable generic ZIP, MP4 `ftyp` box, and NUL-free UTF-8 CSV/TXT.
+    Client-supplied MIME is ignored.
+  - `App\Services\UploadScanner` scans every upload in 64 KB chunks for the EICAR test
+    signature and embedded `<?php`/`<?=` script tags; scanner blocks are rejected before
+    storage and audited as `security.upload_blocked`. Optional `UPLOAD_SCANNER_COMMAND`
+    (with `{file}` placeholder) and `UPLOAD_SCANNER_TIMEOUT` (default 30 s) run an external
+    scanner after built-in checks; non-zero exit, timeout or execution error rejects the
+    upload (fail closed).
+  - Accepted files are stored under UUID filenames with the verified extension on the
+    profile disk; LMS material metadata persists the sanitized original name and canonical
+    MIME type, and replacing a file deletes the old stored file only after the replacement
+    validates and stores. Wired into student admission/update photos, school logo, legacy
+    CSV import, CSV wizard analyze, LMS library materials, lesson files, assignment
+    attachments and student submission replacement.
+- Tests: new `FileUploadSafetyTest` (6 tests / 87 assertions) covering real image/PDF/CSV/ZIP
+  validation, randomized storage, PHP payload/polyglot/script-tag/EICAR rejection with
+  audit, double/executable extensions, mismatched content, spoofed DOCX, fail-closed external
+  scanner, unchanged rows on failure, oversized CSV rejection and cross-tenant 404. Updated
+  `LmsModulesTest` successful library upload fixture to valid PDF content. Full suite:
+  **184 tests / 3269 assertions** across 39 classes; **328 routes** (279 web + 47 API v1 + 2
+  callbacks), 86 permissions, 17 roles, 21 migrations (18 application + 3 framework), 91
+  tables, 76 models and 30 factories unchanged.
+- Limitations: no bundled antivirus engine (signature/heuristic checks plus optional
+  external scanner), ZIP/Office entries are not decompressed/scanned, legacy Office formats
+  share the OLE signature, client MIME is ignored, and public school logos remain publicly
+  served by design (K-58).
+
+### CI / repository
+
+- Pushed to `astawus/astu` (`main`); GitHub Actions CI verification pending docs update.
+
 ## [Unreleased] - hardening pass 17 (2026-12-18)
 
 ### Added

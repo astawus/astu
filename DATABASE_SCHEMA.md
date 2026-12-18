@@ -79,7 +79,9 @@ Entries are append-only from the application; `audit:prune` removes rows with
 (`retention_days`, default 365 via `AUDIT_RETENTION_DAYS`, minimum 30 unless `--force`) and
 writes a `system.audit_pruned` row afterwards. Audit CSV export reads this table with the same
 filters and tenant scope as the audit screen and writes an `audit.exported` row. No schema
-change was needed for export or retention (pass 17).
+change was needed for export or retention (pass 17). No schema change was needed for file
+upload hardening (F-38, pass 18): upload metadata already lives on `students.photo_path`,
+`schools.logo_path`, `lms_materials` and the LMS file columns.
 
 ### `integrations`
 `school_id`, `type` (`sms|payment`), `provider`, `is_enabled`, `mode`

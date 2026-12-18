@@ -236,6 +236,38 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   neutralisation prefixes rather than strips, and pruning only runs while the Laravel
   scheduler runs.
 
+### 3.14 File upload safety and scanning (F-38, pass 18)
+
+- `config/uploads.php` defines named profiles (`student_photo`, `school_logo`,
+  `library_material`, `lesson_material`, `assignment_attachment`,
+  `assignment_submission`, `student_csv`) with allowed extensions, maximum size, disk and
+  canonical MIME type per extension. `App\Rules\ValidUpload` delegates to
+  `App\Services\UploadService`, which is used by both validation and storage.
+- Every existing upload surface adopts the profiles: student admission/update photo and
+  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController`),
+  school logo (`SettingsController`), LMS library material and lesson file
+  (`LibraryController`, `CourseController`), assignment attachment and student submission
+  (`AssignmentController`).
+- Filenames reject path separators, control characters, leading dots, excessive length and
+  blocked script/executable segments (such as `notes.php.pdf`). Content must match the
+  extension: PDF header, image type via `getimagesize` (with a 40-million-pixel cap), OLE
+  header for legacy Office, ZIP plus expected internal entry for `docx`/`pptx`/`xlsx`,
+  readable ZIP for `zip`, `ftyp` box for MP4, and NUL-free UTF-8 text for CSV/TXT.
+- `App\Services\UploadScanner` reads in chunks and rejects the EICAR test signature and
+  embedded `<?php`/`<?=` script tags; blocked scans are audited as
+  `security.upload_blocked`. Optional `UPLOAD_SCANNER_COMMAND` (with `{file}` placeholder)
+  and `UPLOAD_SCANNER_TIMEOUT` run an external engine after built-in checks and fail closed
+  on non-zero exit, timeout or execution error.
+- Accepted files are stored under UUID filenames with their verified extension via
+  `UploadService::store`; LMS material metadata stores the sanitized original name and
+  canonical MIME type, and file replacement deletes the previous stored file only after the
+  replacement validates and stores.
+- No new routes, permissions or migration (catalogue remains 86 permissions / 17 roles, 328
+  routes, 21 migrations, 91 tables). Tests: `FileUploadSafetyTest` (6 tests / 87 assertions).
+  Limitations recorded as K-58: no bundled antivirus engine, archive entries are not
+  decompressed/scanned, legacy Office extensions share the OLE signature and public logos
+  remain publicly served by design; configure an external scanner for stronger detection.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -297,3 +329,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     their tenant scope, with formula-injection prefixes neutralised and the export audited;
     scheduled pruning enforces the configured retention window, refuses windows below the
     minimum unless `--force` is given, and records its own `system.audit_pruned` entry.
+14. Every upload surface (student photo, school logo, LMS library material, lesson file,
+    assignment attachment/submission and student CSV) enforces a named allow-list profile on
+    extension, size, filename and actual content signature; scanner-blocked uploads (built-in
+    EICAR/script-tag checks or optional external scanner, failing closed) are rejected before
+    storage and audited as `security.upload_blocked`, and accepted files are stored under
+    randomized names with canonical MIME types.

@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class AssignmentController extends Controller
 {
-    public function store(Request $request, Course $course): RedirectResponse
+    public function store(Request $request, Course $course, UploadService $uploads): RedirectResponse
     {
         $this->ensureTenant($course);
 
@@ -27,12 +28,12 @@ class AssignmentController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'due_at' => ['nullable', 'date'],
             'max_marks' => ['required', 'numeric', 'min:1', 'max:1000'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,zip,jpg,jpeg,png', 'max:20480'],
+            'attachment' => $uploads->rules('assignment_attachment'),
             'is_published' => ['nullable', 'boolean'],
         ]);
 
         $path = $request->hasFile('attachment')
-            ? $request->file('attachment')->store('lms/assignments', 'local')
+            ? $uploads->store($request->file('attachment'), 'assignment_attachment', 'lms/assignments')['path']
             : null;
 
         $assignment = Assignment::query()->create([
@@ -80,7 +81,7 @@ class AssignmentController extends Controller
         ]);
     }
 
-    public function submit(Request $request, Assignment $assignment): RedirectResponse
+    public function submit(Request $request, Assignment $assignment, UploadService $uploads): RedirectResponse
     {
         $this->ensureTenant($assignment);
 
@@ -93,7 +94,7 @@ class AssignmentController extends Controller
 
         $data = $request->validate([
             'content' => ['nullable', 'string', 'max:20000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,zip,jpg,jpeg,png', 'max:20480'],
+            'file' => $uploads->rules('assignment_submission'),
         ]);
 
         if (($data['content'] ?? null) === null && ! $request->hasFile('file')) {
@@ -106,12 +107,15 @@ class AssignmentController extends Controller
         abort_if($existing?->status === 'graded', 422, 'This submission has already been graded and cannot be replaced.');
 
         $path = $existing?->file_path;
+        $originalName = $existing?->original_name;
 
         if ($request->hasFile('file')) {
+            $stored = $uploads->store($request->file('file'), 'assignment_submission', 'lms/submissions');
             if ($path) {
                 Storage::disk('local')->delete($path);
             }
-            $path = $request->file('file')->store('lms/submissions', 'local');
+            $path = $stored['path'];
+            $originalName = $stored['original_name'];
         }
 
         $late = $assignment->due_at !== null && now()->greaterThan($assignment->due_at);
@@ -122,7 +126,7 @@ class AssignmentController extends Controller
                 'school_id' => $assignment->school_id,
                 'content' => $data['content'] ?? $existing?->content,
                 'file_path' => $path,
-                'original_name' => $request->hasFile('file') ? $request->file('file')->getClientOriginalName() : $existing?->original_name,
+                'original_name' => $originalName,
                 'submitted_at' => now(),
                 'status' => $late ? 'late' : 'submitted',
             ],

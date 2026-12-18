@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\LmsAccessService;
+use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -374,7 +375,7 @@ class CourseController extends Controller
         return back()->with('success', 'Module added.');
     }
 
-    public function storeLesson(Request $request, Course $course): RedirectResponse
+    public function storeLesson(Request $request, Course $course, UploadService $uploads): RedirectResponse
     {
         $this->ensureTenant($course);
         abort_unless($this->canManageCourse($request->user()->id, $course, $request->user()), 403);
@@ -386,14 +387,14 @@ class CourseController extends Controller
             'content' => ['nullable', 'string', 'max:20000'],
             'video_url' => ['nullable', 'url', 'max:255'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,mp4,jpg,jpeg,png', 'max:51200'],
+            'file' => $uploads->rules('lesson_material'),
             'is_published' => ['nullable', 'boolean'],
         ]);
 
         $filePath = null;
 
         if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('lms/lessons', 'local');
+            $filePath = $uploads->store($request->file('file'), 'lesson_material', 'lms/lessons')['path'];
         }
 
         Lesson::query()->create([
