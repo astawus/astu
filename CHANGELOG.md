@@ -41,6 +41,12 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   risky cells rather than stripping content; pruning is destructive by design and relies
   on database backups for forensic recovery of pruned rows.
 
+### CI / repository
+
+- Pushed to `astawus/astu` (`main`, commit `4db29cb`). GitHub Actions CI run `50224255588`
+  passed all three jobs: `tests` (178 passed / 3182 assertions on SQLite), `lint` (Pint)
+  and `static` (Composer validation, `php -l`, route/view cache compile).
+
 ## [Unreleased] - hardening pass 16 (2026-12-17)
 
 ### Added

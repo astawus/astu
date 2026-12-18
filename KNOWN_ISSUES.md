@@ -224,7 +224,8 @@ The High items below are blocked external integrations, not regressions.
   roles remain 17; 1 new web route (total 328: 279 web + 47 API v1 + 2 callbacks); 21
   migrations and 91 tables unchanged. New `AuditLogExportAndRetentionTest` (6 tests / 61
   assertions); suite 178 tests / 3182 assertions across 38 classes. Limitations recorded as
-  K-57.
+  K-57. Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions CI run
+  `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
 
 ## 8. How to report a new issue
 

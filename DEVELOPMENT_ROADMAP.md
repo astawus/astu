@@ -343,7 +343,8 @@ Hardening pass 17 implemented F-36 (audit log export and retention):
   **178 tests / 3182 assertions** across 38 classes. Limitations recorded as K-57 (exports
   uncapped but rate-limited, formula prefixing rather than stripping, pruning depends on the
   scheduler and is recoverable only from backups). Live SMS/payment/SMTP integration remains
-  blocked on credentials.
+  blocked on credentials. Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions
+  CI run `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
 
 Priority order for remaining work:
 

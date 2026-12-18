@@ -143,7 +143,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `AuditLogExportAndRetentionTest` (6 tests / 61 assertions; suite 178 tests / 3182 assertions /
 > 38 classes). Limitations: exports uncapped but rate-limited, formula neutralisation prefixes
 > rather than strips, pruned rows recoverable only from backups, prune relies on the scheduler
-> (K-57).
+> (K-57). Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions CI run
+> `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
 >
 > Completed and removed from this list: F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,
