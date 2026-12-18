@@ -397,7 +397,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   with tests 178/3182; K-44 closed). Post-pass 19 dashboard routing fix: `User::dashboardRoute()`
   now matches routes `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
   `student.dashboard`/`parent.dashboard` (regression test `DashboardRoutingTest` 5/55;
-  suite 194/3411 across 41 classes). Fix run pending verification.
+  suite 194/3411 across 41 classes). Fix commit `816adb1`; CI run `50389841652` passed
+  all three jobs (`tests` 194/3411, `lint`, `static`).
 
 ## 12. Extension points
 

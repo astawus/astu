@@ -195,7 +195,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > now returns the defined `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
 > `student.dashboard`/`parent.dashboard` routes instead of undefined `dashboard.*` names).
 > New `DashboardRoutingTest` (5 tests / 55 assertions); suite 194 tests / 3411 assertions
-> across 41 classes. Post-fix CI run pending verification.
+> across 41 classes. Pushed to `astawus/astu` (`main`, commit `816adb1`); GitHub Actions CI
+> run `50389841652` passed all three jobs (`tests` 194/3411, `lint`, `static`).
 >
 > Completed and removed from this list: F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in

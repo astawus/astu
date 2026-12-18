@@ -309,7 +309,8 @@ runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified r
 `50372023461` (commit `53a80d4`) passed all three jobs (`tests` 184/3269, `lint`, `static`;
 pass 18; docs-only run `50372463780` passed too); pass 19 run `50386256365` (commit
 `e628589`) passed all three jobs (`tests` 189/3356, `lint`, `static`); post-pass 19
-dashboard routing fix run pending verification; previous pass 17
+dashboard routing fix run `50389841652` (commit `816adb1`) passed all three jobs
+(`tests` 194/3411, `lint`, `static`); previous pass 17
 run `50224255588` passed all three jobs (`tests` 178/3182, `lint`,
 `static`). Note: the
 repository uses GitHub's SHA-256 object format, so the workflow uses `actions/checkout@v7`

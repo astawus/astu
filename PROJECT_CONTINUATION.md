@@ -415,7 +415,7 @@ php artisan payments:reconcile --help
     - No new routes, permissions, roles or migration (328 routes: 279 web + 47 API + 2 callbacks; 86 permissions; 17 roles; 21 migrations; 91 tables unchanged). New `SecurityHeadersTest` (5 tests / 87 assertions); suite is **189 tests / 3356 assertions** across 40 classes. Limitations recorded as K-59 (style-src still allows inline styles, no report endpoint, HTTPS-dependent HSTS, JS-enhanced confirmation/print/auto-submit controls).
 27. Dashboard routing bug fix (2026-12-19): local XAMPP reported `RouteNotFoundException: Route [dashboard.platform] not defined` after login on `/dashboard`.
     - Root cause: `User::dashboardRoute()` returned `dashboard.platform`, `dashboard.school`, `dashboard.teacher`, `dashboard.student` and `dashboard.parent`, while `routes/web.php` defines `platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard` and `parent.dashboard`. The helper now returns the real route names; no routes, permissions, roles or schema changed.
-    - New `DashboardRoutingTest` (5 tests / 55 assertions) follows `/dashboard` for platform admins (`super_admin`, `multi_school_admin`), sample school roles, teaching role slugs (`teacher`, `instructor`, `external_instructor` with a linked Teacher profile), students and parents, and verifies each target dashboard renders 200. Suite is **194 tests / 3411 assertions** across 41 classes. Verified locally against XAMPP `.env` (user `admin` is `super_admin` and resolves `platform.dashboard` to `http://localhost/iems/public/platform/dashboard`; public home 200 with CSP header). Post-fix CI run pending at the time of writing.
+    - New `DashboardRoutingTest` (5 tests / 55 assertions) follows `/dashboard` for platform admins (`super_admin`, `multi_school_admin`), sample school roles, teaching role slugs (`teacher`, `instructor`, `external_instructor` with a linked Teacher profile), students and parents, and verifies each target dashboard renders 200. Suite is **194 tests / 3411 assertions** across 41 classes. Verified locally against XAMPP `.env` (user `admin` is `super_admin` and resolves `platform.dashboard` to `http://localhost/iems/public/platform/dashboard`; public home 200 with CSP header). Pushed to `astawus/astu` (`main`, commit `816adb1`); GitHub Actions CI run `50389841652` passed all three jobs (`tests` 194/3411, `lint`, `static`).
 
 ## 6. What is deliberately NOT done
 
@@ -513,7 +513,7 @@ See `KNOWN_ISSUES.md` for the full list with IDs. Summary:
 | GitHub Actions CI run `50372463780` (`astawus/astu`, `main`, commit `16569f5`) | Pass 18 docs-only CI: all three jobs passed |
 | GitHub Actions CI run `50386256365` (`astawus/astu`, `main`, commit `e628589`) | Pass 19 CI: all three jobs passed (`tests` 189 passed / 3356 assertions, `lint`, `static`) |
 | Local XAMPP verification (2026-12-19) | `GET http://localhost/iems/public/` returned 200 with nonce CSP; tinker resolved user `admin` (`super_admin`) to `platform.dashboard` -> `http://localhost/iems/public/platform/dashboard`; route list contains all six dashboard routes |
-| GitHub Actions CI run | Post-pass 19 dashboard fix: pending verification in the next docs commit |
+| GitHub Actions CI run `50389841652` (`astawus/astu`, `main`, commit `816adb1`) | Post-pass 19 dashboard routing fix CI: all three jobs passed (`tests` 194 passed / 3411 assertions, `lint`, `static`) |
 | Strict UTF-8 scan of edited markdown docs | All clean (0 invalid sequences / U+FFFD) |
 | `php artisan storage:link` | Link created (earlier session) |
 

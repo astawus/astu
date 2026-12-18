@@ -269,7 +269,9 @@ The High items below are blocked external integrations, not regressions.
   `User::dashboardRoute()` now returns defined route names (`platform.dashboard`,
   `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`).
   New `DashboardRoutingTest` (5 tests / 55 assertions); suite 194 tests / 3411 assertions
-  across 41 classes. No new routes, permissions, roles or migration. Post-fix CI run pending.
+  across 41 classes. No new routes, permissions, roles or migration. Pushed to
+  `astawus/astu` (`main`, commit `816adb1`); GitHub Actions CI run `50389841652` passed
+  all three jobs (`tests` 194/3411, `lint`, `static`).
 
 ## 8. How to report a new issue
 

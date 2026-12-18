@@ -401,7 +401,9 @@ was returning undefined `dashboard.*` route names; it now returns `platform.dash
 `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`. New
 `DashboardRoutingTest` (5 tests / 55 assertions) verifies redirects and target rendering
 for every role family; suite is **194 tests / 3411 assertions** across 41 classes. No new
-routes, permissions, roles or migration. Post-fix CI run pending verification.
+routes, permissions, roles or migration. Pushed to `astawus/astu` (`main`, commit `816adb1`);
+GitHub Actions CI run `50389841652` passed all three jobs (`tests` 194/3411, `lint`,
+`static`).
 
 Priority order for remaining work:
 

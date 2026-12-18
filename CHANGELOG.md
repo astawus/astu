@@ -24,7 +24,8 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 
 ### CI / repository
 
-- Post-pass 19 bug-fix CI pending verification in the next commit.
+- Post-pass 19 bug-fix commit `816adb1` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50389841652` passed all three jobs (`tests` 194/3411, `lint`, `static`).
 
 ## [Unreleased] - hardening pass 19 (2026-12-18)
 
