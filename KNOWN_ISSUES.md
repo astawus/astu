@@ -286,7 +286,9 @@ The High items below are blocked external integrations, not regressions.
   91 tables unchanged); `DatabaseBackupTest` expanded to 8 tests / 93 assertions,
   `FilesBackupTest` 3 tests / 69 assertions; suite 198 tests / 3492 assertions across 41
   classes. Limitations recorded as K-60. Local MariaDB `mysqldump` encryption path verified
-  manually (254,696-byte `.sql.enc`, verify/decrypt OK).
+  manually (254,696-byte `.sql.enc`, verify/decrypt OK). Pushed to `astawus/astu` (`main`,
+  commit `a653a02`); GitHub Actions CI run `50440431297` passed all three jobs
+  (`tests` 198/3492, `lint`, `static`).
 
 ## 8. How to report a new issue
 

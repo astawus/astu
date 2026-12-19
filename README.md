@@ -174,12 +174,11 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50372023461`
-  with `tests` 184/3269, commit `53a80d4`, pass 18 and docs run `50372463780`; pass 19 run
-  `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard
-  routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`; previous
-  pass 17 run `50224255588` passed with `tests`
-  178/3182); **198 feature tests** across 41 classes covering tenancy, RBAC, two-factor
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50440431297`
+  passed all three jobs (`tests` 198/3492, `lint`, `static`) on commit `a653a02`, pass 20;
+  previous pass 19 run `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19
+  dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
+  **198 tests** across 41 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   encrypted database backups and decrypt/verify drills,
@@ -218,11 +217,10 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 184/3269, `lint`, `static`;
-  latest verified run `50386256365`, commit `e628589`, pass 19; previous pass 18 run
-  `50372023461` passed with `tests` 184/3269; previous pass 17 run `50224255588` with
-  `tests` 178/3182 also passed; post-pass 19 dashboard routing fix run `50389841652`
-  passed with `tests` 194/3411, commit `816adb1`).
+  GitHub in `astawus/astu` and passes all jobs (`tests` 198/3492, `lint`, `static`;
+  latest verified run `50440431297`, commit `a653a02`, pass 20; previous pass 19 run
+  `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard
+  routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`).
 
 ## Documentation
 

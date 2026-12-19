@@ -421,6 +421,8 @@ routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged). `Database
 8/93, `FilesBackupTest` 3/69; suite **198 tests / 3492 assertions** across 41 classes.
 Limitations recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
 restore, database off-site still K-43). Local MariaDB encryption/decrypt drill passed.
+Pushed to `astawus/astu` (`main`, commit `a653a02`); GitHub Actions CI run `50440431297`
+passed all three jobs (`tests` 198/3492, `lint`, `static`).
 
 Priority order for remaining work:
 

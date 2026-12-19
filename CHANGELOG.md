@@ -57,6 +57,8 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
   at `C:\xampp\mysql\bin\mysqldump.exe` produced a 254,696-byte `.sql.enc` with sidecar;
   `backup:verify --checksum` decrypted it and `backup:decrypt` produced a readable
   254,667-byte SQL dump.
+- CI / repository: pass 20 commit `a653a02` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50440431297` passed all three jobs (`tests` 198/3492, `lint`, `static`).
 
 ## [Unreleased] - dashboard routing fix (2026-12-19)
 

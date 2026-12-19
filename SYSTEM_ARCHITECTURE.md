@@ -62,7 +62,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
 | `tests/Feature` | 41 feature test classes (198 tests) |
-| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50386256365`, pass 19, tests 189/3356, commit `e628589`; previous pass 18 run `50372023461` and docs run `50372463780`, tests 184/3269, commit `53a80d4`; pass 17 run `50224255588`, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
+| `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
+  + SQLite test job, Pint lint job and static checks job; passing on GitHub
+  (`astawus/astu`; latest verified run `50440431297`, pass 20, tests 198/3492, commit
+  `a653a02`; previous pass 19 run `50386256365`, tests 189/3356, commit `e628589`; prior
+  pass 18 run `50372023461`, tests 184/3269, commit `53a80d4`) with `actions/checkout@v7`
+  for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
 
@@ -409,7 +414,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   suite 194/3411 across 41 classes). Fix commit `816adb1`; CI run `50389841652` passed
   all three jobs (`tests` 194/3411, `lint`, `static`). Pass 20 made database dumps encrypted
   by default with `backup:decrypt` recovery (`DatabaseBackupTest` 8/93, `FilesBackupTest`
-  3/69; suite 198/3492 across 41 classes; no route/permission/schema changes; K-60).
+  3/69; suite 198/3492 across 41 classes; no route/permission/schema changes; K-60). Commit
+  `a653a02`; GitHub Actions CI run `50440431297` passed all three jobs (`tests` 198/3492,
+  `lint`, `static`).
 
 ## 12. Extension points
 

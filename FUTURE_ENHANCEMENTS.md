@@ -213,6 +213,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Limitations recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
 > restore, database off-site still K-43). Local MariaDB verification produced a
 > 254,696-byte encrypted dump that verified and decrypted to a readable 254,667-byte SQL file.
+> Pushed to `astawus/astu` (`main`, commit `a653a02`); GitHub Actions CI run `50440431297`
+> passed all three jobs (`tests` 198/3492, `lint`, `static`).
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20),
 > F-39 (Content Security Policy and browser security
