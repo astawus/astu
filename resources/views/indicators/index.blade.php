@@ -5,9 +5,9 @@
 @section('subtitle', 'Externally supplied indicators with explicit data quality flags.')
 
 @section('actions')
-    <a href="{{ route('analytics.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Analytics</a>
+    <a href="{{ route('analytics.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Analytics</a>
     @can('indicators.manage')
-        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#indicatorCreateModal"><i class="bi bi-plus-circle me-1"></i>New indicator</button>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#indicatorCreateModal"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>New indicator</button>
     @endcan
 @endsection
 
@@ -17,9 +17,9 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-clipboard-data"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Indicators</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-patch-check"></i></div><div><div class="stat-value">{{ $stats['verified'] }}</div><div class="stat-label">Verified quality</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-exclamation-diamond"></i></div><div><div class="stat-value">{{ $stats['flagged'] }}</div><div class="stat-label">Estimated / partial / unverified</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-clipboard-data" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Indicators</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-patch-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['verified'] }}</div><div class="stat-label">Verified quality</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['flagged'] }}</div><div class="stat-label">Estimated / partial / unverified</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -42,12 +42,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-clipboard-data me-1"></i> Indicator records</span>
+        <span><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Indicator records</span>
         <span class="badge-soft blue">{{ $indicators->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Indicator</th><th class="text-end">Value</th><th>Period</th><th>Source</th><th>Data quality</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Indicator</th><th scope="col" class="text-end">Value</th><th scope="col">Period</th><th scope="col">Source</th><th scope="col">Data quality</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($indicators as $indicator)
                     <tr>
@@ -120,7 +120,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-data"></i>No indicators recorded for this school yet.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-data" aria-hidden="true"></i>No indicators recorded for this school yet.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -5,7 +5,7 @@
 @section('subtitle', $student->fullName().' · '.$student->student_number)
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1"></i>Print</button>
+    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
     <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary">Back</a>
 @endsection
 
@@ -30,7 +30,7 @@
                 <img class="iems-id-photo" src="{{ route('students.photo', $student) }}" alt="Photo">
             @else
                 <div class="d-grid place-items-center bg-light text-muted iems-id-photo-placeholder">
-                    <i class="bi bi-person"></i>
+                    <i class="bi bi-person" aria-hidden="true"></i>
                 </div>
             @endif
             <div class="small flex-grow-1">

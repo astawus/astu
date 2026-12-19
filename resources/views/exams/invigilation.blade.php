@@ -5,7 +5,7 @@
 @section('subtitle', $exam->title.' - '.($exam->subject?->name ?? 'Subject').' - '.($exam->gradeLevel?->name ?? '').' '.($exam->section?->name ?? ''))
 
 @section('actions')
-    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Examination</a>
+    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Examination</a>
 @endsection
 
 @section('content')
@@ -45,13 +45,13 @@
     <div class="col-lg-8">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-person-check me-1"></i> Invigilation roster</span>
+                <span><i class="bi bi-person-check me-1" aria-hidden="true"></i> Invigilation roster</span>
                 <span class="badge-soft blue">{{ $invigilations->count() }} assignment(s)</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
-                        <tr><th>#</th><th>Teacher</th><th>Role</th><th>Room</th><th>Notes</th><th class="text-end"></th></tr>
+                        <tr><th scope="col">#</th><th scope="col">Teacher</th><th scope="col">Role</th><th scope="col">Room</th><th scope="col">Notes</th><th scope="col" class="text-end"></th></tr>
                     </thead>
                     <tbody>
                         @forelse ($invigilations as $index => $invigilation)
@@ -62,7 +62,7 @@
                                     <div class="fw-semibold">{{ $invigilation->teacher?->fullName() ?? 'Unknown' }}</div>
                                     @if ($other->isNotEmpty())
                                         <div class="text-warning-emphasis">
-                                            <i class="bi bi-exclamation-triangle me-1"></i>Also assigned on {{ $exam->exam_date?->format('d M Y') }}: {{ $other->pluck('exam.title')->filter()->join(', ') }}
+                                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Also assigned on {{ $exam->exam_date?->format('d M Y') }}: {{ $other->pluck('exam.title')->filter()->join(', ') }}
                                         </div>
                                     @endif
                                 </td>
@@ -81,7 +81,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-person-plus"></i>No invigilators assigned to this examination yet.</div></td></tr>
+                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-person-plus" aria-hidden="true"></i>No invigilators assigned to this examination yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -92,7 +92,7 @@
     <div class="col-lg-4">
         @if ($canManage)
             <div class="card">
-                <div class="card-header"><i class="bi bi-person-plus me-1"></i> Assign invigilator</div>
+                <div class="card-header"><i class="bi bi-person-plus me-1" aria-hidden="true"></i> Assign invigilator</div>
                 <div class="card-body">
                     @php($availableTeachers = $teachers->reject(fn ($teacher) => $invigilations->contains('teacher_id', $teacher->id)))
                     @if ($availableTeachers->isEmpty())
@@ -131,7 +131,7 @@
                                 <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional">
                             </div>
                             <div class="col-12 d-grid">
-                                <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1"></i>Assign invigilator</button>
+                                <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Assign invigilator</button>
                             </div>
                         </form>
                     @endif

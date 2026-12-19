@@ -5,13 +5,13 @@
 @section('subtitle', 'Create one authoritative student identity for SMS and LMS use.')
 
 @section('actions')
-    <a href="{{ route('students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to students</a>
+    <a href="{{ route('students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to students</a>
 @endsection
 
 @section('content')
 @if (! empty($duplicates))
     <div class="alert alert-warning">
-        <h6 class="alert-heading"><i class="bi bi-exclamation-triangle me-1"></i>Possible duplicate student</h6>
+        <h6 class="alert-heading"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Possible duplicate student</h6>
         <p class="small mb-2">The school already has a student with the same name and date of birth. Check before admitting:</p>
         <ul class="small mb-0">
             @foreach ($duplicates as $duplicate)
@@ -33,7 +33,7 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-person me-1"></i> Student details</div>
+                <div class="card-header"><i class="bi bi-person me-1" aria-hidden="true"></i> Student details</div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-4"><label class="form-label">First name *</label><input name="first_name" value="{{ old('first_name') }}" class="form-control" required></div>
@@ -67,7 +67,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><i class="bi bi-telephone me-1"></i> Guardians</div>
+                <div class="card-header"><i class="bi bi-telephone me-1" aria-hidden="true"></i> Guardians</div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-4"><label class="form-label">Primary guardian name *</label><input name="guardian_name" value="{{ old('guardian_name') }}" class="form-control" required></div>
@@ -99,7 +99,7 @@
 
         <div class="col-lg-4">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> Placement</div>
+                <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Placement</div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-12">
@@ -155,7 +155,7 @@
                         <input class="form-check-input" type="checkbox" name="confirm_duplicate" value="1" id="confirmDuplicate" @checked(old('confirm_duplicate'))>
                         <label class="form-check-label small" for="confirmDuplicate">Confirm duplicate admission if a matching student exists</label>
                     </div>
-                    <button class="btn btn-primary w-100"><i class="bi bi-person-plus me-1"></i>Admit student</button>
+                    <button class="btn btn-primary w-100"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Admit student</button>
                     <p class="form-text mb-0 mt-2">The student number, enrolment and guardian links are created in one transaction.</p>
                 </div>
             </div>

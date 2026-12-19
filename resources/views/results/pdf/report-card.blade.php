@@ -63,12 +63,12 @@
     <table class="results">
         <thead>
             <tr>
-                <th>Subject</th>
-                <th class="num">Obtained</th>
-                <th class="num">Maximum</th>
-                <th class="num">Percentage</th>
-                <th>Grade</th>
-                <th>Remark</th>
+                <th scope="col">Subject</th>
+                <th scope="col" class="num">Obtained</th>
+                <th scope="col" class="num">Maximum</th>
+                <th scope="col" class="num">Percentage</th>
+                <th scope="col">Grade</th>
+                <th scope="col">Remark</th>
             </tr>
         </thead>
         <tbody>

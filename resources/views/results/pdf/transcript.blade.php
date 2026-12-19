@@ -50,7 +50,7 @@
         @php($enrollment = $student->enrollments->firstWhere('academic_year_id', $year->id))
         <h2 class="year">{{ $year->name }}{{ $enrollment?->gradeLevel ? ' — '.$enrollment->gradeLevel->name : '' }}{{ $enrollment?->section ? ' '.$enrollment->section->name : '' }}</h2>
         <table class="results">
-            <thead><tr><th>Subject</th><th class="num">Obtained</th><th class="num">Maximum</th><th class="num">Percentage</th><th>Grade</th><th>Remark</th></tr></thead>
+            <thead><tr><th scope="col">Subject</th><th scope="col" class="num">Obtained</th><th scope="col" class="num">Maximum</th><th scope="col" class="num">Percentage</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
             <tbody>
                 @foreach ($summary['rows'] as $subjectRow)
                     <tr>

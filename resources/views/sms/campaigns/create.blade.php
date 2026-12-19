@@ -5,7 +5,7 @@
 @section('subtitle', 'Choose an audience and filters, review the recipients, and compose the SMS. Messages are queued through the school SMS gateway or local sandbox driver.')
 
 @section('actions')
-    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Campaign history</a>
+    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Campaign history</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 @unless ($providerConfigured)
     <div class="alert alert-warning">
         <div class="d-flex gap-2">
-            <i class="bi bi-exclamation-triangle fs-5"></i>
+            <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
             <div>
                 <strong>No live or sandbox SMS gateway is configured.</strong>
                 <div class="small">{{ $providerReason ?: 'Enable a provider with live credentials or sandbox mode in Settings to send SMS.' }}</div>
@@ -28,7 +28,7 @@
 
 @if (! ($campaignLimits['enabled'] ?? true))
     <div class="alert alert-warning">
-        <i class="bi bi-slash-circle me-1"></i>
+        <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>
         <strong>Bulk SMS campaigns are disabled for this school.</strong>
         You can still save a draft, but sending, scheduling and dispatching drafts are blocked until a school administrator enables campaigns in Settings.
     </div>
@@ -49,7 +49,7 @@
     <div class="row g-4">
         <div class="col-xl-7">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-pencil-square me-1"></i> Campaign composer</div>
+                <div class="card-header"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Campaign composer</div>
                 <div class="card-body row g-3">
                     <div class="col-12">
                         <label class="form-label" for="campaignName">Campaign name *</label>
@@ -147,10 +147,10 @@
                     </div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
-                    <button type="submit" name="action" value="draft" class="btn btn-outline-secondary"><i class="bi bi-save me-1"></i>Save as draft</button>
+                    <button type="submit" name="action" value="draft" class="btn btn-outline-secondary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save as draft</button>
                     @can('sms.campaigns')
-                        <button type="submit" name="action" value="schedule" id="scheduleCampaignBtn" class="btn btn-outline-primary"><i class="bi bi-calendar-event me-1"></i>Schedule campaign</button>
-                        <button type="submit" name="action" value="send" id="sendCampaignBtn" class="btn btn-primary"><i class="bi bi-send me-1"></i>Send campaign</button>
+                        <button type="submit" name="action" value="schedule" id="scheduleCampaignBtn" class="btn btn-outline-primary"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Schedule campaign</button>
+                        <button type="submit" name="action" value="send" id="sendCampaignBtn" class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send campaign</button>
                     @endcan
                 </div>
             </div>
@@ -159,7 +159,7 @@
         <div class="col-xl-5">
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-people me-1"></i> Recipient preview</span>
+                    <span><i class="bi bi-people me-1" aria-hidden="true"></i> Recipient preview</span>
                     <span class="badge-soft blue" id="previewCount">{{ $initialPreview['total'] }} recipient(s)</span>
                 </div>
                 <div class="card-body pb-2">
@@ -173,7 +173,7 @@
                     <div class="alert alert-danger small d-none" id="previewError">The recipient preview could not be loaded. Check your filter selection and try again.</div>
                     <div class="table-responsive iems-scroll-420">
                         <table class="table table-sm align-middle mb-0">
-                            <thead><tr><th>Name</th><th>Phone</th><th>Details</th></tr></thead>
+                            <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Details</th></tr></thead>
                             <tbody id="previewBody">
                                 @forelse ($initialPreview['recipients'] as $recipient)
                                     <tr>
@@ -192,7 +192,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><i class="bi bi-info-circle me-1"></i> How dispatch works</div>
+                <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> How dispatch works</div>
                 <div class="card-body small text-muted">
                     <p class="mb-2">Sending resolves the recipient list at dispatch time, creates one outbox row per unique phone number, and queues a background job that submits the batch through the provider <code>sendBulk()</code> contract. In sandbox mode the driver records <code>sandbox_accepted</code> locally without contacting any gateway.</p>
                     <p class="mb-2">School limits: max {{ $campaignLimits['max_recipients'] }} recipient(s) per campaign and {{ $campaignLimits['daily_limit'] }} recipient message(s) per day ({{ $campaignLimits['queued_today'] }} queued today, {{ $campaignLimits['remaining_today'] }} remaining). Scheduled campaigns are queued by the scheduler when due and stay <code>scheduled</code> if a disabled switch or daily limit defers them.</p>

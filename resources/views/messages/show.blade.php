@@ -5,7 +5,7 @@
 @section('subtitle', 'Started '.$thread->created_at?->format('d M Y H:i').' · '.$thread->participants->count().' participant(s)')
 
 @section('actions')
-    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Inbox</a>
+    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Inbox</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-chat-left-text me-1"></i> Conversation</div>
+            <div class="card-header"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> Conversation</div>
             <div class="card-body d-grid gap-3 iems-scroll-520">
                 @forelse ($thread->messages as $message)
                     @php($mine = $message->sender_id === auth()->id())
@@ -30,19 +30,19 @@
                         </div>
                     </div>
                 @empty
-                    <div class="empty-state"><i class="bi bi-chat"></i>No messages in this conversation yet.</div>
+                    <div class="empty-state"><i class="bi bi-chat" aria-hidden="true"></i>No messages in this conversation yet.</div>
                 @endforelse
             </div>
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-reply me-1"></i> Reply</div>
+            <div class="card-header"><i class="bi bi-reply me-1" aria-hidden="true"></i> Reply</div>
             <div class="card-body">
                 <form method="POST" action="{{ route('messages.reply', $thread) }}">
                     @csrf
                     <textarea name="body" rows="4" class="form-control form-control-sm" required maxlength="5000" placeholder="Write your reply…">{{ old('body') }}</textarea>
                     <div class="d-flex justify-content-end mt-2">
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Send reply</button>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send reply</button>
                     </div>
                 </form>
             </div>
@@ -52,7 +52,7 @@
     <div class="col-lg-4">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-people me-1"></i> Participants</span>
+                <span><i class="bi bi-people me-1" aria-hidden="true"></i> Participants</span>
                 @if ($canModerate)
                     <span class="badge-soft purple">Oversight</span>
                 @endif

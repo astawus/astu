@@ -6,20 +6,20 @@
 
 @section('actions')
     @can('lms.view')
-        <a href="{{ route('lms.library.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-book me-1"></i>E-library</a>
+        <a href="{{ route('lms.library.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-book me-1" aria-hidden="true"></i>E-library</a>
     @endcan
     @can('lms.manage')
-        <a href="{{ route('lms.categories.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-tags me-1"></i>Categories</a>
+        <a href="{{ route('lms.categories.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-tags me-1" aria-hidden="true"></i>Categories</a>
     @endcan
     @if ($canCreate)
-        <a href="{{ route('lms.courses.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>New course</a>
+        <a href="{{ route('lms.courses.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New course</a>
     @endif
 @endsection
 
 @section('content')
 @if ($student && $hasPaidLmsFee === false)
     <div class="alert alert-warning small">
-        <i class="bi bi-lock me-1"></i> Your LMS access fee is not yet verified, so paid courses are locked. Free courses remain available. Pay the LMS invoice from the finance section or your student portal to unlock paid enrolment.
+        <i class="bi bi-lock me-1" aria-hidden="true"></i> Your LMS access fee is not yet verified, so paid courses are locked. Free courses remain available. Pay the LMS invoice from the finance section or your student portal to unlock paid enrolment.
     </div>
 @endif
 
@@ -64,9 +64,9 @@
                     <div class="small text-muted mb-2"><code>{{ $course->code }}</code> · {{ ucfirst($course->course_type) }}{{ $course->gradeLevel ? ' · '.$course->gradeLevel->name : '' }}{{ $course->category ? ' · '.$course->category->title : '' }}</div>
                     <p class="small text-muted flex-grow-1">{{ \Illuminate\Support\Str::limit($course->description ?? 'No description provided.', 140) }}</p>
                     <div class="d-flex flex-wrap gap-2 small text-muted mb-3">
-                        <span><i class="bi bi-collection-play me-1"></i>{{ $course->lessons_count }} lesson(s)</span>
-                        <span><i class="bi bi-people me-1"></i>{{ $course->enrollments_count }} enrolled</span>
-                        <span><i class="bi bi-journal-check me-1"></i>{{ $course->assignments_count + $course->quizzes_count }} assessment(s)</span>
+                        <span><i class="bi bi-collection-play me-1" aria-hidden="true"></i>{{ $course->lessons_count }} lesson(s)</span>
+                        <span><i class="bi bi-people me-1" aria-hidden="true"></i>{{ $course->enrollments_count }} enrolled</span>
+                        <span><i class="bi bi-journal-check me-1" aria-hidden="true"></i>{{ $course->assignments_count + $course->quizzes_count }} assessment(s)</span>
                     </div>
                     <div class="mt-auto d-flex gap-2">
                         <a href="{{ route('lms.courses.show', $course) }}" class="btn btn-sm btn-outline-primary flex-grow-1">Open</a>
@@ -81,7 +81,7 @@
             </div>
         </div>
     @empty
-        <div class="col-12"><div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection-play"></i>No courses match this filter.@if ($canCreate) Create the first course to get started.@endif</div></div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No courses match this filter.@if ($canCreate) Create the first course to get started.@endif</div></div></div></div>
     @endforelse
 </div>
 

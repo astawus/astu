@@ -6,7 +6,7 @@
 
 @section('actions')
     @can('timetable.view')
-        <a href="{{ route('timetable.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar3 me-1"></i>Timetable</a>
+        <a href="{{ route('timetable.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Timetable</a>
     @endcan
 @endsection
 
@@ -43,24 +43,24 @@
 </div>
 
 @if (! $year)
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar-x"></i>No academic year is set. Create a current academic year in academic setup first.</div></div></div>
+    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No academic year is set. Create a current academic year in academic setup first.</div></div></div>
 @else
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-arrow-left-right me-1"></i> Substitutions on {{ $date->format('d M Y') }}</span>
+            <span><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Substitutions on {{ $date->format('d M Y') }}</span>
             <span class="badge-soft blue">{{ $substitutions->count() }} record(s)</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th class="iems-w-110">Time</th>
-                        <th>Class</th>
-                        <th>Subject</th>
-                        <th>Absent teacher</th>
-                        <th>Substitute</th>
-                        <th>Reason</th>
-                        <th class="text-end">Actions</th>
+                        <th scope="col" class="iems-w-110">Time</th>
+                        <th scope="col">Class</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col">Absent teacher</th>
+                        <th scope="col">Substitute</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col" class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -105,7 +105,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-arrow-left-right"></i>No substitutions recorded for this date.</div></td></tr>
+                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>No substitutions recorded for this date.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -114,19 +114,19 @@
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-calendar-week me-1"></i> Scheduled periods on {{ $date->format('l') }}</span>
+            <span><i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Scheduled periods on {{ $date->format('l') }}</span>
             <span class="badge-soft blue">{{ $sessions->count() }} period(s)</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th class="iems-w-110">Time</th>
-                        <th>Class</th>
-                        <th>Subject</th>
-                        <th>Regular teacher</th>
-                        <th>Cover</th>
-                        <th>Request substitution</th>
+                        <th scope="col" class="iems-w-110">Time</th>
+                        <th scope="col">Class</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col">Regular teacher</th>
+                        <th scope="col">Cover</th>
+                        <th scope="col">Request substitution</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -197,7 +197,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><div class="empty-state"><i class="bi bi-calendar-x"></i>No timetable periods are scheduled for {{ $date->format('l') }}.</div></td></tr>
+                        <tr><td colspan="6"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods are scheduled for {{ $date->format('l') }}.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>

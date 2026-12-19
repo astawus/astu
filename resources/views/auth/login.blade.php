@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,18 +9,19 @@
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}">
 </head>
 <body>
-<div class="login-page">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<main class="login-page" id="main-content" tabindex="-1">
     <div class="login-card p-4 p-md-5">
         <div class="login-brand mb-4">
-            <div class="logo">IE</div>
+            <div class="logo" aria-hidden="true">IE</div>
             <div>
-                <div class="fw-bold iems-text-navy">Integrated Education Management System</div>
+                <h1 class="h6 fw-bold iems-text-navy mb-0">Integrated Education Management System</h1>
                 <small class="text-muted">One platform · Multiple schools</small>
             </div>
         </div>
 
         @if ($errors->any())
-            <div class="alert alert-danger">
+            <div class="alert alert-danger" role="alert" aria-atomic="true">
                 @foreach ($errors->all() as $error)
                     <div>{{ $error }}</div>
                 @endforeach
@@ -28,7 +29,7 @@
         @endif
 
         @if (session('status'))
-            <div class="alert alert-success">{{ session('status') }}</div>
+            <div class="alert alert-success" role="status" aria-atomic="true">{{ session('status') }}</div>
         @endif
 
         <form method="POST" action="{{ route('login.attempt') }}" novalidate>
@@ -36,7 +37,7 @@
             <div class="mb-3">
                 <label class="form-label" for="login">Email or username</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
+                    <span class="input-group-text bg-white"><i class="bi bi-person" aria-hidden="true"></i></span>
                     <input type="text" class="form-control @error('login') is-invalid @enderror" id="login" name="login"
                            value="{{ old('login') }}" required autofocus autocomplete="username" placeholder="e.g. admin or you@school.edu">
                 </div>
@@ -45,7 +46,7 @@
             <div class="mb-3">
                 <label class="form-label" for="password">Password</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-lock"></i></span>
+                    <span class="input-group-text bg-white"><i class="bi bi-lock" aria-hidden="true"></i></span>
                     <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
                 </div>
             </div>
@@ -59,7 +60,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary w-100 py-2">
-                <i class="bi bi-box-arrow-in-right me-1"></i> Sign in
+                <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Sign in
             </button>
         </form>
 
@@ -67,7 +68,7 @@
             Student, parent, teacher and administrator accounts are issued by your school.
         </div>
     </div>
-</div>
+</main>
 <script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>

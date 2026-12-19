@@ -6,9 +6,9 @@
 
 @section('actions')
     @if ($certificate->course && $certificate->course->status !== 'draft')
-        <a href="{{ route('lms.courses.show', $certificate->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Course overview</a>
+        <a href="{{ route('lms.courses.show', $certificate->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Course overview</a>
     @endif
-    <button type="button" class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1"></i>Print</button>
+    <button type="button" class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
 @endsection
 
 @section('content')
@@ -46,7 +46,7 @@
 </div>
 
 <div class="alert alert-light border small mt-3 mx-auto iems-maxw-820">
-    <i class="bi bi-info-circle me-1"></i>
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
     This certificate is issued automatically when a student completes every published lesson in the course. Public verification confirms the record exists in the school's system; it does not replace a signed original.
 </div>
 @endsection

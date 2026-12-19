@@ -5,17 +5,17 @@
 @section('subtitle', $course->code.' · '.ucfirst($course->course_type).' · '.ucfirst($course->status).($course->gradeLevel ? ' · '.$course->gradeLevel->name : '').' · '.($course->is_free || (float) $course->price <= 0 ? 'Free' : number_format((float) $course->price, 2).' ETB'))
 
 @section('actions')
-    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Courses</a>
-    <a href="{{ route('lms.discussions.index', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Discussions</a>
+    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Courses</a>
+    <a href="{{ route('lms.discussions.index', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Discussions</a>
     @if ($enrollment)
-        <a href="{{ route('lms.courses.learn', $course) }}" class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1"></i>Go to learning</a>
+        <a href="{{ route('lms.courses.learn', $course) }}" class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Go to learning</a>
     @endif
     @if ($canManage)
         @can('lms.courses.publish')
             <form method="POST" action="{{ route('lms.courses.publish', $course) }}">
                 @csrf
                 <button class="btn btn-sm {{ $course->status === 'published' ? 'btn-outline-warning' : 'btn-primary' }}">
-                    <i class="bi {{ $course->status === 'published' ? 'bi-archive' : 'bi-broadcast' }} me-1"></i>{{ $course->status === 'published' ? 'Unpublish' : 'Publish course' }}
+                    <i class="bi {{ $course->status === 'published' ? 'bi-archive' : 'bi-broadcast' }} me-1" aria-hidden="true"></i>{{ $course->status === 'published' ? 'Unpublish' : 'Publish course' }}
                 </button>
             </form>
         @endcan
@@ -29,7 +29,7 @@
 
 @if ($certificate)
     <div class="alert alert-success small">
-        <i class="bi bi-patch-check me-1"></i>Course completed! Certificate <strong>{{ $certificate->certificate_number }}</strong> was issued on {{ $certificate->issued_at?->format('d M Y') }}. Verification code: <code>{{ $certificate->verification_code }}</code>.
+        <i class="bi bi-patch-check me-1" aria-hidden="true"></i>Course completed! Certificate <strong>{{ $certificate->certificate_number }}</strong> was issued on {{ $certificate->issued_at?->format('d M Y') }}. Verification code: <code>{{ $certificate->verification_code }}</code>.
         <a href="{{ route('lms.course-certificates.show', $certificate) }}" class="btn btn-sm btn-outline-success ms-2">View certificate</a>
         <a href="{{ route('public.verify', $certificate->certificate_number) }}" class="btn btn-sm btn-outline-secondary ms-1" target="_blank" rel="noopener">Public verification</a>
     </div>
@@ -38,7 +38,7 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-8">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-info-circle me-1"></i> About this course</div>
+            <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> About this course</div>
             <div class="card-body">
                 <p class="mb-3">{{ $course->description ?: 'No description has been provided for this course.' }}</p>
                 <div class="row g-3 small">
@@ -60,21 +60,21 @@
     </div>
     <div class="col-lg-4">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-person-check me-1"></i> Enrolment</div>
+            <div class="card-header"><i class="bi bi-person-check me-1" aria-hidden="true"></i> Enrolment</div>
             <div class="card-body d-grid gap-2">
                 @if ($enrollment)
-                    <div class="alert alert-success small mb-0"><i class="bi bi-check-circle me-1"></i>You are enrolled{{ $enrollment->enrolled_at ? ' since '.$enrollment->enrolled_at->format('d M Y') : '' }}. Status: {{ ucfirst($enrollment->status) }}.</div>
+                    <div class="alert alert-success small mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>You are enrolled{{ $enrollment->enrolled_at ? ' since '.$enrollment->enrolled_at->format('d M Y') : '' }}. Status: {{ ucfirst($enrollment->status) }}.</div>
                 @elseif ($student)
                     @if ($canEnrol)
                         @can('lms.view')
                             <form method="POST" action="{{ route('lms.courses.enroll', $course) }}">
                                 @csrf
-                                <button class="btn btn-primary w-100" @disabled($course->status !== 'published')><i class="bi bi-plus-circle me-1"></i>Enrol in this course</button>
+                                <button class="btn btn-primary w-100" @disabled($course->status !== 'published')><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Enrol in this course</button>
                             </form>
                         @endcan
                     @else
                         <div class="alert alert-warning small mb-0">
-                            <i class="bi bi-lock me-1"></i>This is a paid course. A verified LMS access invoice is required before you can enrol.
+                            <i class="bi bi-lock me-1" aria-hidden="true"></i>This is a paid course. A verified LMS access invoice is required before you can enrol.
                             @if ($feeInvoice)
                                 <div class="mt-2"><a href="{{ route('finance.invoices.show', $feeInvoice) }}" class="btn btn-sm btn-outline-primary w-100">Open LMS access invoice ({{ number_format((float) $feeAmount, 2) }} ETB)</a></div>
                             @endif
@@ -109,7 +109,7 @@
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-collection-play me-1"></i> Course content</span>
+        <span><i class="bi bi-collection-play me-1" aria-hidden="true"></i> Course content</span>
         <span class="badge-soft blue">{{ $course->lessons->count() }} lesson(s) · {{ $modules->count() }} module(s)</span>
     </div>
     <div class="card-body">
@@ -137,7 +137,7 @@
             </div>
         @empty
             @if ($lessonsWithoutModule->isEmpty())
-                <div class="empty-state"><i class="bi bi-collection-play"></i>No lessons have been added to this course yet.</div>
+                <div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No lessons have been added to this course yet.</div>
             @endif
         @endforelse
 
@@ -166,7 +166,7 @@
         <div class="row g-4 mt-2">
             <div class="col-lg-6">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-journal-check me-1"></i> Assignments</div>
+                    <div class="card-header"><i class="bi bi-journal-check me-1" aria-hidden="true"></i> Assignments</div>
                     <div class="list-group list-group-flush">
                         @forelse ($course->assignments as $assignment)
                             <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
@@ -181,14 +181,14 @@
                                 @endif
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-journal-check"></i>No published assignments.</div></div>
+                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-journal-check" aria-hidden="true"></i>No published assignments.</div></div>
                         @endforelse
                     </div>
                 </div>
             </div>
             <div class="col-lg-6">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-patch-question me-1"></i> Quizzes</div>
+                    <div class="card-header"><i class="bi bi-patch-question me-1" aria-hidden="true"></i> Quizzes</div>
                     <div class="list-group list-group-flush">
                         @forelse ($course->quizzes as $quiz)
                             <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
@@ -199,7 +199,7 @@
                                 <a href="{{ route('lms.quizzes.show', $quiz) }}" class="btn btn-sm btn-outline-primary">Open</a>
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-patch-question"></i>No published quizzes.</div></div>
+                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-patch-question" aria-hidden="true"></i>No published quizzes.</div></div>
                         @endforelse
                     </div>
                 </div>
@@ -211,11 +211,11 @@
 @if ($canManage)
     <div class="card mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span><i class="bi bi-pencil-square me-1"></i> Edit course details</span>
+            <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Edit course details</span>
             @can('lms.manage')
                 <form method="POST" action="{{ route('lms.courses.destroy', $course) }}" data-confirm="Delete this course and its lessons? This cannot be undone.">
                     @csrf @method('DELETE')
-                    <button class="btn btn-sm btn-outline-danger" @disabled($enrollments->isNotEmpty()) title="{{ $enrollments->isNotEmpty() ? 'Courses with enrolled students cannot be deleted' : '' }}"><i class="bi bi-trash me-1"></i>Delete course</button>
+                    <button class="btn btn-sm btn-outline-danger" @disabled($enrollments->isNotEmpty()) title="{{ $enrollments->isNotEmpty() ? 'Courses with enrolled students cannot be deleted' : '' }}"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete course</button>
                 </form>
             @endcan
         </div>
@@ -274,7 +274,7 @@
                 <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000">{{ old('description', $course->description) }}</textarea></div>
                 <div class="col-md-6"><label class="form-label">Learning objectives</label><textarea name="objectives" rows="2" class="form-control form-control-sm" maxlength="3000">{{ old('objectives', $course->objectives) }}</textarea></div>
                 <div class="col-md-6"><label class="form-label">Prerequisites</label><textarea name="prerequisites" rows="2" class="form-control form-control-sm" maxlength="2000">{{ old('prerequisites', $course->prerequisites) }}</textarea></div>
-                <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save changes</button></div>
+                <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save changes</button></div>
             </form>
             @if ($enrollments->isNotEmpty())
                 <div class="small text-muted mt-2">This course has enrolled students and cannot be deleted; unpublish it instead.</div>
@@ -284,7 +284,7 @@
     <div class="row g-4">
         <div class="col-lg-6">
             <div class="card">
-                <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> Add module</div>
+                <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Add module</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.modules.store', $course) }}" class="row g-2">
                         @csrf
@@ -295,7 +295,7 @@
             </div>
 
             <div class="card mt-4">
-                <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add lesson</div>
+                <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add lesson</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.lessons.store', $course) }}" enctype="multipart/form-data" class="row g-2">
                         @csrf
@@ -332,7 +332,7 @@
 
         <div class="col-lg-6">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-journal-plus me-1"></i> Add assignment</div>
+                <div class="card-header"><i class="bi bi-journal-plus me-1" aria-hidden="true"></i> Add assignment</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.assignments.store', $course) }}" enctype="multipart/form-data" class="row g-2">
                         @csrf
@@ -348,7 +348,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><i class="bi bi-patch-question me-1"></i> Add quiz</div>
+                <div class="card-header"><i class="bi bi-patch-question me-1" aria-hidden="true"></i> Add quiz</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.quizzes.store', $course) }}" class="row g-2">
                         @csrf

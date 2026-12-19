@@ -5,13 +5,13 @@
 @section('subtitle', 'SMS campaign #'.$campaign->id.' · '.($audiences[$campaign->audience] ?? ucfirst($campaign->audience)).' · created by '.($campaign->creator?->name ?? 'System'))
 
 @section('actions')
-    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Campaign history</a>
-    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Outbox</a>
+    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Campaign history</a>
+    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Outbox</a>
     @can('sms.campaigns')
         @if ($campaign->isDraft() || $campaign->isScheduled())
             <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }} Recipients are resolved from the saved audience filters.">
                 @csrf
-                <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
+                <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
             </form>
         @endif
     @endcan
@@ -34,22 +34,22 @@
 
 @if ($campaign->status === 'draft')
     <div class="alert alert-info">
-        <i class="bi bi-pencil me-1"></i>
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>
         <strong>Draft campaign.</strong> No messages have been queued. Dispatch uses the saved audience filters to resolve recipients now and creates one outbox message per unique phone number.
     </div>
 @elseif ($campaign->isScheduled())
     <div class="alert alert-info">
-        <i class="bi bi-calendar-event me-1"></i>
+        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
         <strong>Scheduled campaign.</strong> Planned for {{ $campaign->scheduled_at?->format('d M Y H:i') }} UTC. No messages have been queued yet. The scheduler queues it when due (<code>php artisan sms:dispatch-scheduled</code>, every minute), subject to the school's campaign switch and limits. You can dispatch it now or cancel the schedule below.
     </div>
 @elseif (in_array($campaign->status, ['queued', 'processing'], true))
     <div class="alert alert-warning">
-        <i class="bi bi-hourglass-split me-1"></i>
+        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
         <strong>Campaign queued.</strong> Ensure <code>php artisan queue:work</code> is running to process the batch through the SMS gateway or sandbox driver.
     </div>
 @elseif ($campaign->status === 'failed')
     <div class="alert alert-danger">
-        <i class="bi bi-x-octagon me-1"></i>
+        <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>
         <strong>Campaign job failed.</strong> Review the recipient statuses and errors below.
         @if ($campaign->failure_reason)
             <div class="small mt-1">{{ $campaign->failure_reason }}</div>
@@ -70,7 +70,7 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-envelope me-1"></i> Message</span>
+                <span><i class="bi bi-envelope me-1" aria-hidden="true"></i> Message</span>
                 <span class="badge-soft {{ $campaignColor }}">{{ ucfirst($campaign->status) }}</span>
             </div>
             <div class="card-body">
@@ -83,7 +83,7 @@
     </div>
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-info-circle me-1"></i> Campaign details</div>
+            <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> Campaign details</div>
             <div class="card-body small">
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Status</span><span class="fw-semibold">{{ ucfirst($campaign->status) }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Audience</span><span>{{ $audiences[$campaign->audience] ?? ucfirst($campaign->audience) }}</span></div>
@@ -116,7 +116,7 @@
 
 <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-list-check me-1"></i> Recipient delivery status</span>
+        <span><i class="bi bi-list-check me-1" aria-hidden="true"></i> Recipient delivery status</span>
         <form method="GET" class="d-flex gap-2 align-items-center">
             <select name="status" class="form-select form-select-sm" data-auto-submit>
                 <option value="">Any status</option>
@@ -133,7 +133,7 @@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Recipient</th><th>Details</th><th>Status</th><th>Provider</th><th>Attempts</th><th>Last update</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Recipient</th><th scope="col">Details</th><th scope="col">Status</th><th scope="col">Provider</th><th scope="col">Attempts</th><th scope="col">Last update</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($messages as $message)
@@ -170,7 +170,7 @@
                 @empty
                     <tr><td colspan="7">
                         <div class="empty-state">
-                            <i class="bi bi-envelope"></i>
+                            <i class="bi bi-envelope" aria-hidden="true"></i>
                             @if ($campaign->isDraft() || $campaign->isScheduled())
                                 This campaign has not been dispatched yet. Dispatch it to create recipient messages.
                             @else
@@ -198,11 +198,11 @@
                     <form method="POST" action="{{ route('sms.campaigns.destroy', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Cancel this scheduled campaign?' : 'Delete this draft campaign?' }}">
                         @csrf
                         @method('DELETE')
-                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>{{ $campaign->isScheduled() ? 'Cancel schedule' : 'Delete draft' }}</button>
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>{{ $campaign->isScheduled() ? 'Cancel schedule' : 'Delete draft' }}</button>
                     </form>
                     <form method="POST" action="{{ route('sms.campaigns.dispatch', $campaign) }}" data-confirm="{{ $campaign->isScheduled() ? 'Dispatch this scheduled campaign now?' : 'Dispatch this draft campaign now?' }}">
                         @csrf
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ $campaign->isScheduled() ? 'Dispatch now' : 'Dispatch draft' }}</button>
                     </form>
                 </div>
             </div>

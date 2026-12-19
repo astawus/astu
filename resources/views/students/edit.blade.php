@@ -5,7 +5,7 @@
 @section('subtitle', $student->fullName().' · '.$student->student_number)
 
 @section('actions')
-    <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to profile</a>
+    <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to profile</a>
 @endsection
 
 @section('content')
@@ -18,7 +18,7 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card">
-                <div class="card-header"><i class="bi bi-person me-1"></i> Student details</div>
+                <div class="card-header"><i class="bi bi-person me-1" aria-hidden="true"></i> Student details</div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-4"><label class="form-label">First name *</label><input name="first_name" value="{{ old('first_name', $student->first_name) }}" class="form-control" required></div>
@@ -52,7 +52,7 @@
         </div>
         <div class="col-lg-4">
             <div class="card">
-                <div class="card-header"><i class="bi bi-gear me-1"></i> Status</div>
+                <div class="card-header"><i class="bi bi-gear me-1" aria-hidden="true"></i> Status</div>
                 <div class="card-body">
                     <label class="form-label">Student status</label>
                     <select name="status" class="form-select mb-3">
@@ -61,7 +61,7 @@
                         @endforeach
                     </select>
                     <div class="d-grid gap-2">
-                        <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save changes</button>
+                        <button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save changes</button>
                         <a href="{{ route('students.show', $student) }}" class="btn btn-outline-secondary">Cancel</a>
                     </div>
                     <hr>

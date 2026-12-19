@@ -5,7 +5,7 @@
 @section('subtitle', 'Define the assessment and its marking scheme. Marks are entered after creation.')
 
 @section('actions')
-    <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <form method="POST" action="{{ route('exams.store') }}" class="mx-auto iems-maxw-900">
     @csrf
     <div class="card">
-        <div class="card-header"><i class="bi bi-journal-plus me-1"></i> Examination details</div>
+        <div class="card-header"><i class="bi bi-journal-plus me-1" aria-hidden="true"></i> Examination details</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-8">

@@ -11,7 +11,7 @@
             <div class="card-body p-4">
                 @if ($user->must_change_password)
                     <div class="alert alert-warning">
-                        <i class="bi bi-shield-exclamation me-1"></i>
+                        <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
                         You are using a temporary password. You must set a new password before using the platform.
                     </div>
                 @endif
@@ -37,7 +37,7 @@
                         <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" required autocomplete="new-password">
                     </div>
 
-                    <button type="submit" class="btn btn-primary"><i class="bi bi-key me-1"></i> Update password</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-key me-1" aria-hidden="true"></i> Update password</button>
                 </form>
             </div>
         </div>

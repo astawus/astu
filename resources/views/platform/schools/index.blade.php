@@ -6,7 +6,7 @@
 
 @section('actions')
     @can('platform.schools.manage')
-        <a href="{{ route('platform.schools.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Register school</a>
+        <a href="{{ route('platform.schools.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Register school</a>
     @endcan
 @endsection
 
@@ -15,7 +15,7 @@
     @foreach ([['All schools', $counts['all'], 'bi-buildings', 'blue'], ['Active', $counts['active'], 'bi-check-circle', 'green'], ['Suspended', $counts['suspended'], 'bi-pause-circle', 'amber'], ['Archived', $counts['archived'], 'bi-archive', 'gray']] as [$label, $value, $icon, $color])
         <div class="col-6 col-xl-3">
             <div class="stat-card">
-                <div class="stat-icon {{ $color }}"><i class="bi {{ $icon }}"></i></div>
+                <div class="stat-icon {{ $color }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></div>
                 <div>
                     <div class="stat-value">{{ number_format($value) }}</div>
                     <div class="stat-label">{{ $label }}</div>
@@ -27,7 +27,7 @@
 
 <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-buildings me-1"></i> School register</span>
+        <span><i class="bi bi-buildings me-1" aria-hidden="true"></i> School register</span>
         <form class="d-flex gap-2" method="GET" action="{{ route('platform.schools.index') }}">
             <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search name, code, city">
             <select name="status" class="form-select form-select-sm w-auto">
@@ -43,13 +43,13 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>School</th>
-                    <th>Code</th>
-                    <th>Location</th>
-                    <th class="text-end">Students</th>
-                    <th class="text-end">Teachers</th>
-                    <th>Status</th>
-                    <th></th>
+                    <th scope="col">School</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Location</th>
+                    <th scope="col" class="text-end">Students</th>
+                    <th scope="col" class="text-end">Teachers</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
@@ -76,7 +76,7 @@
                     <tr>
                         <td colspan="7">
                             <div class="empty-state">
-                                <i class="bi bi-buildings"></i>
+                                <i class="bi bi-buildings" aria-hidden="true"></i>
                                 No schools found. @can('platform.schools.manage') <a href="{{ route('platform.schools.create') }}">Register the first school</a>. @endcan
                             </div>
                         </td>

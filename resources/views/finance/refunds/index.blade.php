@@ -5,8 +5,8 @@
 @section('subtitle', 'Refund requests against verified payments. Approval is an administrative record; verified payments and invoice balances are not changed automatically.')
 
 @section('actions')
-    <a href="{{ route('finance.payments.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-credit-card me-1"></i>Payments</a>
-    <a href="{{ route('finance.scholarships.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-award me-1"></i>Scholarships</a>
+    <a href="{{ route('finance.payments.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-credit-card me-1" aria-hidden="true"></i>Payments</a>
+    <a href="{{ route('finance.scholarships.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-award me-1" aria-hidden="true"></i>Scholarships</a>
 @endsection
 
 @section('content')
@@ -15,19 +15,19 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending - {{ number_format($stats['pending_amount'], 2) }} ETB</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $stats['approved'] }}</div><div class="stat-label">Approved - {{ number_format($stats['approved_amount'], 2) }} ETB</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-shield-check"></i></div><div><div class="stat-value">{{ $canApprove ? 'Yes' : 'No' }}</div><div class="stat-label">You can approve refunds</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending - {{ number_format($stats['pending_amount'], 2) }} ETB</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['approved'] }}</div><div class="stat-label">Approved - {{ number_format($stats['approved_amount'], 2) }} ETB</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-shield-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $canApprove ? 'Yes' : 'No' }}</div><div class="stat-label">You can approve refunds</div></div></div></div>
 </div>
 
 <div class="alert alert-light border small">
-    <i class="bi bi-info-circle me-1"></i>
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
     Refunds are recorded for audit and reporting only. Approving a refund does not alter a verified payment, its receipt, or the invoice ledger; any ledger correction must be handled separately by finance.
 </div>
 
 <div class="card mb-4">
-    <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Request a refund</div>
+    <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Request a refund</div>
     <div class="card-body">
         @if ($payments->isEmpty())
             <p class="text-muted small mb-0">No verified payments have a refundable balance available.</p>
@@ -59,7 +59,7 @@
                     </div>
                 </form>
             @else
-                <p class="text-muted small mb-0"><i class="bi bi-lock me-1"></i>Your role can view refunds but cannot request them (requires the finance manage permission).</p>
+                <p class="text-muted small mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Your role can view refunds but cannot request them (requires the finance manage permission).</p>
             @endcan
         @endif
     </div>
@@ -84,12 +84,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-arrow-counterclockwise me-1"></i> Refund requests</span>
+        <span><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Refund requests</span>
         <span class="badge-soft blue">{{ $refunds->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Requested</th><th>Student / payment</th><th class="text-end">Amount</th><th>Reason</th><th>Status</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Requested</th><th scope="col">Student / payment</th><th scope="col" class="text-end">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($refunds as $refund)
                     <tr>
@@ -130,7 +130,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-arrow-counterclockwise"></i>No refund requests recorded.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>No refund requests recorded.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

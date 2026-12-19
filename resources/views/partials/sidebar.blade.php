@@ -1,4 +1,4 @@
-<aside class="sidebar">
+<aside class="sidebar" id="app-sidebar" aria-label="Sidebar">
     <div class="sidebar-brand">
         <div class="logo">IE</div>
         <div class="brand-text">

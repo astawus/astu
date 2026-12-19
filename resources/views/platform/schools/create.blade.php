@@ -4,7 +4,7 @@
 @section('header', 'Register a school')
 @section('subtitle', 'The school administrator account and default settings are created automatically.')
 @section('actions')
-    <a href="{{ route('platform.schools.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back</a>
+    <a href="{{ route('platform.schools.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back</a>
 @endsection
 
 @section('content')
@@ -13,7 +13,7 @@
     <div class="row g-4">
         <div class="col-xl-8">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-building me-1"></i> School profile</div>
+                <div class="card-header"><i class="bi bi-building me-1" aria-hidden="true"></i> School profile</div>
                 <div class="card-body">
                     @include('platform.schools._form')
                 </div>
@@ -21,7 +21,7 @@
         </div>
         <div class="col-xl-4">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-person-badge me-1"></i> School administrator</div>
+                <div class="card-header"><i class="bi bi-person-badge me-1" aria-hidden="true"></i> School administrator</div>
                 <div class="card-body">
                     <div class="mb-3">
                         <label class="form-label" for="admin_name">Full name</label>
@@ -47,7 +47,7 @@
                     </div>
                 </div>
                 <div class="card-footer bg-white d-grid">
-                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i> Register school & create administrator</button>
+                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Register school & create administrator</button>
                 </div>
             </div>
         </div>

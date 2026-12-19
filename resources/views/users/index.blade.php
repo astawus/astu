@@ -5,9 +5,9 @@
 @section('subtitle', 'Accounts, role assignment and granular permissions.')
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"><i class="bi bi-person-plus me-1"></i>New user</button>
+    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>New user</button>
     @can('roles.manage')
-        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#roleModal"><i class="bi bi-shield-plus me-1"></i>New role</button>
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#roleModal"><i class="bi bi-shield-plus me-1" aria-hidden="true"></i>New role</button>
     @endcan
 @endsection
 
@@ -17,10 +17,10 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Accounts</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-dash"></i></div><div><div class="stat-value">{{ $stats['suspended'] }}</div><div class="stat-label">Suspended</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-key"></i></div><div><div class="stat-value">{{ $stats['must_change'] }}</div><div class="stat-label">Must change password</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Accounts</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-dash" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['suspended'] }}</div><div class="stat-label">Suspended</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-key" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['must_change'] }}</div><div class="stat-label">Must change password</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -52,12 +52,12 @@
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-person-badge me-1"></i> User accounts</span>
+        <span><i class="bi bi-person-badge me-1" aria-hidden="true"></i> User accounts</span>
         <span class="badge-soft blue">{{ $users->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>User</th><th>Roles</th><th>School</th><th>Status</th><th>Last login</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th scope="col">User</th><th scope="col">Roles</th><th scope="col">School</th><th scope="col">Status</th><th scope="col">Last login</th><th scope="col" class="text-end">Actions</th></tr></thead>
             <tbody>
                 @forelse ($users as $user)
                     <tr>
@@ -136,7 +136,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-people"></i>No users match this filter.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No users match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -148,12 +148,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-shield-lock me-1"></i> Roles and permissions</span>
+        <span><i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Roles and permissions</span>
         <span class="badge-soft blue">{{ $roles->count() }} role(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Role</th><th>Scope</th><th class="text-end">Permissions</th><th>Description</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Role</th><th scope="col">Scope</th><th scope="col" class="text-end">Permissions</th><th scope="col">Description</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @foreach ($roles as $role)
                     <tr>

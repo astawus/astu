@@ -5,12 +5,12 @@
 @section('subtitle', $student->student_number.' · '.($student->activeEnrollment?->gradeLevel?->name ?? 'No active grade').' '.($student->activeEnrollment?->section?->name ?? ''))
 
 @section('actions')
-    <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1"></i>ID card</a>
+    <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>ID card</a>
     @can('results.view')
-        <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>Results</a>
+        <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Results</a>
     @endcan
     @can('students.edit')
-        <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+        <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
     @endcan
 @endsection
 
@@ -43,7 +43,7 @@
     <div class="col-lg-8">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-person-lines-fill me-1"></i> Profile</span>
+                <span><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i> Profile</span>
                 @if ($student->user)
                     <span class="badge-soft green">Portal: {{ $student->user->username }}</span>
                 @elseif (auth()->user()->hasPermission('students.edit'))
@@ -79,7 +79,7 @@
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-telephone me-1"></i> Linked guardians</div>
+                    <div class="card-header"><i class="bi bi-telephone me-1" aria-hidden="true"></i> Linked guardians</div>
                     <div class="list-group list-group-flush">
                         @forelse ($guardians as $guardian)
                             <div class="list-group-item">
@@ -113,7 +113,7 @@
                                 </div>
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-telephone-x"></i>No guardian linked. Automatic absence SMS cannot be sent.</div></div>
+                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-telephone-x" aria-hidden="true"></i>No guardian linked. Automatic absence SMS cannot be sent.</div></div>
                         @endforelse
                     </div>
                 </div>
@@ -122,7 +122,7 @@
             @can('guardians.manage')
                 <div class="col-lg-5">
                     <div class="card">
-                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Link another guardian</div>
+                        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Link another guardian</div>
                         <div class="card-body">
                             <form method="POST" action="{{ route('students.guardians.store', $student) }}" class="row g-2">
                                 @csrf
@@ -150,10 +150,10 @@
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> Enrolment history</div>
+                    <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Enrolment history</div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
-                            <thead><tr><th>Year</th><th>Grade</th><th>Section</th><th>Enrolled</th><th>Status</th></tr></thead>
+                            <thead><tr><th scope="col">Year</th><th scope="col">Grade</th><th scope="col">Section</th><th scope="col">Enrolled</th><th scope="col">Status</th></tr></thead>
                             <tbody>
                                 @forelse ($student->enrollments as $enrollment)
                                     <tr>
@@ -164,7 +164,7 @@
                                         <td><span class="badge-soft {{ $enrollment->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($enrollment->status) }}</span></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3"></i>No enrolments recorded.</div></td></tr>
+                                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No enrolments recorded.</div></td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -174,7 +174,7 @@
             @can('students.edit')
                 <div class="col-lg-5">
                     <div class="card">
-                        <div class="card-header"><i class="bi bi-arrow-up-right-circle me-1"></i> New enrolment</div>
+                        <div class="card-header"><i class="bi bi-arrow-up-right-circle me-1" aria-hidden="true"></i> New enrolment</div>
                         <div class="card-body">
                             <form method="POST" action="{{ route('students.enrollment.store', $student) }}" class="row g-2">
                                 @csrf
@@ -221,14 +221,14 @@
     <div class="tab-pane fade" id="tab-results">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-clipboard-data me-1"></i> Published marks</span>
+                <span><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Published marks</span>
                 @can('results.view')
                     <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary">Full results</a>
                 @endcan
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Date</th><th>Subject</th><th>Exam</th><th class="text-end">Marks</th><th>Status</th></tr></thead>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Subject</th><th scope="col">Exam</th><th scope="col" class="text-end">Marks</th><th scope="col">Status</th></tr></thead>
                     <tbody>
                         @forelse ($marks->sortByDesc(fn ($mark) => $mark->exam?->exam_date) as $mark)
                             <tr>
@@ -245,7 +245,7 @@
                                 <td>@if ($mark->is_absent)<span class="badge-soft red">Absent</span>@else<span class="badge-soft green">Recorded</span>@endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-clipboard-x"></i>No published marks yet.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published marks yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -256,12 +256,12 @@
     <div class="tab-pane fade" id="tab-finance">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-receipt me-1"></i> Invoices</span>
+                <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoices</span>
                 <span class="badge-soft {{ $balance > 0 ? 'red' : 'green' }}">Balance {{ number_format((float) $balance, 2) }} ETB</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Invoice</th><th>Description</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th scope="col">Invoice</th><th scope="col">Description</th><th scope="col" class="text-end">Amount</th><th scope="col" class="text-end">Paid</th><th scope="col" class="text-end">Balance</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
                     <tbody>
                         @forelse ($invoices as $invoice)
                             <tr>
@@ -274,7 +274,7 @@
                                 <td class="text-end">@can('finance.view')<a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a>@endcan</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No invoices issued.</div></td></tr>
+                            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices issued.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -284,7 +284,7 @@
 
     <div class="tab-pane fade" id="tab-lms">
         <div class="card">
-            <div class="card-header"><i class="bi bi-collection-play me-1"></i> Course enrolments</div>
+            <div class="card-header"><i class="bi bi-collection-play me-1" aria-hidden="true"></i> Course enrolments</div>
             <div class="list-group list-group-flush">
                 @forelse ($courseEnrollments as $enrollment)
                     <div class="list-group-item d-flex justify-content-between">
@@ -295,7 +295,7 @@
                         <span class="badge-soft {{ $enrollment->status === 'completed' ? 'green' : 'blue' }}">{{ ucfirst($enrollment->status) }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection"></i>Not enrolled in any course.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>Not enrolled in any course.</div></div>
                 @endforelse
             </div>
         </div>

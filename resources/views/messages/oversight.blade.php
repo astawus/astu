@@ -5,7 +5,7 @@
 @section('subtitle', 'Review school-internal conversations for this school. Requires the messages.oversight permission; every school remains isolated.')
 
 @section('actions')
-    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>My messages</a>
+    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>My messages</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
                 <label class="form-label">Search conversations</label>
                 <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm" placeholder="Subject, message text or creator name">
             </div>
-            <div class="col-md-3"><button class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Search</button></div>
+            <div class="col-md-3"><button class="btn btn-sm btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button></div>
             <div class="col-md-3 text-md-end small text-muted">{{ $threads->total() }} conversation(s)</div>
         </form>
     </div>
@@ -24,19 +24,19 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-shield-check me-1"></i> School conversations</span>
+        <span><i class="bi bi-shield-check me-1" aria-hidden="true"></i> School conversations</span>
         <span class="badge-soft blue">{{ $threads->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Subject</th>
-                    <th>Created by</th>
-                    <th>Participants</th>
-                    <th>Messages</th>
-                    <th>Last activity</th>
-                    <th></th>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Created by</th>
+                    <th scope="col">Participants</th>
+                    <th scope="col">Messages</th>
+                    <th scope="col">Last activity</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
@@ -60,7 +60,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-chat-dots"></i>No conversations match this search.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No conversations match this search.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

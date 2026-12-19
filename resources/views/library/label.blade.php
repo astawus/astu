@@ -5,8 +5,8 @@
 @section('subtitle', $title->title.' - '.$copy->barcode)
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1"></i>Print label</button>
-    <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to catalogue</a>
+    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print label</button>
+    <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to catalogue</a>
 @endsection
 
 @section('content')

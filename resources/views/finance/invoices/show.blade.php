@@ -5,9 +5,9 @@
 @section('subtitle', $invoice->student?->fullName().' · '.$invoice->student?->student_number.' · '.ucfirst(str_replace('_', ' ', $invoice->category)).' · '.number_format((float) $invoice->balance, 2).' ETB outstanding')
 
 @section('actions')
-    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Invoices</a>
+    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Invoices</a>
     @if ($invoice->student)
-        <a href="{{ route('students.show', $invoice->student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1"></i>Student</a>
+        <a href="{{ route('students.show', $invoice->student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1" aria-hidden="true"></i>Student</a>
     @endif
 @endsection
 
@@ -20,7 +20,7 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-receipt me-1"></i> Invoice summary</span>
+                <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoice summary</span>
                 <span class="badge-soft {{ ['paid' => 'green', 'partial' => 'amber', 'unpaid' => 'red', 'cancelled' => 'gray'][$invoice->status] ?? 'gray' }}">{{ ucfirst($invoice->status) }}</span>
             </div>
             <div class="card-body">
@@ -35,10 +35,10 @@
                     <div class="col-md-6"><div class="text-muted">Guardian contact</div><div>{{ $invoice->student?->primaryGuardian()?->full_name ?? '—' }} {{ $invoice->student?->primaryGuardian()?->phone ? ' · '.$invoice->student->primaryGuardian()->phone : '' }}</div></div>
                 </div>
                 @if ($invoice->category === 'lms')
-                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>This is an LMS access invoice. Paid-course enrolment is unlocked only after this invoice is fully paid with verified payments.</div>
+                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>This is an LMS access invoice. Paid-course enrolment is unlocked only after this invoice is fully paid with verified payments.</div>
                 @endif
                 @if ($invoice->category === 'library_fine')
-                    <div class="alert alert-warning small mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>This is a library fine invoice. Returning the book does not settle the fine: a finance officer must verify a payment before the balance changes.</div>
+                    <div class="alert alert-warning small mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>This is a library fine invoice. Returning the book does not settle the fine: a finance officer must verify a payment before the balance changes.</div>
                 @endif
             </div>
         </div>
@@ -47,7 +47,7 @@
     <div class="col-lg-5">
         @if ($canManage && $invoice->status !== 'paid')
             <div class="card h-100">
-                <div class="card-header"><i class="bi bi-wallet2 me-1"></i> Record a payment</div>
+                <div class="card-header"><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Record a payment</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('finance.payments.store', $invoice) }}" class="row g-2">
                         @csrf
@@ -66,28 +66,28 @@
                         <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm"></div>
                         <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500">{{ old('notes') }}</textarea></div>
                         <div class="col-12">
-                            <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>The payment is recorded as pending. A finance officer must verify it before it affects the balance or unlocks LMS access.</div>
+                            <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>The payment is recorded as pending. A finance officer must verify it before it affects the balance or unlocks LMS access.</div>
                         </div>
-                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Submit payment for verification</button></div>
+                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Submit payment for verification</button></div>
                     </form>
                 </div>
             </div>
         @elseif ($invoice->status === 'paid')
-            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-check-circle fs-1 text-success"></i><div class="fw-semibold mt-2">This invoice is fully paid.</div><div class="small text-muted">Verified payments total {{ number_format((float) $invoice->amount_paid, 2) }} ETB.</div></div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-check-circle fs-1 text-success" aria-hidden="true"></i><div class="fw-semibold mt-2">This invoice is fully paid.</div><div class="small text-muted">Verified payments total {{ number_format((float) $invoice->amount_paid, 2) }} ETB.</div></div></div></div>
         @else
-            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-lock fs-1 text-muted"></i><div class="fw-semibold mt-2">View only</div><div class="small text-muted">You do not have permission to record payments on this invoice.</div></div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-lock fs-1 text-muted" aria-hidden="true"></i><div class="fw-semibold mt-2">View only</div><div class="small text-muted">You do not have permission to record payments on this invoice.</div></div></div></div>
         @endif
     </div>
 </div>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-credit-card me-1"></i> Payment history</span>
+        <span><i class="bi bi-credit-card me-1" aria-hidden="true"></i> Payment history</span>
         <span class="badge-soft blue">{{ $invoice->payments->count() }} record(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="text-end">Amount</th><th>Status</th><th>Verified by</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col" class="text-end">Amount</th><th scope="col">Status</th><th scope="col">Verified by</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($invoice->payments->sortByDesc('created_at') as $payment)
                     <tr>
@@ -108,12 +108,12 @@
                         <td class="text-end">
                             <div class="d-flex flex-column gap-1 align-items-end">
                                 @if ($payment->status === 'verified')
-                                    <a href="{{ route('finance.payments.receipt', $payment) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>Receipt</a>
+                                    <a href="{{ route('finance.payments.receipt', $payment) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Receipt</a>
                                 @endif
                                 @if ($canVerify && $payment->status === 'pending')
                                     <form method="POST" action="{{ route('finance.payments.verify', $payment) }}" data-confirm="Verify this payment and update the invoice balance?">
                                         @csrf
-                                        <button class="btn btn-sm btn-success w-100"><i class="bi bi-check2 me-1"></i>Verify</button>
+                                        <button class="btn btn-sm btn-success w-100"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Verify</button>
                                     </form>
                                     <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#reject-{{ $payment->id }}">Reject</button>
                                     <div class="modal fade text-start" id="reject-{{ $payment->id }}" tabindex="-1" aria-hidden="true">
@@ -134,7 +134,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card"></i>No payments recorded for this invoice.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments recorded for this invoice.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

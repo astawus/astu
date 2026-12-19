@@ -5,7 +5,7 @@
 @section('subtitle', $exam->subject?->name.' · '.$exam->section?->gradeLevel?->name.' '.$exam->section?->name.' · '.$exam->title)
 
 @section('actions')
-    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to exam</a>
+    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to exam</a>
 @endsection
 
 @section('content')
@@ -27,16 +27,16 @@
 </div>
 
 @if ($exam->questions->isEmpty())
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection"></i>This examination has no questions in the item bank. Add questions on the exam page first.</div></div></div>
+    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>This examination has no questions in the item bank. Add questions on the exam page first.</div></div></div>
 @elseif (! $student)
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-person-check"></i>Select a student to record their responses.</div></div></div>
+    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-person-check" aria-hidden="true"></i>Select a student to record their responses.</div></div></div>
 @else
     <form method="POST" action="{{ route('exams.responses.store', $exam) }}">
         @csrf
         <input type="hidden" name="student_id" value="{{ $student->id }}">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-ui-checks me-1"></i> Responses for {{ $student->fullName() }}</span>
+                <span><i class="bi bi-ui-checks me-1" aria-hidden="true"></i> Responses for {{ $student->fullName() }}</span>
                 <span class="badge-soft blue">{{ $exam->questions->count() }} question(s)</span>
             </div>
             <div class="card-body d-grid gap-4">
@@ -83,7 +83,7 @@
             </div>
             <div class="card-footer d-flex justify-content-between align-items-center">
                 <small class="text-muted">Objective items are scored automatically on save. Written items use the marks you enter.</small>
-                <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save responses</button>
+                <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save responses</button>
             </div>
         </div>
     </form>

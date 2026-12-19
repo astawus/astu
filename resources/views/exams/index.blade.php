@@ -6,16 +6,16 @@
 
 @section('actions')
     @can('exams.create')
-        <a href="{{ route('exams.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-journal-plus me-1"></i>New examination</a>
+        <a href="{{ route('exams.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-journal-plus me-1" aria-hidden="true"></i>New examination</a>
     @endcan
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-text"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Total examinations</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-pencil"></i></div><div><div class="stat-value">{{ $stats['draft'] }}</div><div class="stat-label">Draft</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ $stats['awaiting_approval'] }}</div><div class="stat-label">Awaiting approval</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-broadcast"></i></div><div><div class="stat-value">{{ $stats['published'] }}</div><div class="stat-label">Published</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-text" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Total examinations</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-pencil" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['draft'] }}</div><div class="stat-label">Draft</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['awaiting_approval'] }}</div><div class="stat-label">Awaiting approval</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-broadcast" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['published'] }}</div><div class="stat-label">Published</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -68,13 +68,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-journal-text me-1"></i> Examination list</span>
+        <span><i class="bi bi-journal-text me-1" aria-hidden="true"></i> Examination list</span>
         <span class="badge-soft blue">{{ $exams->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Examination</th><th>Class</th><th>Type</th><th>Date</th><th class="text-end">Max / pass</th><th class="text-end">Marks</th><th>Status</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Examination</th><th scope="col">Class</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="text-end">Max / pass</th><th scope="col" class="text-end">Marks</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($exams as $exam)
@@ -92,7 +92,7 @@
                         <td class="text-end"><a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x"></i>No examinations match this filter.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No examinations match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

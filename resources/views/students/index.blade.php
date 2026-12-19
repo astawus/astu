@@ -6,29 +6,29 @@
 
 @section('actions')
     @can('students.create')
-        <a href="{{ route('students.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Admit student</a>
+        <a href="{{ route('students.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Admit student</a>
     @endcan
     @can('students.export')
-        <a href="{{ route('students.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Export CSV</a>
+        <a href="{{ route('students.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i>Export CSV</a>
     @endcan
     @can('students.import')
-        <a href="{{ route('students.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upload me-1"></i>Import CSV</a>
+        <a href="{{ route('students.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Import CSV</a>
     @endcan
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ number_format($stats['active']) }}</div><div class="stat-label">Active students</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['active']) }}</div><div class="stat-label">Active students</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon green"><i class="bi bi-gender-male"></i></div><div><div class="stat-value">{{ number_format($stats['male']) }}</div><div class="stat-label">Male</div></div></div>
+        <div class="stat-card"><div class="stat-icon green"><i class="bi bi-gender-male" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['male']) }}</div><div class="stat-label">Male</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon purple"><i class="bi bi-gender-female"></i></div><div><div class="stat-value">{{ number_format($stats['female']) }}</div><div class="stat-label">Female</div></div></div>
+        <div class="stat-card"><div class="stat-icon purple"><i class="bi bi-gender-female" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['female']) }}</div><div class="stat-label">Female</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon red"><i class="bi bi-telephone-x"></i></div><div><div class="stat-value">{{ number_format($stats['without_verified_guardian']) }}</div><div class="stat-label">Without verified guardian phone</div><small class="text-muted">No absence SMS can be sent</small></div></div>
+        <div class="stat-card"><div class="stat-icon red"><i class="bi bi-telephone-x" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['without_verified_guardian']) }}</div><div class="stat-label">Without verified guardian phone</div><small class="text-muted">No absence SMS can be sent</small></div></div>
     </div>
 </div>
 
@@ -85,13 +85,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-people me-1"></i> Student register</span>
+        <span><i class="bi bi-people me-1" aria-hidden="true"></i> Student register</span>
         <span class="badge-soft blue">{{ $students->total() }} result(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>
-                <tr><th>Student</th><th>ID</th><th>Grade / section</th><th>Guardian</th><th>Status</th><th class="text-end">Actions</th></tr>
+                <tr><th scope="col">Student</th><th scope="col">ID</th><th scope="col">Grade / section</th><th scope="col">Guardian</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr>
             </thead>
             <tbody>
                 @forelse ($students as $student)
@@ -137,7 +137,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-people"></i>No students match this filter.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No students match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

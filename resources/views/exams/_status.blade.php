@@ -9,9 +9,9 @@
 @endphp
 <span class="badge-soft {{ $statusColor }}">
     @if ($exam->locked_at !== null)
-        <i class="bi bi-lock me-1"></i>Locked
+        <i class="bi bi-lock me-1" aria-hidden="true"></i>Locked
     @elseif ($exam->published_at !== null)
-        <i class="bi bi-broadcast me-1"></i>Published
+        <i class="bi bi-broadcast me-1" aria-hidden="true"></i>Published
     @else
         {{ ucfirst(str_replace('_', ' ', $exam->status)) }}
     @endif

@@ -6,10 +6,10 @@
 
 @section('actions')
     @can('audit.export')
-        <a href="{{ route('audit.export', request()->query()) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Export CSV</a>
+        <a href="{{ route('audit.export', request()->query()) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1" aria-hidden="true"></i>Export CSV</a>
     @endcan
     @can('settings.manage')
-        <a href="{{ route('settings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1"></i>Settings</a>
+        <a href="{{ route('settings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1" aria-hidden="true"></i>Settings</a>
     @endcan
 @endsection
 
@@ -48,7 +48,7 @@
                 <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
             </div>
             <div class="col-12 d-flex gap-2">
-                <button class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+                <button class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
                 <a href="{{ route('audit.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
             </div>
         </form>
@@ -57,20 +57,20 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-shield-check me-1"></i> Recorded actions</span>
+        <span><i class="bi bi-shield-check me-1" aria-hidden="true"></i> Recorded actions</span>
         <span class="badge-soft blue">{{ $logs->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>When</th>
-                    <th>Actor</th>
-                    <th>Action</th>
-                    <th>Description</th>
-                    <th>Target</th>
+                    <th scope="col">When</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Target</th>
                     @if ($isPlatform)
-                        <th>School</th>
+                        <th scope="col">School</th>
                     @endif
                 </tr>
             </thead>
@@ -98,7 +98,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isPlatform ? 6 : 5 }}"><div class="empty-state"><i class="bi bi-shield-check"></i>No audit entries match this filter.</div></td></tr>
+                    <tr><td colspan="{{ $isPlatform ? 6 : 5 }}"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No audit entries match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -109,6 +109,6 @@
 </div>
 
 <div class="alert alert-light border small mt-3">
-    <i class="bi bi-info-circle me-1"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery. The scheduled <code>audit:prune</code> command removes entries older than {{ $retentionDays }} days (retention is configurable via <code>AUDIT_RETENTION_DAYS</code>), records the prune itself as <code>system.audit_pruned</code>, and CSV exports are recorded as <code>audit.exported</code>.
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery. The scheduled <code>audit:prune</code> command removes entries older than {{ $retentionDays }} days (retention is configurable via <code>AUDIT_RETENTION_DAYS</code>), records the prune itself as <code>system.audit_pruned</code>, and CSV exports are recorded as <code>audit.exported</code>.
 </div>
 @endsection

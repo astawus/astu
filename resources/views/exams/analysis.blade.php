@@ -5,35 +5,35 @@
 @section('subtitle', $exam->subject?->name.' · '.$exam->section?->gradeLevel?->name.' '.$exam->section?->name.' · '.$exam->title)
 
 @section('actions')
-    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to exam</a>
+    <a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to exam</a>
     @can('exams.marks')
-        <a href="{{ route('exams.responses', $exam) }}" class="btn btn-sm btn-primary"><i class="bi bi-ui-checks me-1"></i>Record responses</a>
+        <a href="{{ route('exams.responses', $exam) }}" class="btn btn-sm btn-primary"><i class="bi bi-ui-checks me-1" aria-hidden="true"></i>Record responses</a>
     @endcan
 @endsection
 
 @section('content')
 @if ($analysis['note'])
-    <div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i>{{ $analysis['note'] }}</div>
+    <div class="alert alert-info small"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $analysis['note'] }}</div>
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ $analysis['exam']['count'] }}</div><div class="stat-label">Marked students</div></div></div></div>
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-calculator"></i></div><div><div class="stat-value">{{ $analysis['exam']['mean'] ?? '—' }}</div><div class="stat-label">Mean</div></div></div></div>
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-align-middle"></i></div><div><div class="stat-value">{{ $analysis['exam']['median'] ?? '—' }}</div><div class="stat-label">Median</div></div></div></div>
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-distribute-vertical"></i></div><div><div class="stat-value">{{ $analysis['exam']['standard_deviation'] ?? '—' }}</div><div class="stat-label">Std deviation</div></div></div></div>
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-arrow-down-circle"></i></div><div><div class="stat-value">{{ $analysis['exam']['minimum'] ?? '—' }}</div><div class="stat-label">Minimum</div></div></div></div>
-    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-arrow-up-circle"></i></div><div><div class="stat-value">{{ $analysis['exam']['maximum'] ?? '—' }}</div><div class="stat-label">Maximum</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['count'] }}</div><div class="stat-label">Marked students</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-calculator" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['mean'] ?? '—' }}</div><div class="stat-label">Mean</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-align-middle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['median'] ?? '—' }}</div><div class="stat-label">Median</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-distribute-vertical" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['standard_deviation'] ?? '—' }}</div><div class="stat-label">Std deviation</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-arrow-down-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['minimum'] ?? '—' }}</div><div class="stat-label">Minimum</div></div></div></div>
+    <div class="col-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $analysis['exam']['maximum'] ?? '—' }}</div><div class="stat-label">Maximum</div></div></div></div>
 </div>
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-bar-chart-line me-1"></i> Item statistics</span>
+        <span><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i> Item statistics</span>
         <span class="small text-muted">Difficulty (p) · Discrimination (D, upper 27% vs lower 27%) · Point-biserial (r)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Item</th><th>Type</th><th class="text-end">Marks</th><th class="text-end">Responses</th><th class="text-end">Mean score</th><th class="text-end">Difficulty (p)</th><th class="text-end">Discrimination (D)</th><th class="text-end">Point-biserial</th><th>Flags</th></tr>
+                <tr><th scope="col">Item</th><th scope="col">Type</th><th scope="col" class="text-end">Marks</th><th scope="col" class="text-end">Responses</th><th scope="col" class="text-end">Mean score</th><th scope="col" class="text-end">Difficulty (p)</th><th scope="col" class="text-end">Discrimination (D)</th><th scope="col" class="text-end">Point-biserial</th><th scope="col">Flags</th></tr>
             </thead>
             <tbody>
                 @forelse ($analysis['items'] as $item)
@@ -83,7 +83,7 @@
                                             <div class="border rounded p-2 small h-100 {{ $distractor['is_correct'] ? 'border-success bg-white' : 'bg-white' }}">
                                                 <div class="d-flex justify-content-between">
                                                     <strong>{{ $distractor['label'] }}. {{ \Illuminate\Support\Str::limit($distractor['text'], 40) }}</strong>
-                                                    @if ($distractor['is_correct'])<i class="bi bi-check-circle text-success"></i>@endif
+                                                    @if ($distractor['is_correct'])<i class="bi bi-check-circle text-success" aria-hidden="true"></i>@endif
                                                 </div>
                                                 <div class="text-muted">{{ $distractor['chosen'] }} chosen · {{ $distractor['percentage'] ?? 0 }}%</div>
                                             </div>
@@ -94,7 +94,7 @@
                         </tr>
                     @endif
                 @empty
-                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-collection"></i>No questions in this examination. Add questions and record student responses to compute item statistics.</div></td></tr>
+                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No questions in this examination. Add questions and record student responses to compute item statistics.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

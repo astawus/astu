@@ -5,8 +5,8 @@
 @section('subtitle', 'Billing, verified collections and outstanding balances derived from invoices and verified payments.')
 
 @section('actions')
-    <a href="{{ route('finance.payments.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-credit-card me-1"></i>Payments</a>
-    <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>All reports</a>
+    <a href="{{ route('finance.payments.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-credit-card me-1" aria-hidden="true"></i>Payments</a>
+    <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>All reports</a>
 @endsection
 
 @section('content')
@@ -30,10 +30,10 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack"></i></div><div><div class="stat-value">{{ number_format($totals['billed'], 2) }}</div><div class="stat-label">Billed (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ number_format($totals['collected'], 2) }}</div><div class="stat-label">Collected (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-circle"></i></div><div><div class="stat-value">{{ number_format($totals['outstanding'], 2) }}</div><div class="stat-label">Outstanding (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-percent"></i></div><div><div class="stat-value">{{ $collectionRate !== null ? number_format($collectionRate, 1).'%' : '—' }}</div><div class="stat-label">Collection rate</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($totals['billed'], 2) }}</div><div class="stat-label">Billed (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($totals['collected'], 2) }}</div><div class="stat-label">Collected (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($totals['outstanding'], 2) }}</div><div class="stat-label">Outstanding (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-percent" aria-hidden="true"></i></div><div><div class="stat-value">{{ $collectionRate !== null ? number_format($collectionRate, 1).'%' : '—' }}</div><div class="stat-label">Collection rate</div></div></div></div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -46,10 +46,10 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-tags me-1"></i> By category</div>
+            <div class="card-header"><i class="bi bi-tags me-1" aria-hidden="true"></i> By category</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Category</th><th class="text-end">Invoices</th><th class="text-end">Billed</th><th class="text-end">Collected</th><th class="text-end">Outstanding</th></tr></thead>
+                    <thead><tr><th scope="col">Category</th><th scope="col" class="text-end">Invoices</th><th scope="col" class="text-end">Billed</th><th scope="col" class="text-end">Collected</th><th scope="col" class="text-end">Outstanding</th></tr></thead>
                     <tbody>
                         @forelse ($byCategory as $row)
                             <tr>
@@ -70,10 +70,10 @@
 
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-mortarboard me-1"></i> By grade</div>
+            <div class="card-header"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i> By grade</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Grade</th><th class="text-end">Billed</th><th class="text-end">Collected</th><th class="text-end">Outstanding</th></tr></thead>
+                    <thead><tr><th scope="col">Grade</th><th scope="col" class="text-end">Billed</th><th scope="col" class="text-end">Collected</th><th scope="col" class="text-end">Outstanding</th></tr></thead>
                     <tbody>
                         @forelse ($byGrade as $row)
                             <tr>
@@ -93,10 +93,10 @@
 </div>
 
 <div class="card">
-    <div class="card-header"><i class="bi bi-credit-card-2-front me-1"></i> Verified payments by method</div>
+    <div class="card-header"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i> Verified payments by method</div>
     <div class="table-responsive">
         <table class="table table-sm mb-0">
-            <thead><tr><th>Method</th><th class="text-end">Payments</th><th class="text-end">Total (ETB)</th></tr></thead>
+            <thead><tr><th scope="col">Method</th><th scope="col" class="text-end">Payments</th><th scope="col" class="text-end">Total (ETB)</th></tr></thead>
             <tbody>
                 @forelse ($methods as $row)
                     <tr>

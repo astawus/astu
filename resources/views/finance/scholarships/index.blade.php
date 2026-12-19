@@ -5,8 +5,8 @@
 @section('subtitle', 'Scholarships and fee discounts are recorded as administrative records. Invoices are not adjusted automatically.')
 
 @section('actions')
-    <a href="{{ route('finance.refunds.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i>Refunds</a>
-    <a href="{{ route('finance.fees.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cash-coin me-1"></i>Fee structures</a>
+    <a href="{{ route('finance.refunds.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Refunds</a>
+    <a href="{{ route('finance.fees.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Fee structures</a>
 @endsection
 
 @section('content')
@@ -15,19 +15,19 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-award"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Scholarships recorded</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-pause-circle"></i></div><div><div class="stat-value">{{ $stats['inactive'] }}</div><div class="stat-label">Inactive</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-award" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Scholarships recorded</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-pause-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['inactive'] }}</div><div class="stat-label">Inactive</div></div></div></div>
 </div>
 
 <div class="alert alert-light border small">
-    <i class="bi bi-info-circle me-1"></i>
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
     Scholarship records document entitlement for a student. They do not change invoices or payments; use fee structures or invoice adjustments through the normal finance workflow when a billed amount must change.
 </div>
 
 @can('finance.manage')
     <div class="card mb-4">
-        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Record a scholarship</div>
+        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Record a scholarship</div>
         <div class="card-body">
             <form method="POST" action="{{ route('finance.scholarships.store') }}" class="row g-2">
                 @csrf
@@ -100,12 +100,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-award me-1"></i> Scholarship records</span>
+        <span><i class="bi bi-award me-1" aria-hidden="true"></i> Scholarship records</span>
         <span class="badge-soft blue">{{ $scholarships->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Student</th><th>Scholarship</th><th>Discount</th><th>Fee type / year</th><th>Status</th><th>Recorded by</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Student</th><th scope="col">Scholarship</th><th scope="col">Discount</th><th scope="col">Fee type / year</th><th scope="col">Status</th><th scope="col">Recorded by</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($scholarships as $scholarship)
                     <tr>
@@ -137,7 +137,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-award"></i>No scholarships recorded yet.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-award" aria-hidden="true"></i>No scholarships recorded yet.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -5,12 +5,12 @@
 @section('subtitle', ($session->gradeLevel?->name ?? '').' '.($session->section?->name ?? '').' · '.($session->subject?->name ?? 'General').' · '.($session->date?->format('d M Y') ?? ''))
 
 @section('actions')
-    <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Registers</a>
+    <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Registers</a>
     @if (! $session->locked_at)
         @can('attendance.lock')
             <form method="POST" action="{{ route('attendance.sessions.lock', $session) }}" data-confirm="Lock this register? Further changes will require an approved correction.">
                 @csrf
-                <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1"></i>Lock register</button>
+                <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1" aria-hidden="true"></i>Lock register</button>
             </form>
         @endcan
     @endif
@@ -19,17 +19,17 @@
 @section('content')
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $session->present_count }}</div><div class="stat-label">Present / late</div></div></div>
+        <div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $session->present_count }}</div><div class="stat-label">Present / late</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-x"></i></div><div><div class="stat-value">{{ $session->absent_count }}</div><div class="stat-label">Absent</div></div></div>
+        <div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-x" aria-hidden="true"></i></div><div><div class="stat-value">{{ $session->absent_count }}</div><div class="stat-label">Absent</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-text"></i></div><div><div class="stat-value">{{ $session->records->count() }}</div><div class="stat-label">Total records</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-text" aria-hidden="true"></i></div><div><div class="stat-value">{{ $session->records->count() }}</div><div class="stat-label">Total records</div></div></div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon {{ $session->locked_at ? 'gray' : 'amber' }}"><i class="bi bi-{{ $session->locked_at ? 'lock' : 'unlock' }}"></i></div>
+            <div class="stat-icon {{ $session->locked_at ? 'gray' : 'amber' }}"><i class="bi bi-{{ $session->locked_at ? 'lock' : 'unlock' }}" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value iems-fs-105">{{ $session->locked_at ? 'Locked' : 'Open' }}</div>
                 <div class="stat-label">{{ $session->locked_at ? $session->locked_at->format('d M Y H:i') : 'Editable by assigned teacher' }}</div>
@@ -40,13 +40,13 @@
 
 <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between gap-2">
-        <span><i class="bi bi-people me-1"></i> Student records</span>
+        <span><i class="bi bi-people me-1" aria-hidden="true"></i> Student records</span>
         <span class="small text-muted">Recorded by {{ $session->teacher?->fullName() ?? 'school staff' }}{{ $session->submitted_at ? ' on '.$session->submitted_at->format('d M Y H:i') : '' }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Student</th><th>Status</th><th>Remarks</th><th>Absence SMS alert</th><th class="text-end">Request correction</th></tr>
+                <tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Remarks</th><th scope="col">Absence SMS alert</th><th scope="col" class="text-end">Request correction</th></tr>
             </thead>
             <tbody>
                 @forelse ($session->records as $record)
@@ -113,7 +113,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people"></i>No attendance records in this register.</div></td></tr>
+                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No attendance records in this register.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

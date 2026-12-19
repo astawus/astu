@@ -5,7 +5,7 @@
 @section('subtitle', 'Courses are created as drafts. Add lessons and assessments before publishing.')
 
 @section('actions')
-    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Courses</a>
+    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Courses</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <form method="POST" action="{{ route('lms.courses.store') }}" class="mx-auto iems-maxw-980">
     @csrf
     <div class="card">
-        <div class="card-header"><i class="bi bi-journal-plus me-1"></i> Course details</div>
+        <div class="card-header"><i class="bi bi-journal-plus me-1" aria-hidden="true"></i> Course details</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control" required maxlength="150"></div>
@@ -88,7 +88,7 @@
         </div>
         <div class="card-footer d-flex justify-content-end gap-2">
             <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Create draft course</button>
+            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Create draft course</button>
         </div>
     </div>
 </form>

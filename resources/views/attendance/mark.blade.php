@@ -6,10 +6,10 @@
 
 @section('actions')
     @can('attendance.view')
-        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1"></i>Registers</a>
+        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1" aria-hidden="true"></i>Registers</a>
     @endcan
     @can('attendance.reports')
-        <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Reports</a>
+        <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1" aria-hidden="true"></i>Reports</a>
     @endcan
 @endsection
 
@@ -40,7 +40,7 @@
                 <input type="date" name="date" value="{{ $date }}" max="{{ today()->toDateString() }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-md-2">
-                <button class="btn btn-sm btn-primary w-100"><i class="bi bi-people me-1"></i>Load roster</button>
+                <button class="btn btn-sm btn-primary w-100"><i class="bi bi-people me-1" aria-hidden="true"></i>Load roster</button>
             </div>
         </form>
         @if ($teacher)
@@ -50,12 +50,12 @@
 </div>
 
 @if ($section && $roster->isEmpty())
-    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i> No active students are enrolled in {{ $section->gradeLevel?->name }} {{ $section->name }}. Enrol students before marking attendance.</div>
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> No active students are enrolled in {{ $section->gradeLevel?->name }} {{ $section->name }}. Enrol students before marking attendance.</div>
 @endif
 
 @if ($section && $roster->isNotEmpty())
     @if ($session?->isLocked())
-        <div class="alert alert-info"><i class="bi bi-lock me-1"></i> This register was locked on {{ $session->locked_at?->format('d M Y H:i') }}. Corrections must be requested and approved.</div>
+        <div class="alert alert-info"><i class="bi bi-lock me-1" aria-hidden="true"></i> This register was locked on {{ $session->locked_at?->format('d M Y H:i') }}. Corrections must be requested and approved.</div>
     @endif
 
     <form method="POST" action="{{ route('attendance.store') }}">
@@ -66,7 +66,7 @@
 
         <div class="card">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span><i class="bi bi-journal-check me-1"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
+                <span><i class="bi bi-journal-check me-1" aria-hidden="true"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
                 <div class="d-flex gap-2 no-print">
                     <button type="button" class="btn btn-sm btn-outline-success" data-mark-all="present">All present</button>
                     <button type="button" class="btn btn-sm btn-outline-danger" data-mark-all="absent">All absent</button>
@@ -75,7 +75,7 @@
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
-                        <tr><th class="iems-w-34pct">Student</th><th>Status</th><th class="iems-w-28pct">Remarks</th></tr>
+                        <tr><th scope="col" class="iems-w-34pct">Student</th><th scope="col">Status</th><th scope="col" class="iems-w-28pct">Remarks</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($roster as $enrollment)
@@ -105,9 +105,9 @@
             @unless ($session?->isLocked())
                 <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div class="small text-muted">
-                        <i class="bi bi-info-circle me-1"></i>Absence SMS is queued only for guardians with a verified phone number. Delivery depends on a configured SMS gateway.
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Absence SMS is queued only for guardians with a verified phone number. Delivery depends on a configured SMS gateway.
                     </div>
-                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Save attendance</button>
+                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Save attendance</button>
                 </div>
             @endunless
         </div>
@@ -116,7 +116,7 @@
     <div class="card">
         <div class="card-body">
             <div class="empty-state">
-                <i class="bi bi-calendar-check"></i>
+                <i class="bi bi-calendar-check" aria-hidden="true"></i>
                 Select a section (and optional subject and date) to load the student roster.
             </div>
         </div>

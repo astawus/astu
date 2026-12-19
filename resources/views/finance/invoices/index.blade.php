@@ -6,17 +6,17 @@
 
 @section('actions')
     @can('finance.manage')
-        <a href="{{ route('finance.fees.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-list-check me-1"></i>Fee structure</a>
-        <a href="{{ route('finance.invoices.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>New invoice</a>
+        <a href="{{ route('finance.fees.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Fee structure</a>
+        <a href="{{ route('finance.invoices.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New invoice</a>
     @endcan
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack"></i></div><div><div class="stat-value">{{ number_format($stats['billed'], 2) }}</div><div class="stat-label">Total billed (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ number_format($stats['collected'], 2) }}</div><div class="stat-label">Verified payments (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-circle"></i></div><div><div class="stat-value">{{ number_format($stats['outstanding'], 2) }}</div><div class="stat-label">Outstanding (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-percent"></i></div><div><div class="stat-value">{{ $collectionRate !== null ? number_format($collectionRate, 1) . '%' : '—' }}</div><div class="stat-label">Collection rate</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['billed'], 2) }}</div><div class="stat-label">Total billed (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['collected'], 2) }}</div><div class="stat-label">Verified payments (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($stats['outstanding'], 2) }}</div><div class="stat-label">Outstanding (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-percent" aria-hidden="true"></i></div><div><div class="stat-value">{{ $collectionRate !== null ? number_format($collectionRate, 1) . '%' : '—' }}</div><div class="stat-label">Collection rate</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -58,13 +58,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-receipt me-1"></i> Invoice register</span>
+        <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoice register</span>
         <span class="badge-soft blue">{{ $invoices->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Invoice</th><th>Student</th><th>Category</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Due</th><th>Status</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Invoice</th><th scope="col">Student</th><th scope="col">Category</th><th scope="col" class="text-end">Amount</th><th scope="col" class="text-end">Paid</th><th scope="col" class="text-end">Balance</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($invoices as $invoice)
@@ -91,7 +91,7 @@
                         <td class="text-end"><a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-receipt"></i>No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</div></td></tr>
+                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

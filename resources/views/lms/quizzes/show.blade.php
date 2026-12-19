@@ -6,12 +6,12 @@
 
 @section('actions')
     @if ($quiz->course)
-        <a href="{{ route('lms.courses.show', $quiz->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Course</a>
+        <a href="{{ route('lms.courses.show', $quiz->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Course</a>
     @endif
     @if ($student && $enrollment && ! $activeAttempt && $quiz->is_published)
         <form method="POST" action="{{ route('lms.quizzes.attempt', $quiz) }}">
             @csrf
-            <button class="btn btn-sm btn-primary"><i class="bi bi-play-circle me-1"></i>Start attempt</button>
+            <button class="btn btn-sm btn-primary"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Start attempt</button>
         </form>
     @endif
 @endsection
@@ -28,7 +28,7 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-4">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-info-circle me-1"></i> Quiz rules</div>
+            <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> Quiz rules</div>
             <div class="card-body small">
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Questions</span><span class="fw-semibold">{{ $quiz->questions->count() }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Total marks</span><span class="fw-semibold">{{ (float) $totalMarks }}</span></div>
@@ -46,10 +46,10 @@
 
     <div class="col-lg-8">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-clock-history me-1"></i> Your attempts</div>
+            <div class="card-header"><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Your attempts</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>#</th><th>Started</th><th>Submitted</th><th class="text-end">Score</th><th>Status</th><th class="text-end"></th></tr></thead>
+                    <thead><tr><th scope="col">#</th><th scope="col">Started</th><th scope="col">Submitted</th><th scope="col" class="text-end">Score</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
                     <tbody>
                         @forelse ($attempts as $attempt)
                             <tr>
@@ -76,7 +76,7 @@
                 <div class="card-body border-top">
                     <form method="POST" action="{{ route('lms.quizzes.attempt', $quiz) }}">
                         @csrf
-                        <button class="btn btn-primary btn-sm"><i class="bi bi-play-circle me-1"></i>Start a new attempt</button>
+                        <button class="btn btn-primary btn-sm"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Start a new attempt</button>
                     </form>
                 </div>
             @endif
@@ -89,7 +89,7 @@
         @csrf
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-pencil-square me-1"></i> Attempt in progress</span>
+                <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Attempt in progress</span>
                 <span class="small text-muted">Started {{ $activeAttempt->started_at?->format('d M Y H:i') }}</span>
             </div>
             <div class="card-body d-grid gap-4">
@@ -120,7 +120,7 @@
                 @endforeach
             </div>
             <div class="card-footer d-flex justify-content-end">
-                <button class="btn btn-sm btn-primary" data-confirm="Submit this attempt? You cannot change answers after submission."><i class="bi bi-send me-1"></i>Submit attempt</button>
+                <button class="btn btn-sm btn-primary" data-confirm="Submit this attempt? You cannot change answers after submission."><i class="bi bi-send me-1" aria-hidden="true"></i>Submit attempt</button>
             </div>
         </div>
     </form>
@@ -130,7 +130,7 @@
     @php($review = $attempts->firstWhere('id', request('attempt')))
     @if ($review && $review->status !== 'in_progress')
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-search me-1"></i> Attempt review</div>
+            <div class="card-header"><i class="bi bi-search me-1" aria-hidden="true"></i> Attempt review</div>
             <div class="card-body small">
                 <p class="text-muted">Automatic marks for this attempt: <strong>{{ number_format((float) $review->score, 2) }}</strong> of {{ number_format((float) $review->max_score, 2) }}. Detailed per-question marks are visible to instructors; contact your teacher for feedback on written answers.</p>
             </div>
@@ -142,7 +142,7 @@
     <div class="row g-4">
         <div class="col-lg-6">
             <div class="card">
-                <div class="card-header"><i class="bi bi-list-ol me-1"></i> Questions ({{ $quiz->questions->count() }})</div>
+                <div class="card-header"><i class="bi bi-list-ol me-1" aria-hidden="true"></i> Questions ({{ $quiz->questions->count() }})</div>
                 <div class="list-group list-group-flush">
                     @forelse ($quiz->questions as $index => $question)
                         <div class="list-group-item">
@@ -159,7 +159,7 @@
                             @endif
                         </div>
                     @empty
-                        <div class="list-group-item"><div class="empty-state"><i class="bi bi-list-ol"></i>No questions yet. Add the first question below.</div></div>
+                        <div class="list-group-item"><div class="empty-state"><i class="bi bi-list-ol" aria-hidden="true"></i>No questions yet. Add the first question below.</div></div>
                     @endforelse
                 </div>
                 <div class="card-body border-top">
@@ -188,12 +188,12 @@
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-people me-1"></i> Student attempts</span>
+                    <span><i class="bi bi-people me-1" aria-hidden="true"></i> Student attempts</span>
                     <span class="badge-soft blue">{{ $allAttempts->count() }}</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm table-hover mb-0">
-                        <thead><tr><th>Student</th><th>Started</th><th class="text-end">Score</th><th>Status</th></tr></thead>
+                        <thead><tr><th scope="col">Student</th><th scope="col">Started</th><th scope="col" class="text-end">Score</th><th scope="col">Status</th></tr></thead>
                         <tbody>
                             @forelse ($allAttempts as $attempt)
                                 <tr>

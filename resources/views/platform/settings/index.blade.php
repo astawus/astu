@@ -5,7 +5,7 @@
 @section('subtitle', 'Platform-wide identity and support details stored in system_settings. Only platform administrators with platform.settings.manage can change these values.')
 
 @section('actions')
-    <a href="{{ route('platform.schools.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-buildings me-1"></i>Schools</a>
+    <a href="{{ route('platform.schools.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-buildings me-1" aria-hidden="true"></i>Schools</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card">
-            <div class="card-header"><i class="bi bi-globe2 me-1"></i> Platform details</div>
+            <div class="card-header"><i class="bi bi-globe2 me-1" aria-hidden="true"></i> Platform details</div>
             <div class="card-body">
                 @if ($canManage)
                     <form method="POST" action="{{ route('platform.settings.update') }}" class="row g-3">
@@ -40,7 +40,7 @@
                             <div class="form-text">When set, this notice is shown as a warning banner to every signed-in user until cleared. It does not block access or imply a scheduled outage by itself.</div>
                         </div>
                         <div class="col-12 d-flex justify-content-end">
-                            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save platform settings</button>
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save platform settings</button>
                         </div>
                     </form>
                 @else
@@ -57,7 +57,7 @@
 
     <div class="col-lg-5">
         <div class="alert alert-light border small mb-0">
-            <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i>How these settings are used</div>
+            <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>How these settings are used</div>
             <ul class="mb-0 ps-3">
                 <li><strong>Platform name</strong> replaces the application name in the browser title.</li>
                 <li><strong>Maintenance notice</strong> renders as a dismissible warning banner on every signed-in page; it never hides data or changes access control.</li>

@@ -5,8 +5,8 @@
 @section('subtitle', 'School fees are separate from the LMS access fee. The LMS fee is configured in school settings and currently defaults to ' . number_format($lmsFee, 2) . ' ETB.')
 
 @section('actions')
-    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-receipt me-1"></i>Invoices</a>
-    <a href="{{ route('finance.invoices.create') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-plus-lg me-1"></i>New invoice</a>
+    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Invoices</a>
+    <a href="{{ route('finance.invoices.create') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New invoice</a>
 @endsection
 
 @section('content')
@@ -15,17 +15,17 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack"></i></div><div><div class="stat-value">{{ number_format($summary['billed'], 2) }}</div><div class="stat-label">School fees billed (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ number_format($summary['collected'], 2) }}</div><div class="stat-label">Verified collections (ETB)</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-receipt"></i></div><div><div class="stat-value">{{ $summary['invoices'] }}</div><div class="stat-label">School fee invoices</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ $summary['pending_payments'] }}</div><div class="stat-label">Payments awaiting verification</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-cash-stack" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($summary['billed'], 2) }}</div><div class="stat-label">School fees billed (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($summary['collected'], 2) }}</div><div class="stat-label">Verified collections (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-receipt" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['invoices'] }}</div><div class="stat-label">School fee invoices</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['pending_payments'] }}</div><div class="stat-label">Payments awaiting verification</div></div></div></div>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-5">
         @can('finance.manage')
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-tags me-1"></i> Fee types</div>
+                <div class="card-header"><i class="bi bi-tags me-1" aria-hidden="true"></i> Fee types</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('finance.fee-types.store') }}" class="row g-2 mb-3">
                         @csrf
@@ -75,14 +75,14 @@
                                 </details>
                             </div>
                         @empty
-                            <div class="empty-state"><i class="bi bi-tags"></i>No fee types yet.</div>
+                            <div class="empty-state"><i class="bi bi-tags" aria-hidden="true"></i>No fee types yet.</div>
                         @endforelse
                     </div>
                 </div>
             </div>
 
             <div class="card">
-                <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add fee structure</div>
+                <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add fee structure</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('finance.fee-structures.store') }}" class="row g-2">
                         @csrf
@@ -133,7 +133,7 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span><i class="bi bi-list-check me-1"></i> Fee structures</span>
+                <span><i class="bi bi-list-check me-1" aria-hidden="true"></i> Fee structures</span>
                 <form method="GET" class="d-flex gap-2 align-items-center">
                     <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
                         @foreach ($years as $item)
@@ -144,7 +144,7 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead><tr><th>Structure</th><th>Category</th><th>Grade</th><th class="text-end">Amount</th><th>Billing</th><th>Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Structure</th><th scope="col">Category</th><th scope="col">Grade</th><th scope="col" class="text-end">Amount</th><th scope="col">Billing</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                         @forelse ($structures as $structure)
                             <tr>
@@ -208,7 +208,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-list-check"></i>No fee structures for this academic year.</div></td></tr>
+                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-list-check" aria-hidden="true"></i>No fee structures for this academic year.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -225,7 +225,7 @@
                     <form method="POST" action="{{ route('finance.invoices.generate') }}" data-confirm="Generate invoices for all matching active students?">
                         @csrf
                         <input type="hidden" name="academic_year_id" value="{{ $year?->id }}">
-                        <button class="btn btn-sm btn-primary" @disabled(! $year)><i class="bi bi-lightning-charge me-1"></i>Generate invoices</button>
+                        <button class="btn btn-sm btn-primary" @disabled(! $year)><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Generate invoices</button>
                     </form>
                 </div>
             </div>

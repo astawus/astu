@@ -6,9 +6,9 @@
 
 @section('actions')
     @if ($assignment->course)
-        <a href="{{ route('lms.courses.show', $assignment->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Course</a>
+        <a href="{{ route('lms.courses.show', $assignment->course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Course</a>
         @if ($enrolled)
-            <a href="{{ route('lms.courses.learn', $assignment->course) }}" class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1"></i>Learning space</a>
+            <a href="{{ route('lms.courses.learn', $assignment->course) }}" class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Learning space</a>
         @endif
     @endif
 @endsection
@@ -21,18 +21,18 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-journal-text me-1"></i> Assignment brief</div>
+            <div class="card-header"><i class="bi bi-journal-text me-1" aria-hidden="true"></i> Assignment brief</div>
             <div class="card-body">
                 <p class="iems-pre-line">{{ $assignment->description ?: 'No additional instructions were provided.' }}</p>
                 @if ($assignment->attachment_path)
-                    <div class="alert alert-light border small mb-0"><i class="bi bi-paperclip me-1"></i>An attachment is stored for this assignment. If you cannot open it, ask your instructor to share the file through the e-library.</div>
+                    <div class="alert alert-light border small mb-0"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>An attachment is stored for this assignment. If you cannot open it, ask your instructor to share the file through the e-library.</div>
                 @endif
             </div>
         </div>
     </div>
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-person-check me-1"></i> Your submission</div>
+            <div class="card-header"><i class="bi bi-person-check me-1" aria-hidden="true"></i> Your submission</div>
             <div class="card-body">
                 @if ($submission)
                     <div class="d-flex justify-content-between small mb-2"><span class="text-muted">Status</span><span class="badge-soft {{ $submission->status === 'graded' ? 'green' : ($submission->status === 'late' ? 'amber' : 'blue') }}">{{ ucfirst($submission->status) }}</span></div>
@@ -45,7 +45,7 @@
                         <hr><div class="small iems-pre-line">{{ \Illuminate\Support\Str::limit($submission->content, 400) }}</div>
                     @endif
                     @if ($submission->original_name)
-                        <div class="small text-muted mt-2"><i class="bi bi-paperclip me-1"></i>{{ $submission->original_name }}</div>
+                        <div class="small text-muted mt-2"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>{{ $submission->original_name }}</div>
                     @endif
                 @elseif ($student && $enrolled)
                     <p class="small text-muted">You have not submitted this assignment yet.</p>
@@ -59,7 +59,7 @@
                         @csrf
                         <div class="col-12"><label class="form-label">Answer</label><textarea name="content" rows="4" class="form-control form-control-sm" maxlength="20000">{{ old('content', $submission?->content) }}</textarea></div>
                         <div class="col-12"><label class="form-label">Attach a file</label><input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.jpg,.jpeg,.png"></div>
-                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>{{ $submission ? 'Replace submission' : 'Submit assignment' }}</button></div>
+                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ $submission ? 'Replace submission' : 'Submit assignment' }}</button></div>
                     </form>
                 @elseif ($assignment->due_at && now()->greaterThan($assignment->due_at) && ! $submission)
                     <div class="alert alert-warning small mb-0">The due date has passed. A submission now would be flagged as late.</div>
@@ -72,12 +72,12 @@
 @if ($canManage)
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-people me-1"></i> Submissions</span>
+            <span><i class="bi bi-people me-1" aria-hidden="true"></i> Submissions</span>
             <span class="badge-soft blue">{{ $assignment->submissions->count() }}</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Student</th><th>Submitted</th><th>Status</th><th class="text-end">Marks</th><th>Feedback / grading</th></tr></thead>
+                <thead><tr><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col" class="text-end">Marks</th><th scope="col">Feedback / grading</th></tr></thead>
                 <tbody>
                     @forelse ($assignment->submissions as $item)
                         <tr>
@@ -85,7 +85,7 @@
                                 <div class="fw-semibold">{{ $item->student?->fullName() ?? '—' }}</div>
                                 <small class="text-muted">{{ $item->student?->student_number }}</small>
                             </td>
-                            <td class="small">{{ $item->submitted_at?->format('d M Y H:i') ?? '—' }}@if ($item->original_name)<div class="text-muted"><i class="bi bi-paperclip"></i> {{ $item->original_name }}</div>@endif</td>
+                            <td class="small">{{ $item->submitted_at?->format('d M Y H:i') ?? '—' }}@if ($item->original_name)<div class="text-muted"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ $item->original_name }}</div>@endif</td>
                             <td><span class="badge-soft {{ $item->status === 'graded' ? 'green' : ($item->status === 'late' ? 'amber' : 'blue') }}">{{ ucfirst($item->status) }}</span></td>
                             <td class="text-end fw-semibold">{{ $item->marks_obtained !== null ? (float) $item->marks_obtained : '—' }}</td>
                             <td class="iems-minw-280">
@@ -104,7 +104,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox"></i>No submissions yet.</div></td></tr>
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>No submissions yet.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>

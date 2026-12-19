@@ -6,10 +6,10 @@
 
 @section('actions')
     @can('attendance.view')
-        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1"></i>Registers</a>
+        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1" aria-hidden="true"></i>Registers</a>
     @endcan
     @can('attendance.mark')
-        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1"></i>Mark attendance</a>
+        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Mark attendance</a>
     @endcan
 @endsection
 
@@ -49,19 +49,19 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $summary['present'] }}</div><div class="stat-label">Present</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-x"></i></div><div><div class="stat-value">{{ $summary['absent'] }}</div><div class="stat-label">Absent</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-clock"></i></div><div><div class="stat-value">{{ $summary['late'] }}</div><div class="stat-label">Late</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-percent"></i></div><div><div class="stat-value">{{ $summary['rate'] !== null ? $summary['rate'].'%' : '—' }}</div><div class="stat-label">Attendance rate (present + late)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['present'] }}</div><div class="stat-label">Present</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-x" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['absent'] }}</div><div class="stat-label">Absent</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-clock" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['late'] }}</div><div class="stat-label">Late</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-percent" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['rate'] !== null ? $summary['rate'].'%' : '—' }}</div><div class="stat-label">Attendance rate (present + late)</div></div></div></div>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card">
-            <div class="card-header"><i class="bi bi-people me-1"></i> Per-student attendance (lowest first)</div>
+            <div class="card-header"><i class="bi bi-people me-1" aria-hidden="true"></i> Per-student attendance (lowest first)</div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Student</th><th class="text-end">Present</th><th class="text-end">Late</th><th class="text-end">Absent</th><th class="text-end">Excused</th><th class="text-end">Rate</th></tr></thead>
+                    <thead><tr><th scope="col">Student</th><th scope="col" class="text-end">Present</th><th scope="col" class="text-end">Late</th><th scope="col" class="text-end">Absent</th><th scope="col" class="text-end">Excused</th><th scope="col" class="text-end">Rate</th></tr></thead>
                     <tbody>
                         @forelse ($byStudent as $row)
                             <tr>
@@ -78,7 +78,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-bar-chart"></i>No attendance records in this period.</div></td></tr>
+                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-bar-chart" aria-hidden="true"></i>No attendance records in this period.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -88,7 +88,7 @@
 
     <div class="col-lg-5">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-graph-up me-1"></i> Daily attendance rate</div>
+            <div class="card-header"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Daily attendance rate</div>
             <div class="card-body">
                 @if ($byDate->isEmpty())
                     <p class="text-muted small mb-0">No data to chart yet.</p>
@@ -99,10 +99,10 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-calendar3 me-1"></i> Daily breakdown</div>
+            <div class="card-header"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Daily breakdown</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Date</th><th class="text-end">Rate</th></tr></thead>
+                    <thead><tr><th scope="col">Date</th><th scope="col" class="text-end">Rate</th></tr></thead>
                     <tbody>
                         @forelse ($byDate as $day => $rate)
                             <tr><td>{{ \Illuminate\Support\Carbon::parse($day)->format('d M Y') }}</td><td class="text-end">{{ $rate }}%</td></tr>

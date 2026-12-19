@@ -9,17 +9,18 @@
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
 </head>
 <body class="bg-light">
-<nav class="navbar navbar-expand-lg bg-white border-bottom">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<nav class="navbar navbar-expand-lg bg-white border-bottom" aria-label="Primary navigation">
     <div class="container py-2">
-        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
+        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1" aria-hidden="true"></i>IEMS</a>
         <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Sign in</a>
     </div>
 </nav>
 
-<main class="container py-5 iems-maxw-760">
+<main class="container py-5 iems-maxw-760" id="main-content" tabindex="-1">
     <div class="text-center mb-4">
         <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 {{ $valid ? 'bg-success' : 'bg-danger' }} bg-opacity-10 iems-icon-74">
-            <i class="bi {{ $valid ? 'bi-patch-check' : 'bi-x-octagon' }} fs-1 {{ $valid ? 'text-success' : 'text-danger' }}"></i>
+            <i class="bi {{ $valid ? 'bi-patch-check' : 'bi-x-octagon' }} fs-1 {{ $valid ? 'text-success' : 'text-danger' }}" aria-hidden="true"></i>
         </div>
         <h1 class="h3">{{ $valid ? 'Certificate verified' : 'Certificate not found' }}</h1>
         <p class="text-muted">Verification number: <code>{{ $number }}</code></p>
@@ -44,7 +45,7 @@
             </div>
         </div>
         <div class="alert alert-light border small">
-            <i class="bi bi-info-circle me-1"></i>This page confirms that the certificate number exists in the issuing school's records. It does not replace the signed and stamped original certificate. If the details above do not match the document you hold, contact the school.
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>This page confirms that the certificate number exists in the issuing school's records. It does not replace the signed and stamped original certificate. If the details above do not match the document you hold, contact the school.
         </div>
     @elseif ($courseCertificate)
         <div class="card mb-4">
@@ -62,11 +63,11 @@
             </div>
         </div>
         <div class="alert alert-light border small">
-            <i class="bi bi-info-circle me-1"></i>This page confirms that the course-completion certificate record exists in the issuing school's system. It does not replace a signed original document. If the details above do not match the document you hold, contact the school.
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>This page confirms that the course-completion certificate record exists in the issuing school's system. It does not replace a signed original document. If the details above do not match the document you hold, contact the school.
         </div>
     @else
-        <div class="alert alert-danger">
-            <i class="bi bi-exclamation-triangle me-1"></i>No certificate matches this verification number. Check the number carefully or contact the issuing school.
+        <div class="alert alert-danger" role="alert" aria-atomic="true">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No certificate matches this verification number. Check the number carefully or contact the issuing school.
         </div>
     @endif
 

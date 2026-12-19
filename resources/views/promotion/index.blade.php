@@ -9,7 +9,7 @@
         <form method="POST" action="{{ route('promotion.approve-all') }}" data-confirm="Record proposed decisions for all eligible students without applying enrollment changes?">
             @csrf
             <input type="hidden" name="academic_year_id" value="{{ $year->id }}">
-            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-lightning-charge me-1"></i>Record all proposals</button>
+            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Record all proposals</button>
         </form>
     @endcan
 @endsection
@@ -32,9 +32,9 @@
             </div>
             <div class="col-md-5 small text-muted">
                 @if ($nextYear)
-                    <i class="bi bi-info-circle me-1"></i>Next academic year available for applying promotions: <strong>{{ $nextYear->name }}</strong>.
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Next academic year available for applying promotions: <strong>{{ $nextYear->name }}</strong>.
                 @else
-                    <i class="bi bi-exclamation-triangle me-1 text-warning"></i>No later academic year exists. Create the next academic year before applying promotion enrollments (decisions can still be recorded).
+                    <i class="bi bi-exclamation-triangle me-1 text-warning" aria-hidden="true"></i>No later academic year exists. Create the next academic year before applying promotion enrollments (decisions can still be recorded).
                 @endif
             </div>
         </form>
@@ -42,23 +42,23 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ $summary['total'] }}</div><div class="stat-label">Students reviewed</div></div></div></div>
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-arrow-up-circle"></i></div><div><div class="stat-value">{{ $summary['promote'] }}</div><div class="stat-label">Proposed promote</div></div></div></div>
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-arrow-repeat"></i></div><div><div class="stat-value">{{ $summary['repeat'] }}</div><div class="stat-label">Proposed repeat</div></div></div></div>
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-mortarboard"></i></div><div><div class="stat-value">{{ $summary['graduate'] }}</div><div class="stat-label">Proposed graduate</div></div></div></div>
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-hourglass"></i></div><div><div class="stat-value">{{ $summary['pending'] }}</div><div class="stat-label">Insufficient data</div></div></div></div>
-    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-square"></i></div><div><div class="stat-value">{{ $summary['decided'] }}</div><div class="stat-label">Decisions recorded</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['total'] }}</div><div class="stat-label">Students reviewed</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['promote'] }}</div><div class="stat-label">Proposed promote</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['repeat'] }}</div><div class="stat-label">Proposed repeat</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-mortarboard" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['graduate'] }}</div><div class="stat-label">Proposed graduate</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-hourglass" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['pending'] }}</div><div class="stat-label">Insufficient data</div></div></div></div>
+    <div class="col-sm-6 col-xl-2"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-square" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['decided'] }}</div><div class="stat-label">Decisions recorded</div></div></div></div>
 </div>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-mortarboard me-1"></i> Promotion candidates — {{ $year->name }}</span>
+        <span><i class="bi bi-mortarboard me-1" aria-hidden="true"></i> Promotion candidates — {{ $year->name }}</span>
         <span class="badge-soft blue">{{ $rows->count() }} student(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Student</th><th>Current class</th><th class="text-end">Average</th><th class="text-end">Attendance</th><th>Proposed</th><th>Decision</th><th class="text-end">Action</th></tr>
+                <tr><th scope="col">Student</th><th scope="col">Current class</th><th scope="col" class="text-end">Average</th><th scope="col" class="text-end">Attendance</th><th scope="col">Proposed</th><th scope="col">Decision</th><th scope="col" class="text-end">Action</th></tr>
             </thead>
             <tbody>
                 @forelse ($rows as $row)
@@ -155,7 +155,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-mortarboard"></i>No active enrollments for this academic year.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-mortarboard" aria-hidden="true"></i>No active enrollments for this academic year.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

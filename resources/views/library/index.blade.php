@@ -6,24 +6,24 @@
 
 @section('actions')
     @can('library.catalogue.manage')
-        <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1"></i>Manage catalogue</a>
+        <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1" aria-hidden="true"></i>Manage catalogue</a>
     @endcan
     @can('library.loans.manage')
-        <a href="{{ route('library.circulation.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1"></i>Circulation</a>
+        <a href="{{ route('library.circulation.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Circulation</a>
     @endcan
-    <a href="{{ route('lms.library.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-book me-1"></i>E-library</a>
+    <a href="{{ route('lms.library.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-book me-1" aria-hidden="true"></i>E-library</a>
 @endsection
 
 @section('content')
 @if ($myLoans->isNotEmpty())
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-journal-bookmark me-1"></i> My borrowed books</span>
+            <span><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> My borrowed books</span>
             <span class="badge-soft blue">{{ $myLoans->count() }} active</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Title</th><th>Barcode</th><th>Due date</th><th>Status</th></tr></thead>
+                <thead><tr><th scope="col">Title</th><th scope="col">Barcode</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @foreach ($myLoans as $loan)
                         <tr>
@@ -96,7 +96,7 @@
         </div>
     @empty
         <div class="col-12">
-            <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-journal-bookmark"></i>No physical library titles match this filter.</div></div></div>
+            <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>No physical library titles match this filter.</div></div></div>
         </div>
     @endforelse
 </div>

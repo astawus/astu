@@ -8,13 +8,13 @@
     @if ($canTrain)
         <form method="POST" action="{{ route('analytics.train') }}" data-confirm="Train a regression model on the current school data? This creates a new model version.">
             @csrf
-            <button class="btn btn-sm btn-primary"><i class="bi bi-cpu me-1"></i>Train regression model</button>
+            <button class="btn btn-sm btn-primary"><i class="bi bi-cpu me-1" aria-hidden="true"></i>Train regression model</button>
         </form>
     @endif
     @can('reports.export')
-        <a href="{{ route('reports.export', 'results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Export results</a>
+        <a href="{{ route('reports.export', 'results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i>Export results</a>
     @endcan
-    <a href="{{ route('indicators.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>Educational indicators</a>
+    <a href="{{ route('indicators.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Educational indicators</a>
 @endsection
 
 @section('content')
@@ -63,7 +63,7 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-graph-up me-1"></i> Attendance rate by month</div>
+            <div class="card-header"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Attendance rate by month</div>
             <div class="card-body">
                 @if ($attendanceByMonth->isEmpty())
                     <p class="text-muted small mb-0">No attendance registers for this year yet.</p>
@@ -75,10 +75,10 @@
     </div>
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-people me-1"></i> Enrolment by grade</div>
+            <div class="card-header"><i class="bi bi-people me-1" aria-hidden="true"></i> Enrolment by grade</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Grade</th><th class="text-end">Students</th><th class="text-end">Male</th><th class="text-end">Female</th></tr></thead>
+                    <thead><tr><th scope="col">Grade</th><th scope="col" class="text-end">Students</th><th scope="col" class="text-end">Male</th><th scope="col" class="text-end">Female</th></tr></thead>
                     <tbody>
                         @forelse ($byGrade as $row)
                             <tr>
@@ -100,10 +100,10 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-journal-bookmark me-1"></i> Subject performance (published results)</div>
+            <div class="card-header"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> Subject performance (published results)</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Subject</th><th class="text-end">Average %</th><th class="text-end">Marks</th><th>Distribution</th></tr></thead>
+                    <thead><tr><th scope="col">Subject</th><th scope="col" class="text-end">Average %</th><th scope="col" class="text-end">Marks</th><th scope="col">Distribution</th></tr></thead>
                     <tbody>
                         @forelse ($subjectPerformance as $row)
                             <tr>
@@ -127,10 +127,10 @@
     </div>
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-cash-coin me-1"></i> Finance by category</div>
+            <div class="card-header"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i> Finance by category</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Category</th><th class="text-end">Billed</th><th class="text-end">Collected</th><th class="text-end">Outstanding</th><th class="text-end">Collection</th></tr></thead>
+                    <thead><tr><th scope="col">Category</th><th scope="col" class="text-end">Billed</th><th scope="col" class="text-end">Collected</th><th scope="col" class="text-end">Outstanding</th><th scope="col" class="text-end">Collection</th></tr></thead>
                     <tbody>
                         @forelse ($finance as $row)
                             <tr>
@@ -154,12 +154,12 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-exclamation-triangle me-1"></i> Students at risk</span>
+                <span><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Students at risk</span>
                 <span class="badge-soft amber">{{ $risk->count() }} flagged</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover mb-0">
-                    <thead><tr><th>Student</th><th>Class</th><th class="text-end">Average</th><th class="text-end">Attendance</th><th>Reasons</th></tr></thead>
+                    <thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col" class="text-end">Average</th><th scope="col" class="text-end">Attendance</th><th scope="col">Reasons</th></tr></thead>
                     <tbody>
                         @forelse ($risk as $row)
                             <tr>
@@ -177,7 +177,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-shield-check"></i>No students currently meet the risk criteria (average &lt; 50% or attendance &lt; 75%).</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No students currently meet the risk criteria (average &lt; 50% or attendance &lt; 75%).</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -187,7 +187,7 @@
 
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-cpu me-1"></i> Regression model</div>
+            <div class="card-header"><i class="bi bi-cpu me-1" aria-hidden="true"></i> Regression model</div>
             <div class="card-body">
                 @if (! $latestModel)
                     <p class="text-muted small mb-0">No model has been trained yet. A model uses live attendance, previous results and LMS engagement to estimate end-of-term performance.</p>
@@ -202,7 +202,7 @@
                     <div class="small text-muted mb-2">Target: {{ $latestModel->target ?: 'end-of-term average' }}</div>
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
-                            <thead><tr><th>Student</th><th class="text-end">Predicted</th><th class="text-end">Actual</th></tr></thead>
+                            <thead><tr><th scope="col">Student</th><th scope="col" class="text-end">Predicted</th><th scope="col" class="text-end">Actual</th></tr></thead>
                             <tbody>
                                 @forelse ($predictions as $prediction)
                                     <tr>
@@ -223,7 +223,7 @@
 </div>
 
 <div class="card">
-    <div class="card-header"><i class="bi bi-collection-play me-1"></i> LMS engagement</div>
+    <div class="card-header"><i class="bi bi-collection-play me-1" aria-hidden="true"></i> LMS engagement</div>
     <div class="card-body">
         <div class="row g-3">
             <div class="col-6 col-md-2"><div class="border rounded p-3 text-center"><div class="fs-4 fw-bold">{{ $lms['enrollments'] }}</div><div class="small text-muted">Enrolments</div></div></div>

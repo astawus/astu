@@ -5,7 +5,7 @@
 @section('subtitle', 'School-internal conversations with teachers, staff, students and guardians.')
 
 @section('actions')
-    <a href="{{ route('messages.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil-square me-1"></i>New message</a>
+    <a href="{{ route('messages.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>New message</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
                 <label class="form-label">Search conversations</label>
                 <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Subject or message text">
             </div>
-            <div class="col-md-3"><button class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Search</button></div>
+            <div class="col-md-3"><button class="btn btn-sm btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button></div>
             <div class="col-md-3 text-md-end small text-muted">{{ $unreadTotal }} unread message(s)</div>
         </form>
     </div>
@@ -24,7 +24,7 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-chat-dots me-1"></i> Conversations</span>
+        <span><i class="bi bi-chat-dots me-1" aria-hidden="true"></i> Conversations</span>
         <span class="badge-soft blue">{{ $threads->total() }}</span>
     </div>
     <div class="list-group list-group-flush">
@@ -54,7 +54,7 @@
                 </div>
             </a>
         @empty
-            <div class="list-group-item"><div class="empty-state"><i class="bi bi-chat-dots"></i>No conversations yet. Start one with the New message button.</div></div>
+            <div class="list-group-item"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No conversations yet. Start one with the New message button.</div></div>
         @endforelse
     </div>
     @if ($threads->hasPages())

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,14 +9,15 @@
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
 </head>
 <body class="bg-light">
-<nav class="navbar navbar-expand-lg bg-white border-bottom">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<nav class="navbar navbar-expand-lg bg-white border-bottom" aria-label="Primary navigation">
     <div class="container py-2">
-        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
-        <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in</a>
+        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1" aria-hidden="true"></i>IEMS</a>
+        <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in</a>
     </div>
 </nav>
 
-<main class="container py-4">
+<main class="container py-4" id="main-content" tabindex="-1">
     <section class="school-hero p-4 p-lg-5 mb-4">
         <div class="row align-items-center g-4">
             <div class="col-lg-2 text-center text-lg-start">
@@ -30,13 +31,13 @@
                 <h1 class="h3 mb-1">{{ $school->name }}</h1>
                 <div class="mb-2 iems-opacity-85">{{ collect([$school->address, $school->city, $school->region])->filter()->implode(', ') ?: 'Ethiopia' }}</div>
                 <div class="d-flex flex-wrap gap-3 small iems-opacity-85">
-                    @if ($school->telephone)<span><i class="bi bi-telephone me-1"></i>{{ $school->telephone }}</span>@endif
-                    @if ($school->official_email)<span><i class="bi bi-envelope me-1"></i>{{ $school->official_email }}</span>@endif
-                    @if ($school->website)<span><i class="bi bi-globe me-1"></i>{{ $school->website }}</span>@endif
+                    @if ($school->telephone)<span><i class="bi bi-telephone me-1" aria-hidden="true"></i>{{ $school->telephone }}</span>@endif
+                    @if ($school->official_email)<span><i class="bi bi-envelope me-1" aria-hidden="true"></i>{{ $school->official_email }}</span>@endif
+                    @if ($school->website)<span><i class="bi bi-globe me-1" aria-hidden="true"></i>{{ $school->website }}</span>@endif
                 </div>
                 <div class="d-flex gap-3 mt-3">
-                    <span class="badge text-bg-light text-dark"><i class="bi bi-people me-1"></i>{{ number_format($counts['students']) }} students</span>
-                    <span class="badge text-bg-light text-dark"><i class="bi bi-person-badge me-1"></i>{{ number_format($counts['teachers']) }} teachers</span>
+                    <span class="badge text-bg-light text-dark"><i class="bi bi-people me-1" aria-hidden="true"></i>{{ number_format($counts['students']) }} students</span>
+                    <span class="badge text-bg-light text-dark"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>{{ number_format($counts['teachers']) }} teachers</span>
                 </div>
             </div>
         </div>
@@ -45,7 +46,7 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-info-circle me-1"></i> About the school</div>
+                <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> About the school</div>
                 <div class="card-body">
                     <p class="mb-3">{{ $school->description ?: 'This school is part of the IEMS network. Contact the school office for admissions and programme information.' }}</p>
                     <div class="row g-3 small">
@@ -57,7 +58,7 @@
 
             @if ($announcements->isNotEmpty())
                 <div class="card mb-4">
-                    <div class="card-header"><i class="bi bi-megaphone me-1"></i> Announcements</div>
+                    <div class="card-header"><i class="bi bi-megaphone me-1" aria-hidden="true"></i> Announcements</div>
                     <div class="list-group list-group-flush">
                         @foreach ($announcements as $announcement)
                             <div class="list-group-item">
@@ -75,7 +76,7 @@
 
         <div class="col-lg-4">
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-journal-bookmark me-1"></i> Public courses</div>
+                <div class="card-header"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> Public courses</div>
                 <div class="list-group list-group-flush">
                     @forelse ($courses as $course)
                         <div class="list-group-item">
@@ -91,7 +92,7 @@
 
             <div class="card">
                 <div class="card-body">
-                    <h6><i class="bi bi-box-arrow-in-right me-1"></i> Community sign in</h6>
+                    <h2 class="h6"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Community sign in</h2>
                     <p class="small text-muted">Students, parents, teachers and staff sign in to the IEMS portal with their school-issued account.</p>
                     <a href="{{ route('login') }}" class="btn btn-sm btn-primary w-100">Go to sign in</a>
                 </div>

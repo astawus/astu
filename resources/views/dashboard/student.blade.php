@@ -5,15 +5,15 @@
 @section('subtitle', ($student->activeEnrollment?->gradeLevel?->name ?? 'No grade').' · '.($student->activeEnrollment?->section?->name ? 'Section '.$student->activeEnrollment->section->name : 'No section').' · '.$student->student_number)
 
 @section('actions')
-    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-collection-play me-1"></i>Browse courses</a>
-    <a href="{{ route('portal.student.results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>My results</a>
+    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-collection-play me-1" aria-hidden="true"></i>Browse courses</a>
+    <a href="{{ route('portal.student.results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>My results</a>
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon green"><i class="bi bi-calendar-check"></i></div>
+            <div class="stat-icon green"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</div>
                 <div class="stat-label">Attendance</div>
@@ -23,19 +23,19 @@
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon blue"><i class="bi bi-collection-play"></i></div>
+            <div class="stat-icon blue"><i class="bi bi-collection-play" aria-hidden="true"></i></div>
             <div><div class="stat-value">{{ $courses->count() }}</div><div class="stat-label">Enrolled courses</div></div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon purple"><i class="bi bi-journal-text"></i></div>
+            <div class="stat-icon purple"><i class="bi bi-journal-text" aria-hidden="true"></i></div>
             <div><div class="stat-value">{{ $results->count() }}</div><div class="stat-label">Recent published marks</div></div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon {{ $balance > 0 ? 'red' : 'green' }}"><i class="bi bi-receipt"></i></div>
+            <div class="stat-icon {{ $balance > 0 ? 'red' : 'green' }}"><i class="bi bi-receipt" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ number_format((float) $balance, 2) }}</div>
                 <div class="stat-label">Outstanding fees (ETB)</div>
@@ -48,7 +48,7 @@
     <div class="col-lg-6">
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-collection-play me-1"></i> My courses</span>
+                <span><i class="bi bi-collection-play me-1" aria-hidden="true"></i> My courses</span>
                 <a href="{{ route('portal.student.courses') }}" class="btn btn-sm btn-outline-secondary">All courses</a>
             </div>
             <div class="list-group list-group-flush">
@@ -61,13 +61,13 @@
                         <small class="text-muted">{{ $enrollment->course?->code }} · {{ ucfirst($enrollment->course?->course_type ?? '') }}</small>
                     </a>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection"></i>You are not enrolled in any course yet.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>You are not enrolled in any course yet.</div></div>
                 @endforelse
             </div>
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-receipt me-1"></i> Recent invoices</div>
+            <div class="card-header"><i class="bi bi-receipt me-1" aria-hidden="true"></i> Recent invoices</div>
             <div class="list-group list-group-flush">
                 @forelse ($invoices->take(5) as $invoice)
                     <div class="list-group-item d-flex justify-content-between">
@@ -81,7 +81,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-receipt"></i>No invoices issued.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices issued.</div></div>
                 @endforelse
             </div>
         </div>
@@ -89,10 +89,10 @@
 
     <div class="col-lg-6">
         <div class="card">
-            <div class="card-header"><i class="bi bi-journal-text me-1"></i> Recent published results</div>
+            <div class="card-header"><i class="bi bi-journal-text me-1" aria-hidden="true"></i> Recent published results</div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Subject</th><th>Exam</th><th class="text-end">Marks</th></tr></thead>
+                    <thead><tr><th scope="col">Subject</th><th scope="col">Exam</th><th scope="col" class="text-end">Marks</th></tr></thead>
                     <tbody>
                         @forelse ($results as $mark)
                             <tr>
@@ -111,7 +111,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="3"><div class="empty-state"><i class="bi bi-clipboard-x"></i>No published results yet.</div></td></tr>
+                            <tr><td colspan="3"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>

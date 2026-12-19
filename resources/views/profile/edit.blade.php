@@ -27,9 +27,9 @@
                     <dt class="col-5 text-muted">Last login</dt><dd class="col-7">{{ $user->last_login_at?->format('d M Y H:i') ?? '-' }}</dd>
                 </dl>
                 <div class="d-flex flex-wrap gap-2 mt-3">
-                    <a href="{{ route('profile.password.edit') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-key me-1"></i> Change password</a>
+                    <a href="{{ route('profile.password.edit') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-key me-1" aria-hidden="true"></i> Change password</a>
                     <a href="{{ route('profile.two-factor.edit') }}" class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-shield-lock me-1"></i> Two-factor authentication
+                        <i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Two-factor authentication
                         @if ($user->hasTwoFactorEnabled())
                             <span class="badge-soft green ms-1">On</span>
                         @elseif ($user->isPrivileged())
@@ -42,7 +42,7 @@
     </div>
     <div class="col-lg-7">
         <div class="card mb-3">
-            <div class="card-header"><i class="bi bi-person-lines-fill me-1"></i> Edit profile details</div>
+            <div class="card-header"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i> Edit profile details</div>
             <div class="card-body">
                 <form method="POST" action="{{ route('profile.update') }}" class="row g-2">
                     @csrf @method('PUT')
@@ -62,7 +62,7 @@
                         Your username and role are managed by your school administrator. Changes to your profile are recorded in the audit log.
                     </div>
                     <div class="col-12 d-flex justify-content-end">
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1"></i>Save profile</button>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save profile</button>
                     </div>
                 </form>
             </div>

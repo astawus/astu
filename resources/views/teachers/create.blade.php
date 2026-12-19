@@ -16,7 +16,7 @@
 <form method="POST" action="{{ route('teachers.store') }}" class="mx-auto iems-maxw-760">
     @csrf
     <div class="card">
-        <div class="card-header"><i class="bi bi-person-video3 me-1"></i> Teacher details</div>
+        <div class="card-header"><i class="bi bi-person-video3 me-1" aria-hidden="true"></i> Teacher details</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-4"><label class="form-label">First name *</label><input name="first_name" value="{{ old('first_name') }}" class="form-control" required></div>

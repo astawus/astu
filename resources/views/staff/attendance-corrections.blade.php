@@ -5,8 +5,8 @@
 @section('subtitle', 'Review requested changes to locked staff attendance registers.')
 
 @section('actions')
-    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1"></i>Staff attendance</a>
-    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1"></i>Leave requests</a>
+    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Staff attendance</a>
+    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Leave requests</a>
 @endsection
 
 @section('content')
@@ -25,13 +25,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-pencil-square me-1"></i> Staff attendance correction requests</span>
+        <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Staff attendance correction requests</span>
         <span class="badge-soft blue">{{ $corrections->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Staff member</th><th>Date</th><th>Change</th><th>Remarks</th><th>Reason</th><th>Requested by</th><th>Status</th><th class="text-end">Review</th></tr>
+                <tr><th scope="col">Staff member</th><th scope="col">Date</th><th scope="col">Change</th><th scope="col">Remarks</th><th scope="col">Reason</th><th scope="col">Requested by</th><th scope="col">Status</th><th scope="col" class="text-end">Review</th></tr>
             </thead>
             <tbody>
                 @forelse ($corrections as $correction)
@@ -44,12 +44,12 @@
                         <td class="small">{{ $record?->date?->format('d M Y') ?? '—' }}</td>
                         <td>
                             <span class="badge-soft gray">{{ $statuses[$correction->old_status] ?? ucfirst($correction->old_status) }}</span>
-                            <i class="bi bi-arrow-right mx-1"></i>
+                            <i class="bi bi-arrow-right mx-1" aria-hidden="true"></i>
                             <span class="badge-soft {{ $correction->new_status === 'absent' ? 'red' : 'green' }}">{{ $statuses[$correction->new_status] ?? ucfirst($correction->new_status) }}</span>
                         </td>
                         <td class="small iems-maxw-180">
                             <div>{{ $correction->old_remarks ?: '—' }}</div>
-                            <i class="bi bi-arrow-right"></i>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
                             <div>{{ $correction->new_remarks ?: '—' }}</div>
                         </td>
                         <td class="small iems-maxw-220">{{ $correction->reason }}</td>
@@ -86,7 +86,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-pencil-square"></i>No staff attendance correction requests for this status.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-pencil-square" aria-hidden="true"></i>No staff attendance correction requests for this status.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

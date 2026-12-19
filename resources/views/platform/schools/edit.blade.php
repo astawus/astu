@@ -4,7 +4,7 @@
 @section('header', 'Edit school profile')
 @section('subtitle', $school->name)
 @section('actions')
-    <a href="{{ route('platform.schools.show', $school) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back</a>
+    <a href="{{ route('platform.schools.show', $school) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
             @include('platform.schools._form', ['school' => $school])
         </div>
         <div class="card-footer bg-white">
-            <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i> Save changes</button>
+            <button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i> Save changes</button>
         </div>
     </div>
 </form>

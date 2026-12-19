@@ -5,9 +5,9 @@
 @section('subtitle', 'Weekly periods per section with section, teacher and classroom conflict detection.')
 
 @section('actions')
-    <a href="{{ route('timetable.substitutions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1"></i>Substitutions</a>
+    <a href="{{ route('timetable.substitutions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Substitutions</a>
     @can('academic.view')
-        <a href="{{ route('academic.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1"></i>Academic setup</a>
+        <a href="{{ route('academic.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Academic setup</a>
     @endcan
 @endsection
 
@@ -45,16 +45,16 @@
         <div class="col-lg-8">
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-calendar3 me-1"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · weekly timetable</span>
+                    <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · weekly timetable</span>
                     <span class="badge-soft blue">{{ $sessions->count() }} period(s)</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered align-middle mb-0">
                         <thead>
                             <tr class="table-light">
-                                <th class="iems-w-110">Time</th>
+                                <th scope="col" class="iems-w-110">Time</th>
                                 @foreach ($days as $day)
-                                    <th>{{ $day }}</th>
+                                    <th scope="col">{{ $day }}</th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -86,7 +86,7 @@
                                     @endforeach
                                 </tr>
                             @empty
-                                <tr><td colspan="8"><div class="empty-state"><i class="bi bi-calendar-x"></i>No timetable periods for this section yet.</div></td></tr>
+                                <tr><td colspan="8"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods for this section yet.</div></td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -97,7 +97,7 @@
         <div class="col-lg-4">
             @can('timetable.manage')
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add period</div>
+                    <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add period</div>
                     <div class="card-body">
                         <form method="POST" action="{{ route('timetable.store') }}" class="row g-2">
                             @csrf
@@ -147,6 +147,6 @@
         </div>
     </div>
 @else
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar3"></i>{{ $sections->isEmpty() ? 'No sections exist yet. Create grades and sections in academic setup.' : 'Select a section with a current academic year to view its timetable.' }}</div></div></div>
+    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ $sections->isEmpty() ? 'No sections exist yet. Create grades and sections in academic setup.' : 'Select a section with a current academic year to view its timetable.' }}</div></div></div>
 @endif
 @endsection

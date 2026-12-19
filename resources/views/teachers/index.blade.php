@@ -6,16 +6,16 @@
 
 @section('actions')
     @can('teachers.manage')
-        <a href="{{ route('teachers.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Add teacher</a>
+        <a href="{{ route('teachers.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add teacher</a>
     @endcan
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-person-video3"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Teachers</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-diagram-3"></i></div><div><div class="stat-value">{{ $stats['unassigned'] }}</div><div class="stat-label">Without assignments</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-person-badge"></i></div><div><div class="stat-value">{{ $stats['with_accounts'] }}</div><div class="stat-label">With portal accounts</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-person-video3" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Teachers</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-diagram-3" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['unassigned'] }}</div><div class="stat-label">Without assignments</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-person-badge" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['with_accounts'] }}</div><div class="stat-label">With portal accounts</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -37,10 +37,10 @@
 </div>
 
 <div class="card">
-    <div class="card-header d-flex justify-content-between"><span><i class="bi bi-person-video3 me-1"></i> Teaching staff</span><span class="badge-soft blue">{{ $teachers->total() }}</span></div>
+    <div class="card-header d-flex justify-content-between"><span><i class="bi bi-person-video3 me-1" aria-hidden="true"></i> Teaching staff</span><span class="badge-soft blue">{{ $teachers->total() }}</span></div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Teacher</th><th>Employee no.</th><th>Specialization</th><th>Assignments</th><th>Account</th><th>Status</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Teacher</th><th scope="col">Employee no.</th><th scope="col">Specialization</th><th scope="col">Assignments</th><th scope="col">Account</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($teachers as $teacher)
                     <tr>
@@ -56,7 +56,7 @@
                         <td class="text-end"><a href="{{ route('teachers.show', $teacher) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-video3"></i>No teachers recorded yet.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-video3" aria-hidden="true"></i>No teachers recorded yet.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

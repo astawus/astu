@@ -6,7 +6,7 @@
 
 @section('actions')
     @if ($canViewAudit)
-        <a href="{{ route('audit.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-shield-check me-1"></i>Audit trail</a>
+        <a href="{{ route('audit.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Audit trail</a>
     @endif
 @endsection
 
@@ -18,7 +18,7 @@
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-building me-1"></i> School profile</div>
+            <div class="card-header"><i class="bi bi-building me-1" aria-hidden="true"></i> School profile</div>
             <div class="card-body">
                 @if ($canManageSchool)
                     <form method="POST" action="{{ route('settings.school.update') }}" enctype="multipart/form-data" class="row g-3">
@@ -39,7 +39,7 @@
                         <div class="col-md-6"><label class="form-label">City</label><input name="city" value="{{ $school->city }}" class="form-control form-control-sm" maxlength="100"></div>
                         <div class="col-md-6"><label class="form-label">Region</label><input name="region" value="{{ $school->region }}" class="form-control form-control-sm" maxlength="100"></div>
                         <div class="col-md-6"><label class="form-label">Logo</label><input type="file" name="logo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp"></div>
-                        <div class="col-md-6 small text-muted d-flex align-items-end">@if ($school->logo_path)<span><i class="bi bi-image me-1"></i>Logo uploaded</span>@else No logo uploaded.@endif</div>
+                        <div class="col-md-6 small text-muted d-flex align-items-end">@if ($school->logo_path)<span><i class="bi bi-image me-1" aria-hidden="true"></i>Logo uploaded</span>@else No logo uploaded.@endif</div>
 
                         <div class="col-12"><hr class="my-1"></div>
                         <div class="col-md-7">
@@ -86,7 +86,7 @@
                                 Limits are enforced when a campaign is sent, scheduled, or dispatched from a draft. Today this school has queued {{ $campaignLimits['queued_today'] }} of {{ $campaignLimits['daily_limit'] }} campaign recipient message(s) ({{ $campaignLimits['remaining_today'] }} remaining).
                             </div>
                         </div>
-                        <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save school settings</button></div>
+                        <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save school settings</button></div>
                     </form>
                 @else
                     <div class="row g-3 small">
@@ -103,7 +103,7 @@
         </div>
 
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-chat-left-text me-1"></i> SMS absence template</div>
+            <div class="card-header"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> SMS absence template</div>
             <div class="card-body">
                 @php($template = $templates->firstWhere('slug', 'attendance_absence'))
                 @if ($canManageSms)
@@ -123,7 +123,7 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-envelope me-1"></i> Email absence template</div>
+            <div class="card-header"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Email absence template</div>
             <div class="card-body">
                 @php($emailTemplate = $emailTemplates->firstWhere('slug', 'attendance_absence'))
                 @if ($canManageSchool)
@@ -147,7 +147,7 @@
     <div class="col-lg-5">
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-phone me-1"></i> SMS delivery</span>
+                <span><i class="bi bi-phone me-1" aria-hidden="true"></i> SMS delivery</span>
                 <span class="badge-soft {{ $smsConfigured ? 'green' : 'amber' }}">{{ $smsConfigured ? 'Provider ready' : 'Not ready' }}</span>
             </div>
             <div class="card-body small">
@@ -189,13 +189,13 @@
                     Bulk campaigns: {{ $campaignLimits['enabled'] ? 'enabled' : 'disabled' }} · max {{ $campaignLimits['max_recipients'] }} recipient(s) per campaign · {{ $campaignLimits['queued_today'] }} / {{ $campaignLimits['daily_limit'] }} campaign message(s) queued today. Scheduled campaigns are queued by the scheduler (<code>php artisan sms:dispatch-scheduled</code>, every minute) when due.
                 </div>
 
-                <div class="alert alert-light border mb-0"><i class="bi bi-queue me-1"></i>Run <code>php artisan queue:work</code> so queued messages are processed. Signed delivery callbacks are recorded at <code>/sms/callback/{provider}</code>; in sandbox mode run <code>php artisan sms:simulate-delivery</code> to simulate a receipt. Statuses stay honest about what was actually confirmed.</div>
+                <div class="alert alert-light border mb-0"><i class="bi bi-queue me-1" aria-hidden="true"></i>Run <code>php artisan queue:work</code> so queued messages are processed. Signed delivery callbacks are recorded at <code>/sms/callback/{provider}</code>; in sandbox mode run <code>php artisan sms:simulate-delivery</code> to simulate a receipt. Statuses stay honest about what was actually confirmed.</div>
             </div>
         </div>
 
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-envelope me-1"></i> Email delivery</span>
+                <span><i class="bi bi-envelope me-1" aria-hidden="true"></i> Email delivery</span>
                 <span class="badge-soft {{ $emailConfigured ? 'green' : 'amber' }}">{{ $emailConfigured ? 'Transport ready' : 'Not ready' }}</span>
             </div>
             <div class="card-body small">
@@ -235,7 +235,7 @@
         </div>
 
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-plug me-1"></i> Integrations</div>
+            <div class="card-header"><i class="bi bi-plug me-1" aria-hidden="true"></i> Integrations</div>
             <div class="card-body">
                 @forelse ($integrations as $integration)
                     <div class="d-flex justify-content-between align-items-center border-bottom py-2 small">
@@ -253,7 +253,7 @@
 
         @if ($canManageIntegrations)
             <div class="card">
-                <div class="card-header"><i class="bi bi-sliders me-1"></i> Configure adapter</div>
+                <div class="card-header"><i class="bi bi-sliders me-1" aria-hidden="true"></i> Configure adapter</div>
                 <div class="card-body">
                     <p class="small text-muted">Credentials are stored in the integration config. Leave a secret blank to keep the existing value. Live mode requires real credentials; without them messages and payments will fail honestly. Sandbox mode is a local simulation and never contacts a real gateway.</p>
                     <form method="POST" action="{{ route('settings.integration.update') }}" class="row g-2">

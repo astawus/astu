@@ -5,16 +5,16 @@
 @section('subtitle', 'Every payment starts as pending. Verification is a separate, audited action.')
 
 @section('actions')
-    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt me-1"></i>Invoices</a>
-    <a href="{{ route('finance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-graph-up me-1"></i>Finance reports</a>
+    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Invoices</a>
+    <a href="{{ route('finance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-graph-up me-1" aria-hidden="true"></i>Finance reports</a>
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending verification · {{ number_format($stats['pending_amount'], 2) }} ETB</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $stats['verified'] }}</div><div class="stat-label">Verified · {{ number_format($stats['verified_amount'], 2) }} ETB</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-shield-check"></i></div><div><div class="stat-value">{{ $canVerify ? 'Yes' : 'No' }}</div><div class="stat-label">You can verify payments</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending verification · {{ number_format($stats['pending_amount'], 2) }} ETB</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['verified'] }}</div><div class="stat-label">Verified · {{ number_format($stats['verified_amount'], 2) }} ETB</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-shield-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $canVerify ? 'Yes' : 'No' }}</div><div class="stat-label">You can verify payments</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -46,12 +46,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-credit-card me-1"></i> Payment records</span>
+        <span><i class="bi bi-credit-card me-1" aria-hidden="true"></i> Payment records</span>
         <span class="badge-soft blue">{{ $payments->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Submitted</th><th>Student</th><th>Invoice</th><th>Method / reference</th><th class="text-end">Amount</th><th>Status</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Submitted</th><th scope="col">Student</th><th scope="col">Invoice</th><th scope="col">Method / reference</th><th scope="col" class="text-end">Amount</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($payments as $payment)
                     <tr>
@@ -82,7 +82,7 @@
                         </td>
                         <td class="text-end">
                             @if ($payment->status === 'verified')
-                                <a href="{{ route('finance.payments.receipt', $payment) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>Receipt</a>
+                                <a href="{{ route('finance.payments.receipt', $payment) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Receipt</a>
                             @elseif ($payment->status === 'pending' && $canVerify)
                                 <div class="d-flex gap-1 justify-content-end">
                                     <form method="POST" action="{{ route('finance.payments.verify', $payment) }}">@csrf<button class="btn btn-sm btn-success">Verify</button></form>
@@ -107,7 +107,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card"></i>No payments match this filter.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

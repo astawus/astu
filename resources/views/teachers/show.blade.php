@@ -7,7 +7,7 @@
 @section('actions')
     @unless ($teacher->user_id)
         @can('teachers.manage')
-            <form method="POST" action="{{ route('teachers.account', $teacher) }}">@csrf<button class="btn btn-sm btn-primary"><i class="bi bi-person-badge me-1"></i>Create portal account</button></form>
+            <form method="POST" action="{{ route('teachers.account', $teacher) }}">@csrf<button class="btn btn-sm btn-primary"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Create portal account</button></form>
         @endcan
     @else
         <span class="badge-soft green align-self-center">Portal: {{ $teacher->user?->username }}</span>
@@ -24,7 +24,7 @@
     <div class="col-lg-4">
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-person me-1"></i> Profile</span>
+                <span><i class="bi bi-person me-1" aria-hidden="true"></i> Profile</span>
                 <span class="badge-soft {{ $teacher->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($teacher->status) }}</span>
             </div>
             <div class="card-body small">
@@ -43,7 +43,7 @@
 
         @can('teachers.manage')
             <div class="card">
-                <div class="card-header"><i class="bi bi-pencil me-1"></i> Update record</div>
+                <div class="card-header"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Update record</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('teachers.update', $teacher) }}" class="row g-2">
                         @csrf @method('PUT')
@@ -80,10 +80,10 @@
 
     <div class="col-lg-8">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> Teaching assignments</div>
+            <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Teaching assignments</div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Subject</th><th>Grade</th><th>Section</th><th>Year</th><th class="text-end"></th></tr></thead>
+                    <thead><tr><th scope="col">Subject</th><th scope="col">Grade</th><th scope="col">Section</th><th scope="col">Year</th><th scope="col" class="text-end"></th></tr></thead>
                     <tbody>
                         @forelse ($teacher->assignments as $assignment)
                             <tr>
@@ -101,7 +101,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3"></i>No assignments yet.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No assignments yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -141,10 +141,10 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-calendar3 me-1"></i> Timetable</div>
+            <div class="card-header"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Timetable</div>
             <div class="table-responsive">
                 <table class="table mb-0">
-                    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Class</th><th>Room</th></tr></thead>
+                    <thead><tr><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Subject</th><th scope="col">Class</th><th scope="col">Room</th></tr></thead>
                     <tbody>
                         @forelse ($timetable as $slot)
                             <tr>
@@ -155,7 +155,7 @@
                                 <td>{{ $slot->classroom?->name ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-calendar-x"></i>No timetable periods assigned.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods assigned.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>

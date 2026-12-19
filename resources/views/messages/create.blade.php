@@ -5,7 +5,7 @@
 @section('subtitle', 'Start a conversation with one or more members of your school community.')
 
 @section('actions')
-    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Inbox</a>
+    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Inbox</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="card">
-            <div class="card-header"><i class="bi bi-pencil-square me-1"></i> Compose</div>
+            <div class="card-header"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Compose</div>
             <div class="card-body">
                 <form method="POST" action="{{ route('messages.store') }}" class="row g-3">
                     @csrf
@@ -47,7 +47,7 @@
                     </div>
                     <div class="col-12 d-flex justify-content-end gap-2">
                         <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Send message</button>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send message</button>
                     </div>
                 </form>
             </div>
@@ -55,7 +55,7 @@
     </div>
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header"><i class="bi bi-info-circle me-1"></i> How messaging works</div>
+            <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> How messaging works</div>
             <div class="card-body small text-muted">
                 <p>Messages are stored inside the platform and are visible only to the selected participants (and platform oversight roles).</p>
                 <p class="mb-0">Messaging does not send SMS or email. For SMS absence alerts see the notification log; for email contact the school office.</p>

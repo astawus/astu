@@ -17,7 +17,7 @@
     <div class="col-lg-4">
         @can('certificates.issue')
             <div class="card">
-                <div class="card-header"><i class="bi bi-patch-plus me-1"></i> Issue certificate</div>
+                <div class="card-header"><i class="bi bi-patch-plus me-1" aria-hidden="true"></i> Issue certificate</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('certificates.store') }}" class="row g-3">
                         @csrf
@@ -56,7 +56,7 @@
                             <textarea name="remarks" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Optional remarks included on the certificate">{{ old('remarks') }}</textarea>
                         </div>
                         <div class="col-12 d-grid">
-                            <button class="btn btn-primary"><i class="bi bi-patch-check me-1"></i>Issue certificate</button>
+                            <button class="btn btn-primary"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Issue certificate</button>
                         </div>
                     </form>
                 </div>
@@ -86,12 +86,12 @@
 
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-patch-check me-1"></i> Issued certificates</span>
+                <span><i class="bi bi-patch-check me-1" aria-hidden="true"></i> Issued certificates</span>
                 <span class="badge-soft blue">{{ $certificates->total() }}</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead><tr><th>Verification number</th><th>Student</th><th>Type</th><th>Issued</th><th class="text-end"></th></tr></thead>
+                    <thead><tr><th scope="col">Verification number</th><th scope="col">Student</th><th scope="col">Type</th><th scope="col">Issued</th><th scope="col" class="text-end"></th></tr></thead>
                     <tbody>
                         @forelse ($certificates as $certificate)
                             <tr>
@@ -111,7 +111,7 @@
                                 <td class="text-end"><a href="{{ route('certificates.show', $certificate) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-patch-check"></i>No certificates issued yet.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-patch-check" aria-hidden="true"></i>No certificates issued yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>

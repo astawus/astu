@@ -6,9 +6,9 @@
 
 @section('actions')
     @can('sms.campaigns')
-        <a href="{{ route('sms.campaigns.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>New campaign</a>
+        <a href="{{ route('sms.campaigns.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New campaign</a>
     @endcan
-    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Outbox</a>
+    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Outbox</a>
 @endsection
 
 @section('content')
@@ -54,13 +54,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-megaphone me-1"></i> Campaign history</span>
+        <span><i class="bi bi-megaphone me-1" aria-hidden="true"></i> Campaign history</span>
         <span class="badge-soft blue">{{ $campaigns->total() }} campaign(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Campaign</th><th>Audience</th><th>Status</th><th>Recipients</th><th>Delivery breakdown</th><th>Created</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Campaign</th><th scope="col">Audience</th><th scope="col">Status</th><th scope="col">Recipients</th><th scope="col">Delivery breakdown</th><th scope="col">Created</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($campaigns as $campaign)
@@ -93,7 +93,7 @@
                         <td class="text-end"><a href="{{ route('sms.campaigns.show', $campaign) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-megaphone"></i>No SMS campaigns yet. Use “New campaign” to compose a bulk SMS by audience and review the recipient preview before sending.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No SMS campaigns yet. Use “New campaign” to compose a bulk SMS by audience and review the recipient preview before sending.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

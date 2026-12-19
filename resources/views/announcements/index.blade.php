@@ -5,7 +5,7 @@
 @section('subtitle', 'School-wide notices targeted by audience. Public announcements appear on the school website.')
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#announcementModal"><i class="bi bi-megaphone me-1"></i>New announcement</button>
+    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#announcementModal"><i class="bi bi-megaphone me-1" aria-hidden="true"></i>New announcement</button>
 @endsection
 
 @section('content')
@@ -14,10 +14,10 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-megaphone"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Announcements</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-broadcast"></i></div><div><div class="stat-value">{{ $stats['published'] }}</div><div class="stat-label">Published</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-pencil"></i></div><div><div class="stat-value">{{ $stats['drafts'] }}</div><div class="stat-label">Drafts</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-globe"></i></div><div><div class="stat-value">{{ $stats['public'] }}</div><div class="stat-label">Public and published</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-megaphone" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Announcements</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-broadcast" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['published'] }}</div><div class="stat-label">Published</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon gray"><i class="bi bi-pencil" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['drafts'] }}</div><div class="stat-label">Drafts</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-globe" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['public'] }}</div><div class="stat-label">Public and published</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -38,7 +38,7 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-list-ul me-1"></i> Announcement list</span>
+        <span><i class="bi bi-list-ul me-1" aria-hidden="true"></i> Announcement list</span>
         <span class="badge-soft blue">{{ $announcements->total() }}</span>
     </div>
     <div class="list-group list-group-flush">
@@ -92,7 +92,7 @@
                 </div>
             </div>
         @empty
-            <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone"></i>No announcements yet.</div></div>
+            <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No announcements yet.</div></div>
         @endforelse
     </div>
     @if ($announcements->hasPages())

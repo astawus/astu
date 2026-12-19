@@ -5,9 +5,9 @@
 @section('subtitle', ($student->activeEnrollment?->gradeLevel?->name ?? 'No grade').' '.($student->activeEnrollment?->section?->name ?? '').' · '.($year?->name ?? 'No academic year').' · Attendance '.($attendanceRate !== null ? $attendanceRate.'%' : 'not recorded'))
 
 @section('actions')
-    <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1"></i>Profile</a>
-    <a href="{{ route('results.report-card', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Report card PDF</a>
-    <a href="{{ route('results.transcript', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1"></i>Transcript PDF</a>
+    <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1" aria-hidden="true"></i>Profile</a>
+    <a href="{{ route('results.report-card', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</a>
+    <a href="{{ route('results.transcript', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Transcript PDF</a>
 @endsection
 
 @section('content')
@@ -28,17 +28,17 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-bookmark"></i></div><div><div class="stat-value">{{ count($annual['rows']) }}</div><div class="stat-label">Subjects with published results</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-percent"></i></div><div><div class="stat-value">{{ $annual['average'] !== null ? number_format($annual['average'], 2).'%' : '—' }}</div><div class="stat-label">Annual average</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-award"></i></div><div><div class="stat-value">{{ $annual['grade']['grade'] ?? '—' }}</div><div class="stat-label">{{ $annual['grade']['remark'] ?? 'No grade' }}</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-calendar-check"></i></div><div><div class="stat-value">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</div><div class="stat-label">Attendance rate</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></div><div><div class="stat-value">{{ count($annual['rows']) }}</div><div class="stat-label">Subjects with published results</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-percent" aria-hidden="true"></i></div><div><div class="stat-value">{{ $annual['average'] !== null ? number_format($annual['average'], 2).'%' : '—' }}</div><div class="stat-label">Annual average</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-award" aria-hidden="true"></i></div><div><div class="stat-value">{{ $annual['grade']['grade'] ?? '—' }}</div><div class="stat-label">{{ $annual['grade']['remark'] ?? 'No grade' }}</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-calendar-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}</div><div class="stat-label">Attendance rate</div></div></div></div>
 </div>
 
 <div class="card mb-4">
-    <div class="card-header"><i class="bi bi-clipboard-data me-1"></i> Annual results — {{ $year?->name }}</div>
+    <div class="card-header"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Annual results — {{ $year?->name }}</div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Subject</th><th class="text-end">Obtained</th><th class="text-end">Maximum</th><th class="text-end">Percentage</th><th>Grade</th><th>Assessments</th></tr></thead>
+            <thead><tr><th scope="col">Subject</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Percentage</th><th scope="col">Grade</th><th scope="col">Assessments</th></tr></thead>
             <tbody>
                 @forelse ($annual['rows'] as $row)
                     <tr>
@@ -64,7 +64,7 @@
                     <tr class="collapse" id="subject-{{ $row['subject']?->id ?? md5($row['subject_name']) }}">
                         <td colspan="6" class="bg-light">
                             <table class="table table-sm mb-0">
-                                <thead><tr><th>Examination</th><th>Type</th><th>Date</th><th class="text-end">Marks</th><th class="text-end">Max</th><th class="text-end">%</th></tr></thead>
+                                <thead><tr><th scope="col">Examination</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="text-end">Marks</th><th scope="col" class="text-end">Max</th><th scope="col" class="text-end">%</th></tr></thead>
                                 <tbody>
                                     @foreach ($row['exams'] as $examRow)
                                         <tr>
@@ -81,7 +81,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x"></i>No published results for this academic year.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results for this academic year.</div></td></tr>
                 @endforelse
             </tbody>
             @if (! empty($annual['rows']))
@@ -101,10 +101,10 @@
 
 @if ($terms->isNotEmpty())
     <div class="card">
-        <div class="card-header"><i class="bi bi-calendar3 me-1"></i> Term summaries</div>
+        <div class="card-header"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Term summaries</div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Term</th><th class="text-end">Subjects</th><th class="text-end">Obtained</th><th class="text-end">Maximum</th><th class="text-end">Average</th><th>Grade</th></tr></thead>
+                <thead><tr><th scope="col">Term</th><th scope="col" class="text-end">Subjects</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Average</th><th scope="col">Grade</th></tr></thead>
                 <tbody>
                     @foreach ($terms as $term)
                         @php($termSummary = $termSummaries[$term->id] ?? null)

@@ -6,10 +6,10 @@
 
 @section('actions')
     @can('attendance.mark')
-        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1"></i>Mark attendance</a>
+        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Mark attendance</a>
     @endcan
     @can('students.create')
-        <a href="{{ route('students.create') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-plus me-1"></i>Admit student</a>
+        <a href="{{ route('students.create') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Admit student</a>
     @endcan
 @endsection
 
@@ -17,7 +17,7 @@
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon blue"><i class="bi bi-people"></i></div>
+            <div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ number_format($stats['students']) }}</div>
                 <div class="stat-label">Active students</div>
@@ -26,7 +26,7 @@
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon green"><i class="bi bi-check2-circle"></i></div>
+            <div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ $stats['attendance_rate'] !== null ? $stats['attendance_rate'].'%' : '—' }}</div>
                 <div class="stat-label">Attendance today</div>
@@ -36,7 +36,7 @@
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon red"><i class="bi bi-receipt"></i></div>
+            <div class="stat-icon red"><i class="bi bi-receipt" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ number_format($stats['outstanding'], 2) }}</div>
                 <div class="stat-label">Outstanding fees (ETB)</div>
@@ -46,7 +46,7 @@
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon amber"><i class="bi bi-chat-dots"></i></div>
+            <div class="stat-icon amber"><i class="bi bi-chat-dots" aria-hidden="true"></i></div>
             <div>
                 <div class="stat-value">{{ number_format($stats['pending_sms']) }}</div>
                 <div class="stat-label">SMS pending</div>
@@ -64,7 +64,7 @@
                     <div class="stat-label">Teachers</div>
                     <div class="stat-value">{{ $stats['teachers'] }}</div>
                 </div>
-                <i class="bi bi-person-video3 fs-3 text-primary"></i>
+                <i class="bi bi-person-video3 fs-3 text-primary" aria-hidden="true"></i>
             </div>
         </div>
     </div>
@@ -75,7 +75,7 @@
                     <div class="stat-label">Marks awaiting action</div>
                     <div class="stat-value">{{ $stats['pending_marks'] }}</div>
                 </div>
-                <i class="bi bi-journal-text fs-3 text-warning"></i>
+                <i class="bi bi-journal-text fs-3 text-warning" aria-hidden="true"></i>
             </div>
         </div>
     </div>
@@ -86,7 +86,7 @@
                     <div class="stat-label">Published courses</div>
                     <div class="stat-value">{{ $stats['active_courses'] }}</div>
                 </div>
-                <i class="bi bi-collection-play fs-3 text-success"></i>
+                <i class="bi bi-collection-play fs-3 text-success" aria-hidden="true"></i>
             </div>
         </div>
     </div>
@@ -96,12 +96,12 @@
     <div class="col-lg-7">
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-journal-check me-1"></i> Latest attendance registers</span>
+                <span><i class="bi bi-journal-check me-1" aria-hidden="true"></i> Latest attendance registers</span>
                 <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary">All registers</a>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
-                    <thead><tr><th>Date</th><th>Class</th><th>Subject</th><th class="text-end">Records</th><th>Status</th></tr></thead>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Class</th><th scope="col">Subject</th><th scope="col" class="text-end">Records</th><th scope="col">Status</th></tr></thead>
                     <tbody>
                         @forelse ($recentSessions as $session)
                             <tr>
@@ -118,7 +118,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-journal-x"></i>No attendance registers yet.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No attendance registers yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -126,7 +126,7 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-megaphone me-1"></i> Announcements</div>
+            <div class="card-header"><i class="bi bi-megaphone me-1" aria-hidden="true"></i> Announcements</div>
             <div class="list-group list-group-flush">
                 @forelse ($announcements as $announcement)
                     <div class="list-group-item">
@@ -135,7 +135,7 @@
                         <small class="text-muted">{{ $announcement->publish_at?->format('d M Y H:i') }} · {{ ucfirst($announcement->audience) }}</small>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone"></i>No announcements published.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No announcements published.</div></div>
                 @endforelse
             </div>
         </div>
@@ -143,7 +143,7 @@
 
     <div class="col-lg-5">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-calendar-event me-1"></i> Upcoming examinations</div>
+            <div class="card-header"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Upcoming examinations</div>
             <div class="list-group list-group-flush">
                 @forelse ($upcomingExams as $exam)
                     <div class="list-group-item d-flex justify-content-between gap-2">
@@ -154,13 +154,13 @@
                         <span class="badge-soft blue align-self-start">{{ $exam->exam_date?->format('d M') ?? 'TBA' }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x"></i>No upcoming examinations.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No upcoming examinations.</div></div>
                 @endforelse
             </div>
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-cash-coin me-1"></i> Outstanding fees by grade</div>
+            <div class="card-header"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i> Outstanding fees by grade</div>
             <div class="card-body">
                 @if ($feeByGrade->isEmpty())
                     <p class="text-muted small mb-0">No outstanding fees recorded.</p>

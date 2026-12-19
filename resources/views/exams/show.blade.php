@@ -5,14 +5,14 @@
 @section('subtitle', $exam->subject?->name.' · '.$exam->gradeLevel?->name.' '.$exam->section?->name.' · '.ucfirst(str_replace('_', ' ', $exam->type)).' · Max '.(float) $exam->max_marks.' / Pass '.(float) $exam->pass_marks)
 
 @section('actions')
-    <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Examinations</a>
-    <a href="{{ route('exams.invigilation.index', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-check me-1"></i>Invigilation roster</a>
+    <a href="{{ route('exams.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Examinations</a>
+    <a href="{{ route('exams.invigilation.index', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-check me-1" aria-hidden="true"></i>Invigilation roster</a>
     @can('exams.item_analysis')
-        <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1"></i>Item analysis</a>
+        <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>Item analysis</a>
     @endcan
     @can('exams.marks')
         @if ($exam->questions->isNotEmpty())
-            <a href="{{ route('exams.responses', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-ui-checks me-1"></i>Record responses</a>
+            <a href="{{ route('exams.responses', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-ui-checks me-1" aria-hidden="true"></i>Record responses</a>
         @endif
     @endcan
 @endsection
@@ -26,7 +26,7 @@
     <div class="col-lg-8">
         <div class="card h-100">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span><i class="bi bi-info-circle me-1"></i> Examination overview</span>
+                <span><i class="bi bi-info-circle me-1" aria-hidden="true"></i> Examination overview</span>
                 @include('exams._status', ['exam' => $exam])
             </div>
             <div class="card-body">
@@ -44,14 +44,14 @@
     </div>
     <div class="col-lg-4">
         <div class="card h-100">
-            <div class="card-header"><i class="bi bi-diagram-2 me-1"></i> Result workflow</div>
+            <div class="card-header"><i class="bi bi-diagram-2 me-1" aria-hidden="true"></i> Result workflow</div>
             <div class="card-body d-grid gap-2">
                 @if ($exam->status === 'draft')
                     @if ($canEditMarks)
                         <p class="small text-muted mb-1">Enter marks for all active students, then submit for approval.</p>
                     @endif
                     @can('exams.marks')
-                        <form method="POST" action="{{ route('exams.submit', $exam) }}">@csrf<button class="btn btn-sm btn-warning w-100" @disabled(! $canEditMarks)><i class="bi bi-send me-1"></i>Submit for approval</button></form>
+                        <form method="POST" action="{{ route('exams.submit', $exam) }}">@csrf<button class="btn btn-sm btn-warning w-100" @disabled(! $canEditMarks)><i class="bi bi-send me-1" aria-hidden="true"></i>Submit for approval</button></form>
                     @endcan
                 @elseif ($exam->status === 'submitted')
                     <p class="small text-muted mb-1">Submitted by {{ $exam->submitted_at?->format('d M Y H:i') }}. Awaiting reviewer approval.</p>
@@ -59,18 +59,18 @@
                         <form method="POST" action="{{ route('exams.approve', $exam) }}" class="d-grid gap-2">
                             @csrf
                             <input name="remarks" class="form-control form-control-sm" placeholder="Approval remarks (optional)" maxlength="500">
-                            <button class="btn btn-sm btn-primary w-100"><i class="bi bi-check2-circle me-1"></i>Approve results</button>
+                            <button class="btn btn-sm btn-primary w-100"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Approve results</button>
                         </form>
                     @endcan
                 @elseif ($exam->status === 'approved')
                     <p class="small text-muted mb-1">Approved by {{ $exam->approved_at?->format('d M Y H:i') }}. Publish to release to students and parents.</p>
                     @can('exams.publish')
-                        <form method="POST" action="{{ route('exams.publish', $exam) }}" data-confirm="Publish these results to students and parents?">@csrf<button class="btn btn-sm btn-success w-100"><i class="bi bi-broadcast me-1"></i>Publish results</button></form>
+                        <form method="POST" action="{{ route('exams.publish', $exam) }}" data-confirm="Publish these results to students and parents?">@csrf<button class="btn btn-sm btn-success w-100"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Publish results</button></form>
                     @endcan
                 @elseif ($exam->published_at !== null && $exam->locked_at === null)
                     <p class="small text-muted mb-1">Published on {{ $exam->published_at->format('d M Y H:i') }}. Lock to make results permanently read-only.</p>
                     @can('exams.lock')
-                        <form method="POST" action="{{ route('exams.lock', $exam) }}" data-confirm="Lock results permanently?">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1"></i>Lock results</button></form>
+                        <form method="POST" action="{{ route('exams.lock', $exam) }}" data-confirm="Lock results permanently?">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1" aria-hidden="true"></i>Lock results</button></form>
                     @endcan
                 @else
                     <p class="small text-muted mb-1">This examination is locked. Results are read-only.</p>
@@ -82,14 +82,14 @@
 
 <div class="card mb-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-pencil-square me-1"></i> Marks entry</span>
+        <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Marks entry</span>
         <span class="small text-muted">{{ $roster->count() }} active student(s) · {{ $marks->count() }} mark record(s)</span>
     </div>
     <form method="POST" action="{{ route('exams.marks.store', $exam) }}">
         @csrf
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>#</th><th>Student</th><th class="iems-w-180">Marks (max {{ (float) $exam->max_marks }})</th><th class="iems-w-120">Absent</th><th>Status</th></tr></thead>
+                <thead><tr><th scope="col">#</th><th scope="col">Student</th><th scope="col" class="iems-w-180">Marks (max {{ (float) $exam->max_marks }})</th><th scope="col" class="iems-w-120">Absent</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @forelse ($roster as $index => $student)
                         @php($mark = $marks[$student->id] ?? null)
@@ -121,7 +121,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people"></i>No active students in this section.</div></td></tr>
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No active students in this section.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -130,7 +130,7 @@
             @can('exams.marks')
                 <div class="card-footer d-flex justify-content-between align-items-center">
                     <small class="text-muted">Leaving marks blank marks the student absent. Marks cannot exceed {{ (float) $exam->max_marks }}.</small>
-                    <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save marks</button>
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save marks</button>
                 </div>
             @endcan
         @endif
@@ -141,7 +141,7 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-collection me-1"></i> Item bank ({{ $exam->questions->count() }})</span>
+                <span><i class="bi bi-collection me-1" aria-hidden="true"></i> Item bank ({{ $exam->questions->count() }})</span>
                 @if ($exam->questions->isNotEmpty())
                     <a href="{{ route('exams.analysis', $exam) }}" class="btn btn-sm btn-outline-secondary">Item analysis</a>
                 @endif
@@ -156,7 +156,7 @@
                                 @if ($question->options->isNotEmpty())
                                     <ul class="small mb-0 mt-1 ps-3">
                                         @foreach ($question->options as $option)
-                                            <li class="{{ $option->is_correct ? 'text-success fw-semibold' : '' }}">{{ $option->label }}. {{ $option->option_text }} @if ($option->is_correct)<i class="bi bi-check2"></i>@endif</li>
+                                            <li class="{{ $option->is_correct ? 'text-success fw-semibold' : '' }}">{{ $option->label }}. {{ $option->option_text }} @if ($option->is_correct)<i class="bi bi-check2" aria-hidden="true"></i>@endif</li>
                                         @endforeach
                                     </ul>
                                 @endif
@@ -170,7 +170,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection"></i>No questions added. Add questions to enable item analysis and response recording.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No questions added. Add questions to enable item analysis and response recording.</div></div>
                 @endforelse
             </div>
             @can('question_bank.manage')
@@ -224,7 +224,7 @@
                             </select>
                         </div>
                         <div class="col-md-8 d-flex align-items-end">
-                            <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Add question</button>
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add question</button>
                         </div>
                     </form>
                 </div>
@@ -234,7 +234,7 @@
 
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header"><i class="bi bi-clock-history me-1"></i> Approval history</div>
+            <div class="card-header"><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Approval history</div>
             <div class="list-group list-group-flush">
                 @forelse ($approvals as $approval)
                     <div class="list-group-item d-flex justify-content-between gap-2">
@@ -248,7 +248,7 @@
                         <span class="badge-soft {{ $approval->action === 'submitted' ? 'amber' : ($approval->action === 'approved' ? 'blue' : 'green') }}">{{ ucfirst($approval->action) }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-clock-history"></i>No workflow actions yet.</div></div>
+                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-clock-history" aria-hidden="true"></i>No workflow actions yet.</div></div>
                 @endforelse
             </div>
         </div>

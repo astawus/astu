@@ -5,9 +5,9 @@
 @section('subtitle', $course->title.' - '.$discussions->total().' thread(s)')
 
 @section('actions')
-    <a href="{{ route('lms.courses.show', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Course overview</a>
+    <a href="{{ route('lms.courses.show', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Course overview</a>
     @if ($canManage)
-        <a href="{{ route('lms.courses.learn', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-play-circle me-1"></i>Learning space</a>
+        <a href="{{ route('lms.courses.learn', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Learning space</a>
     @endif
 @endsection
 
@@ -17,7 +17,7 @@
 @endif
 
 <div class="card mb-4">
-    <div class="card-header"><i class="bi bi-chat-square-plus me-1"></i> Start a discussion</div>
+    <div class="card-header"><i class="bi bi-chat-square-plus me-1" aria-hidden="true"></i> Start a discussion</div>
     <div class="card-body">
         <form method="POST" action="{{ route('lms.discussions.store', $course) }}" class="row g-2">
             @csrf
@@ -38,7 +38,7 @@
                 <textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="5000">{{ old('body') }}</textarea>
             </div>
             <div class="col-12 d-flex justify-content-end">
-                <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Post discussion</button>
+                <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Post discussion</button>
             </div>
         </form>
     </div>
@@ -50,7 +50,7 @@
             <div>
                 <div class="fw-semibold">
                     @if ($discussion->is_announcement)
-                        <span class="badge-soft amber me-1"><i class="bi bi-megaphone me-1"></i>Announcement</span>
+                        <span class="badge-soft amber me-1"><i class="bi bi-megaphone me-1" aria-hidden="true"></i>Announcement</span>
                     @endif
                     {{ $discussion->title }}
                 </div>
@@ -102,7 +102,7 @@
 @empty
     <div class="card">
         <div class="card-body">
-            <div class="empty-state"><i class="bi bi-chat-dots"></i>No discussions yet. Start the first thread above.</div>
+            <div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No discussions yet. Start the first thread above.</div>
         </div>
     </div>
 @endforelse

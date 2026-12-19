@@ -8,11 +8,11 @@
 
 @section('content')
 <ul class="nav nav-tabs mb-4" role="tablist">
-    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-years"><i class="bi bi-calendar-range me-1"></i>Years & terms</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-grades"><i class="bi bi-diagram-3 me-1"></i>Grades & sections</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-subjects"><i class="bi bi-journal-bookmark me-1"></i>Subjects</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-classrooms"><i class="bi bi-door-open me-1"></i>Classrooms</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-grading"><i class="bi bi-award me-1"></i>Grading scale</a></li>
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-years"><i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Years & terms</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-grades"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Grades & sections</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-subjects"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i>Subjects</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-classrooms"><i class="bi bi-door-open me-1" aria-hidden="true"></i>Classrooms</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-grading"><i class="bi bi-award me-1" aria-hidden="true"></i>Grading scale</a></li>
 </ul>
 
 <div class="tab-content">
@@ -22,7 +22,7 @@
             <div class="col-lg-7">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <span><i class="bi bi-calendar-range me-1"></i> Academic years</span>
+                        <span><i class="bi bi-calendar-range me-1" aria-hidden="true"></i> Academic years</span>
                         <span class="badge-soft blue">{{ $years->count() }} total</span>
                     </div>
                     <div class="list-group list-group-flush">
@@ -88,7 +88,7 @@
                                 @endif
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x"></i>No academic years yet.</div></div>
+                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No academic years yet.</div></div>
                         @endforelse
                     </div>
                 </div>
@@ -97,7 +97,7 @@
             <div class="col-lg-5">
                 @if ($canManage)
                     <div class="card mb-4">
-                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add academic year</div>
+                        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add academic year</div>
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.years.store') }}" class="row g-2">
                                 @csrf
@@ -111,7 +111,7 @@
                     </div>
 
                     <div class="card">
-                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add term</div>
+                        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add term</div>
                         <div class="card-body">
                             @if ($years->isEmpty())
                                 <p class="text-muted small mb-0">Create an academic year first.</p>
@@ -139,7 +139,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div class="text-muted small">The platform supports Grades 7–12. Grade levels are limited to the 7–12 range.</div>
             @if ($canManage && $grades->isEmpty())
-                <form method="POST" action="{{ route('academic.grades.quick') }}">@csrf<button class="btn btn-sm btn-primary"><i class="bi bi-magic me-1"></i> Quick-create Grades 7–12</button></form>
+                <form method="POST" action="{{ route('academic.grades.quick') }}">@csrf<button class="btn btn-sm btn-primary"><i class="bi bi-magic me-1" aria-hidden="true"></i> Quick-create Grades 7–12</button></form>
             @endif
         </div>
 
@@ -148,7 +148,7 @@
                 <div class="col-lg-6">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span><i class="bi bi-mortarboard me-1"></i> {{ $grade->name }}</span>
+                            <span><i class="bi bi-mortarboard me-1" aria-hidden="true"></i> {{ $grade->name }}</span>
                             <span class="badge-soft blue">{{ $grade->sections->count() }} section(s)</span>
                         </div>
                         <div class="card-body">
@@ -157,7 +157,7 @@
                             @else
                                 <div class="table-responsive mb-3">
                                     <table class="table table-sm align-middle mb-0">
-                                        <thead><tr><th>Section</th><th>Class teacher</th><th class="text-end">Capacity</th><th></th></tr></thead>
+                                        <thead><tr><th scope="col">Section</th><th scope="col">Class teacher</th><th scope="col" class="text-end">Capacity</th><th scope="col"></th></tr></thead>
                                         <tbody>
                                         @foreach ($grade->sections as $section)
                                             <tr>
@@ -207,13 +207,13 @@
                     </div>
                 </div>
             @empty
-                <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-diagram-3"></i>No grades configured yet. Use “Quick-create Grades 7–12” or add grades individually below.</div></div></div>
+                <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No grades configured yet. Use “Quick-create Grades 7–12” or add grades individually below.</div></div></div>
             @endforelse
         </div>
 
         @if ($canManage)
             <div class="card mt-4">
-                <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add a grade level</div>
+                <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add a grade level</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('academic.grades.store') }}" class="row g-2 align-items-end">
                         @csrf
@@ -232,7 +232,7 @@
             @if ($canManage)
                 <div class="col-lg-4">
                     <div class="card">
-                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add subject</div>
+                        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add subject</div>
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.subjects.store') }}" class="row g-2">
                                 @csrf
@@ -251,10 +251,10 @@
             @endif
             <div class="{{ $canManage ? 'col-lg-8' : 'col-12' }}">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-journal-bookmark me-1"></i> Subject register</div>
+                    <div class="card-header"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> Subject register</div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
-                            <thead><tr><th>Code</th><th>Subject</th><th>Grade</th><th>Category</th><th class="text-end">Max / Pass</th><th>Status</th><th></th></tr></thead>
+                            <thead><tr><th scope="col">Code</th><th scope="col">Subject</th><th scope="col">Grade</th><th scope="col">Category</th><th scope="col" class="text-end">Max / Pass</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
                             <tbody>
                             @forelse ($subjects as $subject)
                                 <tr>
@@ -289,7 +289,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal"></i>No subjects registered yet.</div></td></tr>
+                                <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No subjects registered yet.</div></td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -305,7 +305,7 @@
             @if ($canManage)
                 <div class="col-lg-4">
                     <div class="card">
-                        <div class="card-header"><i class="bi bi-plus-circle me-1"></i> Add classroom</div>
+                        <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Add classroom</div>
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.classrooms.store') }}" class="row g-2">
                                 @csrf
@@ -320,10 +320,10 @@
             @endif
             <div class="{{ $canManage ? 'col-lg-8' : 'col-12' }}">
                 <div class="card">
-                    <div class="card-header"><i class="bi bi-door-open me-1"></i> Classrooms</div>
+                    <div class="card-header"><i class="bi bi-door-open me-1" aria-hidden="true"></i> Classrooms</div>
                     <div class="table-responsive">
                         <table class="table mb-0">
-                            <thead><tr><th>Name</th><th>Location</th><th class="text-end">Capacity</th><th></th></tr></thead>
+                            <thead><tr><th scope="col">Name</th><th scope="col">Location</th><th scope="col" class="text-end">Capacity</th><th scope="col"></th></tr></thead>
                             <tbody>
                             @forelse ($classrooms as $room)
                                 <tr>
@@ -337,7 +337,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4"><div class="empty-state"><i class="bi bi-door-closed"></i>No classrooms registered.</div></td></tr>
+                                <tr><td colspan="4"><div class="empty-state"><i class="bi bi-door-closed" aria-hidden="true"></i>No classrooms registered.</div></td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -350,7 +350,7 @@
     {{-- Grading --}}
     <div class="tab-pane fade" id="tab-grading">
         <div class="card">
-            <div class="card-header"><i class="bi bi-award me-1"></i> Grading scale</div>
+            <div class="card-header"><i class="bi bi-award me-1" aria-hidden="true"></i> Grading scale</div>
             <div class="card-body">
                 @if ($gradingScale)
                     <p class="text-muted small">Grades are calculated from percentages. Adjust the scale to match your school's approved policy. Ranges must not overlap.</p>
@@ -362,7 +362,7 @@
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-sm align-middle">
-                                    <thead><tr><th>Min %</th><th>Max %</th><th>Grade</th><th>Grade point</th><th>Remark</th></tr></thead>
+                                    <thead><tr><th scope="col">Min %</th><th scope="col">Max %</th><th scope="col">Grade</th><th scope="col">Grade point</th><th scope="col">Remark</th></tr></thead>
                                     <tbody>
                                     @foreach ($gradingScale->rules as $i => $rule)
                                         <tr>
@@ -376,16 +376,16 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1"></i> Save grading scale</button>
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i> Save grading scale</button>
                         </form>
                     @else
                         <table class="table table-sm">
-                            <thead><tr><th>Min %</th><th>Max %</th><th>Grade</th><th>Remark</th></tr></thead>
+                            <thead><tr><th scope="col">Min %</th><th scope="col">Max %</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
                             <tbody>@foreach ($gradingScale->rules as $rule)<tr><td>{{ $rule->min_score }}</td><td>{{ $rule->max_score }}</td><td>{{ $rule->grade }}</td><td>{{ $rule->remark }}</td></tr>@endforeach</tbody>
                         </table>
                     @endif
                 @else
-                    <div class="empty-state"><i class="bi bi-award"></i>No grading scale configured for this school.</div>
+                    <div class="empty-state"><i class="bi bi-award" aria-hidden="true"></i>No grading scale configured for this school.</div>
                 @endif
             </div>
         </div>

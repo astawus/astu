@@ -5,9 +5,9 @@
 @section('subtitle', 'Outbox of queued, sent and failed messages. Statuses reflect real gateway responses only.')
 
 @section('actions')
-    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-megaphone me-1"></i>SMS campaigns</a>
+    <a href="{{ route('sms.campaigns.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-megaphone me-1" aria-hidden="true"></i>SMS campaigns</a>
     @can('integrations.manage')
-        <a href="{{ route('settings.index') }}#integrations" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1"></i>SMS settings</a>
+        <a href="{{ route('settings.index') }}#integrations" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1" aria-hidden="true"></i>SMS settings</a>
     @endcan
 @endsection
 
@@ -15,7 +15,7 @@
 @unless ($providerConfigured)
     <div class="alert alert-warning">
         <div class="d-flex gap-2">
-            <i class="bi bi-exclamation-triangle fs-5"></i>
+            <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
             <div>
                 <strong>No live or sandbox SMS gateway is configured.</strong>
                 <div class="small">{{ $providerReason ?: 'Enable a provider with live credentials or sandbox mode in Settings to send SMS.' }}</div>
@@ -68,13 +68,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-chat-dots me-1"></i> Outbox</span>
+        <span><i class="bi bi-chat-dots me-1" aria-hidden="true"></i> Outbox</span>
         <span class="badge-soft blue">{{ $messages->total() }} message(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Recipient</th><th>Message</th><th>Event</th><th>Status</th><th>Attempts</th><th>Created</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Recipient</th><th scope="col">Message</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Created</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($messages as $message)
@@ -92,7 +92,7 @@
                         <td class="text-end"><a href="{{ route('sms.show', $message) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-chat-dots"></i>No SMS messages recorded yet. Absence alerts appear here when attendance is submitted.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No SMS messages recorded yet. Absence alerts appear here when attendance is submitted.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

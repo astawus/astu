@@ -5,9 +5,9 @@
 @section('subtitle', 'Daily attendance register for active staff members.')
 
 @section('actions')
-    <a href="{{ route('staff.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Staff register</a>
-    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1"></i>Leave requests</a>
-    <a href="{{ route('staff.attendance.corrections') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil-square me-1"></i>Corrections</a>
+    <a href="{{ route('staff.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Staff register</a>
+    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Leave requests</a>
+    <a href="{{ route('staff.attendance.corrections') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Corrections</a>
 @endsection
 
 @section('content')
@@ -16,10 +16,10 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active staff</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-clipboard-check"></i></div><div><div class="stat-value">{{ $stats['marked'] }}</div><div class="stat-label">Marked for date</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check"></i></div><div><div class="stat-value">{{ $stats['present'] }}</div><div class="stat-label">Present or late</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-dash"></i></div><div><div class="stat-value">{{ $stats['absent'] }}</div><div class="stat-label">Absent</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active staff</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-clipboard-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['marked'] }}</div><div class="stat-label">Marked for date</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['present'] }}</div><div class="stat-label">Present or late</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-person-dash" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['absent'] }}</div><div class="stat-label">Absent</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -39,7 +39,7 @@
 
 @if ($lock)
     <div class="alert alert-info small">
-        <i class="bi bi-lock me-1"></i>
+        <i class="bi bi-lock me-1" aria-hidden="true"></i>
         This staff attendance register is locked{{ $lock->locked_at ? ' since '.$lock->locked_at->format('d M Y H:i') : '' }} by {{ $lock->lockedBy?->name ?? 'an administrator' }}.
         Direct edits are blocked; submit a correction request for an existing record and an approver will review it.
     </div>
@@ -47,17 +47,17 @@
 
 <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-calendar-week me-1"></i> Register for {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}</span>
+        <span><i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Register for {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}</span>
         <span class="d-flex flex-wrap align-items-center gap-2">
             <span class="badge-soft blue">{{ $staff->count() }} active staff</span>
             @if ($lock)
-                <span class="badge-soft gray"><i class="bi bi-lock me-1"></i>Locked</span>
+                <span class="badge-soft gray"><i class="bi bi-lock me-1" aria-hidden="true"></i>Locked</span>
             @elseif ($records->isNotEmpty())
                 @can('staff.attendance.lock')
                     <form method="POST" action="{{ route('staff.attendance.lock') }}" data-confirm="Lock this staff attendance register? Further changes will require an approved correction.">
                         @csrf
                         <input type="hidden" name="date" value="{{ $date }}">
-                        <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1"></i>Lock register</button>
+                        <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1" aria-hidden="true"></i>Lock register</button>
                     </form>
                 @endcan
             @endif
@@ -67,7 +67,7 @@
     @if ($lock)
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th>Status</th><th>Remarks</th><th>Correction</th><th class="text-end">Request correction</th></tr></thead>
+                <thead><tr><th scope="col">Staff member</th><th scope="col">Employee no.</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Remarks</th><th scope="col">Correction</th><th scope="col" class="text-end">Request correction</th></tr></thead>
                 <tbody>
                     @forelse ($staff as $member)
                         @php($record = $records->get($member->id))
@@ -139,7 +139,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-badge"></i>No active staff records yet.</div></td></tr>
+                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -151,7 +151,7 @@
                 <input type="hidden" name="date" value="{{ $date }}">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th class="iems-minw-170">Status</th><th class="iems-minw-220">Remarks</th></tr></thead>
+                        <thead><tr><th scope="col">Staff member</th><th scope="col">Employee no.</th><th scope="col">Department</th><th scope="col" class="iems-minw-170">Status</th><th scope="col" class="iems-minw-220">Remarks</th></tr></thead>
                         <tbody>
                             @forelse ($staff as $member)
                                 @php($record = $records->get($member->id))
@@ -169,7 +169,7 @@
                                     <td><input name="remarks[{{ $member->id }}]" value="{{ old('remarks.'.$member->id, $record?->remarks) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional"></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge"></i>No active staff records yet.</div></td></tr>
+                                <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -177,14 +177,14 @@
                 @if ($staff->isNotEmpty())
                     <div class="card-body d-flex justify-content-between align-items-center border-top">
                         <span class="small text-muted">Saving updates existing records for this date. Approved leave is auto-marked as On leave.</span>
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save attendance</button>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save attendance</button>
                     </div>
                 @endif
             </form>
         @else
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th>Status</th><th>Remarks</th></tr></thead>
+                    <thead><tr><th scope="col">Staff member</th><th scope="col">Employee no.</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Remarks</th></tr></thead>
                     <tbody>
                         @forelse ($staff as $member)
                             @php($record = $records->get($member->id))
@@ -202,7 +202,7 @@
                                 <td class="small text-muted">{{ $record?->remarks ?? '-' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge"></i>No active staff records yet.</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
                         @endforelse
                     </tbody>
                 </table>

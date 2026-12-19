@@ -6,7 +6,7 @@
 
 @section('actions')
     @can('attendance.view')
-        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1"></i>Registers</a>
+        <a href="{{ route('attendance.sessions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-check me-1" aria-hidden="true"></i>Registers</a>
     @endcan
 @endsection
 
@@ -22,13 +22,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-pencil-square me-1"></i> Correction requests</span>
+        <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Correction requests</span>
         <span class="badge-soft blue">{{ $corrections->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Student</th><th>Register</th><th>Change</th><th>Reason</th><th>Requested by</th><th>Status</th><th class="text-end">Review</th></tr>
+                <tr><th scope="col">Student</th><th scope="col">Register</th><th scope="col">Change</th><th scope="col">Reason</th><th scope="col">Requested by</th><th scope="col">Status</th><th scope="col" class="text-end">Review</th></tr>
             </thead>
             <tbody>
                 @forelse ($corrections as $correction)
@@ -43,7 +43,7 @@
                         </td>
                         <td>
                             <span class="badge-soft gray">{{ ucfirst($correction->old_status ?? '—') }}</span>
-                            <i class="bi bi-arrow-right mx-1"></i>
+                            <i class="bi bi-arrow-right mx-1" aria-hidden="true"></i>
                             <span class="badge-soft {{ $correction->new_status === 'absent' ? 'red' : 'green' }}">{{ ucfirst($correction->new_status) }}</span>
                         </td>
                         <td class="small iems-maxw-260">{{ $correction->reason }}</td>
@@ -77,7 +77,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-pencil-square"></i>No correction requests for this status.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-pencil-square" aria-hidden="true"></i>No correction requests for this status.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

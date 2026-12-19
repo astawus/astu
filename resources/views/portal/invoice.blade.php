@@ -5,7 +5,7 @@
 @section('subtitle', $invoice->description.' · '.number_format((float) $invoice->balance, 2).' ETB outstanding')
 
 @section('actions')
-    <a href="{{ $backRoute }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    <a href="{{ $backRoute }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
 @endsection
 
 @section('content')
@@ -15,7 +15,7 @@
 
 @if (session('online_redirect_url'))
     <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span class="small"><i class="bi bi-box-arrow-up-right me-1"></i>Continue to the provider payment page to complete the initiated payment. It remains pending until verified by the finance office.</span>
+        <span class="small"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Continue to the provider payment page to complete the initiated payment. It remains pending until verified by the finance office.</span>
         <a href="{{ session('online_redirect_url') }}" class="btn btn-sm btn-primary" target="_blank" rel="noopener noreferrer">Open payment page</a>
     </div>
 @endif
@@ -24,7 +24,7 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-receipt me-1"></i> Invoice summary</span>
+                <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoice summary</span>
                 <span class="badge-soft {{ ['paid' => 'green', 'partial' => 'amber', 'unpaid' => 'red', 'cancelled' => 'gray'][$invoice->status] ?? 'gray' }}">{{ ucfirst($invoice->status) }}</span>
             </div>
             <div class="card-body">
@@ -38,7 +38,7 @@
                     <div class="col-md-6"><div class="text-muted">Billing period</div><div>{{ $invoice->period_start?->format('d M Y') ?? '—' }} – {{ $invoice->period_end?->format('d M Y') ?? '—' }}</div></div>
                 </div>
                 @if ($invoice->category === 'lms')
-                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>Paid LMS courses unlock only after this invoice is fully paid with verified payments.</div>
+                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Paid LMS courses unlock only after this invoice is fully paid with verified payments.</div>
                 @endif
             </div>
         </div>
@@ -47,13 +47,13 @@
     <div class="col-lg-5">
         @if ($invoice->status !== 'paid')
             <div class="card h-100">
-                <div class="card-header"><i class="bi bi-wallet2 me-1"></i> Submit a payment</div>
+                <div class="card-header"><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Submit a payment</div>
                 <div class="card-body">
                     @php($paymentInstructions = trim((string) $student->school?->setting('payment_instructions', '')))
                     @php($paymentContact = trim((string) $student->school?->setting('payment_contact', '')))
                     @if ($paymentInstructions !== '')
                         <div class="alert alert-light border small">
-                            <div class="fw-semibold mb-1"><i class="bi bi-bank me-1"></i>Payment instructions</div>
+                            <div class="fw-semibold mb-1"><i class="bi bi-bank me-1" aria-hidden="true"></i>Payment instructions</div>
                             <div class="iems-pre-line">{{ $paymentInstructions }}</div>
                             @if ($paymentContact !== '')
                                 <div class="text-muted mt-1">Finance office contact: {{ $paymentContact }}</div>
@@ -63,7 +63,7 @@
                     @if ($onlinePayment['available'])
                         <div class="mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="fw-semibold small"><i class="bi bi-phone me-1"></i>Pay online</span>
+                                <span class="fw-semibold small"><i class="bi bi-phone me-1" aria-hidden="true"></i>Pay online</span>
                                 <span class="badge-soft {{ $onlinePayment['mode'] === 'live' ? 'green' : 'amber' }}">{{ ucfirst($onlinePayment['gateway'] ?? 'online') }} · {{ $onlinePayment['mode'] }}</span>
                             </div>
                             <form method="POST" action="{{ $initiateRoute }}" class="row g-2">
@@ -72,19 +72,19 @@
                                 <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone', auth()->user()->phone) }}" class="form-control form-control-sm" maxlength="30" placeholder="09..."></div>
                                 <div class="col-12">
                                     @if ($onlinePayment['mode'] === 'live')
-                                        <div class="alert alert-info small mb-0"><i class="bi bi-info-circle me-1"></i>This starts a live payment with the school's provider. The invoice changes only after the provider confirms and the finance office verifies the payment.</div>
+                                        <div class="alert alert-info small mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>This starts a live payment with the school's provider. The invoice changes only after the provider confirms and the finance office verifies the payment.</div>
                                     @else
-                                        <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Sandbox mode: no real payment is started and no money moves. The payment is recorded as pending for workflow testing only.</div>
+                                        <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Sandbox mode: no real payment is started and no money moves. The payment is recorded as pending for workflow testing only.</div>
                                     @endif
                                 </div>
-                                <div class="col-12 d-grid"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-phone me-1"></i>Initiate online payment</button></div>
+                                <div class="col-12 d-grid"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-phone me-1" aria-hidden="true"></i>Initiate online payment</button></div>
                             </form>
                         </div>
                         <hr>
                     @else
-                        <div class="alert alert-secondary small"><i class="bi bi-info-circle me-1"></i>{{ $onlinePayment['reason'] }} Use the manual payment form below to submit a payment reference for verification.</div>
+                        <div class="alert alert-secondary small"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $onlinePayment['reason'] }} Use the manual payment form below to submit a payment reference for verification.</div>
                     @endif
-                    <div class="fw-semibold small mb-2"><i class="bi bi-bank me-1"></i>Submit a manual payment reference</div>
+                    <div class="fw-semibold small mb-2"><i class="bi bi-bank me-1" aria-hidden="true"></i>Submit a manual payment reference</div>
                     <form method="POST" action="{{ $paymentRoute }}" class="row g-2">
                         @csrf
                         <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required></div>
@@ -102,26 +102,26 @@
                         <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm"></div>
                         <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500">{{ old('notes') }}</textarea></div>
                         <div class="col-12">
-                            <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Your payment is submitted as pending. The school finance office must verify it before the balance changes.</div>
+                            <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Your payment is submitted as pending. The school finance office must verify it before the balance changes.</div>
                         </div>
-                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Submit payment for verification</button></div>
+                        <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Submit payment for verification</button></div>
                     </form>
                 </div>
             </div>
         @else
-            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-check-circle fs-1 text-success"></i><div class="fw-semibold mt-2">This invoice is fully paid.</div><div class="small text-muted">Verified payments total {{ number_format((float) $invoice->amount_paid, 2) }} ETB.</div></div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center"><div class="text-center"><i class="bi bi-check-circle fs-1 text-success" aria-hidden="true"></i><div class="fw-semibold mt-2">This invoice is fully paid.</div><div class="small text-muted">Verified payments total {{ number_format((float) $invoice->amount_paid, 2) }} ETB.</div></div></div></div>
         @endif
     </div>
 </div>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-credit-card me-1"></i> Payment history</span>
+        <span><i class="bi bi-credit-card me-1" aria-hidden="true"></i> Payment history</span>
         <span class="badge-soft blue">{{ $invoice->payments->count() }} record(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col" class="text-end">Amount</th><th scope="col">Status</th></tr></thead>
             <tbody>
                 @forelse ($invoice->payments as $payment)
                     <tr>
@@ -137,7 +137,7 @@
                         <td><span class="badge-soft {{ ['verified' => 'green', 'pending' => 'amber', 'rejected' => 'red'][$payment->status] ?? 'gray' }}">{{ ucfirst($payment->status) }}</span></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-credit-card"></i>No payments submitted for this invoice yet.</div></td></tr>
+                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments submitted for this invoice yet.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

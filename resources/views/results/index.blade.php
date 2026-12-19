@@ -5,7 +5,7 @@
 @section('subtitle', 'Published examination results by academic year and term.')
 
 @section('actions')
-    <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-check me-1"></i>Attendance</a>
+    <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Attendance</a>
 @endsection
 
 @section('content')
@@ -58,13 +58,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-clipboard-data me-1"></i> Student results</span>
+        <span><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Student results</span>
         <span class="badge-soft blue">{{ $students->total() }} student(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Student</th><th>Class</th><th class="text-end">Subjects</th><th class="text-end">Obtained</th><th class="text-end">Maximum</th><th class="text-end">Average</th><th>Grade</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col" class="text-end">Subjects</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Average</th><th scope="col">Grade</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($students as $student)
@@ -91,7 +91,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-clipboard-x"></i>No students match this filter.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No students match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

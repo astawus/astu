@@ -5,13 +5,13 @@
 @section('subtitle', 'To '.($message->recipient_name ?: 'recipient').' | '.$message->recipient_phone)
 
 @section('actions')
-    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Outbox</a>
+    <a href="{{ route('sms.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Outbox</a>
     @can('sms.retry')
         @if (! in_array($message->status, ['delivered', 'accepted', 'sandbox_accepted', 'cancelled'], true))
-            <form method="POST" action="{{ route('sms.retry', $message) }}">@csrf<button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-clockwise me-1"></i>Retry</button></form>
+            <form method="POST" action="{{ route('sms.retry', $message) }}">@csrf<button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Retry</button></form>
         @endif
         @if (! in_array($message->status, ['delivered', 'accepted', 'sandbox_accepted'], true) && $message->status !== 'cancelled')
-            <form method="POST" action="{{ route('sms.cancel', $message) }}" data-confirm="Cancel this message?">@csrf<button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Cancel</button></form>
+            <form method="POST" action="{{ route('sms.cancel', $message) }}" data-confirm="Cancel this message?">@csrf<button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel</button></form>
         @endif
     @endcan
 @endsection
@@ -22,7 +22,7 @@
     <div class="col-lg-7">
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-envelope me-1"></i> Message</span>
+                <span><i class="bi bi-envelope me-1" aria-hidden="true"></i> Message</span>
                 <span class="badge-soft {{ $color }}">{{ ucfirst(str_replace('_', ' ', $message->status)) }}</span>
             </div>
             <div class="card-body">
@@ -36,10 +36,10 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><i class="bi bi-clock-history me-1"></i> Gateway attempts</div>
+            <div class="card-header"><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Gateway attempts</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Time</th><th>Provider</th><th>Status</th><th>Response / error</th></tr></thead>
+                    <thead><tr><th scope="col">Time</th><th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Response / error</th></tr></thead>
                     <tbody>
                         @forelse ($message->smsLogs as $log)
                             <tr>
@@ -61,7 +61,7 @@
 
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header"><i class="bi bi-info-circle me-1"></i> Delivery details</div>
+            <div class="card-header"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> Delivery details</div>
             <div class="card-body small">
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Status</span><span class="fw-semibold">{{ ucfirst(str_replace('_', ' ', $message->status)) }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Event</span><span>{{ ucfirst(str_replace('_', ' ', $message->event_type)) }}</span></div>

@@ -1,6 +1,16 @@
 (function () {
     'use strict';
 
+    const sidebarToggles = document.querySelectorAll('[data-sidebar-toggle]');
+
+    function setSidebarOpen(open) {
+        document.body.classList.toggle('sidebar-open', open);
+
+        sidebarToggles.forEach(function (button) {
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
+
     function confirmAction(element) {
         const message = element.getAttribute('data-confirm');
 
@@ -24,13 +34,13 @@
         }
 
         if (target.closest('[data-sidebar-toggle]')) {
-            document.body.classList.toggle('sidebar-open');
+            setSidebarOpen(!document.body.classList.contains('sidebar-open'));
 
             return;
         }
 
         if (target.closest('[data-sidebar-close]')) {
-            document.body.classList.remove('sidebar-open');
+            setSidebarOpen(false);
 
             return;
         }
@@ -94,6 +104,18 @@
 
             if (form && base !== '' && control.value !== '') {
                 form.action = base + '/' + encodeURIComponent(control.value) + '/refunds';
+            }
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && document.body.classList.contains('sidebar-open')) {
+            setSidebarOpen(false);
+
+            const toggle = document.querySelector('[data-sidebar-toggle]');
+
+            if (toggle) {
+                toggle.focus();
             }
         }
     });

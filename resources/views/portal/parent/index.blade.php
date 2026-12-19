@@ -5,7 +5,7 @@
 @section('subtitle', 'Linked children, results, attendance and school fees.')
 
 @section('actions')
-    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Messages</a>
+    <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Messages</a>
 @endsection
 
 @section('content')
@@ -19,9 +19,9 @@
             </div>
             <div>
                 @if ($guardian->isVerified())
-                    <span class="badge-soft green"><i class="bi bi-patch-check me-1"></i>Phone verified</span>
+                    <span class="badge-soft green"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Phone verified</span>
                 @else
-                    <span class="badge-soft amber"><i class="bi bi-exclamation-triangle me-1"></i>Phone not verified — SMS alerts are not sent</span>
+                    <span class="badge-soft amber"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Phone not verified — SMS alerts are not sent</span>
                 @endif
             </div>
         </div>
@@ -55,7 +55,7 @@
             </div>
         </div>
     @empty
-        <div class="col-12"><div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-people"></i>No children are linked to your guardian account. Contact the school registrar.</div></div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No children are linked to your guardian account. Contact the school registrar.</div></div></div></div>
     @endforelse
 </div>
 @endsection

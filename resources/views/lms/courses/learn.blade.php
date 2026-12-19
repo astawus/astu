@@ -5,8 +5,8 @@
 @section('subtitle', 'Learning space · '.$completedCount.' of '.$lessonCount.' lesson(s) completed')
 
 @section('actions')
-    <a href="{{ route('lms.courses.show', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-info-circle me-1"></i>Course overview</a>
-    <a href="{{ route('lms.discussions.index', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>Discussions</a>
+    <a href="{{ route('lms.courses.show', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Course overview</a>
+    <a href="{{ route('lms.discussions.index', $course) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Discussions</a>
 @endsection
 
 @section('content')
@@ -30,7 +30,7 @@
     <div class="col-lg-9">
         @forelse ($course->modules as $module)
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-diagram-3 me-1"></i> {{ $module->title }}</div>
+                <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> {{ $module->title }}</div>
                 <div class="card-body d-grid gap-3">
                     @forelse ($module->lessons as $lesson)
                         @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'isStudent' => $isStudent])
@@ -41,12 +41,12 @@
             </div>
         @empty
             <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-collection-play me-1"></i> Lessons</div>
+                <div class="card-header"><i class="bi bi-collection-play me-1" aria-hidden="true"></i> Lessons</div>
                 <div class="card-body d-grid gap-3">
                     @forelse ($course->lessons->whereNull('course_module_id') as $lesson)
                         @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'isStudent' => $isStudent])
                     @empty
-                        <div class="empty-state"><i class="bi bi-collection-play"></i>No lessons have been published for this course yet.</div>
+                        <div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No lessons have been published for this course yet.</div>
                     @endforelse
                 </div>
             </div>
@@ -55,7 +55,7 @@
 
     <div class="col-lg-3">
         <div class="card mb-4">
-            <div class="card-header"><i class="bi bi-journal-check me-1"></i> Assignments</div>
+            <div class="card-header"><i class="bi bi-journal-check me-1" aria-hidden="true"></i> Assignments</div>
             <div class="list-group list-group-flush">
                 @forelse ($course->assignments as $assignment)
                     <a href="{{ route('lms.assignments.show', $assignment) }}" class="list-group-item list-group-item-action">
@@ -68,7 +68,7 @@
             </div>
         </div>
         <div class="card">
-            <div class="card-header"><i class="bi bi-patch-question me-1"></i> Quizzes</div>
+            <div class="card-header"><i class="bi bi-patch-question me-1" aria-hidden="true"></i> Quizzes</div>
             <div class="list-group list-group-flush">
                 @forelse ($course->quizzes as $quiz)
                     <a href="{{ route('lms.quizzes.show', $quiz) }}" class="list-group-item list-group-item-action">

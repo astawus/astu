@@ -4,7 +4,7 @@
         <div>
             <div class="fw-semibold">
                 @if ($lessonProgress?->is_completed)
-                    <i class="bi bi-check-circle-fill text-success me-1"></i>
+                    <i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i>
                 @endif
                 {{ $lesson->title }}
             </div>
@@ -18,7 +18,7 @@
         @if ($isStudent && ! $lessonProgress?->is_completed)
             <form method="POST" action="{{ route('lms.lessons.complete', $lesson) }}">
                 @csrf
-                <button class="btn btn-sm btn-outline-success"><i class="bi bi-check2 me-1"></i>Mark complete</button>
+                <button class="btn btn-sm btn-outline-success"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Mark complete</button>
             </form>
         @endif
     </div>
@@ -29,14 +29,14 @@
 
     @if ($lesson->video_url)
         <div class="mt-3">
-            <a href="{{ $lesson->video_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="bi bi-play-circle me-1"></i>Open video lesson</a>
+            <a href="{{ $lesson->video_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Open video lesson</a>
             <div class="small text-muted mt-1">External video opens in a new tab. Availability depends on the source.</div>
         </div>
     @endif
 
     @if ($lesson->file_path)
         <div class="alert alert-light border small mt-3 mb-0">
-            <i class="bi bi-paperclip me-1"></i>A file is attached to this lesson. If the download is unavailable, ask your instructor to share the material through the e-library.
+            <i class="bi bi-paperclip me-1" aria-hidden="true"></i>A file is attached to this lesson. If the download is unavailable, ask your instructor to share the material through the e-library.
         </div>
     @endif
 </div>

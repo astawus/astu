@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,20 +9,21 @@
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
 </head>
 <body class="public-home">
-<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top" aria-label="Primary navigation">
     <div class="container py-2">
         <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ route('public.home') }}">
-            <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white iems-mark-36"><i class="bi bi-mortarboard-fill"></i></span>
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white iems-mark-36"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
             <span class="iems-text-navy">IEMS</span>
         </a>
         <div class="d-flex gap-2">
             <a href="#schools" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex">Schools</a>
-            <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in</a>
+            <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in</a>
         </div>
     </div>
 </nav>
 
-<main class="container py-4 py-lg-5">
+<main class="container py-4 py-lg-5" id="main-content" tabindex="-1">
     <section class="hero p-4 p-lg-5 mb-5">
         <div class="row align-items-center g-4">
             <div class="col-lg-8">
@@ -30,8 +31,8 @@
                 <h1 class="display-5 mb-3">One connected platform for every school community.</h1>
                 <p class="lead mb-4 iems-opacity-85">Admissions, attendance, SMS absence alerts, examinations, report cards, finance, LMS courses and monitoring analytics — with one authoritative student identity across the whole system.</p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="#schools" class="btn btn-light"><i class="bi bi-buildings me-1"></i>Explore schools</a>
-                    <a href="{{ route('login') }}" class="btn btn-outline-light"><i class="bi bi-shield-lock me-1"></i>Portal sign in</a>
+                    <a href="#schools" class="btn btn-light"><i class="bi bi-buildings me-1" aria-hidden="true"></i>Explore schools</a>
+                    <a href="{{ route('login') }}" class="btn btn-outline-light"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Portal sign in</a>
                 </div>
             </div>
             <div class="col-lg-4">
@@ -64,21 +65,21 @@
                                     <div class="avatar-circle">{{ strtoupper(substr($school->name, 0, 1)) }}</div>
                                 @endif
                                 <div>
-                                    <h6 class="mb-0">{{ $school->name }}</h6>
+                                    <h3 class="h6 mb-0">{{ $school->name }}</h3>
                                     <div class="small text-muted">{{ collect([$school->city, $school->region])->filter()->implode(', ') ?: 'Ethiopia' }}</div>
                                 </div>
                             </div>
                             <p class="small text-muted">{{ \Illuminate\Support\Str::limit($school->description ?? 'A school on the IEMS platform.', 140) }}</p>
                             <div class="d-flex gap-3 small text-muted mb-3">
-                                <span><i class="bi bi-people me-1"></i>{{ number_format($school->students_count) }} students</span>
-                                <span><i class="bi bi-person-badge me-1"></i>{{ number_format($school->teachers_count) }} teachers</span>
+                                <span><i class="bi bi-people me-1" aria-hidden="true"></i>{{ number_format($school->students_count) }} students</span>
+                                <span><i class="bi bi-person-badge me-1" aria-hidden="true"></i>{{ number_format($school->teachers_count) }} teachers</span>
                             </div>
                             <a href="{{ route('public.school', $school) }}" class="btn btn-sm btn-outline-primary w-100">Visit school page</a>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="col-12"><div class="empty-state bg-white rounded-3 border"><i class="bi bi-buildings"></i>No active schools are published yet.</div></div>
+                <div class="col-12"><div class="empty-state bg-white rounded-3 border"><i class="bi bi-buildings" aria-hidden="true"></i>No active schools are published yet.</div></div>
             @endforelse
         </div>
     </section>
@@ -95,7 +96,7 @@
                                     <span class="badge-soft blue">{{ $announcement->school?->name }}</span>
                                     <small class="text-muted">{{ $announcement->publish_at?->format('d M Y') }}</small>
                                 </div>
-                                <h6>{{ $announcement->title }}</h6>
+                                <h3 class="h6">{{ $announcement->title }}</h3>
                                 <p class="small text-muted mb-0">{{ \Illuminate\Support\Str::limit($announcement->body, 180) }}</p>
                             </div>
                         </div>
@@ -109,12 +110,13 @@
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
-                    <h5 class="mb-1">Verify a certificate</h5>
+                    <h2 class="h5 mb-1">Verify a certificate</h2>
                     <p class="small text-muted mb-0">Every issued certificate has a verification number that can be checked publicly.</p>
                 </div>
                 <form method="GET" action="{{ route('public.home') }}" class="d-flex gap-2" data-verify-search="{{ url('/verify') }}">
-                    <input name="number" class="form-control form-control-sm iems-minw-220" placeholder="Verification number" required>
-                    <button class="btn btn-sm btn-primary">Verify</button>
+                    <label for="verify-number" class="visually-hidden">Certificate verification number</label>
+                    <input id="verify-number" name="number" class="form-control form-control-sm iems-minw-220" placeholder="Verification number" required>
+                    <button type="submit" class="btn btn-sm btn-primary">Verify</button>
                 </form>
             </div>
         </div>

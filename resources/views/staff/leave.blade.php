@@ -5,10 +5,10 @@
 @section('subtitle', 'Leave requests for staff members with approval tracking.')
 
 @section('actions')
-    <a href="{{ route('staff.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Staff register</a>
-    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1"></i>Staff attendance</a>
+    <a href="{{ route('staff.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Staff register</a>
+    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Staff attendance</a>
     @can('staff.manage')
-        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#leaveModal" @disabled($staff->isEmpty())><i class="bi bi-calendar-plus me-1"></i>Record leave</button>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#leaveModal" @disabled($staff->isEmpty())><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Record leave</button>
     @endcan
 @endsection
 
@@ -17,13 +17,13 @@
     <div class="alert alert-danger"><ul class="mb-0 small">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
-<div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i> Approving a leave request automatically marks staff attendance as <strong>On leave</strong> for every date in the range. Existing attendance records for those dates are updated.</div>
+<div class="alert alert-info small"><i class="bi bi-info-circle me-1" aria-hidden="true"></i> Approving a leave request automatically marks staff attendance as <strong>On leave</strong> for every date in the range. Existing attendance records for those dates are updated.</div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $stats['approved'] }}</div><div class="stat-label">Approved</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-calendar-event"></i></div><div><div class="stat-value">{{ $stats['on_leave_today'] }}</div><div class="stat-label">On leave today</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['pending'] }}</div><div class="stat-label">Pending</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['approved'] }}</div><div class="stat-label">Approved</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-x-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['rejected'] }}</div><div class="stat-label">Rejected</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-calendar-event" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['on_leave_today'] }}</div><div class="stat-label">On leave today</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -44,12 +44,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-calendar2-check me-1"></i> Leave records</span>
+        <span><i class="bi bi-calendar2-check me-1" aria-hidden="true"></i> Leave records</span>
         <span class="badge-soft blue">{{ $records->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Staff member</th><th>Type</th><th>Dates</th><th>Days</th><th>Reason</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+            <thead><tr><th scope="col">Staff member</th><th scope="col">Type</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="text-end">Action</th></tr></thead>
             <tbody>
                 @forelse ($records as $record)
                     <tr>
@@ -91,7 +91,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-calendar-x"></i>No leave records found.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No leave records found.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

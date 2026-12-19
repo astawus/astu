@@ -5,20 +5,20 @@
 @section('subtitle', 'Issue available copies, register returns and invoice late fines for finance verification.')
 
 @section('actions')
-    <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1"></i>Manage catalogue</a>
-    <a href="{{ route('library.catalogue.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-bookmark me-1"></i>Catalogue</a>
+    <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1" aria-hidden="true"></i>Manage catalogue</a>
+    <a href="{{ route('library.catalogue.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i>Catalogue</a>
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-arrow-left-right"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active loans</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-triangle"></i></div><div><div class="stat-value">{{ $stats['overdue'] }}</div><div class="stat-label">Overdue loans</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $stats['available'] }}</div><div class="stat-label">Available copies</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-upc-scan"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Total copies</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active loans</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['overdue'] }}</div><div class="stat-label">Overdue loans</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['available'] }}</div><div class="stat-label">Available copies</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-upc-scan" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Total copies</div></div></div></div>
 </div>
 
 <div class="card mb-4">
-    <div class="card-header"><i class="bi bi-box-arrow-right me-1"></i> Issue a copy</div>
+    <div class="card-header"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Issue a copy</div>
     <div class="card-body">
         <form method="POST" action="{{ route('library.circulation.issue') }}" class="row g-2 align-items-end">
             @csrf
@@ -40,11 +40,11 @@
                 <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="500">
             </div>
             <div class="col-md-2 d-grid">
-                <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1"></i>Issue copy</button>
+                <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Issue copy</button>
             </div>
             <div class="col-12">
                 <div class="alert alert-light border small mb-0">
-                    <i class="bi bi-info-circle me-1"></i> Only available copies can be issued, and a student cannot borrow two copies of the same title at once. Late returns create an <strong>unpaid library fine invoice</strong>; a finance officer must verify payment before the balance changes.
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Only available copies can be issued, and a student cannot borrow two copies of the same title at once. Late returns create an <strong>unpaid library fine invoice</strong>; a finance officer must verify payment before the balance changes.
                 </div>
             </div>
         </form>
@@ -53,12 +53,12 @@
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-journal-arrow-up me-1"></i> Active loans</span>
+        <span><i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i> Active loans</span>
         <span class="badge-soft blue">{{ $activeLoans->count() }} loan(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Title</th><th>Barcode</th><th>Student</th><th>Borrowed</th><th>Due</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th scope="col">Title</th><th scope="col">Barcode</th><th scope="col">Student</th><th scope="col">Borrowed</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
             <tbody>
                 @forelse ($activeLoans as $loan)
                     <tr>
@@ -77,12 +77,12 @@
                         <td class="text-end">
                             <form method="POST" action="{{ route('library.loans.return', $loan) }}" data-confirm="Register this copy as returned?">
                                 @csrf
-                                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-in-left me-1"></i>Return</button>
+                                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-in-left me-1" aria-hidden="true"></i>Return</button>
                             </form>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal"></i>No active library loans.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No active library loans.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -93,12 +93,12 @@
     <div class="col-xl-5">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-upc-scan me-1"></i> Available copies</span>
+                <span><i class="bi bi-upc-scan me-1" aria-hidden="true"></i> Available copies</span>
                 <span class="badge-soft green">{{ $availableCopies->count() }}</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>Barcode</th><th>Title</th><th>Shelf</th></tr></thead>
+                    <thead><tr><th scope="col">Barcode</th><th scope="col">Title</th><th scope="col">Shelf</th></tr></thead>
                     <tbody>
                         @forelse ($availableCopies as $copy)
                             <tr>
@@ -118,12 +118,12 @@
     <div class="col-xl-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-clock-history me-1"></i> Recent returns and fines</span>
+                <span><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Recent returns and fines</span>
                 <span class="badge-soft gray">{{ $returnedLoans->count() }} recent</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>Title / barcode</th><th>Student</th><th>Returned</th><th class="text-end">Fine</th><th>Invoice</th></tr></thead>
+                    <thead><tr><th scope="col">Title / barcode</th><th scope="col">Student</th><th scope="col">Returned</th><th scope="col" class="text-end">Fine</th><th scope="col">Invoice</th></tr></thead>
                     <tbody>
                         @forelse ($returnedLoans as $loan)
                             <tr>

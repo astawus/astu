@@ -5,7 +5,7 @@
 @section('subtitle', 'Create a school fee, LMS access fee or other invoice for a student.')
 
 @section('actions')
-    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
 <form method="POST" action="{{ route('finance.invoices.store') }}" class="mx-auto iems-maxw-900">
     @csrf
     <div class="card">
-        <div class="card-header"><i class="bi bi-receipt me-1"></i> Invoice details</div>
+        <div class="card-header"><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoice details</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-6">
@@ -76,14 +76,14 @@
                 </div>
                 <div class="col-12">
                     <div class="alert alert-light border small mb-0">
-                        <i class="bi bi-info-circle me-1"></i> Payments are always recorded as <strong>pending</strong>. A finance officer with verification permission must verify them before the invoice balance changes. LMS access is unlocked only by a verified LMS invoice.
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Payments are always recorded as <strong>pending</strong>. A finance officer with verification permission must verify them before the invoice balance changes. LMS access is unlocked only by a verified LMS invoice.
                     </div>
                 </div>
             </div>
         </div>
         <div class="card-footer d-flex justify-content-end gap-2">
             <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
-            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Create invoice</button>
+            <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Create invoice</button>
         </div>
     </div>
 </form>

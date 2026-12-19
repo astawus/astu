@@ -5,10 +5,10 @@
 @section('subtitle', 'Non-teaching staff, departments and HR records.')
 
 @section('actions')
-    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1"></i>Staff attendance</a>
-    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1"></i>Leave requests</a>
+    <a href="{{ route('staff.attendance.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Staff attendance</a>
+    <a href="{{ route('staff.leave.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Leave requests</a>
     @can('staff.manage')
-        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#staffModal"><i class="bi bi-person-plus me-1"></i>Add staff member</button>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#staffModal"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add staff member</button>
     @endcan
 @endsection
 
@@ -18,9 +18,9 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Staff records</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
-    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-diagram-3"></i></div><div><div class="stat-value">{{ $stats['departments'] }}</div><div class="stat-label">Departments</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['total'] }}</div><div class="stat-label">Staff records</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-person-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['active'] }}</div><div class="stat-label">Active</div></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-diagram-3" aria-hidden="true"></i></div><div><div class="stat-value">{{ $stats['departments'] }}</div><div class="stat-label">Departments</div></div></div></div>
 </div>
 
 <div class="card mb-4">
@@ -43,12 +43,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-person-badge me-1"></i> Staff register</span>
+        <span><i class="bi bi-person-badge me-1" aria-hidden="true"></i> Staff register</span>
         <span class="badge-soft blue">{{ $staff->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department / position</th><th>Employment</th><th>Contact</th><th>Status</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Staff member</th><th scope="col">Employee no.</th><th scope="col">Department / position</th><th scope="col">Employment</th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($staff as $member)
                     <tr>
@@ -119,7 +119,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-people"></i>No staff records yet.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No staff records yet.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

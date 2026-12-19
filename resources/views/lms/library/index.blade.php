@@ -5,7 +5,7 @@
 @section('subtitle', 'Shared learning materials for students, teachers and staff.')
 
 @section('actions')
-    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Courses</a>
+    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Courses</a>
 @endsection
 
 @section('content')
@@ -15,7 +15,7 @@
 
 @if ($canManage)
     <div class="card mb-4">
-        <div class="card-header"><i class="bi bi-cloud-upload me-1"></i> Upload material</div>
+        <div class="card-header"><i class="bi bi-cloud-upload me-1" aria-hidden="true"></i> Upload material</div>
         <div class="card-body">
             <form method="POST" action="{{ route('lms.library.store') }}" enctype="multipart/form-data" class="row g-2">
                 @csrf
@@ -85,12 +85,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-book me-1"></i> Library materials</span>
+        <span><i class="bi bi-book me-1" aria-hidden="true"></i> Library materials</span>
         <span class="badge-soft blue">{{ $materials->total() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Material</th><th>Context</th><th class="text-end">Size</th><th class="text-end">Downloads</th><th>Uploaded</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Material</th><th scope="col">Context</th><th scope="col" class="text-end">Size</th><th scope="col" class="text-end">Downloads</th><th scope="col">Uploaded</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($materials as $material)
                     <tr>
@@ -106,10 +106,10 @@
                         <td class="text-end small">{{ $material->size_bytes ? number_format($material->size_bytes / 1024, 1).' KB' : '—' }}</td>
                         <td class="text-end">{{ $material->download_count }}</td>
                         <td class="small">{{ $material->created_at?->format('d M Y') }}<div class="text-muted">{{ $material->uploader?->name }}</div></td>
-                        <td class="text-end"><a href="{{ route('lms.library.download', $material) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Download</a></td>
+                        <td class="text-end"><a href="{{ route('lms.library.download', $material) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1" aria-hidden="true"></i>Download</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-book"></i>No library materials match this filter.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-book" aria-hidden="true"></i>No library materials match this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

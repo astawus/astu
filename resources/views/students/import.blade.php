@@ -5,8 +5,8 @@
 @section('subtitle', 'Upload, map columns, dry-run validation and confirm.')
 
 @section('actions')
-    <a href="{{ route('students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to students</a>
-    <a href="{{ route('students.import.template') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1"></i>CSV template</a>
+    <a href="{{ route('students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to students</a>
+    <a href="{{ route('students.import.template') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV template</a>
 @endsection
 
 @section('content')
@@ -18,7 +18,7 @@
 
 @if ($stage === 'upload' || ! $token)
     <div class="card">
-        <div class="card-header"><i class="bi bi-upload me-1"></i> Upload CSV file</div>
+        <div class="card-header"><i class="bi bi-upload me-1" aria-hidden="true"></i> Upload CSV file</div>
         <div class="card-body">
             <p class="small text-muted mb-3">
                 Required fields: <code>first_name</code>, <code>last_name</code>, <code>gender</code> and <code>grade</code>.
@@ -47,7 +47,7 @@
                         <div class="form-text">UTF-8 CSV up to 4 MB. First row must be a header row.</div>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
-                        <button class="btn btn-primary w-100"><i class="bi bi-arrow-right-circle me-1"></i>Analyze CSV</button>
+                        <button class="btn btn-primary w-100"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Analyze CSV</button>
                     </div>
                 </div>
             </form>
@@ -60,7 +60,7 @@
 @elseif ($stage === 'mapping')
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-diagram-3 me-1"></i> Map CSV columns</span>
+            <span><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Map CSV columns</span>
             <span class="badge-soft blue">{{ $academicYear?->name }}</span>
         </div>
         <div class="card-body">
@@ -75,7 +75,7 @@
                 <div class="table-responsive">
                     <table class="table align-middle mb-3">
                         <thead>
-                            <tr><th>CSV column</th><th>Sample values</th><th class="iems-minw-260">Map to field</th></tr>
+                            <tr><th scope="col">CSV column</th><th scope="col">Sample values</th><th scope="col" class="iems-minw-260">Map to field</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($headers as $index => $header)
@@ -103,7 +103,7 @@
                 </div>
                 <div class="d-flex gap-2">
                     <a href="{{ route('students.import.form') }}" class="btn btn-outline-secondary">Upload a different CSV</a>
-                    <button class="btn btn-primary"><i class="bi bi-clipboard-check me-1"></i>Preview import (no records saved)</button>
+                    <button class="btn btn-primary"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Preview import (no records saved)</button>
                 </div>
             </form>
         </div>
@@ -111,37 +111,37 @@
 @elseif ($stage === 'preview' && $preview)
     <div class="row g-3 mb-4">
         <div class="col-sm-4">
-            <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-list-ol"></i></div><div><div class="stat-value">{{ $preview['total'] }}</div><div class="stat-label">Rows in file</div></div></div>
+            <div class="stat-card"><div class="stat-icon blue"><i class="bi bi-list-ol" aria-hidden="true"></i></div><div><div class="stat-value">{{ $preview['total'] }}</div><div class="stat-label">Rows in file</div></div></div>
         </div>
         <div class="col-sm-4">
-            <div class="stat-card"><div class="stat-icon green"><i class="bi bi-check-circle"></i></div><div><div class="stat-value">{{ $preview['valid'] }}</div><div class="stat-label">Valid rows</div></div></div>
+            <div class="stat-card"><div class="stat-icon green"><i class="bi bi-check-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $preview['valid'] }}</div><div class="stat-label">Valid rows</div></div></div>
         </div>
         <div class="col-sm-4">
-            <div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-triangle"></i></div><div><div class="stat-value">{{ $preview['invalid'] }}</div><div class="stat-label">Rows with errors</div></div></div>
+            <div class="stat-card"><div class="stat-icon red"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $preview['invalid'] }}</div><div class="stat-label">Rows with errors</div></div></div>
         </div>
     </div>
 
     @if ($preview['invalid'] > 0)
         <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <i class="bi bi-exclamation-triangle me-1"></i>
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
                 {{ $preview['invalid'] }} row(s) failed validation. Only valid rows will be imported; failed rows are skipped.
             </div>
             <a href="{{ route('students.import.errors', $token) }}" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-download me-1"></i>Download error report
+                <i class="bi bi-download me-1" aria-hidden="true"></i>Download error report
             </a>
         </div>
     @endif
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-table me-1"></i> Dry-run preview</span>
+            <span><i class="bi bi-table me-1" aria-hidden="true"></i> Dry-run preview</span>
             <span class="badge-soft blue">{{ $academicYear?->name }}</span>
         </div>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
                 <thead>
-                    <tr><th>Row</th><th>Name</th><th>Grade / section</th><th>Status</th><th>Validation</th></tr>
+                    <tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Grade / section</th><th scope="col">Status</th><th scope="col">Validation</th></tr>
                 </thead>
                 <tbody>
                     @forelse ($preview['sample'] as $row)
@@ -159,7 +159,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-table"></i>No data rows found in this CSV.</div></td></tr>
+                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-table" aria-hidden="true"></i>No data rows found in this CSV.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -174,7 +174,7 @@
                 <form method="POST" action="{{ route('students.import.confirm') }}" data-confirm="Import {{ $preview['valid'] }} valid student record(s)?">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
-                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Import {{ $preview['valid'] }} valid student(s)</button>
+                    <button class="btn btn-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Import {{ $preview['valid'] }} valid student(s)</button>
                 </form>
             @else
                 <span class="text-danger small align-self-center">No valid rows to import. Fix the CSV or mapping and upload again.</span>

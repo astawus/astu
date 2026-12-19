@@ -5,21 +5,21 @@
 @section('subtitle', 'Your LMS enrolments, progress and LMS access status.')
 
 @section('actions')
-    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-collection-play me-1"></i>Browse courses</a>
-    <a href="{{ route('portal.student.results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1"></i>My results</a>
+    <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-collection-play me-1" aria-hidden="true"></i>Browse courses</a>
+    <a href="{{ route('portal.student.results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>My results</a>
 @endsection
 
 @section('content')
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-collection-play"></i></div><div><div class="stat-value">{{ $enrollments->count() }}</div><div class="stat-label">Enrolled courses</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-value">{{ $enrollments->where('status', 'completed')->count() }}</div><div class="stat-label">Completed</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon {{ $hasPaidLmsFee ? 'green' : 'amber' }}"><i class="bi bi-shield-check"></i></div><div><div class="stat-value">{{ $hasPaidLmsFee ? 'Active' : 'Locked' }}</div><div class="stat-label">Paid-course access</div></div></div></div>
-    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-cash-coin"></i></div><div><div class="stat-value">{{ number_format($lmsFee, 2) }}</div><div class="stat-label">LMS access fee (ETB)</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-collection-play" aria-hidden="true"></i></div><div><div class="stat-value">{{ $enrollments->count() }}</div><div class="stat-label">Enrolled courses</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ $enrollments->where('status', 'completed')->count() }}</div><div class="stat-label">Completed</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon {{ $hasPaidLmsFee ? 'green' : 'amber' }}"><i class="bi bi-shield-check" aria-hidden="true"></i></div><div><div class="stat-value">{{ $hasPaidLmsFee ? 'Active' : 'Locked' }}</div><div class="stat-label">Paid-course access</div></div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-cash-coin" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($lmsFee, 2) }}</div><div class="stat-label">LMS access fee (ETB)</div></div></div></div>
 </div>
 
 @if (! $hasPaidLmsFee)
     <div class="alert alert-warning small">
-        <i class="bi bi-lock me-1"></i> Paid courses are locked until your LMS access fee is paid and verified. Free courses are always available.
+        <i class="bi bi-lock me-1" aria-hidden="true"></i> Paid courses are locked until your LMS access fee is paid and verified. Free courses are always available.
         @if ($outstandingLmsInvoice)
             <div class="mt-2"><a href="{{ route('portal.student.invoices.show', $outstandingLmsInvoice) }}" class="btn btn-sm btn-outline-primary">Open LMS invoice {{ $outstandingLmsInvoice->invoice_number }}</a></div>
         @endif
@@ -28,12 +28,12 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-journal-bookmark me-1"></i> My enrolments</span>
+        <span><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> My enrolments</span>
         <span class="badge-soft blue">{{ $enrollments->count() }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Course</th><th>Instructor</th><th class="text-end">Lessons</th><th>Enrolled</th><th>Status</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th scope="col">Course</th><th scope="col">Instructor</th><th scope="col" class="text-end">Lessons</th><th scope="col">Enrolled</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr></thead>
             <tbody>
                 @forelse ($enrollments as $enrollment)
                     <tr>
@@ -52,7 +52,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-collection-play"></i>You have not enrolled in any course yet. Browse the catalogue to get started.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>You have not enrolled in any course yet. Browse the catalogue to get started.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

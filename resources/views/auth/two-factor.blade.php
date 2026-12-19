@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,18 +9,19 @@
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}">
 </head>
 <body>
-<div class="login-page">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<main class="login-page" id="main-content" tabindex="-1">
     <div class="login-card p-4 p-md-5">
         <div class="login-brand mb-4">
-            <div class="logo"><i class="bi bi-shield-lock"></i></div>
+            <div class="logo" aria-hidden="true"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
             <div>
-                <div class="fw-bold iems-text-navy">Two-factor verification</div>
+                <h1 class="h6 fw-bold iems-text-navy mb-0">Two-factor verification</h1>
                 <small class="text-muted">Enter a code from your authenticator app</small>
             </div>
         </div>
 
         @if ($errors->any())
-            <div class="alert alert-danger">
+            <div class="alert alert-danger" role="alert" aria-atomic="true">
                 @foreach ($errors->all() as $error)
                     <div>{{ $error }}</div>
                 @endforeach
@@ -36,14 +37,14 @@
             <div class="mb-4">
                 <label class="form-label" for="code">Authentication code</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="bi bi-shield-check"></i></span>
+                    <span class="input-group-text bg-white"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
                     <input type="text" class="form-control @error('code') is-invalid @enderror" id="code" name="code"
                            required autofocus autocomplete="one-time-code" inputmode="numeric" maxlength="30" placeholder="123456 or recovery code">
                 </div>
             </div>
 
             <button type="submit" class="btn btn-primary w-100 py-2">
-                <i class="bi bi-box-arrow-in-right me-1"></i> Verify and sign in
+                <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Verify and sign in
             </button>
         </form>
 
@@ -51,7 +52,7 @@
             <a href="{{ route('login') }}">Use a different account</a>
         </div>
     </div>
-</div>
+</main>
 <script src="{{ asset('assets/app.js') }}"></script>
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 </body>

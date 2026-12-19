@@ -6,10 +6,10 @@
 
 @section('actions')
     @can('attendance.mark')
-        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1"></i>Mark attendance</a>
+        <a href="{{ route('attendance.mark') }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Mark attendance</a>
     @endcan
     @can('attendance.reports')
-        <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Reports</a>
+        <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1" aria-hidden="true"></i>Reports</a>
     @endcan
 @endsection
 
@@ -53,13 +53,13 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-journal-check me-1"></i> Registers</span>
+        <span><i class="bi bi-journal-check me-1" aria-hidden="true"></i> Registers</span>
         <span class="badge-soft blue">{{ $sessions->total() }} session(s)</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>
-                <tr><th>Date</th><th>Class</th><th>Subject</th><th>Teacher</th><th class="text-end">Present</th><th class="text-end">Absent</th><th>Status</th><th class="text-end"></th></tr>
+                <tr><th scope="col">Date</th><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Teacher</th><th scope="col" class="text-end">Present</th><th scope="col" class="text-end">Absent</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($sessions as $session)
@@ -75,7 +75,7 @@
                         <td class="text-end"><span class="badge-soft {{ $session->absent_count > 0 ? 'red' : 'gray' }}">{{ $session->absent_count }}</span></td>
                         <td>
                             @if ($session->locked_at)
-                                <span class="badge-soft gray"><i class="bi bi-lock me-1"></i>Locked</span>
+                                <span class="badge-soft gray"><i class="bi bi-lock me-1" aria-hidden="true"></i>Locked</span>
                             @else
                                 <span class="badge-soft green">Open</span>
                             @endif
@@ -85,7 +85,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x"></i>No attendance registers found for this filter.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No attendance registers found for this filter.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

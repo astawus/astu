@@ -8,7 +8,7 @@
     @if ($unreadCount > 0)
         <form method="POST" action="{{ route('notifications.read-all') }}">
             @csrf
-            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-all me-1"></i>Mark all as read</button>
+            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Mark all as read</button>
         </form>
     @endif
 @endsection
@@ -35,7 +35,7 @@
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-bell me-1"></i> {{ $filter === 'unread' ? 'Unread notifications' : 'All notifications' }}</span>
+        <span><i class="bi bi-bell me-1" aria-hidden="true"></i> {{ $filter === 'unread' ? 'Unread notifications' : 'All notifications' }}</span>
         <span class="badge-soft {{ $unreadCount > 0 ? 'amber' : 'gray' }}">{{ $unreadCount }} unread</span>
     </div>
     <div class="list-group list-group-flush">
@@ -46,7 +46,7 @@
             @php($url = $data['url'] ?? null)
             <div class="list-group-item {{ $notification->read_at ? '' : 'bg-light' }}">
                 <div class="d-flex gap-3">
-                    <div class="stat-icon {{ $style[1] }} flex-shrink-0"><i class="bi {{ $style[0] }}"></i></div>
+                    <div class="stat-icon {{ $style[1] }} flex-shrink-0"><i class="bi {{ $style[0] }}" aria-hidden="true"></i></div>
                     <div class="flex-grow-1 min-w-0">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <span class="fw-semibold">{{ $data['title'] ?? 'Notification' }}</span>
@@ -59,12 +59,12 @@
                         <div class="small text-muted mt-1">{{ $notification->created_at?->format('d M Y H:i') }} · {{ $notification->created_at?->diffForHumans() }}</div>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             @if (is_string($url) && str_starts_with($url, '/') && ! str_starts_with($url, '//'))
-                                <a href="{{ route('notifications.open', $notification->id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i>Open</a>
+                                <a href="{{ route('notifications.open', $notification->id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open</a>
                             @endif
                             @if ($notification->read_at === null)
                                 <form method="POST" action="{{ route('notifications.read', $notification->id) }}">
                                     @csrf
-                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-check2 me-1"></i>Mark read</button>
+                                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Mark read</button>
                                 </form>
                             @endif
                         </div>
@@ -74,7 +74,7 @@
         @empty
             <div class="list-group-item">
                 <div class="empty-state">
-                    <i class="bi bi-bell-slash"></i>
+                    <i class="bi bi-bell-slash" aria-hidden="true"></i>
                     {{ $filter === 'unread' ? 'You have no unread notifications.' : 'No notifications yet.' }}
                 </div>
             </div>
