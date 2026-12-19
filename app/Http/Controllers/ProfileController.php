@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CredentialRevocationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -44,7 +45,7 @@ class ProfileController extends Controller
         return view('profile.password', ['user' => $request->user()]);
     }
 
-    public function passwordUpdate(Request $request): RedirectResponse
+    public function passwordUpdate(Request $request, CredentialRevocationService $revocation): RedirectResponse
     {
         $data = $request->validate([
             'current_password' => ['required', 'current_password'],
@@ -57,8 +58,11 @@ class ProfileController extends Controller
             'must_change_password' => false,
         ])->save();
 
-        $this->audit('auth.password_changed', $user, 'User changed password');
+        $request->session()->regenerate();
+        $revoked = $revocation->revokeAll($user, $request->session()->getId());
 
-        return redirect()->route('dashboard')->with('success', 'Password updated successfully.');
+        $this->audit('auth.password_changed', $user, "User changed password; revoked {$revoked['sessions']} other session(s) and {$revoked['tokens']} API token(s)");
+
+        return redirect()->route('dashboard')->with('success', 'Password updated successfully. Other browser sessions and API tokens were revoked.');
     }
 }

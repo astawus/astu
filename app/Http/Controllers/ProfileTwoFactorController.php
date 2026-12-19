@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CredentialRevocationService;
 use App\Services\TwoFactorService;
 use App\Support\QrCode;
 use App\Support\Totp;
@@ -86,7 +87,7 @@ class ProfileTwoFactorController extends Controller
             ->with('recovery_codes', $codes);
     }
 
-    public function disable(Request $request, TwoFactorService $service): RedirectResponse
+    public function disable(Request $request, TwoFactorService $service, CredentialRevocationService $revocation): RedirectResponse
     {
         $request->validate([
             'current_password' => ['required', 'current_password'],
@@ -105,10 +106,11 @@ class ProfileTwoFactorController extends Controller
         }
 
         $service->disable($user);
+        $tokens = $revocation->revokeTokens($user);
 
-        $this->audit('auth.two_factor_disabled', $user, 'Two-factor authentication disabled');
+        $this->audit('auth.two_factor_disabled', $user, "User disabled two-factor authentication; revoked {$tokens} API token(s)");
 
         return redirect()->route('profile.two-factor.edit')
-            ->with('success', 'Two-factor authentication disabled.');
+            ->with('success', 'Two-factor authentication disabled. Existing API tokens were revoked.');
     }
 }

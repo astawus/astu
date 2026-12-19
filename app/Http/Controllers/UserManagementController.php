@@ -6,6 +6,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AccountProvisioner;
+use App\Services\CredentialRevocationService;
 use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,7 +104,7 @@ class UserManagementController extends Controller
         return back()->with('success', "{$result['user']->name} can sign in with username “{$result['user']->username}” and temporary password “{$result['password']}”. They must change it on first login.");
     }
 
-    public function update(Request $request, User $user): RedirectResponse
+    public function update(Request $request, User $user, CredentialRevocationService $revocation): RedirectResponse
     {
         $this->authorizeUser($request, $user);
 
@@ -125,6 +126,14 @@ class UserManagementController extends Controller
             abort(403, 'Only platform administrators can modify platform administrators.');
         }
 
+        abort_if(
+            $user->id === $request->user()->id && $data['status'] === 'suspended',
+            422,
+            'You cannot suspend your own account.',
+        );
+
+        $wasSuspended = $user->status === 'suspended';
+
         DB::transaction(function () use ($user, $data, $role) {
             $user->update([
                 'name' => $data['name'],
@@ -137,12 +146,17 @@ class UserManagementController extends Controller
             $user->roles()->attach($role->id, ['school_id' => $this->schoolId()]);
         });
 
-        $this->audit('user.updated', $user, "User {$user->name} updated");
+        if (! $wasSuspended && $data['status'] === 'suspended') {
+            $revoked = $revocation->revokeAll($user);
+            $this->audit('user.updated', $user, "User {$user->name} updated and suspended; revoked {$revoked['sessions']} session(s) and {$revoked['tokens']} API token(s)");
+        } else {
+            $this->audit('user.updated', $user, "User {$user->name} updated");
+        }
 
         return back()->with('success', 'User account and role updated.');
     }
 
-    public function resetPassword(Request $request, User $user): RedirectResponse
+    public function resetPassword(Request $request, User $user, CredentialRevocationService $revocation): RedirectResponse
     {
         $this->authorizeUser($request, $user);
 
@@ -153,12 +167,14 @@ class UserManagementController extends Controller
             'must_change_password' => true,
         ]);
 
-        $this->audit('user.password_reset', $user, "Password reset for {$user->name}");
+        $revoked = $revocation->revokeAll($user);
 
-        return back()->with('success', "Temporary password for {$user->name}: “{$password}”. Share it securely; the user must change it at next sign-in.");
+        $this->audit('user.password_reset', $user, "Password reset for {$user->name}; revoked {$revoked['sessions']} session(s) and {$revoked['tokens']} API token(s)");
+
+        return back()->with('success', "Temporary password for {$user->name}: “{$password}”. Share it securely; the user must change it at next sign-in. Existing sessions and API tokens were revoked.");
     }
 
-    public function resetTwoFactor(Request $request, User $user, TwoFactorService $twoFactor): RedirectResponse
+    public function resetTwoFactor(Request $request, User $user, TwoFactorService $twoFactor, CredentialRevocationService $revocation): RedirectResponse
     {
         $this->authorizeUser($request, $user);
 
@@ -175,13 +191,14 @@ class UserManagementController extends Controller
         }
 
         $twoFactor->disable($user);
+        $revoked = $revocation->revokeAll($user);
 
-        $this->audit('user.two_factor_reset', $user, "Two-factor authentication reset for {$user->name}");
+        $this->audit('user.two_factor_reset', $user, "Two-factor authentication reset for {$user->name}; revoked {$revoked['sessions']} session(s) and {$revoked['tokens']} API token(s)");
 
-        return back()->with('success', "Two-factor authentication reset for {$user->name}. They must enrol again at next sign-in if required.");
+        return back()->with('success', "Two-factor authentication reset for {$user->name}. They must enrol again at next sign-in if required. Existing sessions and API tokens were revoked.");
     }
 
-    public function toggleStatus(Request $request, User $user): RedirectResponse
+    public function toggleStatus(Request $request, User $user, CredentialRevocationService $revocation): RedirectResponse
     {
         $this->authorizeUser($request, $user);
 
@@ -189,6 +206,13 @@ class UserManagementController extends Controller
 
         $status = $user->status === 'active' ? 'suspended' : 'active';
         $user->update(['status' => $status]);
+
+        if ($status === 'suspended') {
+            $revoked = $revocation->revokeAll($user);
+            $this->audit('user.status_changed', $user, "User {$user->name} set to {$status}; revoked {$revoked['sessions']} session(s) and {$revoked['tokens']} API token(s)");
+
+            return back()->with('success', "{$user->name} is now {$status}. Existing sessions and API tokens were revoked.");
+        }
 
         $this->audit('user.status_changed', $user, "User {$user->name} set to {$status}");
 

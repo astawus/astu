@@ -12,7 +12,7 @@ class EnsurePasswordIsCurrent
     {
         $user = $request->user();
 
-        if ($user && $user->must_change_password && ! $request->routeIs('profile.password.*')) {
+        if ($user && $user->must_change_password && ! $request->routeIs('profile.password.*', 'logout')) {
             return redirect()->route('profile.password.edit')
                 ->with('warning', 'Please change your temporary password before continuing.');
         }
