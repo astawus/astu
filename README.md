@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**201 tests / 3743 assertions**, 41 classes). Real SMS delivery and real online
+> passes (**208 tests / 4102 assertions**, 42 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -175,14 +175,22 @@ absence SMS and email templates, the student number format and an audit row.
   callbacks (payment callbacks only match/quarantine evidence and never verify/reject),
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
+- Accessibility and UX baseline: skip-to-content links and focusable `main` targets across
+  app/auth/public/error layouts, labelled landmarks and active sidebar `aria-current="page"`,
+  mobile sidebar toggle `aria-expanded` plus Escape-to-close and focus return (in
+  `public/assets/app.js`), `:focus-visible` and skip-link styles with reduced-motion support
+  in `public/assets/app.css`, decorative icons hidden from assistive technology, scoped
+  table headers, live-region flash/alert roles and labelled public verification input;
+  remaining WCAG/contrast/inline-table-label limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50444043883`
-  passed all three jobs (`tests` 201/3743, `lint`, `static`) on commit `5744c0e`, pass 22;
-  previous pass 21 run `50441764310` with `tests` 199/3501, commit `8865489`; previous pass
-  20 run `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50446205929`
+  passed all three jobs (`tests` 208/4102, `lint`, `static`) on commit `b4a4993`, pass 23;
+  previous pass 22 run `50444043883` with `tests` 201/3743, commit `5744c0e`; previous pass
+  21 run `50441764310` with `tests` 199/3501, commit `8865489`; previous pass 20 run
+  `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **201 tests** across 41 classes covering tenancy, RBAC, two-factor
+  **208 tests** across 42 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
@@ -193,8 +201,9 @@ absence SMS and email templates, the student number format and an audit row.
   admin/settings/audit, student number format, email channel, throttling,
   analytics/reports, database and files backups, promotion, regression, public pages,
   REST API v1, SMS sandbox/callbacks, payment sandbox/callbacks/reconciliation,
-  administration surfaces, audit log export/retention pruning and the in-app notification
-  inbox (absences, announcements, payment verify/reject, unread/read/ownership rules).
+  administration surfaces, audit log export/retention pruning, the in-app notification
+  inbox (absences, announcements, payment verify/reject, unread/read/ownership rules) and
+  accessibility document structure, labels, live regions and navigation state.
 
 ## What is not live yet
 
@@ -221,8 +230,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 201/3743, `lint`, `static`;
-  pass 22 latest verified run `50444043883`, commit `5744c0e`, tests 201/3743; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 208/4102, `lint`, `static`;
+  pass 23 latest verified run `50446205929`, commit `b4a4993`, tests 208/4102; previous
+  pass 22 run `50444043883` passed with `tests` 201/3743, commit `5744c0e`; previous
   pass 21 run `50441764310` passed with `tests` 199/3501, commit `8865489`; previous
   pass 20 run `50440431297` passed with `tests` 198/3492, commit `a653a02`; previous
   pass 19 run `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19

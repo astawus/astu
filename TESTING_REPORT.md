@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-19 (hardening pass 22 — CSP `style-src 'self'`)
+Last run: 2026-12-19 (hardening pass 23 — accessibility/UX hardening)
 Command: `php artisan test --compact`
-Result: **201 passed, 3743 assertions, 0 failures** (41 classes, ~140 s, in-memory SQLite)
+Result: **208 passed, 4102 assertions, 0 failures** (42 classes, ~138 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -77,7 +77,8 @@ Result: **201 passed, 3743 assertions, 0 failures** (41 classes, ~140 s, in-memo
 | `FileUploadSafetyTest` | 6 | 87 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection |
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `SecurityHeadersTest` | 7 | 329 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, and a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded) |
-| **Total** | **201** | **3743** | 41 classes |
+| `AccessibilityTest` | 7 | 359 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names, skip-link layouts, and CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar state/Escape) |
+| **Total** | **208** | **4102** | 42 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -351,7 +352,9 @@ vendor\bin\phpunit --filter=PromotionTest
   assertions, `lint`, `static`) on 2026-12-19. Pass 21 run `50441764310` on commit `8865489`
   passed all three jobs (`tests` 199 passed / 3501 assertions, `lint`, `static`) on
   2026-12-19. Pass 22 run `50444043883` on commit `5744c0e` passed all three jobs (`tests`
-  201 passed / 3743 assertions, `lint`, `static`) on 2026-12-19.
+  201 passed / 3743 assertions, `lint`, `static`) on 2026-12-19. Pass 23 run `50446205929`
+  on commit `b4a4993` passed all three jobs (`tests` 208 passed / 4102 assertions, `lint`,
+  `static`) on 2026-12-19.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -465,4 +468,10 @@ vendor\bin\phpunit --filter=PromotionTest
       `/audit` and confirm headers, tenant scoping and an `audit.exported` audit row; run
       `php artisan audit:prune --dry-run` and confirm the count without deletion; confirm a
       `--days` window below 30 is refused without `--force`.
+- [ ] Accessibility: tab through login/public pages and confirm a visible "Skip to main content"
+      link appears on first Tab and moves focus to the main content; confirm icons are not
+      announced as stray text and the public certificate verification input announces its
+      label; on a narrow viewport open the mobile sidebar, confirm its toggle exposes
+      `aria-expanded="true"`, press Escape to close it and return focus to the toggle; enable
+      reduced motion in the OS and confirm transitions/animations are minimised.
 - [ ] Audit log lists the actions performed above.

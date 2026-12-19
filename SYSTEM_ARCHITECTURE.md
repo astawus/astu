@@ -61,11 +61,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 41 feature test classes (201 tests) |
+| `tests/Feature` | 42 feature test classes (208 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50444043883`, pass 22, tests 201/3743, commit
-  `5744c0e`; previous pass 21 run `50441764310`, tests 199/3501, commit `8865489`; previous
+  (`astawus/astu`; latest verified run `50446205929`, pass 23, tests 208/4102, commit
+  `b4a4993`; previous pass 22 run `50444043883`, tests 201/3743, commit `5744c0e`; previous
+  pass 21 run `50441764310`, tests 199/3501, commit `8865489`; previous
   pass 20 run `50440431297`, tests 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365`, tests 189/3356, commit `e628589`; prior pass 18 run `50372023461`, tests
   184/3269, commit `53a80d4`) with `actions/checkout@v7`
@@ -397,7 +398,17 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   views emit matching `data-*` attributes instead of inline event handlers; inline script
   blocks carry the request nonce (`nonce="@cspNonce"`).
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
-- Flash partial renders success/warning/error/info messages; pagination uses Bootstrap 5.
+- Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
+  `aria-atomic="true"`; pagination uses Bootstrap 5.
+- Accessibility baseline (pass 23): every HTML layout starts with a skip-to-content link and
+  focusable `<main id="main-content" tabindex="-1">`; app sidebar/public nav landmarks are
+  labelled; active sidebar links carry `aria-current="page"`; account/notification/toggle
+  controls have accessible names; the mobile sidebar toggle keeps `aria-expanded` synced via
+  `app.js` (Escape closes and returns focus); decorative icons are `aria-hidden="true"`;
+  all table headers use `scope="col"`; icon-only controls have accessible names; public
+  verification input is labelled; focus-visible/skip-link/reduced-motion styles live in
+  `app.css`. Remaining WCAG/contrast/inline-table-label/chart/PDF/focus-trap limits are
+  recorded as K-61.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
   certificates, receipts).
 
@@ -433,6 +444,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   progress bars use quantized 5% classes; `SecurityHeadersTest` 7/329; suite 201/3743 across
   41 classes; no route/permission/schema changes; K-59 narrowed. Commit `5744c0e`; GitHub
   Actions CI run `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
+  Pass 23 hardened accessibility/keyboard navigation (`AccessibilityTest` 7/359; skip
+  links/focusable main, labelled landmarks, active nav `aria-current`, sidebar ARIA/Escape
+  handling, hidden decorative icons, scoped table headers, accessible icon-only control,
+  labelled verify input, live-region flash/alert roles, focus/skip-link/reduced-motion CSS;
+  suite 208/4102 across 42 classes; no route/permission/schema changes; K-61 recorded).
+  Commit `b4a4993`; GitHub Actions CI run `50446205929` passed all three jobs (`tests`
+  208/4102, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -451,6 +469,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 | Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
+| Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, and `role="status"`/`role="alert"` on live messages; keep styles in `public/assets/app.css` and state changes in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
 
 ## 13. Security posture summary
 

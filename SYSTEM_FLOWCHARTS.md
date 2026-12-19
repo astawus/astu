@@ -415,3 +415,25 @@ Limitations K-59: there is no CSP report-only/report-uri endpoint; HSTS relies o
 seeing HTTPS; confirm/print/auto-submit controls are JS-enhanced (`app.js`) while server-side
 authorization and forms remain authoritative. Email and dompdf-only PDF templates keep inline
 styles because they are not served as CSP-governed HTML.
+
+## 17. Accessibility and keyboard navigation (F-46, pass 23)
+
+```mermaid
+flowchart TD
+    A[Page renders HTML layout with locale lang, skip link and focusable main#main-content] --> B[Tab first: skip link becomes visible above the page]
+    B --> C[Activate: focus moves to main; tab continues through content]
+    C --> D[Navigation: sidebar/public nav labelled; active sidebar link has aria-current page; account/notification controls named]
+    D --> E{Mobile viewport sidebar toggle?}
+    E -- yes --> F[Toggle flips sidebar-open and aria-expanded via app.js; overlay is aria-hidden]
+    F --> G{Overlay click or Escape?}
+    G -- overlay click --> H[Close sidebar and reset aria-expanded=false]
+    G -- Escape --> I[Close sidebar, reset aria-expanded=false and focus the toggle]
+    E -- no --> J[Content controls: icons aria-hidden; tables have scoped th; icon-only buttons named; inputs labelled]
+    J --> K[Flash success/warning role=status; errors/validation role=alert; aria-atomic=true]
+    K --> L[CSS: skip link visible on focus, focus-visible outlines, prefers-reduced-motion reduction]
+```
+
+Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; many inline
+table filter/edit controls rely on table context rather than explicit programmatic labels;
+Chart.js canvases and PDFs are not screen-reader audited; the mobile sidebar does not trap
+focus. Automated coverage lives in `AccessibilityTest` (7 tests / 359 assertions).

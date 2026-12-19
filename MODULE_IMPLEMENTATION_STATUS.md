@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 22 — CSP `style-src 'self'`) - Test suite: `php artisan test --compact` → **201 passed, 3743 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (hardening pass 23 — accessibility/UX hardening) - Test suite: `php artisan test --compact` → **208 passed, 4102 assertions** across 42 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -68,6 +68,7 @@ Status legend:
 | 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
 | 48 | Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; pass 22 moved all inline styles in CSP-covered views to `public/assets/app.css` classes; tested in `SecurityHeadersTest` (7 tests / 329 assertions) |
 | 49 | Role-aware dashboard routing (2026-12-19 fix) | **Verified** | `User::dashboardRoute()` now returns the route names actually defined in `routes/web.php` (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`) instead of undefined `dashboard.*` names that broke `/dashboard` after login; redirect and target rendering tested for every role family in `DashboardRoutingTest` (5 tests / 55 assertions) |
+| 50 | Accessibility and keyboard navigation (F-46, pass 23) | **Partial (baseline hardened)** | Skip links + focusable `main#main-content` in all 7 HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), labelled account/notification controls, mobile sidebar `aria-controls`/`aria-expanded` updated by `app.js` with Escape-close/focus return, decorative icons `aria-hidden` across Blade views (868 static icons + dynamic), table `th` `scope="col"` (524 headers), accessible name on the icon-only library delete button, labelled public verify input, `role="status"`/`role="alert"` flash/validation with `aria-atomic`, skip-link/focus-visible/reduced-motion CSS in `app.css`; tested in `AccessibilityTest` (7 tests / 359 assertions); remaining WCAG/contrast/inline-form-label/chart/PDF/focus-trap limits in K-61 |
 
 ## 2. Detail per module
 
@@ -227,6 +228,29 @@ directive), `public/assets/app.css`, `public/assets/app.js` and layout script in
   `teacher.dashboard`/`student.dashboard`/`parent.dashboard` route names after local XAMPP
   reported `Route [dashboard.platform] not defined`; tested in `DashboardRoutingTest`
   (5 tests / 55 assertions).
+
+### Accessibility and keyboard navigation — Partial (baseline hardened, pass 23, F-46)
+`resources/views/layouts/app.blade.php`, `partials/sidebar.blade.php`,
+`partials/sidebar-nav.blade.php`, `partials/flash.blade.php`, auth/public/error layouts and
+views, `public/assets/app.css` and `public/assets/app.js`.
+
+- All HTML layouts include a skip link to `<main id="main-content" tabindex="-1">` and a
+  locale-aware `<html lang>`; app/public navigations and the sidebar are labelled landmarks.
+- Sidebar active links carry `aria-current="page"`; the mobile toggle exposes
+  `aria-controls="app-sidebar"` and `aria-expanded`, which `app.js` updates on toggle/close,
+  with Escape closing the overlay and returning focus to the toggle. The account menu button
+  and notification link have descriptive accessible names.
+- Decorative icons are marked `aria-hidden="true"` (868 static icons plus dynamic cases);
+  table headers carry `scope="col"` (524 added); the icon-only library copy delete button
+  has an accessible label; the public certificate verification input has a label.
+- Flash success/warning messages use `role="status"`, errors/validation use `role="alert"`,
+  all with `aria-atomic="true"`; login/two-factor/public headings follow h1→h2/h3 order.
+- `app.css` provides the hidden-until-focused skip link, `:focus-visible` outlines and a
+  `prefers-reduced-motion` rule.
+- Tests: `AccessibilityTest` (7 tests / 359 assertions). Limitations (K-61): full WCAG 2.1
+  AA contrast/manual screen-reader audit not done; many inline table filter/edit controls
+  rely on surrounding table headers/context rather than explicit labels; charts/canvas and
+  PDF accessibility not audited; mobile sidebar does not trap focus.
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.

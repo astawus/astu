@@ -38,7 +38,9 @@ one school.
   `IEMSENC2` backup encryption with legacy `IEMSENC1` readable) changes no permissions,
   roles or routes, so no seeder re-run is required. Pass 22 (CSP `style-src 'self'` with
   styles moved to `public/assets/app.css`) changes no permissions, roles or routes, so no
-  seeder re-run is required.
+  seeder re-run is required. Pass 23 (accessibility/keyboard-navigation hardening: skip
+  links, landmarks, focus styles, ARIA state, labels and table scopes) changes no
+  permissions, roles or routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

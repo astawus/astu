@@ -242,6 +242,21 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > tables). Pushed to `astawus/astu` (`main`, commit `5744c0e`); GitHub Actions CI run
 > `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
 >
+> Pass 23 hardened accessibility and keyboard navigation (F-46 baseline): skip links and
+> focusable `main#main-content` in all 7 HTML layouts, labelled sidebar/public navigation
+> landmarks, `aria-current="page"` on 46 active sidebar links, descriptive account/
+> notification/toggle labels, mobile sidebar `aria-controls`/`aria-expanded` state in
+> `app.js` with Escape-close/focus return, decorative icons `aria-hidden` (868 static plus
+> dynamic), `scope="col"` on 524 table headers, accessible name on the icon-only library copy
+> delete control, labelled public certificate verification input, live-region flash/alert
+> roles, heading-order fixes, and skip-link/`:focus-visible`/`prefers-reduced-motion` CSS.
+> New `AccessibilityTest` 7 tests / 359 assertions; suite 208 tests / 4102 assertions across
+> 42 classes; no routes, permissions, roles, migrations or tables changed (328 routes, 86
+> permissions, 17 roles, 21 migrations, 91 tables). Remaining WCAG/contrast/inline-form-label/
+> chart/PDF/focus-trap limits recorded as K-61. Pushed to `astawus/astu` (`main`, commit
+> `b4a4993`); GitHub Actions CI run `50446205929` passed all three jobs (`tests` 208/4102,
+> `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -274,7 +289,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
 > empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21
-> authenticated the backup format and pass 22 dropped inline styles with `style-src 'self'`);
+> authenticated the backup format, pass 22 dropped inline styles with `style-src 'self'`, and
+> pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
+> K-61);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -330,7 +347,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-46 | Accessibility audit (WCAG 2.1 AA) | Keyboard, screen reader, contrast for all forms/tables |
+| F-46 | Accessibility baseline complete (pass 23); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; remaining contrast, screen-reader, inline table-control label, chart/PDF and mobile focus-trap gaps are tracked as K-61 |
 | F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |

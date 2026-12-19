@@ -39,7 +39,13 @@ web-only. Pass 21 switched new backup encryption to authenticated `IEMSENC2`
 AES-256-GCM frames (legacy `IEMSENC1` remains readable) and also added no routes,
 permissions or API changes. Pass 22 hardened the web CSP by replacing inline styles with
 `public/assets/app.css` classes and setting `style-src 'self'` (no `'unsafe-inline'`); it
-also added no routes, permissions or API changes and the JSON contract is unchanged.
+also added no routes, permissions or API changes and the JSON contract is unchanged. Pass 23
+hardened web accessibility and keyboard navigation (skip links/focusable main, labelled
+landmarks, `aria-current="page"` on active sidebar links, mobile sidebar `aria-expanded` and
+Escape handling, decorative icon `aria-hidden`, `scope="col"` table headers, accessible
+icon-only control names, labelled public verification input, live-region flash/alert roles,
+focus-visible/skip-link/reduced-motion styles); it added no routes, permissions or API
+changes and the JSON contract is unchanged.
 
 ## 2. Authentication model
 

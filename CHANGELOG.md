@@ -3,6 +3,45 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 23 (2026-12-19)
+
+### Changed
+
+- **Accessibility and UX hardening (F-46)**:
+  - Added skip-to-content links and focusable `<main id="main-content" tabindex="-1">`
+    targets to the authenticated app layout, login/two-factor pages, public
+    home/school/verify pages and the error layout. `public/assets/app.css` adds
+    visible-on-focus skip-link styling, `:focus-visible` outlines for links/buttons/form
+    controls/sidebar links and a `prefers-reduced-motion` reduction rule.
+  - Added landmarks and labels: sidebar `<aside id="app-sidebar" aria-label="Sidebar">`,
+    `<nav aria-label="Main navigation">`, public `<nav aria-label="Primary navigation">`,
+    `aria-current="page"` on active sidebar links (46 links), `aria-label="Account menu for
+    ..."`/`aria-haspopup` on the account menu button, unread count in the notification link's
+    accessible label, and `aria-controls="app-sidebar"`/`aria-expanded` on the mobile sidebar
+    toggle (updated by `public/assets/app.js`, where Escape also closes the overlay and
+    returns focus to the toggle); the overlay is `aria-hidden="true"`.
+  - Decorative Bootstrap icons are marked `aria-hidden="true"` across Blade views (868
+    static icons; dynamic usages covered too), table headers carry `scope="col"` (524 added
+    across 107 tables), and the icon-only library copy delete button now has an accessible
+    name. The public certificate verification input gained a `<label>`; login/two-factor
+    alerts and flash success/warning messages use `role="status"`/`role="alert"` with
+    `aria-atomic="true"`; login/two-factor/public headings form a proper h1→h2/h3 hierarchy.
+  - New `AccessibilityTest` (7 tests / 359 assertions): rendered document shells (`lang`,
+    skip link, focusable main, landmarks, hidden decorative icons, image alt text, form
+    labels), active nav `aria-current`, sidebar toggle ARIA/`aria-controls`, flash live
+    regions, error page shell, static scan for icon `aria-hidden`/table `th` scope/icon-only
+    accessible names, skip-link layouts, and CSS/JS hooks. Full suite **208 tests / 4102
+    assertions** across 42 classes; no routes, permissions, roles, migrations or tables
+    changed (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 21
+    migrations; 91 tables).
+  - Remaining limits recorded as K-61: no full WCAG 2.1 AA audit/contrast remediation, many
+    inline table filter/edit controls lack explicit programmatic labels (relying on table
+    headers/context), charts/canvas and PDFs are not audited for screen readers, and the
+    mobile sidebar does not trap focus.
+
+- CI / repository: pass 23 commit `b4a4993` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50446205929` passed all three jobs (`tests` 208/4102, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 22 (2026-12-19)
 
 ### Changed

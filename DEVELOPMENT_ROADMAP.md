@@ -454,6 +454,21 @@ permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17
 migrations, 91 tables). Pushed to `astawus/astu` (`main`, commit `5744c0e`); GitHub Actions
 CI run `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
 
+Hardening pass 23 (2026-12-19) hardened accessibility and keyboard navigation (F-46
+baseline): skip links + focusable `<main id="main-content" tabindex="-1">` in all 7 HTML
+layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on 46 sidebar links,
+descriptive account/notification/toggle labels, mobile sidebar `aria-controls`/
+`aria-expanded` synced by `app.js` with Escape-close and focus return, decorative icons
+`aria-hidden` across Blade views (868 static plus dynamic), `scope="col"` on 524 table
+headers, accessible name on the icon-only library delete button, labelled public verify
+input, live-region flash/alert roles, heading hierarchy fixes, and skip-link/focus-visible/
+reduced-motion CSS in `public/assets/app.css`. New `AccessibilityTest` 7 tests / 359
+assertions; suite **208 tests / 4102 assertions** across 42 classes; no routes, permissions,
+roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91
+tables). Remaining WCAG/contrast/inline-table-label/chart/PDF/focus-trap limits recorded as
+K-61. Pushed to `astawus/astu` (`main`, commit `b4a4993`); GitHub Actions CI run
+`50446205929` passed all three jobs (`tests` 208/4102, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -464,8 +479,10 @@ Priority order for remaining work:
 2. **Deferred verification** — K-43 real SMTP/off-site storage checks when credentials
    exist. K-44 is closed (CI passes on GitHub); optionally add a MariaDB service job and
    database-service checks to `.github/workflows/ci.yml`.
-3. **Accessibility and UX pass** — keyboard navigation, form labels, empty states, mobile
-   tables.
+3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
+   baseline (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit,
+   explicit labels for inline table controls, chart data alternatives, mobile table/empty
+   states and focus management.
 4. **Performance** — index review for analytics queries, eager-loading audit, pagination on
    large lists, queue monitoring.
 
@@ -492,7 +509,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and pass 23 accessibility baseline (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks
