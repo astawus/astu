@@ -302,7 +302,8 @@ The High items below are blocked external integrations, not regressions.
   narrowed to legacy read-only compatibility, key loss, manual restore and K-43 off-site
   limits. Tests updated for `IEMSENC2` header and tamper/truncation/trailing-data/wrong-key/
   empty-file/legacy-readability coverage; `config/backup.php` and `.env.example` document the
-  authenticated format.
+  authenticated format. Pushed to `astawus/astu` (`main`, commit `8865489`); GitHub Actions
+  CI run `50441764310` passed all three jobs (`tests` 199/3501, `lint`, `static`).
 
 ## 8. How to report a new issue
 

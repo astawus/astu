@@ -346,7 +346,9 @@ vendor\bin\phpunit --filter=PromotionTest
   dashboard routing fix run `50389841652` on commit `816adb1` passed all three jobs
   (`tests` 194 passed / 3411 assertions, `lint`, `static`) on 2026-12-18. Pass 20 run
   `50440431297` on commit `a653a02` passed all three jobs (`tests` 198 passed / 3492
-  assertions, `lint`, `static`) on 2026-12-19.
+  assertions, `lint`, `static`) on 2026-12-19. Pass 21 run `50441764310` on commit `8865489`
+  passed all three jobs (`tests` 199 passed / 3501 assertions, `lint`, `static`) on
+  2026-12-19.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

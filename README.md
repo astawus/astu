@@ -176,9 +176,10 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50440431297`
-  passed all three jobs (`tests` 198/3492, `lint`, `static`) on commit `a653a02`, pass 20;
-  previous pass 19 run `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50441764310`
+  passed all three jobs (`tests` 199/3501, `lint`, `static`) on commit `8865489`, pass 21;
+  previous pass 20 run `50440431297` with `tests` 198/3492, commit `a653a02`; previous
+  pass 19 run `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19
   dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
   **199 tests** across 41 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
@@ -220,7 +221,8 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (`tests` 199/3501, `lint`, `static`;
-  pass 20 latest verified run `50440431297`, commit `a653a02`, tests 198/3492; previous
+  pass 21 latest verified run `50441764310`, commit `8865489`, tests 199/3501; previous
+  pass 20 run `50440431297` passed with `tests` 198/3492, commit `a653a02`; previous
   pass 19 run `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19
   dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`).
 

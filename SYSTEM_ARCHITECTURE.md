@@ -64,8 +64,9 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `tests/Feature` | 41 feature test classes (199 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50440431297`, pass 20, tests 198/3492, commit
-  `a653a02`; previous pass 19 run `50386256365`, tests 189/3356, commit `e628589`; prior
+  (`astawus/astu`; latest verified run `50441764310`, pass 21, tests 199/3501, commit
+  `8865489`; previous pass 20 run `50440431297`, tests 198/3492, commit `a653a02`; previous
+  pass 19 run `50386256365`, tests 189/3356, commit `e628589`; prior
   pass 18 run `50372023461`, tests 184/3269, commit `53a80d4`) with `actions/checkout@v7`
   for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
@@ -424,7 +425,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `lint`, `static`). Pass 21 switched new backups to authenticated `IEMSENC2` AES-256-GCM
   frames while keeping legacy `IEMSENC1` readable (`DatabaseBackupTest` 9/102,
   `FilesBackupTest` 3/69; suite 199/3501 across 41 classes; no route/permission/schema
-  changes; K-60 narrowed to legacy integrity, key loss, manual restore and DB off-site).
+  changes; K-60 narrowed to legacy integrity, key loss, manual restore and DB off-site). Commit
+  `8865489`; GitHub Actions CI run `50441764310` passed all three jobs (`tests` 199/3501,
+  `lint`, `static`).
 
 ## 12. Extension points
 

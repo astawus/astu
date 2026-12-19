@@ -437,6 +437,8 @@ migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migration
 `DatabaseBackupTest` 9/102, `FilesBackupTest` 3/69; suite **199 tests / 3501 assertions**
 across 41 classes. K-60 narrowed to legacy read-only archive integrity, key loss, manual
 restore and database off-site coverage (K-43). `config/backup.php` and `.env.example` updated.
+Pushed to `astawus/astu` (`main`, commit `8865489`); GitHub Actions CI run `50441764310`
+passed all three jobs (`tests` 199/3501, `lint`, `static`).
 
 Priority order for remaining work:
 

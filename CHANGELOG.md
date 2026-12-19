@@ -38,6 +38,9 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
     `IEMSENC1` compatibility is read-only. K-60 is narrowed to legacy archive integrity, key
     loss, manual database restore and database off-site coverage (K-43).
 
+- CI / repository: pass 21 commit `8865489` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50441764310` passed all three jobs (`tests` 199/3501, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 20 (2026-12-19)
 
 ### Added

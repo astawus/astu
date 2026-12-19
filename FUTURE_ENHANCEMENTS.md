@@ -225,7 +225,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > tables (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged);
 > `DatabaseBackupTest` 9/102, `FilesBackupTest` 3/69, suite 199 tests / 3501 assertions across
 > 41 classes. K-60 narrowed to legacy read-only archive integrity, key loss, manual restore
-> and database off-site still K-43.
+> and database off-site still K-43. Pushed to `astawus/astu` (`main`, commit `8865489`);
+> GitHub Actions CI run `50441764310` passed all three jobs (`tests` 199/3501, `lint`,
+> `static`).
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
