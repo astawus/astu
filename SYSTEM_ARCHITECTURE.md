@@ -61,13 +61,14 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 41 feature test classes (199 tests) |
+| `tests/Feature` | 41 feature test classes (201 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50441764310`, pass 21, tests 199/3501, commit
-  `8865489`; previous pass 20 run `50440431297`, tests 198/3492, commit `a653a02`; previous
-  pass 19 run `50386256365`, tests 189/3356, commit `e628589`; prior
-  pass 18 run `50372023461`, tests 184/3269, commit `53a80d4`) with `actions/checkout@v7`
+  (`astawus/astu`; latest verified run `50444043883`, pass 22, tests 201/3743, commit
+  `5744c0e`; previous pass 21 run `50441764310`, tests 199/3501, commit `8865489`; previous
+  pass 20 run `50440431297`, tests 198/3492, commit `a653a02`; previous pass 19 run
+  `50386256365`, tests 189/3356, commit `e628589`; prior pass 18 run `50372023461`, tests
+  184/3269, commit `53a80d4`) with `actions/checkout@v7`
   for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
@@ -427,7 +428,11 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `FilesBackupTest` 3/69; suite 199/3501 across 41 classes; no route/permission/schema
   changes; K-60 narrowed to legacy integrity, key loss, manual restore and DB off-site). Commit
   `8865489`; GitHub Actions CI run `50441764310` passed all three jobs (`tests` 199/3501,
-  `lint`, `static`).
+  `lint`, `static`). Pass 22 moved inline styles in CSP-covered Blade views to
+  `public/assets/app.css` and switched CSP to `style-src 'self'` (no `'unsafe-inline'`);
+  progress bars use quantized 5% classes; `SecurityHeadersTest` 7/329; suite 201/3743 across
+  41 classes; no route/permission/schema changes; K-59 narrowed. Commit `5744c0e`; GitHub
+  Actions CI run `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -445,7 +450,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
-| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; update `SecurityHeadersTest` with policy changes (keep `style-src` note K-59 in mind) |
+| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
 
 ## 13. Security posture summary
 
@@ -460,7 +465,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   UUID filenames with canonical MIME types, and pass built-in EICAR/script-tag scanning plus
   optional fail-closed external scanning; scanner blocks are audited (K-58 limitations).
 - Every response carries a per-request nonce CSP (nonce-based `script-src`, no script
-  `unsafe-inline`/`unsafe-eval`) and baseline browser hardening headers; Blade views have no
-  inline event-handler attributes and use external `public/assets/app.js` (K-59 notes inline
-  style allowance, HTTPS-dependent HSTS and JS-enhanced confirmation/print controls).
+  `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no style `unsafe-inline`) and
+  baseline browser hardening headers; Blade views have no inline event-handler attributes
+  and styles live in `public/assets/app.css` while behavior uses `public/assets/app.js`
+  (K-59 notes no CSP report endpoint, HTTPS-dependent HSTS and JS-enhanced
+  confirmation/print controls).
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.

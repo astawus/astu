@@ -37,7 +37,9 @@ permissions or API changes; database backup encryption/decryption is CLI-only
 (`db:backup`, `backup:verify`, `backup:decrypt`) and the platform Backups screen is
 web-only. Pass 21 switched new backup encryption to authenticated `IEMSENC2`
 AES-256-GCM frames (legacy `IEMSENC1` remains readable) and also added no routes,
-permissions or API changes.
+permissions or API changes. Pass 22 hardened the web CSP by replacing inline styles with
+`public/assets/app.css` classes and setting `style-src 'self'` (no `'unsafe-inline'`); it
+also added no routes, permissions or API changes and the JSON contract is unchanged.
 
 ## 2. Authentication model
 

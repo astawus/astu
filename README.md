@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**199 tests / 3501 assertions**, 41 classes). Real SMS delivery and real online
+> passes (**201 tests / 3743 assertions**, 41 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -176,12 +176,13 @@ absence SMS and email templates, the student number format and an audit row.
   hourly flag-only `payments:reconcile`, and local commands (`sandbox:configure`,
   `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`) with fixtures.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50441764310`
-  passed all three jobs (`tests` 199/3501, `lint`, `static`) on commit `8865489`, pass 21;
-  previous pass 20 run `50440431297` with `tests` 198/3492, commit `a653a02`; previous
-  pass 19 run `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19
-  dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **199 tests** across 41 classes covering tenancy, RBAC, two-factor
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50444043883`
+  passed all three jobs (`tests` 201/3743, `lint`, `static`) on commit `5744c0e`, pass 22;
+  previous pass 21 run `50441764310` with `tests` 199/3501, commit `8865489`; previous pass
+  20 run `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
+  `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
+  run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
+  **201 tests** across 41 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
@@ -220,8 +221,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 199/3501, `lint`, `static`;
-  pass 21 latest verified run `50441764310`, commit `8865489`, tests 199/3501; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 201/3743, `lint`, `static`;
+  pass 22 latest verified run `50444043883`, commit `5744c0e`, tests 201/3743; previous
+  pass 21 run `50441764310` passed with `tests` 199/3501, commit `8865489`; previous
   pass 20 run `50440431297` passed with `tests` 198/3492, commit `a653a02`; previous
   pass 19 run `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19
   dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`).

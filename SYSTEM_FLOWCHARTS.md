@@ -393,25 +393,25 @@ Limitation K-58: no bundled antivirus engine; archive entries are not decompress
 legacy Office formats share the OLE container signature. Configure an external scanner for
 stronger detection.
 
-## 16. Browser security headers and CSP (F-39, pass 19)
+## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
 
 ```mermaid
 flowchart TD
     A[Incoming HTTP request: web, API v1, callback or error] --> B[SecurityHeaders middleware generates per-request nonce]
     B --> C[Share nonce with views and @cspNonce directive]
     C --> D[Run downstream middleware, router and controller / exception handler]
-    D --> E[Attach CSP default-src 'self', script-src 'self' nonce, style-src 'self' unsafe-inline; object-src none; frame-ancestors none; base-uri/form-action self]
+    D --> E[Attach CSP default-src 'self', script-src 'self' nonce, style-src 'self'; object-src none; frame-ancestors none; base-uri/form-action self]
     E --> F[Attach X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, COOP and X-Permitted-Cross-Domain-Policies]
     F --> G{Request HTTPS?}
     G -- yes --> H[Add Strict-Transport-Security max-age 31536000 includeSubDomains]
     G -- no --> I[No HSTS header]
-    H --> J[Blade renders data-confirm/data-auto-submit/data-print/data-mark-all/data-sidebar/data-refund/data-verify attributes]
+    H --> J[Blade renders data-confirm/data-auto-submit/data-print/data-mark-all/data-sidebar/data-refund/data-verify attributes and classes from public/assets/app.css; no inline style attributes/blocks]
     I --> J
     J --> K[External public/assets/app.js handles confirmations, auto-submit, print, mark-all, sidebar, refund form and verify redirect]
     L[Inline script blocks] --> M[Carry nonce matching request CSP header]
 ```
 
-Limitations K-59: `style-src` still permits inline style attributes used across Blade views;
-there is no CSP report-only endpoint; HSTS relies on Laravel seeing HTTPS; confirm/print/auto-
-submit controls are JS-enhanced (`app.js`) while server-side authorization and forms remain
-authoritative.
+Limitations K-59: there is no CSP report-only/report-uri endpoint; HSTS relies on Laravel
+seeing HTTPS; confirm/print/auto-submit controls are JS-enhanced (`app.js`) while server-side
+authorization and forms remain authoritative. Email and dompdf-only PDF templates keep inline
+styles because they are not served as CSP-governed HTML.

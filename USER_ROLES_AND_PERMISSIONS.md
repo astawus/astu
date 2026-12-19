@@ -36,7 +36,9 @@ one school.
   (`db:backup`, `backup:verify`, `backup:decrypt`) and the existing platform-only Backups
   screen (`backups.manage`), so no seeder re-run is required. Pass 21 (authenticated
   `IEMSENC2` backup encryption with legacy `IEMSENC1` readable) changes no permissions,
-  roles or routes, so no seeder re-run is required.
+  roles or routes, so no seeder re-run is required. Pass 22 (CSP `style-src 'self'` with
+  styles moved to `public/assets/app.css`) changes no permissions, roles or routes, so no
+  seeder re-run is required.
 
 ## 2. Role catalogue
 

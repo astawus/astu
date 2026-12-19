@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 21 — authenticated backup encryption) - Test suite: `php artisan test --compact` → **199 passed, 3501 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (hardening pass 22 — CSP `style-src 'self'`) - Test suite: `php artisan test --compact` → **201 passed, 3743 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -66,7 +66,7 @@ Status legend:
 | 45 | Two-factor authentication (F-34, pass 16) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `ApiV1Test` |
 | 46 | Audit log export and retention (F-36, pass 17) | **Verified** | `GET /audit/export` (`audit.export`, `throttle:exports` 10/min) streams filtered CSV with tenant scoping, formula-injection neutralisation and `audit.exported` audit; `audit:prune` deletes entries older than `AUDIT_RETENTION_DAYS` (default 365, min 30 unless `--force`), supports `--dry-run`/`--days`, audits `system.audit_pruned`, scheduled daily 02:15; Export CSV button on audit screen; tested in `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) |
 | 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
-| 48 | Browser security headers and CSP (F-39, pass 19) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self' 'unsafe-inline'`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; tested in `SecurityHeadersTest` (5 tests / 87 assertions) |
+| 48 | Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; pass 22 moved all inline styles in CSP-covered views to `public/assets/app.css` classes; tested in `SecurityHeadersTest` (7 tests / 329 assertions) |
 | 49 | Role-aware dashboard routing (2026-12-19 fix) | **Verified** | `User::dashboardRoute()` now returns the route names actually defined in `routes/web.php` (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`) instead of undefined `dashboard.*` names that broke `/dashboard` after login; redirect and target rendering tested for every role family in `DashboardRoutingTest` (5 tests / 55 assertions) |
 
 ## 2. Detail per module
@@ -187,10 +187,10 @@ permission `audit.export`, schedule `audit:prune` daily 02:15.
   decompressed and scanned, legacy Office formats share the OLE signature, public logos
   remain publicly served by design. Tests: `FileUploadSafetyTest` (6 tests / 87 assertions).
 
-### Browser security headers and CSP — Verified (pass 19, F-39)
+### Browser security headers and CSP — Verified (pass 19, F-39; `style-src 'self'` pass 22)
 `App\Http\Middleware\SecurityHeaders`, `bootstrap/app.php` (global append and
 `withExceptions()->respond`), `App\Providers\AppServiceProvider` (`@cspNonce` Blade
-directive), `public/assets/app.js` and layout script includes.
+directive), `public/assets/app.css`, `public/assets/app.js` and layout script includes.
 
 - `SecurityHeaders` generates a fresh 18-byte base64 nonce per request, shares it through
   the request attributes and `View::share`, and applies the CSP plus
@@ -200,7 +200,7 @@ directive), `public/assets/app.js` and layout script includes.
   `X-Permitted-Cross-Domain-Policies: none`, and HSTS (`max-age=31536000; includeSubDomains`)
   only when the request is HTTPS. Exception-rendered 4xx/5xx responses get the same headers.
 - CSP: `default-src 'self'`; `script-src 'self' 'nonce-{nonce}'` (no `unsafe-inline` or
-  `unsafe-eval`); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data:`; `font-src
+  `unsafe-eval`); `style-src 'self'` (no `unsafe-inline`); `img-src 'self' data:`; `font-src
   'self'`; `connect-src 'self'`; `media-src 'self'`; `object-src 'none'`; `base-uri 'self'`;
   `form-action 'self'`; `frame-ancestors 'none'`; `worker-src 'self'`; `manifest-src
   'self'`.
@@ -211,11 +211,18 @@ directive), `public/assets/app.js` and layout script includes.
   `data-refund-payment`/`data-refund-form`/`data-refund-base` and `data-verify-search`
   handled by `public/assets/app.js`, which is loaded by the app layout, guest/public layouts
   and error layout. Remaining inline scripts use `nonce="@cspNonce"`.
-- No new routes, permissions, roles, migration or tables. Limitations recorded as K-59:
-  style attributes still allow inline styles, no CSP reporting endpoint, HSTS depends on
-  HTTPS being visible to Laravel, and confirmation/print/auto-submit controls require
-  `app.js` (server-side authorization and normal form submission are unchanged). Tests:
-  `SecurityHeadersTest` (5 tests / 87 assertions). Dashboard routing fix (2026-12-19):
+- Pass 22 moved all inline `style` attributes and `<style>` blocks in CSP-covered Blade
+  templates into `public/assets/app.css` (`iems-*` utility classes, public hero/school-card/
+  school-hero, library label SVG, certificate print rules; `@stack('styles')` removed from
+  the app layout). Dynamic progress bars use quantized 5% width classes (`iems-w-pct-0` …
+  `iems-w-pct-100`) with `role="progressbar"`/`aria-valuenow`. Email and dompdf-only PDF
+  templates keep inline styles because they are not CSP-governed HTML.
+- No new routes, permissions, roles, migration or tables. Limitations recorded as K-59: no
+  CSP reporting endpoint, HSTS depends on HTTPS being visible to Laravel, and
+  confirmation/print/auto-submit controls require `app.js` (server-side authorization and
+  normal form submission are unchanged). Tests: `SecurityHeadersTest` (7 tests / 329
+  assertions: policy assertions, rendered app/public pages without inline styles, static
+  scan of CSP-covered Blade views). Dashboard routing fix (2026-12-19):
   `User::dashboardRoute()` corrected to the real `platform.dashboard`/`school.dashboard`/
   `teacher.dashboard`/`student.dashboard`/`parent.dashboard` route names after local XAMPP
   reported `Route [dashboard.platform] not defined`; tested in `DashboardRoutingTest`

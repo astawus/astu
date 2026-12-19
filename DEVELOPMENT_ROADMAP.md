@@ -440,6 +440,20 @@ restore and database off-site coverage (K-43). `config/backup.php` and `.env.exa
 Pushed to `astawus/astu` (`main`, commit `8865489`); GitHub Actions CI run `50441764310`
 passed all three jobs (`tests` 199/3501, `lint`, `static`).
 
+Hardening pass 22 (2026-12-19) narrowed K-59 by removing inline styles from CSP-covered
+views and setting `style-src 'self'`: inline `style` attributes and `<style>` blocks across
+Blade views were replaced by `iems-*` utility classes and page rules in
+`public/assets/app.css` (public hero/school/label/certificate print rules; app layout
+`@stack('styles')` removed), and four dynamic progress bars now use quantized 5% width
+classes (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/`aria-valuenow`.
+Email and dompdf-only PDF templates keep inline styles because they are not CSP-governed
+HTML. `SecurityHeadersTest` expanded to 7 tests / 329 assertions (assert `style-src 'self'`
+without `unsafe-inline`, rendered app/public pages free of inline styles, static scan of
+CSP-covered Blade views); suite **201 tests / 3743 assertions** across 41 classes; no routes,
+permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21
+migrations, 91 tables). Pushed to `astawus/astu` (`main`, commit `5744c0e`); GitHub Actions
+CI run `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -478,7 +492,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

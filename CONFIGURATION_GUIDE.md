@@ -492,14 +492,15 @@ Validation and storage enforce the same policy:
   OLE signature, and uploads remain served from private storage (logos are public by design).
   Configure an external scanner such as ClamAV for stronger detection.
 
-### 7.5 Browser security headers and CSP (F-39, pass 19)
+### 7.5 Browser security headers and CSP (F-39, pass 19; style-src hardened in pass 22)
 
 These headers are emitted automatically by `App\Http\Middleware\SecurityHeaders` on every
 response (web, `/api/v1`, provider callbacks and error pages) and are not configured through
 `.env`:
 
 - `Content-Security-Policy`: `default-src 'self'`; `script-src 'self' 'nonce-{per-request}'`
-  (no `unsafe-inline`/`unsafe-eval` for scripts); `style-src 'self' 'unsafe-inline'`;
+  (no `unsafe-inline`/`unsafe-eval` for scripts); `style-src 'self'` (no inline styles in
+  CSP-covered pages; styles live in `public/assets/app.css`);
   `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`; `media-src 'self'`;
   `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`;
   `worker-src 'self'`; `manifest-src 'self'`.
@@ -515,9 +516,12 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   `data-auto-submit`, `data-print`, `data-mark-all`, `data-sidebar-toggle`,
   `data-sidebar-close`, `data-refund-payment`/`data-refund-form`/`data-refund-base` or
   `data-verify-search` attributes. Do not add inline `on*` handlers.
-- Limitations (K-59): `style-src` still allows inline style attributes used in Blade views,
-  there is no CSP report-only/report-uri collector, and confirm/print/auto-submit controls
-  rely on `assets/app.js` (normal form submission and server authorization are unchanged).
+- Style rules for CSP-covered Blade views belong in `public/assets/app.css` (use the existing
+  `iems-*` utility classes or add one); do not add `style="..."` attributes or `<style>`
+  blocks. Email and dompdf-only PDF templates are not CSP-governed HTML and are excluded.
+- Limitations (K-59): there is no CSP report-only/report-uri collector; HSTS depends on
+  Laravel seeing HTTPS; and confirm/print/auto-submit controls rely on `assets/app.js`
+  (normal form submission and server authorization are unchanged).
 
 ## 8. PDF configuration
 
@@ -539,7 +543,7 @@ notes:
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
 | Session invalidation | `SESSION_DRIVER=database`; suspension logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
-| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
+| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |

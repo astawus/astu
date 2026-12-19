@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19
+Last updated: 2026-12-19 (hardening pass 22 — CSP `style-src 'self'`, K-59 narrowed)
 
 ## 1. Vision
 
@@ -268,15 +268,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   decompressed/scanned, legacy Office extensions share the OLE signature and public logos
   remain publicly served by design; configure an external scanner for stronger detection.
 
-### 3.15 Browser security headers and CSP (F-39, pass 19)
+### 3.15 Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
 
 - `App\Http\Middleware\SecurityHeaders` is registered as a global middleware in
   `bootstrap/app.php` and is also applied to exception-rendered responses, so every
   response (web, API v1, provider callbacks and error pages) carries browser hardening
   headers and a per-request CSP nonce.
 - The Content Security Policy is `default-src 'self'`; `script-src 'self' 'nonce-...'`
-  (unique nonce per request, no script `unsafe-inline`/`unsafe-eval`); `style-src 'self'
-  'unsafe-inline'`; `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`;
+  (unique nonce per request, no script `unsafe-inline`/`unsafe-eval`); `style-src 'self'`
+  (no `'unsafe-inline'`); `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`;
   `media-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`;
   `frame-ancestors 'none'`; `worker-src 'self'`; `manifest-src 'self'`.
 - Additional headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
@@ -290,10 +290,16 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   attributes handled by external `public/assets/app.js`, loaded by every HTML layout. The
   remaining inline scripts carry `nonce="@cspNonce"` (Blade directive in
   `AppServiceProvider`).
-- No new routes, permissions, roles, migration or table. Limitations recorded as K-59:
-  inline style attributes remain allowed (`style-src 'unsafe-inline'`), no CSP report-only
-  endpoint, HSTS depends on the app seeing HTTPS behind TLS termination, and JS-dependent
-  confirm/print/auto-submit controls are progressive enhancement over normal form submission.
+- Inline styles were removed from all CSP-covered Blade views in pass 22: utility classes
+  and page rules live in `public/assets/app.css`; dynamic progress bars use quantized 5%
+  width classes (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/
+  `aria-valuenow`; the layout no longer exposes `@stack('styles')`. Email and dompdf-only
+  PDF templates keep inline styles because they are not served as CSP-governed HTML.
+- No new routes, permissions, roles, migration or table. `SecurityHeadersTest` (7 tests /
+  329 assertions) verifies the policy, rendered pages and all CSP-covered Blade templates.
+  Limitations recorded as K-59: no CSP report-only/report-uri endpoint, HSTS depends on the
+  app seeing HTTPS behind TLS termination, and JS-dependent confirm/print/auto-submit
+  controls are progressive enhancement over normal form submission.
 
 ### 3.16 Role-aware dashboard routing (2026-12-19 fix)
 
@@ -335,8 +341,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 199
-  tests / 3501 assertions across 41 classes. K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 201
+  tests / 3743 assertions across 41 classes. K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -410,11 +416,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     storage and audited as `security.upload_blocked`, and accepted files are stored under
     randomized names with canonical MIME types.
 15. Every application response sends a nonce-based Content Security Policy (no inline script
-    without the request nonce, no `unsafe-inline`/`unsafe-eval` in `script-src`) plus
-    `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
-    `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HSTS only on HTTPS;
-    rendered pages load delegated behavior from `public/assets/app.js` and contain no inline
-    event-handler attributes.
+    without the request nonce, no `unsafe-inline`/`unsafe-eval` in `script-src`, `style-src
+    'self'` with no inline styles in CSP-covered pages) plus `X-Content-Type-Options`,
+    `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
+    `X-Permitted-Cross-Domain-Policies`, and HSTS only on HTTPS; rendered pages load styles
+    from `public/assets/app.css` and delegated behavior from `public/assets/app.js`, and
+    contain no inline event-handler attributes or inline style attributes/blocks.
 16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
     their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
     `student.dashboard` or `parent.dashboard`) and each target renders for its role.

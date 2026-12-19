@@ -229,6 +229,19 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > GitHub Actions CI run `50441764310` passed all three jobs (`tests` 199/3501, `lint`,
 > `static`).
 >
+> Pass 22 narrowed K-59 by moving all inline styles in CSP-covered Blade views into
+> `public/assets/app.css` (`iems-*` utilities, public hero/school-card/school-hero, library
+> label SVG and certificate print rules; app layout `@stack('styles')` removed) and emitting
+> `style-src 'self'` without `'unsafe-inline'`. Four dynamic progress bars use quantized 5%
+> width classes (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/`aria-valuenow`;
+> email and dompdf-only PDF templates keep inline styles because they are not CSP-governed
+> HTML. `SecurityHeadersTest` expanded to 7 tests / 329 assertions (style-src without
+> unsafe-inline, rendered app/public pages without inline styles, static scan of CSP-covered
+> Blade views); suite 201 tests / 3743 assertions across 41 classes; no routes, permissions,
+> roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91
+> tables). Pushed to `astawus/astu` (`main`, commit `5744c0e`); GitHub Actions CI run
+> `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -260,8 +273,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21 further
-> authenticated the backup format); remaining items are integration completion (credentials
+> empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21
+> authenticated the backup format and pass 22 dropped inline styles with `style-src 'self'`);
+> remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

@@ -3,6 +3,35 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 22 (2026-12-19)
+
+### Changed
+
+- **CSP `style-src 'self'` (K-59 narrowed)**: removed inline `style` attributes and `<style>`
+  blocks from all CSP-covered Blade views and moved their rules into `public/assets/app.css`
+  (`iems-*` utilities, public hero/school-card/school-hero, library label SVG and certificate
+  print rules). The app layout no longer exposes an inline `@stack('styles')` hook.
+  - `App\Http\Middleware\SecurityHeaders::policy()` now emits `style-src 'self'` without
+    `'unsafe-inline'`; scripts still require the per-request nonce (no script inline/eval).
+  - Four dynamic progress bars (analytics subject averages, platform collection rate, school
+    outstanding fees by grade, LMS course progress) use quantized 5% width classes
+    (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/`aria-valuenow` instead of
+    inline style widths.
+  - Email templates and dompdf receipt/report-card/transcript templates keep inline styles
+    because they render to email clients/PDF, not CSP-governed HTML pages; the static
+    regression test excludes them explicitly.
+  - `SecurityHeadersTest` expanded to 7 tests / 329 assertions: asserts `style-src 'self'`
+    without `unsafe-inline`, no `style=`/`<style>` in rendered app and public pages, and a
+    static scan of every CSP-covered Blade template. Full suite **201 tests / 3743
+    assertions** across 41 classes. No routes, permissions, roles, migrations or tables
+    changed (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 21
+    migrations; 91 tables).
+  - K-59 narrowed to the remaining CSP reporting/proxy gaps (no report-only/collection
+    endpoint, HTTPS-dependent HSTS, JS-enhanced controls).
+
+- CI / repository: pass 22 commit `5744c0e` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 21 (2026-12-19)
 
 ### Added

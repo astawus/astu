@@ -32,7 +32,7 @@ The High items below are blocked external integrations, not regressions.
 | K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor or recovery-code regeneration screen | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; existing API tokens are unaffected when 2FA is enabled/disabled; no separate recovery-code regeneration screen (admin reset disables 2FA so the user re-enrols); non-privileged 2FA is optional | Add WebAuthn/push factors, recovery-code regeneration and optional API token revocation on 2FA changes if required |
 | K-57 | Low | Audit export streams all matching rows and retention pruning is destructive | CSV export has no row cap beyond the `exports` limiter (10/min), only prefixes risky spreadsheet cells with `'` instead of stripping content, and excludes its own `audit.exported` row; `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups); formula neutralisation is a mitigation, not a guarantee for every client | Add row/chunk caps and a cursor parameter if exports become large; keep database backups before shortening retention; treat exported CSVs as sensitive PII |
 | K-58 | Low | Upload scanning is signature/heuristic-based with no bundled antivirus engine | Built-in checks validate extension/content signatures, blocked filename segments, PDF/image/Office/ZIP/MP4 structure, NUL-free UTF-8 CSV, EICAR pattern and embedded `<?php`/`<?=` tags, and audit scanner blocks; ZIP/Office entries are not decompressed/scanned, legacy `doc`/`ppt`/`xls` share the OLE header, client MIME is ignored in favour of extension + content, and public school logos remain publicly served by design. External scanning runs only when `UPLOAD_SCANNER_COMMAND` is configured and fails closed | Configure an external scanner such as ClamAV/recommended engine via `UPLOAD_SCANNER_COMMAND` (with `{file}`) and `UPLOAD_SCANNER_TIMEOUT` in production; add archive-entry scanning if ZIP uploads become untrusted external content |
-| K-59 | Low | Content Security Policy keeps `style-src 'unsafe-inline'` and depends on app-visible HTTPS for HSTS | `script-src` uses a per-request nonce with no `unsafe-inline`/`unsafe-eval`, and all inline Blade handlers were replaced by `data-*` attributes handled by `public/assets/app.js`; however many views use inline `style` attributes so styles still allow `'unsafe-inline'`, there is no CSP report-only/`report-uri` collection, HSTS is emitted only when the request reaches Laravel as HTTPS (TLS-terminating proxies must forward the scheme correctly), and confirm prompts/print/auto-submit UI behavior needs `app.js` (forms remain server-authorised without it). CSP does not replace output escaping (`{{ }}`) | Move inline styles to `public/assets/app.css` to drop style `unsafe-inline` (or adopt style hashes), add a report-only rollout/report endpoint if desired, ensure trusted proxies/`APP_URL` make HTTPS requests appear secure, and keep CSP/header tests updated when adding inline scripts (use `nonce="@cspNonce"`) |
+| K-59 | Low | Content Security Policy has no report collection endpoint and depends on app-visible HTTPS for HSTS | `script-src` uses a per-request nonce with no `unsafe-inline`/`unsafe-eval`, inline Blade handlers were replaced by `data-*` attributes handled by `public/assets/app.js`, and pass 22 moved all inline style attributes and `<style>` blocks in CSP-covered Blade views into `public/assets/app.css` with `style-src 'self'` (no `'unsafe-inline'`); dynamic progress bars use 5% width classes. Email/dompdf-only templates keep inline styles because they are not served as CSP-governed HTML. Remaining gaps: no CSP report-only/`report-uri` collection, HSTS is emitted only when the request reaches Laravel as HTTPS (TLS-terminating proxies must forward the scheme correctly), and confirm prompts/print/auto-submit UI behavior needs `app.js` (forms remain server-authorised without it). CSP does not replace output escaping (`{{ }}`) | Add a report-only rollout/report endpoint if desired, ensure trusted proxies/`APP_URL` make HTTPS requests appear secure, and keep CSP/header tests updated when adding inline scripts (use `nonce="@cspNonce"`) or styles (use classes in `public/assets/app.css`) |
 
 ## 3. Analytics and reporting limitations
 
@@ -111,7 +111,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (199 tests / 3501 assertions / 41 test classes at last verification).
+  should match it (201 tests / 3743 assertions / 41 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -304,6 +304,20 @@ The High items below are blocked external integrations, not regressions.
   empty-file/legacy-readability coverage; `config/backup.php` and `.env.example` document the
   authenticated format. Pushed to `astawus/astu` (`main`, commit `8865489`); GitHub Actions
   CI run `50441764310` passed all three jobs (`tests` 199/3501, `lint`, `static`).
+
+- Pass 22 hardened the Content Security Policy (K-59 narrowed): all inline `style` attributes
+  and `<style>` blocks in CSP-covered Blade views were moved to `public/assets/app.css`
+  (`iems-*` utilities, public hero/school/label and certificate print classes; the app layout
+  removed `@stack('styles')`), and `SecurityHeaders::policy()` now emits `style-src 'self'`
+  without `'unsafe-inline'`. Four dynamic progress bars use quantized 5% width classes
+  (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/`aria-valuenow`. Email and
+  dompdf-only templates retain inline styles because they are not CSP-governed HTML.
+  `SecurityHeadersTest` expanded to 7 tests / 329 assertions (style-src without unsafe-inline,
+  rendered app/public pages without inline styles, static scan of CSP-covered Blade views);
+  suite **201 tests / 3743 assertions** across 41 classes; no routes, permissions, roles,
+  migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91
+  tables). Pushed to `astawus/astu` (`main`, commit `5744c0e`); GitHub Actions CI run
+  `50444043883` passed all three jobs (`tests` 201/3743, `lint`, `static`).
 
 ## 8. How to report a new issue
 
