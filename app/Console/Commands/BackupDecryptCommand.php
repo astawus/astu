@@ -35,7 +35,7 @@ class BackupDecryptCommand extends Command
         }
 
         if (! $service->isEncrypted($archive)) {
-            $this->error('The file is not a recognized encrypted IEMS backup (missing IEMSENC1 header).');
+            $this->error('The file is not a recognized encrypted IEMS backup (missing IEMSENC1/IEMSENC2 header).');
 
             return self::FAILURE;
         }

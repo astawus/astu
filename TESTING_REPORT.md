@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-19 (hardening pass 20 — encrypted database backups)
+Last run: 2026-12-19 (hardening pass 21 — authenticated backup encryption)
 Command: `php artisan test --compact`
-Result: **198 passed, 3492 assertions, 0 failures** (41 classes, ~100 s, in-memory SQLite)
+Result: **199 passed, 3501 assertions, 0 failures** (41 classes, ~100 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -51,7 +51,7 @@ Result: **198 passed, 3492 assertions, 0 failures** (41 classes, ~100 s, in-memo
 | `PromotionTest` | 3 | 19 | Applied promotion, same-year refusal, graduation |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
-| `DatabaseBackupTest` | 8 | 93 | Encrypted SQLite `db:backup` by default (`IEMSENC1` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/malformed `backup:verify`/`backup:decrypt` failures, streamed 2 MiB+ encryption and legacy one-shot `IEMSENC1` readability, in-memory refusal, `--keep` validation |
+| `DatabaseBackupTest` | 9 | 102 | Encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation |
 | `AcademicAndDirectoryTest` | 3 | 179 | Academic years/terms/grades/sections/subjects/classrooms CRUD, validation (including grade level bounds 7-12 on create and update), delete/current guards, audit, cross-school 404; teacher/staff directory CRUD, employee numbers, optional account provisioning; teacher assignment rules |
 | `StudentRecordsAndAnnouncementsTest` | 3 | 100 | Student archive soft-delete + portal suspension + audit; CSV import validation/mixed rows/warning counts/guardian creation; CSV export scoping/filter; announcement CRUD, audience/public/date visibility and tenant boundaries |
 | `FinanceWorkflowTest` | 3 | 93 | Refund requests against verified payments, reserved refundable balance, approve/reject permission and audit, no payment/invoice mutation; scholarship records, validation, toggle, delete, tenant scope |
@@ -59,7 +59,7 @@ Result: **198 passed, 3492 assertions, 0 failures** (41 classes, ~100 s, in-memo
 | `IndicatorsAndAccountManagementTest` | 3 | 90 | Educational indicator CRUD, unique code per school, filters, audit, cross-school guards; profile update with privileged-field protection; guarded role deletion |
 | `SettingsAndRateLimitTest` | 2 | 59 | Student number format validation/preview/persistence/generation/lock after issuance (allows re-saving same format), per-user 429 throttling on analytics and student exports, independent buckets per user |
 | `EmailChannelTest` | 2 | 40 | School-scoped email template CRUD, permissions and tenant isolation, provisioned defaults, honest `unconfigured` log with `log` mailer, test-email queueing, configured SMTP + `Mail::fake()` sent assertions, subject/body placeholder rendering, inactive template skip, transport diagnostics, failed transport retried 3 times ending `failed` |
-| `FilesBackupTest` | 3 | 69 | Encrypted `backup:files` archive (`IEMSENC1` header), SHA-256 sidecar, 4-file archive including `.env`, retention pruning, `Storage::fake` off-site upload + audit rows, `backup:verify` checksum/readability/tamper failure, restore drill with overwrite guard and `--force`, zip-slip rejection, required `--target`, platform-only `backups.manage` screen with list/checksum/download/traversal/missing-404/audit including `.sql.enc`, database/files encryption state and forbidden school roles |
+| `FilesBackupTest` | 3 | 69 | Encrypted `backup:files` archive (`IEMSENC2` header), SHA-256 sidecar, 4-file archive including `.env`, retention pruning, `Storage::fake` off-site upload + audit rows, `backup:verify` checksum/readability/tamper failure, restore drill with overwrite guard and `--force`, zip-slip rejection, required `--target`, platform-only `backups.manage` screen with list/checksum/download/traversal/missing-404/audit including `.sql.enc`, database/files encryption state and forbidden school roles |
 | `SmsTestMessageTest` | 3 | 44 | Settings test SMS permission/validation, honest `pending_configuration` without provider, school-scoped live generic HTTP `accepted` with HTTP request/log assertions, `failed` on HTTP 503 without retry, recent SMS log, audit; never writes `delivered` |
 | `FeeAndCourseCrudTest` | 2 | 87 | Fee type/structure create/update/delete with validation, duplicate codes, cross-school 404, delete guards and audit; course edit form and update rules, admin-only delete with enrollment guard and file cleanup, tenant/role denials, audit |
 | `FinanceIntegrityTest` | 4 | 113 | Staff/portal duplicate provider transaction ID rejection scoped by school and method (allowed for different method/school, nullable references unaffected), database unique constraint backstop; rejected payment reference release by a verifier (permission/tenant checks, rejected-only guard, Payments UI action, audit with old/new values, reuse of the freed ID, pending-reference refusal); bulk invoice generation from active fee structures (grade-specific/school-wide matching, inactive structures/year/school isolation, existing skip, inactive/withdrawn students, re-run/no-structure warnings, permission/tenant validation, audit) |
@@ -77,7 +77,7 @@ Result: **198 passed, 3492 assertions, 0 failures** (41 classes, ~100 s, in-memo
 | `FileUploadSafetyTest` | 6 | 87 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection |
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `SecurityHeadersTest` | 5 | 87 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'unsafe-inline'`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS |
-| **Total** | **198** | **3492** | 41 classes |
+| **Total** | **199** | **3501** | 41 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -169,19 +169,23 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   subject and body, inactive-template skip and exhausted-retry `failed` status are covered.
   Real SMTP delivery is not exercised.
 - **Operations / backups**: `db:backup` produces an encrypted `.sql.enc`/`.sqlite.enc`
-  dump by default (`IEMSENC1`, streamed AES-256-CBC) with a `.sha256` sidecar and audited
-  `encrypted` flag; plain `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` output is covered; it
-  refuses in-memory databases, cleans temporary plaintext and partial files, fails before
-  writing anything when the key is missing, prunes mixed encrypted/plain files with sidecars,
-  validates `--keep`, and the MariaDB `mysqldump` encrypted path was also exercised manually
-  against the local server (verify + decrypt). `backup:verify` decrypt-verifies encrypted
-  dumps (SQLite header check) and rejects tampering; `backup:decrypt` requires an explicit
-  output, guards overwrites, rejects malformed/wrong-key input and audits the result.
-  `backup:files` writes encrypted or plain archives with checksums, prunes old archives,
-  uploads to a faked off-site disk, verifies checksums, rejects tampering and unsafe zip
-  paths, restores with an overwrite guard, and the platform-only backups screen lists
-  encrypted database/files entries, shows encryption state and downloads with audit while
-  school roles receive 403.
+  dump by default (`IEMSENC2` authenticated AES-256-GCM streamed frames, random 12-byte base
+  nonce, per-frame nonce/AAD) with a `.sha256` sidecar and audited `encrypted` flag; plain
+  `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` output is covered; it refuses in-memory databases,
+  cleans temporary plaintext and partial files, fails before writing anything when the key is
+  missing, prunes mixed encrypted/plain files with sidecars, validates `--keep`, and the
+  MariaDB `mysqldump` encrypted path was exercised manually against the local server in pass
+  20 under the prior `IEMSENC1` format (verify + decrypt; `IEMSENC2` uses the same flow).
+  Legacy one-shot `IEMSENC1` archives remain readable. `backup:verify` decrypts and
+  authenticates encrypted dumps (SQLite header check) and rejects tampered ciphertext, header
+  nonce, wrong keys, truncation and trailing data; `backup:decrypt` requires an explicit
+  output, guards overwrites, rejects malformed/tampered input with no partial output and
+  audits the result. Empty files use a single authenticated empty final frame.
+  `backup:files` writes `IEMSENC2` authenticated encrypted or plain archives with checksums,
+  prunes old archives, uploads to a faked off-site disk, verifies checksums, rejects tampering
+  and unsafe zip paths, restores with an overwrite guard, and the platform-only backups
+  screen lists encrypted database/files entries, shows encryption state and downloads with
+  audit while school roles receive 403.
 - **SMS test action**: `POST /settings/sms-test` requires `sms.configure`, validates the
   phone, queues an `sms.test` outbox row through `SendSmsJob`, ignores other schools'
   integrations, records honest `accepted`/`failed`/`pending_configuration` statuses in

@@ -57,7 +57,7 @@ The High items below are blocked external integrations, not regressions.
 | K-34 | Low | Windows/XAMPP local environment: MariaDB must be started manually and DDL is very slow | Migrations can take minutes on this machine | Be patient; do not interrupt migrations |
 | K-35 | Low | `public/storage` symlink is required for logos/ID cards | Missing link causes 404 images; link created in this environment | Include `php artisan storage:link` in deployment |
 | K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
-| K-60 | Medium | Backup encryption uses unauthenticated AES-256-CBC and restore remains manual | `db:backup` and `backup:files` encrypt by default (`IEMSENC1` magic + random 16-byte IV + AES-256-CBC, key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), but the format has no authenticated MAC; integrity relies on the `.sha256` sidecar, so an attacker who can rewrite both the encrypted backup and its sidecar could alter ciphertext undetected. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` validate and decrypt dumps, but loading SQL into MariaDB/SQLite is still a manual step. Off-site upload still covers `backup:files` only (K-43) | Store sidecar hashes or backup copies separately where tampering is in scope (or move to an authenticated AEAD format in a future pass), keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, run monthly decrypt/import drills, and extend off-site coverage to database dumps with K-43 |
+| K-60 | Medium | Database restore remains manual, key loss makes backups unrecoverable, and legacy `IEMSENC1` archives are unauthenticated | Pass 21 switched new database/files backups to `IEMSENC2` authenticated AES-256-GCM frames: AES-256-GCM tags and authenticated frame headers (magic, base nonce, index, final flag, length) reject ciphertext modification, reordering, truncation and trailing data, with no output written on failure; key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`. Legacy `IEMSENC1` AES-256-CBC archives remain readable for decryption but still have no authenticated MAC and rely on the `.sha256` sidecar. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` authenticate and decrypt dumps, but loading SQL into MariaDB/SQLite remains manual. Off-site upload still covers `backup:files` only (K-43) | Rewrite/re-encrypt legacy `IEMSENC1` archives as `IEMSENC2` during drills, keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY` and sidecar hashes, run monthly decrypt/import drills, and extend off-site coverage to database dumps with K-43 |
 ## 6. Resolved issues (kept for history)
 
 | ID | Was | Resolution |
@@ -111,7 +111,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (198 tests / 3492 assertions / 41 test classes at last verification).
+  should match it (199 tests / 3501 assertions / 41 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -289,6 +289,20 @@ The High items below are blocked external integrations, not regressions.
   manually (254,696-byte `.sql.enc`, verify/decrypt OK). Pushed to `astawus/astu` (`main`,
   commit `a653a02`); GitHub Actions CI run `50440431297` passed all three jobs
   (`tests` 198/3492, `lint`, `static`).
+- Pass 21 replaced the unauthenticated backup cipher with `IEMSENC2` authenticated
+  AES-256-GCM frames (`BackupFileService`: magic + random 12-byte base nonce, up to 1 MiB
+  frames with 4-byte length + final flag + ciphertext + 16-byte tag, per-frame nonce derived
+  from base nonce + frame index, AAD over magic/base nonce/index/final flag/length, streamed
+  encryption/decryption, empty-file final frame). New database and files backups are always
+  `IEMSENC2`; legacy `IEMSENC1` AES-256-CBC archives remain readable for verify/decrypt.
+  Tampering, truncation, trailing data and wrong keys fail with no partial output. No routes,
+  permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21
+  migrations, 91 tables); `DatabaseBackupTest` 9 tests / 102 assertions, `FilesBackupTest` 3
+  tests / 69 assertions; suite **199 tests / 3501 assertions** across 41 classes. K-60
+  narrowed to legacy read-only compatibility, key loss, manual restore and K-43 off-site
+  limits. Tests updated for `IEMSENC2` header and tamper/truncation/trailing-data/wrong-key/
+  empty-file/legacy-readability coverage; `config/backup.php` and `.env.example` document the
+  authenticated format.
 
 ## 8. How to report a new issue
 

@@ -3,6 +3,41 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 21 (2026-12-19)
+
+### Added
+
+- **Authenticated backup encryption (`IEMSENC2`)**: `App\Services\Backup\BackupFileService`
+  now encrypts database dumps (`.sql.enc`/`.sqlite.enc`) and files archives (`.zip.enc`) as
+  AES-256-GCM in independently authenticated 1 MiB frames instead of unauthenticated
+  AES-256-CBC.
+  - File format: `IEMSENC2` magic (8 bytes) + random 12-byte base nonce, followed by frames
+    of a 4-byte big-endian plaintext length (at most 1,048,576 bytes), a 1-byte final flag
+    (`0`/`1`), ciphertext of that length and a 16-byte GCM tag. Each frame nonce is the first
+    8 base-nonce bytes followed by the last 4 bytes XOR the frame index; additional
+    authenticated data covers the magic, base nonce, frame index, final flag and length.
+    Empty files are encrypted as a single zero-length authenticated final frame. The key is
+    still derived via SHA-256 from `BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY`).
+  - New backups are always written as `IEMSENC2`. Decryption (`decryptToFile`,
+    `decryptToTemp`, `withZip`, `backup:verify`, `backup:decrypt`) accepts both `IEMSENC2`
+    and legacy `IEMSENC1` one-shot/chunked AES-256-CBC archives, so existing backups remain
+    readable.
+  - Any tampering with ciphertext, tag, header base nonce, frame index/final flag/length or
+    key, as well as truncation, reordering, appended trailing data or malformed frames, fails
+    authentication and leaves no partial output file. `backup:decrypt` recognises either
+    header magic in its input check.
+  - `DatabaseBackupTest` expanded to 9 tests / 102 assertions with `IEMSENC2` header assertion,
+    2 MiB+ streamed round-trip, legacy one-shot `IEMSENC1` readability, tampered ciphertext/
+    header-nonce/wrong-key rejection, truncation and trailing-data rejection with output
+    cleanup, and empty-file authenticated round-trip. `FilesBackupTest` remains 3 tests / 69
+    assertions with the `.zip.enc` `IEMSENC2` header. Full suite **199 tests / 3501
+    assertions** across 41 classes. No routes, permissions, roles, migrations or tables
+    changed (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 21
+    migrations; 91 tables).
+  - `config/backup.php` and `.env.example` document the authenticated format; legacy
+    `IEMSENC1` compatibility is read-only. K-60 is narrowed to legacy archive integrity, key
+    loss, manual database restore and database off-site coverage (K-43).
+
 ## [Unreleased] - hardening pass 20 (2026-12-19)
 
 ### Added

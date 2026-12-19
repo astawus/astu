@@ -45,10 +45,12 @@ return [
     | Database dump encryption
     |--------------------------------------------------------------------------
     |
-    | `php artisan db:backup` encrypts dumps with AES-256-CBC (IEMSENC1 magic,
-    | streamed in 1 MiB chunks) and writes a .sha256 sidecar. The key is
-    | BACKUP_ENCRYPTION_KEY (falling back to APP_KEY). Set BACKUP_DB_ENCRYPT=false
-    | or pass --no-encrypt to write plain .sql/.sqlite dumps.
+    | `php artisan db:backup` encrypts dumps with AES-256-GCM in independently
+    | authenticated 1 MiB frames (IEMSENC2 magic + base nonce) and writes a
+    | .sha256 sidecar. Legacy IEMSENC1 archives remain readable for decryption.
+    | The key is BACKUP_ENCRYPTION_KEY (falling back to APP_KEY). Set
+    | BACKUP_DB_ENCRYPT=false or pass --no-encrypt to write plain .sql/.sqlite
+    | dumps.
     |
     */
 
@@ -60,8 +62,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | `php artisan backup:files` archives the configured paths. Archives are
-    | encrypted with BACKUP_ENCRYPTION_KEY (or APP_KEY when unset) and a
-    | .sha256 checksum sidecar is written next to every archive.
+    | encrypted with AES-256-GCM in authenticated 1 MiB frames (IEMSENC2) using
+    | BACKUP_ENCRYPTION_KEY (or APP_KEY when unset), and a .sha256 checksum
+    | sidecar is written next to every archive.
     |
     */
 

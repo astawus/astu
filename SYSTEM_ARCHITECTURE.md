@@ -51,7 +51,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 12 API Resources for JSON output |
 | `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
-| `app/Services/Backup` | `BackupFileService` encryption/decryption (streamed 1 MiB chunks), checksum sidecars, encrypted/plain database dumps and ZIP access |
+| `app/Services/Backup` | `BackupFileService` authenticated `IEMSENC2` AES-256-GCM streamed frames (1 MiB) + legacy `IEMSENC1` decryption, checksum sidecars, encrypted/plain database dumps and ZIP access |
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
@@ -61,7 +61,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 41 feature test classes (198 tests) |
+| `tests/Feature` | 41 feature test classes (199 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest verified run `50440431297`, pass 20, tests 198/3492, commit
@@ -192,7 +192,7 @@ account can reach platform routes or platform-wide data.
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
-| `BackupFileService` | Database dump and files archive encryption (`IEMSENC1` + AES-256-CBC, streamed), decryption, SHA-256 sidecars, ZIP access |
+| `BackupFileService` | Database dump and files archive authenticated encryption (`IEMSENC2` magic + random 12-byte base nonce + streamed AES-256-GCM frames with per-frame nonce/AAD), decryption including legacy `IEMSENC1` AES-256-CBC, SHA-256 sidecars, ZIP access |
 | `Audit` (support) | Central audit-log writer with school/user/request context |
 | `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning and optional fail-closed external scanner |
 
@@ -285,20 +285,25 @@ queue:work → SendEmailJob::handle(EmailManager)
 ## 7.2 Backups and rate limiting
 
 - `db:backup` (daily 01:30) dumps MariaDB via `mysqldump` or SQLite via `VACUUM INTO` to a
-  temporary plaintext file, encrypts it by default into `.sql.enc`/`.sqlite.enc`
-  (`IEMSENC1` + AES-256-CBC, key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, streamed 1 MiB
-  chunks), writes a `.sha256` sidecar, prunes mixed encrypted/plain backups and their
-  sidecars, removes the temp file in a `finally` block and audits `system.backup_created`
-  (`file`, `size`, `sha256`, `encrypted`). `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes
-  plain `.sql`/`.sqlite`; a missing key fails before any artifact/audit row.
+  temporary plaintext file, encrypts it by default into `.sql.enc`/`.sqlite.enc` as
+  `IEMSENC2` authenticated AES-256-GCM frames (random 12-byte base nonce, up to 1 MiB frames
+  with 4-byte length + final flag + ciphertext + 16-byte tag, per-frame nonce and AAD, key
+  from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), writes a `.sha256` sidecar, prunes mixed
+  encrypted/plain backups and their sidecars, removes the temp file in a `finally` block and
+  audits `system.backup_created` (`file`, `size`, `sha256`, `encrypted`).
+  `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain `.sql`/`.sqlite`; a missing key fails
+  before any artifact/audit row.
 - `backup:files` (daily 01:45) zips configured paths (default `storage/app/private`,
-  `storage/app/public`, `.env`), encrypts with `IEMSENC1` + AES-256-CBC using
-  `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, writes `.sha256` sidecars, prunes, and optionally
-  uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` decrypt-verifies encrypted database
-  dumps/archives, `backup:decrypt FILE --output=FILE [--force]` performs an audited recovery
-  decryption, and `backup:restore-files` (required `--target`, overwrite guard, zip-slip
-  rejection) supports drills. The `IEMSENC1` format has no authenticated MAC (integrity via
-  sidecar), key loss makes backups unrecoverable and database import remains manual (K-60).
+  `storage/app/public`, `.env`), encrypts with the same `IEMSENC2` authenticated AES-256-GCM
+  format using `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, writes `.sha256` sidecars, prunes, and
+  optionally uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` decrypts, authenticates and
+  checks encrypted database dumps/archives, `backup:decrypt FILE --output=FILE [--force]`
+  performs an audited recovery decryption (accepting `IEMSENC1`/`IEMSENC2` headers), and
+  `backup:restore-files` (required `--target`, overwrite guard, zip-slip rejection) supports
+  drills. Tampering, truncation, reordering, trailing data and wrong keys fail with no
+  partial output. Legacy `IEMSENC1` AES-256-CBC archives remain readable but lack an
+  authenticated MAC (sidecar-only integrity); key loss makes backups unrecoverable and
+  database import remains manual (K-60).
 - Platform Backups (`platform/backups*`) requires platform access and `backups.manage`;
   downloads are path-contained and audited, and the screen shows database/files encryption
   state.
@@ -416,7 +421,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   by default with `backup:decrypt` recovery (`DatabaseBackupTest` 8/93, `FilesBackupTest`
   3/69; suite 198/3492 across 41 classes; no route/permission/schema changes; K-60). Commit
   `a653a02`; GitHub Actions CI run `50440431297` passed all three jobs (`tests` 198/3492,
-  `lint`, `static`).
+  `lint`, `static`). Pass 21 switched new backups to authenticated `IEMSENC2` AES-256-GCM
+  frames while keeping legacy `IEMSENC1` readable (`DatabaseBackupTest` 9/102,
+  `FilesBackupTest` 3/69; suite 199/3501 across 41 classes; no route/permission/schema
+  changes; K-60 narrowed to legacy integrity, key loss, manual restore and DB off-site).
 
 ## 12. Extension points
 

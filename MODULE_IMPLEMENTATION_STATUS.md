@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 20 — encrypted database backups) - Test suite: `php artisan test --compact` → **198 passed, 3492 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (hardening pass 21 — authenticated backup encryption) - Test suite: `php artisan test --compact` → **199 passed, 3501 assertions** across 41 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -56,7 +56,7 @@ Status legend:
 | 35 | Settings / integrations | **Verified** | School settings including student number format (preview, validation, locked after issuance), bulk SMS campaign switch/max recipients/daily limit, SMS and email templates, test SMS action, test email queueing, recent SMS log, encrypted integration config, disabled vs live provider resolution tested; pass 11 adds platform settings (`/platform/settings`, `system_settings`: platform name in titles, support contacts, maintenance notice banner, audit), finance payment instructions (`/finance/settings`, shown on portal invoices, audit) and message oversight (`/messages/oversight`) tested (`AdministrationSurfacesTest`); heavy endpoints throttled |
 | 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested; pass 17 adds filtered CSV export (`GET /audit/export`, `audit.export`, `throttle:exports` 10/min, tenant-scoped/platform-wide, formula neutralisation, `audit.exported` audit) and `audit:prune` retention command (config 365 days/min 30, `--dry-run`/`--days`/`--force`, chunked deletion, `system.audit_pruned` audit, daily 02:15), tested in `AuditLogExportAndRetentionTest` (6/61) |
 | 37 | Error pages | Implemented | 403/404/419/429/500/503 views; 404/403/422/429 asserted in tests |
-| 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested; pass 20 encrypts dumps by default into `.sql.enc`/`.sqlite.enc` with `.sha256` sidecars, `--no-encrypt` opt-out) + encrypted/checksummed `backup:files` archives, optional off-site upload, `backup:verify`/`backup:decrypt`/`backup:restore-files`, retention, schedules and platform-only `backups.manage` list/download screen tested; remaining format/restore limits recorded as K-60 |
+| 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested; encrypts dumps by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2` AES-256-GCM frames and `.sha256` sidecars, legacy `IEMSENC1` readable, `--no-encrypt` opt-out) + encrypted/checksummed `backup:files` archives (`IEMSENC2`), optional off-site upload, `backup:verify`/`backup:decrypt`/`backup:restore-files`, retention, schedules and platform-only `backups.manage` list/download screen tested; remaining legacy-format/key-loss/restore limits recorded as K-60 |
 | 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens, `/api/v1` (47 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview; tested in `ApiV1Test` (13 tests/150 assertions) and `TwoFactorAuthenticationTest` |
 | 40 | Email notifications | **Verified** | School-scoped email templates, `EmailNotifier`, queued `SendEmailJob` with 3 attempts, honest `EmailLog` statuses (`queued`/`sending`/`sent`/`failed`/`unconfigured`), settings test email and recent log tested; real SMTP delivery requires configured transport |
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
@@ -504,26 +504,33 @@ daily 01:45), `BackupVerifyCommand` (`backup:verify`), `BackupDecryptCommand`
 (`backup:decrypt FILE --output=FILE [--force]`), `RestoreFilesBackupCommand`
 (`backup:restore-files --target= --force`), `BackupFileService`, `Platform\BackupController`
 + `platform/backups/index.blade.php`, `config/backup.php`, schedules in
-`routes/console.php`. Pass 20 makes `db:backup` encrypt MySQL/MariaDB `.sql` and SQLite
-dumps by default into `.sql.enc`/`.sqlite.enc` (`IEMSENC1` AES-256-CBC, streamed 1 MiB
-chunks, key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`) with `.sha256` sidecars; `--no-encrypt`
-or `BACKUP_DB_ENCRYPT=false` writes plain dumps; temporary plaintext dumps are deleted on
-success/failure and a missing key fails before any artifact or audit row. Database tests:
-`DatabaseBackupTest` (8 tests / 93 assertions: encrypted SQLite default + sidecar + audit
+`routes/console.php`. Pass 21 switches backup encryption to authenticated `IEMSENC2`
+AES-256-GCM frames (magic + random 12-byte base nonce; up to 1 MiB frames of 4-byte length +
+final flag + ciphertext + 16-byte tag; per-frame nonce and AAD covering magic/base
+nonce/index/final flag/length; key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), while legacy
+`IEMSENC1` AES-256-CBC archives remain readable for decryption. `db:backup` encrypts
+MySQL/MariaDB `.sql` and SQLite dumps by default into `.sql.enc`/`.sqlite.enc` with
+`.sha256` sidecars; `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` writes plain dumps; temporary
+plaintext dumps are deleted on success/failure and a missing key fails before any artifact or
+audit row. Any tampering with ciphertext/tag/header/nonce or wrong key, reordering,
+truncation or trailing data fails authentication with no partial output. Database tests:
+`DatabaseBackupTest` (9 tests / 102 assertions: encrypted SQLite default + sidecar + audit
 payload, decrypt round-trip/integrity, overwrite guard, plain `--no-encrypt`/config off,
-missing-key cleanup, mixed-format retention pruning, tamper/wrong-key/malformed
-verify/decrypt failures, streaming large files/legacy `IEMSENC1`, in-memory refusal,
-`--keep` validation); the local MariaDB `mysqldump` encrypted path was exercised manually
-against MariaDB 10.11 (254,696-byte `.sql.enc` verified by `backup:verify --checksum` and
-decrypted to a readable 254,667-byte dump). Files tests: `FilesBackupTest` (3 tests / 69
-assertions: encrypted `.zip.enc` with `IEMSENC1` header, SHA-256 sidecar, 4-file archive
-including `.env`, retention pruning, off-site upload via `Storage::fake`, verify, restore
-drill with overwrite guard and zip-slip rejection, platform-only `backups.manage` screen
-list/download/audit including `.sql.enc`, forbidden school roles and role-without-permission).
-Off-site upload uses any configured Laravel filesystem disk (`BACKUP_OFFSITE_DISK`); a real
-remote bucket was not exercised (K-43). The `IEMSENC1` format has no authenticated MAC,
-integrity relies on the sidecar, key loss makes backups unrecoverable and database restore
-remains manual (K-60).
+missing-key cleanup, mixed-format retention pruning, tamper/wrong-key/truncation/trailing-data/
+malformed verify/decrypt failures, streaming large files/legacy `IEMSENC1` readability,
+empty-file authenticated frame, in-memory refusal, `--keep` validation); the local MariaDB
+`mysqldump` encrypted path was exercised manually in pass 20 against MariaDB 10.11 under
+`IEMSENC1` (254,696-byte `.sql.enc` verified by `backup:verify --checksum` and decrypted to a
+readable 254,667-byte dump); `IEMSENC2` uses the same dump/verify/decrypt flow covered by
+automated tests. Files tests: `FilesBackupTest` (3 tests / 69 assertions: encrypted
+`.zip.enc` with `IEMSENC2` header, SHA-256 sidecar, 4-file archive including `.env`,
+retention pruning, off-site upload via `Storage::fake`, verify, restore drill with overwrite
+guard and zip-slip rejection, platform-only `backups.manage` screen list/download/audit
+including `.sql.enc`, forbidden school roles and role-without-permission). Off-site upload
+uses any configured Laravel filesystem disk (`BACKUP_OFFSITE_DISK`); a real remote bucket was
+not exercised (K-43). Legacy `IEMSENC1` archives still lack an authenticated MAC, key loss
+makes backups unrecoverable, database restore remains manual and off-site upload covers
+files only (K-60).
 
 ## 3. Blocked items (external dependencies)
 

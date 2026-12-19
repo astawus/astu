@@ -85,7 +85,7 @@ class DatabaseBackupTest extends TestCase
         $this->assertSame([], glob($backupDirectory.DIRECTORY_SEPARATOR.'iems-*.sqlite') ?: []);
         $this->assertSame([], glob($backupDirectory.DIRECTORY_SEPARATOR.'.iems-db-*') ?: []);
 
-        $this->assertSame('IEMSENC1', file_get_contents($backup, false, null, 0, 8));
+        $this->assertSame('IEMSENC2', file_get_contents($backup, false, null, 0, 8));
         $this->assertStringNotContainsString('SQLite format 3', (string) file_get_contents($backup));
         $this->assertFileExists($backup.'.sha256');
 
@@ -328,23 +328,20 @@ class DatabaseBackupTest extends TestCase
         $encrypted = $this->tempDirectory.DIRECTORY_SEPARATOR.'large.bin.enc';
         $service->encryptFile($source, $encrypted);
 
-        $this->assertSame('IEMSENC1', file_get_contents($encrypted, false, null, 0, 8));
+        $this->assertSame(BackupFileService::MAGIC_V2, file_get_contents($encrypted, false, null, 0, 8));
         $this->assertGreaterThan(strlen($payload), File::size($encrypted));
 
         $temp = $service->decryptToTemp($encrypted);
-        $key = hash('sha256', 'test-backup-secret', true);
-        $raw = (string) file_get_contents($encrypted);
-        $oneShot = openssl_decrypt(substr($raw, strlen(BackupFileService::MAGIC) + 16), 'aes-256-cbc', $key, OPENSSL_RAW_DATA, substr($raw, strlen(BackupFileService::MAGIC), 16));
 
         try {
             $this->assertSame(hash('sha256', $payload), hash_file('sha256', $temp));
-            $this->assertIsString($oneShot);
-            $this->assertSame(hash('sha256', $payload), hash('sha256', $oneShot));
         } finally {
             @unlink($temp);
         }
 
-        // Archives produced by the previous one-shot encryption path remain readable.
+        $key = hash('sha256', 'test-backup-secret', true);
+
+        // Archives produced by the previous one-shot IEMSENC1 encryption path remain readable.
         $iv = random_bytes(16);
         $cipher = openssl_encrypt('legacy backup contents', 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
         $legacy = $this->tempDirectory.DIRECTORY_SEPARATOR.'legacy.enc';
@@ -356,6 +353,100 @@ class DatabaseBackupTest extends TestCase
             $this->assertSame('legacy backup contents', file_get_contents($legacyTemp));
         } finally {
             @unlink($legacyTemp);
+        }
+    }
+
+    public function test_authenticated_encryption_rejects_tampering_truncation_trailing_data_and_handles_empty_files(): void
+    {
+        $service = app(BackupFileService::class);
+        $source = $this->tempDirectory.DIRECTORY_SEPARATOR.'payload.txt';
+        File::put($source, 'authenticated backup payload');
+
+        $encrypted = $this->tempDirectory.DIRECTORY_SEPARATOR.'payload.txt.enc';
+        $service->encryptFile($source, $encrypted);
+
+        $raw = (string) file_get_contents($encrypted);
+        $this->assertSame(BackupFileService::MAGIC_V2, substr($raw, 0, 8));
+        $this->assertGreaterThan(strlen('authenticated backup payload') + 20, strlen($raw));
+
+        $output = $this->tempDirectory.DIRECTORY_SEPARATOR.'out.txt';
+
+        // Flip one ciphertext byte: GCM tag verification must fail and no output remains.
+        $tampered = $raw;
+        $offset = 20 + 5 + 2;
+        $tampered[$offset] = chr(ord($tampered[$offset]) ^ 1);
+        $tamperedPath = $this->tempDirectory.DIRECTORY_SEPARATOR.'tampered.enc';
+        File::put($tamperedPath, $tampered);
+
+        try {
+            $service->decryptToFile($tamperedPath, $output);
+            $this->fail('Tampered ciphertext should not decrypt.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Unable to decrypt', $exception->getMessage());
+        }
+
+        $this->assertFileDoesNotExist($output);
+
+        // Tampering with the authenticated header/base nonce must also fail.
+        $badHeader = $raw;
+        $badHeader[10] = chr(ord($badHeader[10]) ^ 1);
+        $badHeaderPath = $this->tempDirectory.DIRECTORY_SEPARATOR.'bad-header.enc';
+        File::put($badHeaderPath, $badHeader);
+
+        try {
+            $service->decryptToFile($badHeaderPath, $output);
+            $this->fail('Tampered nonce should not decrypt.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Unable to decrypt', $exception->getMessage());
+        }
+
+        // Truncation and appended trailing bytes are rejected.
+        $truncatedPath = $this->tempDirectory.DIRECTORY_SEPARATOR.'truncated.enc';
+        File::put($truncatedPath, substr($raw, 0, -1));
+
+        try {
+            $service->decryptToFile($truncatedPath, $output);
+            $this->fail('Truncated archive should not decrypt.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('truncated or malformed', $exception->getMessage());
+        }
+
+        $trailingPath = $this->tempDirectory.DIRECTORY_SEPARATOR.'trailing.enc';
+        File::put($trailingPath, $raw.'X');
+
+        try {
+            $service->decryptToFile($trailingPath, $output);
+            $this->fail('Trailing data should not decrypt.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('truncated or malformed', $exception->getMessage());
+        }
+
+        // Wrong key fails authentication.
+        config(['backup.files.key' => 'wrong-key']);
+
+        try {
+            $service->decryptToFile($encrypted, $output);
+            $this->fail('Wrong key should not decrypt.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Unable to decrypt', $exception->getMessage());
+        }
+
+        $this->assertFileDoesNotExist($output);
+        config(['backup.files.key' => 'test-backup-secret']);
+
+        // Empty files round-trip as a single authenticated empty final frame.
+        $empty = $this->tempDirectory.DIRECTORY_SEPARATOR.'empty.bin';
+        File::put($empty, '');
+        $emptyEncrypted = $this->tempDirectory.DIRECTORY_SEPARATOR.'empty.bin.enc';
+        $service->encryptFile($empty, $emptyEncrypted);
+        $this->assertSame(BackupFileService::MAGIC_V2, file_get_contents($emptyEncrypted, false, null, 0, 8));
+
+        $emptyTemp = $service->decryptToTemp($emptyEncrypted);
+
+        try {
+            $this->assertSame('', file_get_contents($emptyTemp));
+        } finally {
+            @unlink($emptyTemp);
         }
     }
 

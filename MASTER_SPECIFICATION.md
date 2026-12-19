@@ -308,13 +308,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Regression coverage: `DashboardRoutingTest` (5 tests / 55 assertions) follows the
   redirect for every role family and asserts the target dashboard renders.
 
-### 3.17 Encrypted database backups at rest (F-40, pass 20)
+### 3.17 Encrypted database backups at rest (F-40, pass 20; authenticated `IEMSENC2` in pass 21)
 
-- `php artisan db:backup` now encrypts MySQL/MariaDB `.sql` and SQLite `.sqlite` dumps by
+- `php artisan db:backup` encrypts MySQL/MariaDB `.sql` and SQLite `.sqlite` dumps by
   default into `iems-YYYYMMDD_HHMMSS.sql.enc` / `.sqlite.enc` using
-  `App\Services\Backup\BackupFileService` (`IEMSENC1` magic, AES-256-CBC with a random
-  16-byte IV, key derived via SHA-256 from `BACKUP_ENCRYPTION_KEY`, falling back to
-  `APP_KEY`, streamed in 1 MiB chunks).
+  `App\Services\Backup\BackupFileService`: `IEMSENC2` magic + random 12-byte base nonce,
+  then up to 1 MiB AES-256-GCM authenticated frames (4-byte length, final flag, ciphertext,
+  16-byte tag; per-frame nonce and AAD), key derived via SHA-256 from
+  `BACKUP_ENCRYPTION_KEY`, falling back to `APP_KEY`. Legacy `IEMSENC1` AES-256-CBC archives
+  remain readable for decryption; new backup writes always use `IEMSENC2`.
 - `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` writes a plain `.sql`/`.sqlite` dump. Dumps are
   written to a temporary plaintext `.iems-db-*.tmp.sql|sqlite` file and encrypted to the final
   destination; the temp file is deleted in a `finally` block on success/failure, partial
@@ -323,18 +325,21 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   newest `BACKUP_KEEP`/`--keep` database backups across `.sql`, `.sqlite`, `.sql.enc` and
   `.sqlite.enc`, deleting sidecars with pruned files. `system.backup_created` records
   `file`, `size`, `sha256` and `encrypted`.
-- `php artisan backup:verify FILE [--checksum]` verifies the sidecar, decrypts
-  `.sql.enc`/`.sqlite.enc`, rejects empty plaintext and requires a `SQLite format 3` header
-  for decrypted SQLite. `php artisan backup:decrypt FILE --output=FILE [--force]` requires
-  an explicit output, refuses to overwrite without `--force`, verifies `IEMSENC1`/sidecar,
-  cleans temporary files on failure and audits `system.backup_decrypted`.
+- `php artisan backup:verify FILE [--checksum]` verifies the sidecar, decrypts and
+  authenticates `.sql.enc`/`.sqlite.enc` (rejecting tampering, truncation, reordering and
+  trailing data), rejects empty plaintext and requires a `SQLite format 3` header for
+  decrypted SQLite. `php artisan backup:decrypt FILE --output=FILE [--force]` requires an
+  explicit output, refuses to overwrite without `--force`, accepts `IEMSENC1`/`IEMSENC2`
+  headers with sidecar check, cleans temporary/partial output on failure and audits
+  `system.backup_decrypted`.
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (8 tests / 93 assertions) and updated `FilesBackupTest` (3 tests / 69 assertions).
-  Limitations recorded as K-60: AES-256-CBC is unauthenticated (integrity depends on the
-  `.sha256` sidecar), key loss makes backups unrecoverable, database restore remains manual,
-  and off-site upload still applies to `backup:files` only (K-43).
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 199
+  tests / 3501 assertions across 41 classes. K-60 records the remaining limits: legacy
+  read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
+  unrecoverable, database restore remains manual, and off-site upload still applies to
+  `backup:files` only (K-43).
 
 ## 4. Non-functional requirements
 
@@ -343,7 +348,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with SHA-256 sidecars |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
@@ -413,10 +418,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
     their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
     `student.dashboard` or `parent.dashboard`) and each target renders for its role.
-17. `php artisan db:backup` encrypts database dumps by default (`IEMSENC1` AES-256-CBC,
-    `.sql.enc`/`.sqlite.enc`) with `.sha256` sidecars and an audited `encrypted` flag, cleans
-    up temporary plaintext dumps on success/failure, fails safely when no key is configured,
-    and supports `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`; `backup:verify` decrypt-verifies
-    encrypted dumps and `backup:decrypt FILE --output=FILE [--force]` performs an audited
-    recovery decryption without overwriting by default; retention prunes encrypted/plain
-    dumps and sidecars together.
+17. `php artisan db:backup` encrypts database dumps by default (`IEMSENC2` authenticated
+    AES-256-GCM frames, `.sql.enc`/`.sqlite.enc`; legacy `IEMSENC1` readable) with `.sha256`
+    sidecars and an audited `encrypted` flag, cleans up temporary plaintext dumps on
+    success/failure, fails safely when no key is configured, and supports
+    `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`; `backup:verify` decrypt-verifies and
+    authenticates encrypted dumps and `backup:decrypt FILE --output=FILE [--force]` performs
+    an audited recovery decryption without overwriting by default; tampering, truncation,
+    trailing data and wrong keys fail with no partial output; retention prunes
+    encrypted/plain dumps and sidecars together.

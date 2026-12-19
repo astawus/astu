@@ -35,7 +35,9 @@ nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-or
 Blade web UI; it does not alter the JSON contract. Pass 20 (F-40) added no routes,
 permissions or API changes; database backup encryption/decryption is CLI-only
 (`db:backup`, `backup:verify`, `backup:decrypt`) and the platform Backups screen is
-web-only.
+web-only. Pass 21 switched new backup encryption to authenticated `IEMSENC2`
+AES-256-GCM frames (legacy `IEMSENC1` remains readable) and also added no routes,
+permissions or API changes.
 
 ## 2. Authentication model
 

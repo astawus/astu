@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**198 tests / 3492 assertions**, 41 classes). Real SMS delivery and real online
+> passes (**199 tests / 3501 assertions**, 41 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -146,12 +146,14 @@ absence SMS and email templates, the student number format and an audit row.
   (`php artisan audit:prune` daily 02:15, `AUDIT_RETENTION_DAYS` default 365 days, minimum
   30 unless `--force`, records `system.audit_pruned`); scheduled database backups
   (`php artisan db:backup`, daily 01:30) that encrypt dumps by default into
-  `.sql.enc`/`.sqlite.enc` (`IEMSENC1` AES-256-CBC, key from `BACKUP_ENCRYPTION_KEY` or
-  `APP_KEY`; `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps) with `.sha256`
-  sidecars, retention and audit, plus encrypted, checksummed files/`.env` archives
-  (`php artisan backup:files`, daily 01:45) with retention, optional off-site upload
-  (`BACKUP_OFFSITE_DISK`), `backup:verify` (including decrypted `.sql.enc`/`.sqlite.enc`
-  verification), `backup:decrypt FILE --output=FILE [--force]` (audited recovery helper),
+  `.sql.enc`/`.sqlite.enc` (`IEMSENC2` authenticated AES-256-GCM streamed frames, key from
+  `BACKUP_ENCRYPTION_KEY` or `APP_KEY`; legacy `IEMSENC1` archives remain readable;
+  `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps) with `.sha256` sidecars,
+  retention and audit, plus encrypted, checksummed files/`.env` archives (`php artisan
+  backup:files`, daily 01:45) using the same `IEMSENC2` format with retention, optional
+  off-site upload (`BACKUP_OFFSITE_DISK`), `backup:verify` (decrypts and authenticates
+  `.sql.enc`/`.sqlite.enc` and rejects tampering/truncation/trailing data),
+  `backup:decrypt FILE --output=FILE [--force]` (audited recovery helper),
   `backup:restore-files` (overwrite guard, zip-slip rejection) and a platform-only Backups
   screen (`backups.manage`) for listing/downloading and encryption status.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
@@ -178,10 +180,10 @@ absence SMS and email templates, the student number format and an audit row.
   passed all three jobs (`tests` 198/3492, `lint`, `static`) on commit `a653a02`, pass 20;
   previous pass 19 run `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19
   dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **198 tests** across 41 classes covering tenancy, RBAC, two-factor
+  **199 tests** across 41 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
-  encrypted database backups and decrypt/verify drills,
+  authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and
@@ -217,10 +219,10 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 198/3492, `lint`, `static`;
-  latest verified run `50440431297`, commit `a653a02`, pass 20; previous pass 19 run
-  `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard
-  routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`).
+  GitHub in `astawus/astu` and passes all jobs (`tests` 199/3501, `lint`, `static`;
+  pass 20 latest verified run `50440431297`, commit `a653a02`, tests 198/3492; previous
+  pass 19 run `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19
+  dashboard routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`).
 
 ## Documentation
 

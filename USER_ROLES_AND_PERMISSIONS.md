@@ -34,7 +34,9 @@ one school.
   or roles; security headers and CSP apply globally to every response. Pass 20 (F-40)
   changes no permissions or roles; database backup encryption/decryption uses CLI commands
   (`db:backup`, `backup:verify`, `backup:decrypt`) and the existing platform-only Backups
-  screen (`backups.manage`), so no seeder re-run is required.
+  screen (`backups.manage`), so no seeder re-run is required. Pass 21 (authenticated
+  `IEMSENC2` backup encryption with legacy `IEMSENC1` readable) changes no permissions,
+  roles or routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

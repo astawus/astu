@@ -216,7 +216,18 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Pushed to `astawus/astu` (`main`, commit `a653a02`); GitHub Actions CI run `50440431297`
 > passed all three jobs (`tests` 198/3492, `lint`, `static`).
 >
-> Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20),
+> Pass 21 replaced the unauthenticated backup cipher with `IEMSENC2` authenticated
+> AES-256-GCM frames (random 12-byte base nonce, up to 1 MiB frames with per-frame nonce and
+> AAD over magic/base nonce/index/final flag/length, 16-byte tags, empty-file final frame).
+> New database/files backups always use `IEMSENC2`; legacy `IEMSENC1` AES-256-CBC archives
+> remain readable for verify/decrypt. Tampering, reordering, truncation, trailing data and
+> wrong keys fail with no partial output. No new routes, permissions, roles, migration or
+> tables (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged);
+> `DatabaseBackupTest` 9/102, `FilesBackupTest` 3/69, suite 199 tests / 3501 assertions across
+> 41 classes. K-60 narrowed to legacy read-only archive integrity, key loss, manual restore
+> and database off-site still K-43.
+>
+> Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
@@ -247,8 +258,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-40 was the last core hardening item and is complete as of pass 20); remaining
-> items are integration completion (credentials pending), product expansion
+> empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21 further
+> authenticated the backup format); remaining items are integration completion (credentials
+> pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 
 ## 2. Integration completion
@@ -281,10 +293,12 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
 
 > F-40 (encryption-at-rest guidance for database dumps and code archives) was implemented in
-> pass 20: `db:backup` encrypts dumps by default (`.sql.enc`/`.sqlite.enc` + `.sha256`
-> sidecars, `--no-encrypt` opt-out) and `backup:decrypt` supports recovery drills. Remaining
-> gaps are recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
-> restore) and K-43 (no live off-site verification).
+> pass 20 and hardened in pass 21: `db:backup`/`backup:files` encrypt by default with
+> authenticated `IEMSENC2` AES-256-GCM frames (`.sql.enc`/`.sqlite.enc`/`.zip.enc` +
+> `.sha256` sidecars, `--no-encrypt` opt-out), legacy `IEMSENC1` stays readable and
+> `backup:decrypt` supports recovery drills. Remaining gaps are recorded as K-60 (legacy
+> `IEMSENC1` lacks an authenticated MAC, key loss, manual restore) and K-43 (no live off-site
+> verification).
 
 ## 5. Performance and scale
 

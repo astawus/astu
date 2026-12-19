@@ -106,7 +106,8 @@ C:\xampp\php\php.exe artisan storage:link
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
-  pass 19 and pass 18 made no permission or role changes; pass 20 made no permission or role changes).
+  pass 19 and pass 18 made no permission or role changes; pass 20 and pass 21 made no
+  permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `X-Content-Type-Options`, `X-Frame-Options`,
@@ -250,19 +251,22 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl sta
 ### 4.2 Scheduled tasks and backups
 
 `routes/console.php` schedules `php artisan db:backup` daily at 01:30 (database dump,
-encrypted by default into `.sql.enc`/`.sqlite.enc` with `.sha256` sidecars; `--no-encrypt` or
-`BACKUP_DB_ENCRYPT=false` opts out),
+encrypted by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2`
+AES-256-GCM frames and `.sha256` sidecars; legacy `IEMSENC1` archives remain readable;
+`--no-encrypt` or `BACKUP_DB_ENCRYPT=false` opts out),
 `php artisan payments:reconcile` hourly at minute 15 (flag-only reconciliation of stale
 pending online payments; never changes payment status), `php artisan backup:files` daily at
 01:45 (encrypted/checksummed archive of `storage/app/private`, `storage/app/public` and
-`.env`, with retention and optional off-site upload), `php artisan audit:prune` daily at
+`.env`, using `IEMSENC2`, with retention and optional off-site upload), `php artisan audit:prune` daily at
 02:15 (removes audit entries older than `AUDIT_RETENTION_DAYS` in chunks and records
 `system.audit_pruned`) and `php artisan sms:dispatch-scheduled` every minute (queues due
 scheduled SMS campaigns subject to per-school limits; temporary blockers are deferred to the
 next run). Set
 `BACKUP_ENCRYPTION_KEY` to a dedicated key and keep a copy outside the backup location; see
 `BACKUP_AND_RECOVERY_GUIDE.md`. Encrypted dumps can be verified/decrypted with
-`backup:verify` and `backup:decrypt FILE --output=FILE`; database import remains manual.
+`backup:verify` and `backup:decrypt FILE --output=FILE`; every `IEMSENC2` frame is
+authenticated, so tampering, truncation, trailing data and wrong keys fail, while database
+import remains manual.
 For the schedule to run automatically, either run the
 scheduler loop (`php artisan schedule:work` in development) or add the cron entry:
 
@@ -298,7 +302,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 198 passed / 3492 assertions (41 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 199 passed / 3501 assertions (41 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -342,7 +346,7 @@ Then in the browser:
 | API requests return 401 | Missing/invalid/revoked Sanctum token, suspended user, or forced password change | Sign in via `POST /api/v1/auth/login` (5/min per login + IP), change password via web if forced; see `API_DOCUMENTATION.md` §8 |
 | Payment callback quarantined (202) | Callback didn't match a pending payment or had `failed`/`pending`/unsupported status | Inspect `payment_webhooks.processed/error` and `audit_logs` (`finance.webhook_quarantined`); finance verifies/rejects manually — never auto-verified (`PAYMENT_INTEGRATION_GUIDE.md` §9) |
 | Email logs at `unconfigured` | Mailer is `log`/`array` or SMTP/from settings are incomplete | Configure `MAIL_MAILER=smtp` and full `MAIL_*` credentials; use Settings → Send test email |
-| `backup:files` / `backup:verify` / `backup:decrypt` fails to decrypt | Missing or changed `BACKUP_ENCRYPTION_KEY`/`APP_KEY` | Restore the key that was active when the archive was created; encrypted database dumps and files archives are not recoverable without it |
+| `backup:files` / `backup:verify` / `backup:decrypt` fails to decrypt | Missing/changed `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, or `IEMSENC2` ciphertext/header/tag was tampered with, truncated or has trailing data | Restore the key that was active when the archive was created; ensure the sidecar matches. Encrypted database dumps and files archives are not recoverable without the key, and tampered `IEMSENC2` archives fail authentication with no output written |
 | Platform → Backups returns 403 | Account lacks `backups.manage` or platform access (school roles / `multi_school_admin`) | Sign in as `super_admin` for platform backups |
 | `419 Page Expired` | CSRF token/session expired | Reload the form; check `SESSION_DRIVER` |
 | 403 on every workspace page | Account has no school linked | Link the user to a school or use a school account |

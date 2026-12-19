@@ -3,7 +3,8 @@
 ## 1. Honest status
 
 **Database backups and files/environment archives are automated and encrypted at rest by
-default; application code and production-grade off-site storage/restore verification remain
+default with authenticated AES-256-GCM frames (`IEMSENC2`); legacy `IEMSENC1` archives stay
+readable. Application code and production-grade off-site storage/restore verification remain
 operator responsibilities.**
 
 `php artisan db:backup` (daily 01:30) creates an encrypted, checksummed database backup:
@@ -12,9 +13,13 @@ operator responsibilities.**
   to a temporary plaintext dump (set `DB_DUMP_BINARY` if `mysqldump` is not on PATH, e.g.
   `C:\xampp\mysql\bin\mysqldump.exe` on Windows/XAMPP).
 - SQLite: uses `VACUUM INTO` to write a consistent compact temporary copy.
-- By default (`BACKUP_DB_ENCRYPT=true`) the temporary dump is encrypted as AES-256-CBC with
-  random 16-byte IV and `IEMSENC1` magic, streamed in 1 MiB chunks, with the key derived via
-  SHA-256 from `BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY`). Output is
+- By default (`BACKUP_DB_ENCRYPT=true`) the temporary dump is encrypted into the
+  authenticated `IEMSENC2` format: AES-256-GCM over 1 MiB plaintext frames with a random
+  12-byte base nonce, per-frame nonces derived from that base nonce and the frame index, and
+  additional authenticated data covering the magic, base nonce, frame index, final flag and
+  frame length. The key is derived via SHA-256 from `BACKUP_ENCRYPTION_KEY` (falling back to
+  `APP_KEY`). Legacy `IEMSENC1` AES-256-CBC archives remain readable for decryption, but new
+  files are always written as `IEMSENC2`. Output is
   `iems-YYYYMMDD_HHMMSS.sql.enc` (MySQL/MariaDB) or `.sqlite.enc` (SQLite) in
   `storage/app/backups` (`BACKUP_PATH` override), outside `public/`.
   `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` writes a plain `.sql`/`.sqlite` dump instead.
@@ -33,11 +38,12 @@ operator responsibilities.**
 `php artisan backup:files` (daily 01:45) archives `storage/app/private`,
 `storage/app/public` and `.env`:
 
-- Default encryption is AES-256-CBC with a random 16-byte IV, an `IEMSENC1` magic prefix and
-  a key derived via SHA-256 from `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`). Output is
-  `iems-files-YYYYMMDD_HHMMSS.zip.enc`; `--no-encrypt` / `BACKUP_FILES_ENCRYPT=false` writes
-  a plain `.zip`. Files land in `storage/app/backups/files` (`BACKUP_FILES_PATH` override),
-  outside `public/`.
+- Default encryption uses the same `IEMSENC2` authenticated AES-256-GCM streamed format
+  (up to 1 MiB frames, random 12-byte base nonce) with a key derived via SHA-256 from
+  `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); legacy `IEMSENC1` archives remain
+  readable. Output is `iems-files-YYYYMMDD_HHMMSS.zip.enc`; `--no-encrypt` /
+  `BACKUP_FILES_ENCRYPT=false` writes a plain `.zip`. Files land in
+  `storage/app/backups/files` (`BACKUP_FILES_PATH` override), outside `public/`.
 - A `.sha256` sidecar (checksum + filename) is written for every archive. Retention defaults
   to keeping the newest 7 archives (`BACKUP_FILES_KEEP` / `--keep=N`, minimum 1); pruned
   archives have their sidecars removed too.
@@ -52,13 +58,17 @@ Verification and restore helpers:
 
 - `php artisan backup:verify FILE [--checksum]` validates the `.sha256` sidecar (required
   with `--checksum`), rejects empty files, decrypts `.sql.enc`/`.sqlite.enc` database backups
-  and confirms the plaintext is non-empty (and that decrypted SQLite starts with the
-  `SQLite format 3` header), confirms `.zip`/`.zip.enc` archives decrypt and open as readable
-  ZIPs, and passes plain `.sql`/`.sqlite` files when non-empty. Non-zero exit on any failure.
-- `php artisan backup:decrypt FILE --output=FILE [--force]` verifies the `IEMSENC1` header
-  and sidecar checksum (when present), refuses to write over an existing output unless
-  `--force` is supplied, refuses an output path equal to the encrypted input, decrypts to the
-  chosen file for restore drills/recovery and audits `system.backup_decrypted`. It never
+  (authenticating every `IEMSENC2` frame, so tampering, truncation, reordering or trailing
+  data fails) and confirms the plaintext is non-empty (and that decrypted SQLite starts with
+  the `SQLite format 3` header), confirms `.zip`/`.zip.enc` archives decrypt and open as
+  readable ZIPs, and passes plain `.sql`/`.sqlite` files when non-empty. Non-zero exit on
+  any failure.
+- `php artisan backup:decrypt FILE --output=FILE [--force]` verifies the `IEMSENC1` or
+  `IEMSENC2` header and sidecar checksum (when present), refuses to write over an existing
+  output unless `--force` is supplied, refuses an output path equal to the encrypted input,
+  decrypts to the chosen file for restore drills/recovery and audits
+  `system.backup_decrypted`. Every `IEMSENC2` frame is authenticated before output is kept;
+  tampered, truncated, wrong-key or malformed archives leave no partial output. It never
   chooses an output path automatically and supports both database dumps and files archives.
 - `php artisan backup:restore-files ARCHIVE --target=DIR [--force]` verifies the checksum
   first, validates every archive entry before writing (rejecting absolute paths, drive
@@ -83,12 +93,13 @@ entry / Windows Task Scheduler job running `php artisan schedule:run` every minu
 monthly restore drills, monitoring/alerting on backup failures, remote off-site copies of
 database dumps (the optional off-site upload covers `backup:files` only, K-43), and
 configuring a real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
-against MariaDB 10.11 on 2026-12-19 with encryption enabled: `db:backup` produced a
-254,696-byte `iems-*.sql.enc`, `backup:verify --checksum` decrypted it successfully and
+against MariaDB 10.11 on 2026-12-19 with pass-20 encryption enabled (`IEMSENC1`): `db:backup`
+produced a 254,696-byte `iems-*.sql.enc`, `backup:verify --checksum` decrypted it and
 `backup:decrypt` wrote a 254,667-byte plaintext MariaDB dump starting with `-- MariaDB dump`;
-an earlier plain manual path produced a 232,171-byte dump. Off-site upload is covered by tests
-with a faked disk, not a real bucket. Manual procedures for files/environment/restore remain
-below for code archives and recovery.
+an earlier plain manual path produced a 232,171-byte dump. Pass 21 writes `IEMSENC2` through
+the same flow, covered by automated tests (including tamper/truncation/trailing-data
+rejection). Off-site upload is covered by tests with a faked disk, not a real bucket. Manual
+procedures for files/environment/restore remain below for code archives and recovery.
 
 ## 2. What must be backed up
 
@@ -386,7 +397,7 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
 | Retention | 7 daily, 4 weekly, 12 monthly (adjust to policy) |
 | Off-site | At least one encrypted off-site copy |
 | Access | Backups contain PII and financial records; restrict to authorised staff |
-| Encryption | Encrypt backups at rest and in transit; `db:backup` and `backup:files` encrypt by default (`IEMSENC1` AES-256-CBC) with `.sha256` sidecars; keep the key separately and consider storage-layer encryption as defence in depth |
+| Encryption | Encrypt backups at rest and in transit; `db:backup` and `backup:files` encrypt by default (`IEMSENC2` authenticated AES-256-GCM frames) with `.sha256` sidecars; keep the key separately and consider storage-layer encryption as defence in depth |
 | Testing | Restore drill monthly; record the result and time taken |
 | Monitoring | Alert if a scheduled dump fails or is unexpectedly small |
 
@@ -398,10 +409,13 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
   the bank/aggregator are outside IEMS; keep provider statements.
 - **User browser data**: nothing important is stored client-side beyond the session cookie.
 - **Malicious tampering with backups**: protect backup storage credentials separately from
-  the application server. The `IEMSENC1` format uses AES-256-CBC without an authenticated
-  encryption MAC; integrity relies on the `.sha256` sidecar, so an attacker who can rewrite
-  both an encrypted backup and its sidecar could alter ciphertext undetected (K-60). Store
-  sidecar hashes or backup copies separately where tampering is in scope.
+  the application server. New `IEMSENC2` backups are authenticated: AES-256-GCM tags and
+  authenticated frame headers (index, final flag, length and base nonce) make ciphertext
+  modification, frame reordering, truncation and trailing data fail decryption with no
+  output written. The `.sha256` sidecar is an additional independent corruption/tamper check.
+  Legacy `IEMSENC1` files use AES-256-CBC without an authenticated MAC, so their integrity
+  relies on the sidecar; re-encrypt legacy backups into `IEMSENC2` when convenient (K-60).
+  Still store sidecar hashes or backup copies separately where tampering is in scope.
 - **Lost backup encryption key**: losing `BACKUP_ENCRYPTION_KEY`/`APP_KEY` permanently makes
   encrypted `.sql.enc`, `.sqlite.enc` and `.zip.enc` backups unreadable; keep an offline
   recovery copy of the key.
@@ -411,27 +425,32 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
 Implemented and tested:
 
 - `db:backup` — MySQL/MariaDB `mysqldump` and SQLite `VACUUM INTO` to a temporary dump,
-  encrypted by default into `.sql.enc`/`.sqlite.enc` (AES-256-CBC `IEMSENC1`, streaming key
-  derivation from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), plain `.sql`/`.sqlite` via
-  `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`, `.sha256` sidecars, temporary plaintext cleanup
-  on success/failure, daily 01:30 schedule in `routes/console.php`, retention pruning
-  (`BACKUP_KEEP` / `--keep`, both encrypted and plain forms plus sidecars), missing-key
-  refusal with no artifacts, and `system.backup_created` audit including `sha256`/`encrypted`.
-  Tested by `DatabaseBackupTest` (8 tests / 93 assertions, including streaming large files and
-  legacy `IEMSENC1` readability); the MariaDB `mysqldump` encrypted path was also exercised
-  manually against local MariaDB 10.11 and passed `backup:verify --checksum` and
-  `backup:decrypt` (plaintext dump readable).
-- `backup:decrypt` — verifies `IEMSENC1`/sidecar, requires explicit `--output`, overwrite
-  guard/`--force`, rejects output equal to input and audits `system.backup_decrypted`; tested
-  for database dumps including decrypted SQLite integrity, wrong-key/tamper/failure cleanup
-  and malformed input.
+  encrypted by default into `.sql.enc`/`.sqlite.enc` (`IEMSENC2` authenticated AES-256-GCM
+  frames, streamed key derivation from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`; legacy `IEMSENC1`
+  readable), plain `.sql`/`.sqlite` via `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`, `.sha256`
+  sidecars, temporary plaintext cleanup on success/failure, daily 01:30 schedule in
+  `routes/console.php`, retention pruning (`BACKUP_KEEP` / `--keep`, both encrypted and plain
+  forms plus sidecars), missing-key refusal with no artifacts, and `system.backup_created`
+  audit including `sha256`/`encrypted`. Tested by `DatabaseBackupTest` (9 tests / 102
+  assertions, including streaming large files, tamper/truncation/trailing-data/wrong-key
+  rejection, empty-file authenticated frame, and legacy `IEMSENC1` readability); the pass-20
+  local MariaDB 10.11 `mysqldump` drill exercised the prior `IEMSENC1` format and passed
+  `backup:verify --checksum` and `backup:decrypt` (plaintext dump readable). `IEMSENC2` uses
+  the same dump/verify/decrypt flow and is covered by automated tests.
+- `backup:decrypt` — verifies `IEMSENC1`/`IEMSENC2` header and sidecar, requires explicit
+  `--output`, overwrite guard/`--force`, rejects output equal to input and audits
+  `system.backup_decrypted`; tested for database dumps including decrypted SQLite integrity,
+  wrong-key/tamper/truncation/trailing-data failures, cleanup with no partial output and
+  malformed input.
 - `backup:files` — encrypted/plain archives of `storage/app/private`,
-  `storage/app/public` and `.env`, `.sha256` sidecars, retention pruning, optional off-site
-  upload (`BACKUP_OFFSITE_DISK`), daily 01:45 schedule, audit rows. Tested by
-  `FilesBackupTest` including off-site upload via `Storage::fake`.
+  `storage/app/public` and `.env`, `IEMSENC2` authenticated AES-256-GCM encryption, `.sha256`
+  sidecars, retention pruning, optional off-site upload (`BACKUP_OFFSITE_DISK`), daily 01:45
+  schedule, audit rows. Tested by `FilesBackupTest` including off-site upload via
+  `Storage::fake`.
 - `backup:verify` — checksum and archive readability verification for plain/encrypted
-  database dumps and files archives (decrypts `.sql.enc`/`.sqlite.enc`, checks non-empty
-  plaintext/SQLite header; tamper and truncation failures tested).
+  database dumps and files archives (decrypts and authenticates `.sql.enc`/`.sqlite.enc`,
+  checks non-empty plaintext/SQLite header; tamper, truncation and trailing-data failures
+  tested).
 - `backup:restore-files` — checksum verification, zip-slip rejection, required `--target`,
   overwrite guard/`--force` and restore audit (tested).
 - Platform → Backups screen guarded by platform access + `backups.manage` with safe
@@ -448,9 +467,10 @@ Remaining operator hardening (see `KNOWN_ISSUES.md` K-43 and K-60):
   scheduled backups.
 - Database restore remains manual (there is no `backup:restore-db` command or web restore
   UI); verify decrypted dumps by importing into a scratch database during monthly drills.
-- The `IEMSENC1` format is AES-256-CBC without an authenticated MAC; sidecar SHA-256 detects
-  corruption/tampering unless the attacker can rewrite both files, and key loss makes
-  encrypted backups unrecoverable (K-60). Keep `BACKUP_ENCRYPTION_KEY`/`.env`/`APP_KEY`
+- Key loss makes encrypted backups unrecoverable (new `IEMSENC2` and legacy `IEMSENC1`
+  alike), and loading a decrypted dump into MariaDB/SQLite remains manual (K-60). Legacy
+  `IEMSENC1` archives are read-only for compatibility and still lack an authenticated MAC;
+  rewrite them as `IEMSENC2` during drills. Keep `BACKUP_ENCRYPTION_KEY`/`.env`/`APP_KEY`
   copies outside the backup location; never store backup files under `public/`.
 
 Related retention note: scheduled `audit:prune` deletes audit rows older than the configured

@@ -101,7 +101,7 @@ class FilesBackupTest extends TestCase
         $this->assertCount(1, $archives);
         $archive = $archives->first();
 
-        $this->assertStringStartsWith('IEMSENC1', (string) file_get_contents($archive, false, null, 0, 8));
+        $this->assertStringStartsWith('IEMSENC2', (string) file_get_contents($archive, false, null, 0, 8));
         $this->assertFileExists($archive.'.sha256');
         $expectedHash = hash_file('sha256', $archive);
         $this->assertStringStartsWith($expectedHash, (string) file_get_contents($archive.'.sha256'));

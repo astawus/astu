@@ -9,7 +9,15 @@ class BackupFileService
 {
     public const MAGIC = 'IEMSENC1';
 
+    public const MAGIC_V2 = 'IEMSENC2';
+
     private const STREAM_CHUNK_BYTES = 1048576;
+
+    private const NONCE_BYTES = 12;
+
+    private const TAG_BYTES = 16;
+
+    private const FRAME_HEADER_BYTES = 5;
 
     public function encryptionKey(): string
     {
@@ -54,36 +62,31 @@ class BackupFileService
             throw new RuntimeException("Unable to write encrypted backup archive: {$destination}");
         }
 
-        $iv = random_bytes(16);
-        $currentIv = $iv;
-        $carry = '';
+        $baseNonce = random_bytes(self::NONCE_BYTES);
+        $index = 0;
 
         try {
-            // Stream AES-256-CBC in 1 MiB chunks; the ciphertext matches the one-shot IEMSENC1 format.
-            $this->writeAll($output, self::MAGIC.$iv);
+            // Stream AES-256-GCM in independently authenticated 1 MiB frames (IEMSENC2).
+            $this->writeAll($output, self::MAGIC_V2.$baseNonce);
+            $current = $this->readChunk($input, self::STREAM_CHUNK_BYTES);
 
-            while (($chunk = $this->readChunk($input, self::STREAM_CHUNK_BYTES)) !== '') {
-                if ($carry !== '') {
-                    $encrypted = openssl_encrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $currentIv);
+            while (true) {
+                $next = $this->readChunk($input, self::STREAM_CHUNK_BYTES);
+                $final = $next === '';
 
-                    if ($encrypted === false || strlen($encrypted) !== strlen($carry)) {
-                        throw new RuntimeException('Unable to encrypt the backup archive.');
-                    }
+                $this->writeAuthenticatedFrame($output, $key, $baseNonce, $index, $current, $final);
 
-                    $this->writeAll($output, $encrypted);
-                    $currentIv = substr($encrypted, -16);
+                if ($final) {
+                    break;
                 }
 
-                $carry = $chunk;
+                $current = $next;
+                $index++;
+
+                if ($index > 0xFFFFFFFF) {
+                    throw new RuntimeException('Backup exceeds the supported encryption stream size.');
+                }
             }
-
-            $final = openssl_encrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $currentIv);
-
-            if ($final === false) {
-                throw new RuntimeException('Unable to encrypt the backup archive.');
-            }
-
-            $this->writeAll($output, $final);
         } catch (\Throwable $exception) {
             fclose($input);
             fclose($output);
@@ -108,55 +111,41 @@ class BackupFileService
         $output = null;
 
         try {
-            $header = $this->readChunk($input, strlen(self::MAGIC) + 16);
+            $magic = $this->readChunk($input, strlen(self::MAGIC));
 
-            if (! $this->hasMagic($header)) {
+            if (! $this->hasMagic($magic)) {
                 throw new RuntimeException('The archive is not a recognized encrypted IEMS backup.');
             }
 
-            if (strlen($header) < strlen(self::MAGIC) + 16) {
+            if (strlen($magic) < strlen(self::MAGIC)) {
                 throw new RuntimeException('The encrypted archive is truncated or malformed.');
             }
 
-            $currentIv = substr($header, strlen(self::MAGIC), 16);
             $output = @fopen($destination, 'wb');
 
             if ($output === false) {
                 throw new RuntimeException("Unable to write decrypted backup archive: {$destination}");
             }
 
-            $carry = '';
+            if ($magic === self::MAGIC_V2) {
+                $baseNonce = $this->readChunk($input, self::NONCE_BYTES);
 
-            while (($chunk = $this->readChunk($input, self::STREAM_CHUNK_BYTES)) !== '') {
-                if (strlen($chunk) % 16 !== 0) {
+                if (strlen($baseNonce) < self::NONCE_BYTES) {
                     throw new RuntimeException('The encrypted archive is truncated or malformed.');
                 }
 
-                if ($carry !== '') {
-                    $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $currentIv);
+                $this->decryptAuthenticatedFrames($input, $output, $key, $baseNonce);
 
-                    if ($plain === false) {
-                        throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
-                    }
-
-                    $this->writeAll($output, $plain);
-                    $currentIv = substr($carry, -16);
-                }
-
-                $carry = $chunk;
+                return;
             }
 
-            if ($carry === '' || strlen($carry) % 16 !== 0) {
+            $iv = $this->readChunk($input, 16);
+
+            if (strlen($iv) < 16) {
                 throw new RuntimeException('The encrypted archive is truncated or malformed.');
             }
 
-            $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $currentIv);
-
-            if ($plain === false) {
-                throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
-            }
-
-            $this->writeAll($output, $plain);
+            $this->decryptLegacyCbc($input, $output, $key, $iv);
         } catch (\Throwable $exception) {
             if (is_resource($output)) {
                 fclose($output);
@@ -172,6 +161,159 @@ class BackupFileService
 
             fclose($input);
         }
+    }
+
+    /**
+     * @param  resource  $output
+     */
+    private function writeAuthenticatedFrame($output, string $key, string $baseNonce, int $index, string $plain, bool $final): void
+    {
+        $length = strlen($plain);
+
+        if ($length > self::STREAM_CHUNK_BYTES) {
+            throw new RuntimeException('Backup chunk exceeds the supported encryption frame size.');
+        }
+
+        $nonce = $this->chunkNonce($baseNonce, $index);
+        $aad = $this->frameAad($baseNonce, $index, $final, $length);
+        $tag = '';
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, $aad, self::TAG_BYTES);
+
+        if ($cipher === false || strlen($cipher) !== $length || strlen($tag) !== self::TAG_BYTES) {
+            throw new RuntimeException('Unable to encrypt the backup archive.');
+        }
+
+        $this->writeAll($output, pack('N', $length).chr($final ? 1 : 0).$cipher.$tag);
+    }
+
+    /**
+     * @param  resource  $input
+     * @param  resource  $output
+     */
+    private function decryptAuthenticatedFrames($input, $output, string $key, string $baseNonce): void
+    {
+        $index = 0;
+
+        while (true) {
+            $frameHeader = $this->readChunk($input, self::FRAME_HEADER_BYTES);
+
+            if ($frameHeader === '') {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            if (strlen($frameHeader) !== self::FRAME_HEADER_BYTES) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $length = unpack('N', substr($frameHeader, 0, 4))[1];
+            $flag = substr($frameHeader, 4, 1);
+
+            if ($flag !== "\0" && $flag !== "\1") {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $final = $flag === "\1";
+
+            if ($length > self::STREAM_CHUNK_BYTES || (! $final && $length === 0)) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $cipher = $this->readChunk($input, $length);
+
+            if (strlen($cipher) !== $length) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $tag = $this->readChunk($input, self::TAG_BYTES);
+
+            if (strlen($tag) !== self::TAG_BYTES) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $nonce = $this->chunkNonce($baseNonce, $index);
+            $aad = $this->frameAad($baseNonce, $index, $final, $length);
+            $plain = openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, $aad);
+
+            if ($plain === false) {
+                throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key or file integrity.');
+            }
+
+            if ($plain !== '') {
+                $this->writeAll($output, $plain);
+            }
+
+            if ($final) {
+                $trailing = fread($input, 1);
+
+                if ($trailing === false) {
+                    throw new RuntimeException('Unable to read encrypted archive.');
+                }
+
+                if ($trailing !== '') {
+                    throw new RuntimeException('The encrypted archive is truncated or malformed (unexpected trailing data).');
+                }
+
+                break;
+            }
+
+            $index++;
+
+            if ($index > 0xFFFFFFFF) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+        }
+    }
+
+    /**
+     * Decrypt archives written by the legacy one-shot or chunked AES-256-CBC path (IEMSENC1).
+     *
+     * @param  resource  $input
+     * @param  resource  $output
+     */
+    private function decryptLegacyCbc($input, $output, string $key, string $currentIv): void
+    {
+        $carry = '';
+
+        while (($chunk = $this->readChunk($input, self::STREAM_CHUNK_BYTES)) !== '') {
+            if (strlen($chunk) % 16 !== 0) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            if ($carry !== '') {
+                $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $currentIv);
+
+                if ($plain === false) {
+                    throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
+                }
+
+                $this->writeAll($output, $plain);
+                $currentIv = substr($carry, -16);
+            }
+
+            $carry = $chunk;
+        }
+
+        if ($carry === '' || strlen($carry) % 16 !== 0) {
+            throw new RuntimeException('The encrypted archive is truncated or malformed.');
+        }
+
+        $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $currentIv);
+
+        if ($plain === false) {
+            throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
+        }
+
+        $this->writeAll($output, $plain);
+    }
+
+    private function chunkNonce(string $baseNonce, int $index): string
+    {
+        return substr($baseNonce, 0, 8).(substr($baseNonce, 8, 4) ^ pack('N', $index));
+    }
+
+    private function frameAad(string $baseNonce, int $index, bool $final, int $length): string
+    {
+        return self::MAGIC_V2.$baseNonce.pack('N', $index).chr($final ? 1 : 0).pack('N', $length);
     }
 
     public function decryptToTemp(string $encryptedPath): string
@@ -211,7 +353,9 @@ class BackupFileService
 
     protected function hasMagic(string $prefix): bool
     {
-        return substr($prefix, 0, strlen(self::MAGIC)) === self::MAGIC;
+        $magic = substr($prefix, 0, strlen(self::MAGIC));
+
+        return $magic === self::MAGIC || $magic === self::MAGIC_V2;
     }
 
     /**
