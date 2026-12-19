@@ -416,7 +416,7 @@ seeing HTTPS; confirm/print/auto-submit controls are JS-enhanced (`app.js`) whil
 authorization and forms remain authoritative. Email and dompdf-only PDF templates keep inline
 styles because they are not served as CSP-governed HTML.
 
-## 17. Accessibility and keyboard navigation (F-46, pass 23)
+## 17. Accessibility and keyboard navigation (F-46, passes 23–24)
 
 ```mermaid
 flowchart TD
@@ -424,16 +424,18 @@ flowchart TD
     B --> C[Activate: focus moves to main; tab continues through content]
     C --> D[Navigation: sidebar/public nav labelled; active sidebar link has aria-current page; account/notification controls named]
     D --> E{Mobile viewport sidebar toggle?}
-    E -- yes --> F[Toggle flips sidebar-open and aria-expanded via app.js; overlay is aria-hidden]
-    F --> G{Overlay click or Escape?}
-    G -- overlay click --> H[Close sidebar and reset aria-expanded=false]
-    G -- Escape --> I[Close sidebar, reset aria-expanded=false and focus the toggle]
-    E -- no --> J[Content controls: icons aria-hidden; tables have scoped th; icon-only buttons named; inputs labelled]
-    J --> K[Flash success/warning role=status; errors/validation role=alert; aria-atomic=true]
-    K --> L[CSS: skip link visible on focus, focus-visible outlines, prefers-reduced-motion reduction]
+    E -- yes --> F[Toggle flips sidebar-open and aria-expanded via app.js; overlay is aria-hidden; open sidebar gets role=dialog/aria-modal and focus moves to first link]
+    F --> G{Interaction while open?}
+    G -- Tab/Shift+Tab --> H[Focus trapped inside sidebar: wrap last-to-first or first-to-last]
+    G -- overlay click or toggle --> I[Close sidebar, reset aria-expanded=false and remove dialog attributes]
+    G -- Escape --> J[Close sidebar, reset aria-expanded=false, remove dialog attributes and focus the toggle]
+    E -- no --> K[Content controls: icons aria-hidden; tables have scoped th; icon-only buttons named; inputs labelled; GET filter controls have aria-labels]
+    K --> L[Charts: canvas role=img with name and aria-describedby data table/details]
+    L --> M[Flash success/warning role=status; errors/validation role=alert; aria-atomic=true]
+    M --> N[CSS: skip link visible on focus, focus-visible outlines, prefers-reduced-motion reduction]
 ```
 
-Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; many inline
-table filter/edit controls rely on table context rather than explicit programmatic labels;
-Chart.js canvases and PDFs are not screen-reader audited; the mobile sidebar does not trap
-focus. Automated coverage lives in `AccessibilityTest` (7 tests / 359 assertions).
+Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; inline table
+row edit/action controls outside GET filter forms still rely on table context rather than
+explicit programmatic labels; PDFs are not screen-reader audited. Automated coverage lives
+in `AccessibilityTest` (10 tests / 503 assertions).

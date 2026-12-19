@@ -3,6 +3,38 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 24 (2026-12-19)
+
+### Changed
+
+- **Accessibility follow-up (F-46, K-61 narrowed)**:
+  - Added explicit `aria-label` programmatic names to all 87 controls in GET search/filter
+    forms across 40 Blade views (academic year, section, grade, status, search, dates, etc.);
+    all filter controls now have accessible names while visible labels/placeholders remain.
+  - Mobile sidebar is now treated as a modal dialog while open: `public/assets/app.js`
+    sets `role="dialog"` and `aria-modal="true"`, moves focus to the first focusable sidebar
+    link, traps Tab/Shift+Tab inside the sidebar, and removes the dialog attributes on close.
+    Escape, the toggle and the overlay close the sidebar and restore focus to the toggle.
+  - Charts now expose accessible names and data alternatives: the analytics `monthChart`
+    canvas has `role="img"`, a descriptive `aria-label` and `aria-describedby` pointing to a
+    data table inside a "View chart data" `<details>` disclosure; the attendance
+    `attendanceChart` canvas has `role="img"`, a date-range `aria-label` and refers to the
+    existing daily breakdown table (`id="dailyBreakdown"`, hidden caption). New static guards
+    require every Blade `<canvas>` to carry `role="img"` and an `aria-label`.
+  - `AccessibilityTest` expanded from 7/359 to 10 tests / 503 assertions: static scan of every
+    GET filter form control for programmatic labels, rendered label checks on seven index
+    pages (users, students, staff, teachers, finance invoices, analytics, SMS campaigns),
+    chart name/data-table assertions for analytics and attendance reports, canvas static
+    guard, and sidebar dialog/focus-trap JS hooks. Full suite **211 tests / 4246 assertions**
+    across 42 classes; no routes, permissions, roles, migrations or tables changed (328 routes:
+    279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 21 migrations; 91 tables).
+  - Remaining limits recorded as K-61: no full WCAG 2.1 AA contrast/manual screen-reader
+    audit, inline row edit/action controls outside GET filter forms still rely on table
+    context, and PDF accessibility is not audited.
+
+- CI / repository: pass 24 commit `18ee075` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50502133691` passed all three jobs (`tests` 211/4246, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 23 (2026-12-19)
 
 ### Changed

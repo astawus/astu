@@ -257,6 +257,20 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `b4a4993`); GitHub Actions CI run `50446205929` passed all three jobs (`tests` 208/4102,
 > `lint`, `static`).
 >
+> Pass 24 followed up accessibility (F-46, K-61 narrowed): explicit `aria-label` names on
+> all 87 controls in GET search/filter forms across 40 Blade views; mobile sidebar modal
+> dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab
+> focus trap and focus restoration on Escape/toggle/overlay close; analytics `monthChart`
+> and attendance `attendanceChart` canvases expose `role="img"`, descriptive labels and
+> `aria-describedby` data tables (`monthChartData` in a `<details>`, `dailyBreakdown`);
+> `AccessibilityTest` expanded to 10 tests / 503 assertions; suite 211 tests / 4246
+> assertions across 42 classes; no routes, permissions, roles, migrations or tables changed
+> (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables). Remaining K-61 limits:
+> no full WCAG contrast/manual screen-reader audit, inline row edit/action controls outside
+> GET forms rely on table context, PDFs not audited. Pushed to `astawus/astu` (`main`,
+> commit `18ee075`); GitHub Actions CI run `50502133691` passed all three jobs (`tests`
+> 211/4246, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -291,7 +305,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21
 > authenticated the backup format, pass 22 dropped inline styles with `style-src 'self'`, and
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
-> K-61);
+> K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -347,7 +361,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-46 | Accessibility baseline complete (pass 23); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; remaining contrast, screen-reader, inline table-control label, chart/PDF and mobile focus-trap gaps are tracked as K-61 |
+| F-46 | Accessibility baseline complete (passes 23–24); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; remaining contrast, screen-reader, inline row-control label and PDF gaps are tracked as K-61 |
 | F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |

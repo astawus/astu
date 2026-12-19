@@ -469,6 +469,20 @@ tables). Remaining WCAG/contrast/inline-table-label/chart/PDF/focus-trap limits 
 K-61. Pushed to `astawus/astu` (`main`, commit `b4a4993`); GitHub Actions CI run
 `50446205929` passed all three jobs (`tests` 208/4102, `lint`, `static`).
 
+Hardening pass 24 (2026-12-19) followed up accessibility (F-46, K-61 narrowed): explicit
+`aria-label` names on all 87 controls in GET search/filter forms across 40 Blade views;
+mobile sidebar opens as a dialog (`role="dialog"`/`aria-modal="true"`) with focus moved to
+the first sidebar link, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/
+overlay close; analytics `monthChart` and attendance `attendanceChart` canvases expose
+`role="img"`, descriptive labels and `aria-describedby` data tables (`monthChartData` in a
+"View chart data" `<details>`, `dailyBreakdown`); `AccessibilityTest` expanded to 10 tests /
+503 assertions; suite **211 tests / 4246 assertions** across 42 classes; no routes,
+permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21
+migrations, 91 tables). Remaining K-61 limits: no full WCAG contrast/manual screen-reader
+audit, inline row edit/action controls outside GET forms rely on table context, PDFs not
+audited. Pushed to `astawus/astu` (`main`, commit `18ee075`); GitHub Actions CI run
+`50502133691` passed all three jobs (`tests` 211/4246, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -480,9 +494,10 @@ Priority order for remaining work:
    exist. K-44 is closed (CI passes on GitHub); optionally add a MariaDB service job and
    database-service checks to `.github/workflows/ci.yml`.
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
-   baseline (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit,
-   explicit labels for inline table controls, chart data alternatives, mobile table/empty
-   states and focus management.
+   baseline and pass 24 added GET filter labels, chart data alternatives and mobile sidebar
+   focus trapping (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit,
+   explicit labels for inline table row controls, PDF accessibility, mobile table/empty
+   states and broader focus-management checks.
 4. **Performance** — index review for analytics queries, eager-loading audit, pagination on
    large lists, queue monitoring.
 

@@ -40,7 +40,10 @@ one school.
   styles moved to `public/assets/app.css`) changes no permissions, roles or routes, so no
   seeder re-run is required. Pass 23 (accessibility/keyboard-navigation hardening: skip
   links, landmarks, focus styles, ARIA state, labels and table scopes) changes no
-  permissions, roles or routes, so no seeder re-run is required.
+  permissions, roles or routes, so no seeder re-run is required. Pass 24 (accessibility
+  follow-up: filter control labels, chart data alternatives and mobile sidebar focus
+  trap/dialog semantics) changes no permissions, roles or routes, so no seeder re-run is
+  required.
 
 ## 2. Role catalogue
 

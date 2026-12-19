@@ -45,7 +45,10 @@ landmarks, `aria-current="page"` on active sidebar links, mobile sidebar `aria-e
 Escape handling, decorative icon `aria-hidden`, `scope="col"` table headers, accessible
 icon-only control names, labelled public verification input, live-region flash/alert roles,
 focus-visible/skip-link/reduced-motion styles); it added no routes, permissions or API
-changes and the JSON contract is unchanged.
+changes and the JSON contract is unchanged. Pass 24 followed up accessibility (explicit
+labels on GET filter controls, chart `role="img"` names/data tables, mobile sidebar dialog
+semantics/focus trap); it added no routes, permissions or API changes and the JSON contract
+is unchanged.
 
 ## 2. Authentication model
 

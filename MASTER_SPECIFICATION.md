@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 23 — accessibility/UX hardening, K-61 recorded)
+Last updated: 2026-12-19 (hardening pass 24 — accessibility follow-up, K-61 narrowed)
 
 ## 1. Vision
 
@@ -341,13 +341,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 208
-  tests / 4102 assertions across 42 classes (pass 23). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 211
+  tests / 4246 assertions across 42 classes (pass 24). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
 
-### 3.18 Accessibility and keyboard navigation (F-46, pass 23)
+### 3.18 Accessibility and keyboard navigation (F-46, passes 23–24)
 
 - Every HTML layout (`layouts/app`, `auth/login`, `auth/two-factor`, `public/home`,
   `public/school`, `public/verify`, `errors/layout`) begins with a
@@ -359,27 +359,36 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (46 links). The public navbar is labelled `Primary navigation`. The account menu button
   announces `Account menu for {name}`, the notification link includes the unread count in
   its accessible name, and the mobile sidebar toggle uses `aria-controls="app-sidebar"` and
-  `aria-expanded`; `public/assets/app.js` keeps `aria-expanded` in sync, closes the sidebar
-  on overlay click or Escape, and returns focus to the toggle on Escape. The overlay is
-  hidden from assistive technology.
+  `aria-expanded`. `public/assets/app.js` keeps `aria-expanded` in sync; while open the
+  mobile sidebar becomes a modal dialog (`role="dialog"`, `aria-modal="true"`), focus moves
+  to the first focusable sidebar link, Tab/Shift+Tab stay inside the sidebar, and Escape,
+  the toggle or the overlay close it and restore focus to the toggle. The overlay is hidden
+  from assistive technology.
 - Decorative Bootstrap icons render `aria-hidden="true"` across Blade views (868 static
   icons plus dynamic icon usages); icon-only controls have accessible names, table headers
-  use `scope="col"` (524 headers), and content images keep meaningful `alt` text. The public
-  certificate verification input has a `<label>`. Login/two-factor validation and flash
-  success/warning/error regions expose `role="alert"`/`role="status"` with
-  `aria-atomic="true"`. Heading order is h1 for page titles and h2/h3 for cards/sections on
-  the public, login and two-factor pages.
+  use `scope="col"` (524 headers), and content images keep meaningful `alt` text. All 87
+  controls in GET search/filter forms across 40 Blade views carry explicit `aria-label`
+  programmatic names (pass 24). The public certificate verification input has a `<label>`.
+  Login/two-factor validation and flash success/warning/error regions expose
+  `role="alert"`/`role="status"` with `aria-atomic="true"`. Heading order is h1 for page
+  titles and h2/h3 for cards/sections on the public, login and two-factor pages.
+- Analytics `monthChart` and attendance `attendanceChart` canvases expose `role="img"`,
+  descriptive `aria-label` text and `aria-describedby` data tables: `monthChartData` inside
+  a "View chart data" `<details>` disclosure and `dailyBreakdown` with a visually hidden
+  caption (pass 24). Every Blade `<canvas>` must carry `role="img"` and an accessible name
+  (static guard in `AccessibilityTest`).
 - `public/assets/app.css` provides always-hidden until focused skip-link styling,
   `:focus-visible` outlines for links/buttons/form controls/sidebar links and a
   `prefers-reduced-motion` transition/animation reduction rule. All styling stays CSP-safe
   in `app.css`.
 - No routes, permissions, roles, migrations or tables changed. `AccessibilityTest`
-  (7 tests / 359 assertions) verifies rendered document shells, form labels, landmarks,
-  flash live regions, active nav state, sidebar ARIA, static icon/table/icon-only-name scans,
-  layout skip links and CSS/JS hooks. Limitations recorded as K-61: no full WCAG 2.1 AA
-  audit/contrast remediation, explicit programmatic labels are not yet present on every
-  inline table filter/edit control, charts/canvas and PDFs are not screen-reader audited,
-  and the mobile sidebar does not trap focus.
+  (10 tests / 503 assertions) verifies rendered document shells, form labels, landmarks,
+  flash live regions, active nav state, sidebar ARIA/dialog/focus-trap JS hooks, static
+  icon/table/icon-only-name/canvas scans, GET filter form labels across views and rendered
+  index pages, chart names/data tables, layout skip links and CSS/JS hooks. Limitations
+  recorded as K-61: no full WCAG 2.1 AA audit/contrast remediation, inline table row
+  edit/action controls outside GET filter forms still rely on table context, and PDFs are
+  not screen-reader audited.
 
 ## 4. Non-functional requirements
 
@@ -393,7 +402,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
-| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support and keyboard-operable sidebar toggle; full WCAG 2.1 AA audit remains K-61 |
+| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and inline row-control/PDF checks remain K-61 |
 
 ## 5. Constraints
 

@@ -106,8 +106,8 @@ C:\xampp\php\php.exe artisan storage:link
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
-  pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22 and pass 23
-  made no permission or role changes).
+  pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23
+  and pass 24 made no permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce and `style-src 'self'`, `X-Content-Type-Options`,
@@ -121,8 +121,11 @@ C:\xampp\php\php.exe artisan storage:link
 - Accessibility: all HTML layouts include a skip-to-content link and focusable
   `<main id="main-content">`; `public/assets/app.css` holds skip-link, `:focus-visible` and
   `prefers-reduced-motion` rules; `public/assets/app.js` keeps the mobile sidebar toggle's
-  `aria-expanded` in sync and closes on Escape with focus return. Remaining manual WCAG
-  audit and contrast/inline-table-label limits are recorded as K-61.
+  `aria-expanded` in sync, opens the sidebar as a modal dialog (`role="dialog"`/`aria-modal`)
+  with a Tab/Shift+Tab focus trap and closes on Escape/toggle/overlay with focus returned to
+  the toggle; all GET filter controls are labelled and chart canvases have names/data tables.
+  Remaining manual WCAG audit, inline row-control and PDF accessibility limits are recorded
+  as K-61.
 
 ### 2.6 Serve the application
 
@@ -308,7 +311,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 208 passed / 4102 assertions (42 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 211 passed / 4246 assertions (42 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -320,9 +323,10 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50446205929` (commit `b4a4993`, pass 23) passed all three jobs (`tests` 208/4102, `lint`,
-`static`); pass 22 run `50444043883` (commit `5744c0e`) passed all three jobs (`tests`
-201/3743, `lint`, `static`); pass 21 run `50441764310` (commit
+`50502133691` (commit `18ee075`, pass 24) passed all three jobs (`tests` 211/4246, `lint`,
+`static`); pass 23 run `50446205929` (commit `b4a4993`) passed all three jobs (`tests`
+208/4102, `lint`, `static`); pass 22 run `50444043883` (commit `5744c0e`) passed all three
+jobs (`tests` 201/3743, `lint`, `static`); pass 21 run `50441764310` (commit
 `8865489`) passed all three jobs (`tests` 199/3501, `lint`, `static`); pass 20 run
 `50440431297` (commit `a653a02`) passed all three jobs (`tests` 198/3492, `lint`, `static`);
 pass 19 run `50386256365` (commit `e628589`) passed all three jobs (`tests` 189/3356, `lint`,
