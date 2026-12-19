@@ -10,19 +10,19 @@
 @endsection
 
 @section('content')
-<div class="mx-auto" style="max-width:820px">
+<div class="mx-auto iems-maxw-820">
     <div class="card">
-        <div class="card-body p-5 text-center" style="border:8px double #0f2b46;border-radius:12px">
+        <div class="card-body p-5 text-center iems-cert-frame">
             <div class="mb-3">
                 @if ($certificate->school?->logo_path)
-                    <img src="{{ asset('storage/'.$certificate->school->logo_path) }}" alt="School logo" style="height:64px;object-fit:contain">
+                    <img class="iems-cert-logo" src="{{ asset('storage/'.$certificate->school->logo_path) }}" alt="School logo">
                 @endif
-                <h3 class="mt-2 mb-0" style="color:#0f2b46">{{ $certificate->school?->name }}</h3>
+                <h3 class="mt-2 mb-0 iems-text-navy">{{ $certificate->school?->name }}</h3>
                 <div class="small text-muted">{{ collect([$certificate->school?->address, $certificate->school?->city])->filter()->implode(', ') }}</div>
             </div>
-            <div class="text-uppercase small fw-bold mb-2" style="letter-spacing:.18em;color:#2f6fed">{{ $certificate->title }}</div>
+            <div class="text-uppercase small fw-bold mb-2 iems-cert-title">{{ $certificate->title }}</div>
             <p class="text-muted mb-1">This is to certify that</p>
-            <h2 class="mb-2" style="color:#0f2b46">{{ $certificate->student?->fullName() }}</h2>
+            <h2 class="mb-2 iems-text-navy">{{ $certificate->student?->fullName() }}</h2>
             <p class="text-muted mb-1">Student number <strong>{{ $certificate->student?->student_number }}</strong></p>
             @if ($certificate->student?->activeEnrollment?->gradeLevel)
                 <p class="text-muted mb-1">Grade: <strong>{{ $certificate->student->activeEnrollment->gradeLevel->name }}</strong></p>

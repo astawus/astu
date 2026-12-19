@@ -13,7 +13,7 @@
     <div class="alert alert-danger"><ul class="mb-0 small">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
-<form method="POST" action="{{ route('finance.invoices.store') }}" class="mx-auto" style="max-width:900px">
+<form method="POST" action="{{ route('finance.invoices.store') }}" class="mx-auto iems-maxw-900">
     @csrf
     <div class="card">
         <div class="card-header"><i class="bi bi-receipt me-1"></i> Invoice details</div>

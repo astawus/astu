@@ -52,7 +52,7 @@
                     <table class="table table-bordered align-middle mb-0">
                         <thead>
                             <tr class="table-light">
-                                <th style="width:110px">Time</th>
+                                <th class="iems-w-110">Time</th>
                                 @foreach ($days as $day)
                                     <th>{{ $day }}</th>
                                 @endforeach
@@ -68,7 +68,7 @@
                                     <td class="small fw-semibold">{{ $start }}<br>{{ $end }}</td>
                                     @foreach ($days as $dayNumber => $dayName)
                                         @php($period = $sessions->first(fn ($s) => (int) $s->day_of_week === $dayNumber && \Illuminate\Support\Str::substr($s->start_time, 0, 5) === $start))
-                                        <td class="small" style="min-width:130px">
+                                        <td class="small iems-minw-130">
                                             @if ($period)
                                                 <div class="fw-semibold">{{ $period->subject?->name }}</div>
                                                 <div class="text-muted">{{ $period->teacher?->fullName() ?? 'No teacher' }}</div>

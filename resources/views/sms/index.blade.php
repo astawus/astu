@@ -84,7 +84,7 @@
                             <div class="fw-semibold">{{ $message->recipient_name ?: '—' }}</div>
                             <small class="text-muted">{{ $message->recipient_phone }}</small>
                         </td>
-                        <td class="small" style="max-width:340px">{{ \Illuminate\Support\Str::limit($message->body, 110) }}</td>
+                        <td class="small iems-maxw-340">{{ \Illuminate\Support\Str::limit($message->body, 110) }}</td>
                         <td><span class="badge-soft gray">{{ ucfirst(str_replace('_', ' ', $message->event_type)) }}</span></td>
                         <td><span class="badge-soft {{ $color }}">{{ ucfirst(str_replace('_', ' ', $message->status)) }}</span></td>
                         <td class="small">{{ $message->attempts }} / {{ $message->max_attempts }}</td>

@@ -7,20 +7,13 @@
     <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
-    <style>
-        body { background: linear-gradient(180deg, #f7f9fc 0%, #ffffff 40%); }
-        .hero { background: radial-gradient(circle at top right, rgba(47,111,237,.15), transparent 55%), linear-gradient(135deg, #0f2b46 0%, #133a5e 60%, #0f2b46 100%); color: #fff; border-radius: 24px; }
-        .hero .display-5 { font-weight: 700; letter-spacing: -.02em; }
-        .school-card { transition: transform .15s ease, box-shadow .15s ease; }
-        .school-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(15,43,70,.12) !important; }
-    </style>
 </head>
-<body>
+<body class="public-home">
 <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
     <div class="container py-2">
         <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ route('public.home') }}">
-            <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white" style="width:36px;height:36px;background:#0f2b46"><i class="bi bi-mortarboard-fill"></i></span>
-            <span style="color:#0f2b46">IEMS</span>
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white iems-mark-36"><i class="bi bi-mortarboard-fill"></i></span>
+            <span class="iems-text-navy">IEMS</span>
         </a>
         <div class="d-flex gap-2">
             <a href="#schools" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex">Schools</a>
@@ -35,7 +28,7 @@
             <div class="col-lg-8">
                 <span class="badge rounded-pill text-bg-light text-dark mb-3">School management · Learning · Analytics</span>
                 <h1 class="display-5 mb-3">One connected platform for every school community.</h1>
-                <p class="lead mb-4" style="opacity:.85">Admissions, attendance, SMS absence alerts, examinations, report cards, finance, LMS courses and monitoring analytics — with one authoritative student identity across the whole system.</p>
+                <p class="lead mb-4 iems-opacity-85">Admissions, attendance, SMS absence alerts, examinations, report cards, finance, LMS courses and monitoring analytics — with one authoritative student identity across the whole system.</p>
                 <div class="d-flex flex-wrap gap-2">
                     <a href="#schools" class="btn btn-light"><i class="bi bi-buildings me-1"></i>Explore schools</a>
                     <a href="{{ route('login') }}" class="btn btn-outline-light"><i class="bi bi-shield-lock me-1"></i>Portal sign in</a>
@@ -43,9 +36,9 @@
             </div>
             <div class="col-lg-4">
                 <div class="row g-3 text-center">
-                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ $totals['schools'] }}</div><div class="small" style="opacity:.8">Schools</div></div></div>
-                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ number_format($totals['students']) }}</div><div class="small" style="opacity:.8">Students</div></div></div>
-                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ number_format($totals['teachers']) }}</div><div class="small" style="opacity:.8">Teachers</div></div></div>
+                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ $totals['schools'] }}</div><div class="small iems-opacity-80">Schools</div></div></div>
+                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ number_format($totals['students']) }}</div><div class="small iems-opacity-80">Students</div></div></div>
+                    <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-4 fw-bold">{{ number_format($totals['teachers']) }}</div><div class="small iems-opacity-80">Teachers</div></div></div>
                 </div>
             </div>
         </div>
@@ -66,7 +59,7 @@
                         <div class="card-body">
                             <div class="d-flex align-items-center gap-3 mb-3">
                                 @if ($school->logo_path)
-                                    <img src="{{ asset('storage/'.$school->logo_path) }}" alt="{{ $school->name }} logo" style="width:48px;height:48px;object-fit:contain" class="rounded">
+                                    <img src="{{ asset('storage/'.$school->logo_path) }}" alt="{{ $school->name }} logo" class="rounded iems-logo-48">
                                 @else
                                     <div class="avatar-circle">{{ strtoupper(substr($school->name, 0, 1)) }}</div>
                                 @endif
@@ -120,7 +113,7 @@
                     <p class="small text-muted mb-0">Every issued certificate has a verification number that can be checked publicly.</p>
                 </div>
                 <form method="GET" action="{{ route('public.home') }}" class="d-flex gap-2" data-verify-search="{{ url('/verify') }}">
-                    <input name="number" class="form-control form-control-sm" placeholder="Verification number" required style="min-width:220px">
+                    <input name="number" class="form-control form-control-sm iems-minw-220" placeholder="Verification number" required>
                     <button class="btn btn-sm btn-primary">Verify</button>
                 </form>
             </div>

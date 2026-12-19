@@ -54,7 +54,7 @@
                         <td>
                             <div class="fw-semibold">{{ $indicator->name }}</div>
                             <code class="small">{{ $indicator->code }}</code>
-                            @if ($indicator->definition)<div class="small text-muted text-truncate" style="max-width:360px">{{ $indicator->definition }}</div>@endif
+                            @if ($indicator->definition)<div class="small text-muted text-truncate iems-maxw-360">{{ $indicator->definition }}</div>@endif
                         </td>
                         <td class="text-end fw-semibold">
                             @if ($indicator->value === null)

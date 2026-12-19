@@ -23,7 +23,7 @@
         <div class="card h-100">
             <div class="card-header"><i class="bi bi-journal-text me-1"></i> Assignment brief</div>
             <div class="card-body">
-                <p style="white-space:pre-line">{{ $assignment->description ?: 'No additional instructions were provided.' }}</p>
+                <p class="iems-pre-line">{{ $assignment->description ?: 'No additional instructions were provided.' }}</p>
                 @if ($assignment->attachment_path)
                     <div class="alert alert-light border small mb-0"><i class="bi bi-paperclip me-1"></i>An attachment is stored for this assignment. If you cannot open it, ask your instructor to share the file through the e-library.</div>
                 @endif
@@ -42,7 +42,7 @@
                         <hr><div class="small"><span class="text-muted">Feedback:</span> {{ $submission->feedback }}</div>
                     @endif
                     @if ($submission->content)
-                        <hr><div class="small" style="white-space:pre-line">{{ \Illuminate\Support\Str::limit($submission->content, 400) }}</div>
+                        <hr><div class="small iems-pre-line">{{ \Illuminate\Support\Str::limit($submission->content, 400) }}</div>
                     @endif
                     @if ($submission->original_name)
                         <div class="small text-muted mt-2"><i class="bi bi-paperclip me-1"></i>{{ $submission->original_name }}</div>
@@ -88,9 +88,9 @@
                             <td class="small">{{ $item->submitted_at?->format('d M Y H:i') ?? '—' }}@if ($item->original_name)<div class="text-muted"><i class="bi bi-paperclip"></i> {{ $item->original_name }}</div>@endif</td>
                             <td><span class="badge-soft {{ $item->status === 'graded' ? 'green' : ($item->status === 'late' ? 'amber' : 'blue') }}">{{ ucfirst($item->status) }}</span></td>
                             <td class="text-end fw-semibold">{{ $item->marks_obtained !== null ? (float) $item->marks_obtained : '—' }}</td>
-                            <td style="min-width:280px">
+                            <td class="iems-minw-280">
                                 @if ($item->content)
-                                    <div class="small text-muted mb-2" style="white-space:pre-line">{{ \Illuminate\Support\Str::limit($item->content, 220) }}</div>
+                                    <div class="small text-muted mb-2 iems-pre-line">{{ \Illuminate\Support\Str::limit($item->content, 220) }}</div>
                                 @endif
                                 <form method="POST" action="{{ route('lms.submissions.grade', $item) }}" class="row g-1">
                                     @csrf

@@ -156,7 +156,7 @@
                                 <td class="small">{{ $structure->gradeLevel?->name ?? 'All grades' }}</td>
                                 <td class="text-end fw-semibold">{{ number_format((float) $structure->amount, 2) }} {{ $structure->currency }}</td>
                                 <td class="small text-capitalize">{{ $structure->billing_period }}</td>
-                                <td class="small" style="min-width:170px">
+                                <td class="small iems-minw-170">
                                     @can('finance.manage')
                                         <details>
                                             <summary class="text-primary">Edit / delete</summary>

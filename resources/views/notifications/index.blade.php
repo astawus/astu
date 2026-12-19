@@ -55,7 +55,7 @@
                             @endif
                             <span class="badge-soft gray text-capitalize">{{ $category }}</span>
                         </div>
-                        <div class="small mt-1" style="white-space:pre-line">{{ \Illuminate\Support\Str::limit((string) ($data['body'] ?? ''), 500) }}</div>
+                        <div class="small mt-1 iems-pre-line">{{ \Illuminate\Support\Str::limit((string) ($data['body'] ?? ''), 500) }}</div>
                         <div class="small text-muted mt-1">{{ $notification->created_at?->format('d M Y H:i') }} · {{ $notification->created_at?->diffForHumans() }}</div>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             @if (is_string($url) && str_starts_with($url, '/') && ! str_starts_with($url, '//'))

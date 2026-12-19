@@ -17,8 +17,10 @@
                 <span class="fw-semibold small">Course progress</span>
                 <span class="small text-muted">{{ $completedCount }} / {{ $lessonCount }} lessons</span>
             </div>
-            <div class="progress" style="height:10px">
-                <div class="progress-bar bg-success" style="width: {{ $lessonCount > 0 ? round($completedCount / $lessonCount * 100) : 0 }}%"></div>
+            @php($courseProgress = $lessonCount > 0 ? round($completedCount / $lessonCount * 100) : 0)
+            @php($courseProgressWidth = (int) round(max(0, min(100, $courseProgress)) / 5) * 5)
+            <div class="progress iems-progress-10">
+                <div class="progress-bar bg-success iems-w-pct-{{ $courseProgressWidth }}" role="progressbar" aria-valuenow="{{ $courseProgress }}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
         </div>
     </div>

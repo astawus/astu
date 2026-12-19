@@ -107,7 +107,7 @@
                             </small>
                         </td>
                         <td class="text-end fw-semibold">{{ number_format((float) $refund->amount, 2) }}</td>
-                        <td class="small" style="max-width:280px">{{ $refund->reason }}</td>
+                        <td class="small iems-maxw-280">{{ $refund->reason }}</td>
                         <td>
                             <span class="badge-soft {{ ['approved' => 'green', 'pending' => 'amber', 'rejected' => 'red'][$refund->status] ?? 'gray' }}">{{ ucfirst($refund->status) }}</span>
                             @if ($refund->approved_at)

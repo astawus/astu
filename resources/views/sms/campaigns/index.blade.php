@@ -66,7 +66,7 @@
                 @forelse ($campaigns as $campaign)
                     @php($color = ['draft' => 'gray', 'scheduled' => 'blue', 'queued' => 'amber', 'processing' => 'amber', 'dispatched' => 'green', 'failed' => 'red'][$campaign->status] ?? 'gray')
                     <tr>
-                        <td style="max-width:300px">
+                        <td class="iems-maxw-300">
                             <div class="fw-semibold"><a href="{{ route('sms.campaigns.show', $campaign) }}" class="text-decoration-none">{{ $campaign->name }}</a></div>
                             <small class="text-muted">{{ \Illuminate\Support\Str::limit($campaign->body, 90) }}</small>
                         </td>

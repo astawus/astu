@@ -14,7 +14,7 @@
         <div class="login-brand mb-4">
             <div class="logo"><i class="bi bi-shield-lock"></i></div>
             <div>
-                <div class="fw-bold" style="color:#0f2b46">Two-factor verification</div>
+                <div class="fw-bold iems-text-navy">Two-factor verification</div>
                 <small class="text-muted">Enter a code from your authenticator app</small>
             </div>
         </div>

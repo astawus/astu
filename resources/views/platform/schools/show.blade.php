@@ -78,7 +78,7 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <div>
                             <div class="fw-semibold small">{{ $admin->name }}</div>
-                            <div class="text-muted" style="font-size:.78rem">{{ $admin->email }} · {{ $admin->username }}</div>
+                            <div class="text-muted iems-fs-078">{{ $admin->email }} · {{ $admin->username }}</div>
                         </div>
                         <span class="badge-soft {{ $admin->status === 'active' ? 'green' : 'red' }}">{{ ucfirst($admin->status) }}</span>
                     </li>

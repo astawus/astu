@@ -9,14 +9,8 @@
     <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to catalogue</a>
 @endsection
 
-@push('styles')
-    <style>
-        .library-label svg { max-width: 100%; height: auto; }
-    </style>
-@endpush
-
 @section('content')
-<div class="mx-auto" style="max-width:760px">
+<div class="mx-auto iems-maxw-760">
     <div class="card library-label">
         <div class="card-body p-4">
             <div class="text-center mb-3">

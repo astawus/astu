@@ -10,26 +10,26 @@
 @endsection
 
 @section('content')
-<div class="mx-auto" style="max-width:520px">
+<div class="mx-auto iems-maxw-520">
     <div class="card overflow-hidden">
-        <div style="background:linear-gradient(135deg,#0f2b46,#2f6fed);color:#fff;padding:1rem 1.25rem">
+        <div class="iems-id-head">
             <div class="d-flex align-items-center gap-3">
                 @if ($student->school?->logo_path)
-                    <img src="{{ asset('storage/'.$student->school->logo_path) }}" alt="School logo" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;padding:3px">
+                    <img class="iems-id-logo-44" src="{{ asset('storage/'.$student->school->logo_path) }}" alt="School logo">
                 @else
                     <div class="sidebar-brand p-0 border-0"><div class="logo">IE</div></div>
                 @endif
                 <div>
-                    <div class="fw-bold" style="font-size:1.05rem">{{ $student->school?->name }}</div>
-                    <small style="opacity:.8">Student identification card</small>
+                    <div class="fw-bold iems-fs-105">{{ $student->school?->name }}</div>
+                    <small class="iems-opacity-80">Student identification card</small>
                 </div>
             </div>
         </div>
         <div class="card-body d-flex gap-3">
             @if ($student->photo_path)
-                <img src="{{ route('students.photo', $student) }}" alt="Photo" style="width:110px;height:130px;object-fit:cover;border-radius:8px;border:1px solid #e3e8f0">
+                <img class="iems-id-photo" src="{{ route('students.photo', $student) }}" alt="Photo">
             @else
-                <div class="d-grid place-items-center bg-light text-muted" style="width:110px;height:130px;border-radius:8px;border:1px solid #e3e8f0;place-items:center;font-size:2.5rem">
+                <div class="d-grid place-items-center bg-light text-muted iems-id-photo-placeholder">
                     <i class="bi bi-person"></i>
                 </div>
             @endif

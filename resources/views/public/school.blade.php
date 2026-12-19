@@ -7,14 +7,11 @@
     <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
-    <style>
-        .school-hero { background: linear-gradient(135deg, #0f2b46, #173f66); color: #fff; border-radius: 20px; }
-    </style>
 </head>
 <body class="bg-light">
 <nav class="navbar navbar-expand-lg bg-white border-bottom">
     <div class="container py-2">
-        <a class="navbar-brand fw-bold" href="{{ route('public.home') }}" style="color:#0f2b46"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
+        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
         <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in</a>
     </div>
 </nav>
@@ -24,15 +21,15 @@
         <div class="row align-items-center g-4">
             <div class="col-lg-2 text-center text-lg-start">
                 @if ($school->logo_path)
-                    <img src="{{ asset('storage/'.$school->logo_path) }}" alt="{{ $school->name }} logo" class="bg-white rounded-3 p-2" style="max-width:110px;max-height:110px;object-fit:contain">
+                    <img src="{{ asset('storage/'.$school->logo_path) }}" alt="{{ $school->name }} logo" class="bg-white rounded-3 p-2 iems-logo-110">
                 @else
-                    <div class="d-inline-flex align-items-center justify-content-center bg-white rounded-3" style="width:100px;height:100px;color:#0f2b46;font-size:2.2rem;font-weight:bold">{{ strtoupper(substr($school->name, 0, 1)) }}</div>
+                    <div class="d-inline-flex align-items-center justify-content-center bg-white rounded-3 iems-school-mark">{{ strtoupper(substr($school->name, 0, 1)) }}</div>
                 @endif
             </div>
             <div class="col-lg-10">
                 <h1 class="h3 mb-1">{{ $school->name }}</h1>
-                <div class="mb-2" style="opacity:.85">{{ collect([$school->address, $school->city, $school->region])->filter()->implode(', ') ?: 'Ethiopia' }}</div>
-                <div class="d-flex flex-wrap gap-3 small" style="opacity:.85">
+                <div class="mb-2 iems-opacity-85">{{ collect([$school->address, $school->city, $school->region])->filter()->implode(', ') ?: 'Ethiopia' }}</div>
+                <div class="d-flex flex-wrap gap-3 small iems-opacity-85">
                     @if ($school->telephone)<span><i class="bi bi-telephone me-1"></i>{{ $school->telephone }}</span>@endif
                     @if ($school->official_email)<span><i class="bi bi-envelope me-1"></i>{{ $school->official_email }}</span>@endif
                     @if ($school->website)<span><i class="bi bi-globe me-1"></i>{{ $school->website }}</span>@endif
@@ -68,7 +65,7 @@
                                     <div class="fw-semibold">{{ $announcement->title }}</div>
                                     <small class="text-muted text-nowrap">{{ $announcement->publish_at?->format('d M Y') }}</small>
                                 </div>
-                                <div class="small text-muted mt-1" style="white-space:pre-line">{{ $announcement->body }}</div>
+                                <div class="small text-muted mt-1 iems-pre-line">{{ $announcement->body }}</div>
                             </div>
                         @endforeach
                     </div>

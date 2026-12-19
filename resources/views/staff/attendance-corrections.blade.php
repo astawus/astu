@@ -47,12 +47,12 @@
                             <i class="bi bi-arrow-right mx-1"></i>
                             <span class="badge-soft {{ $correction->new_status === 'absent' ? 'red' : 'green' }}">{{ $statuses[$correction->new_status] ?? ucfirst($correction->new_status) }}</span>
                         </td>
-                        <td class="small" style="max-width:180px">
+                        <td class="small iems-maxw-180">
                             <div>{{ $correction->old_remarks ?: '—' }}</div>
                             <i class="bi bi-arrow-right"></i>
                             <div>{{ $correction->new_remarks ?: '—' }}</div>
                         </td>
-                        <td class="small" style="max-width:220px">{{ $correction->reason }}</td>
+                        <td class="small iems-maxw-220">{{ $correction->reason }}</td>
                         <td class="small">
                             {{ $correction->requestedBy?->name ?? '—' }}
                             <div class="text-muted">{{ $correction->created_at?->format('d M Y H:i') }}</div>

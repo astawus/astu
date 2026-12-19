@@ -171,7 +171,7 @@
                         @endif
                     </div>
                     <div class="alert alert-danger small d-none" id="previewError">The recipient preview could not be loaded. Check your filter selection and try again.</div>
-                    <div class="table-responsive" style="max-height:420px">
+                    <div class="table-responsive iems-scroll-420">
                         <table class="table table-sm align-middle mb-0">
                             <thead><tr><th>Name</th><th>Phone</th><th>Details</th></tr></thead>
                             <tbody id="previewBody">

@@ -13,7 +13,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="avatar-circle" style="width:56px;height:56px;font-size:1.3rem">{{ strtoupper(substr($user->name, 0, 1)) }}</span>
+                    <span class="avatar-circle iems-avatar-56">{{ strtoupper(substr($user->name, 0, 1)) }}</span>
                     <div>
                         <div class="fw-bold fs-5">{{ $user->name }}</div>
                         <div class="text-muted small">{{ $user->email }}</div>

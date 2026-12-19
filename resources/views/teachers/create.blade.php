@@ -13,7 +13,7 @@
     <div class="alert alert-danger"><ul class="mb-0 small">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
-<form method="POST" action="{{ route('teachers.store') }}" class="mx-auto" style="max-width:760px">
+<form method="POST" action="{{ route('teachers.store') }}" class="mx-auto iems-maxw-760">
     @csrf
     <div class="card">
         <div class="card-header"><i class="bi bi-person-video3 me-1"></i> Teacher details</div>

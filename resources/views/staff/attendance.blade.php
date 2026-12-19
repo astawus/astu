@@ -151,7 +151,7 @@
                 <input type="hidden" name="date" value="{{ $date }}">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th style="min-width:170px">Status</th><th style="min-width:220px">Remarks</th></tr></thead>
+                        <thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th class="iems-minw-170">Status</th><th class="iems-minw-220">Remarks</th></tr></thead>
                         <tbody>
                             @forelse ($staff as $member)
                                 @php($record = $records->get($member->id))

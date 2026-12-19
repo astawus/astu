@@ -24,7 +24,7 @@
     </div>
 
     @if ($lesson->content)
-        <div class="small mt-3" style="white-space:pre-line">{{ $lesson->content }}</div>
+        <div class="small mt-3 iems-pre-line">{{ $lesson->content }}</div>
     @endif
 
     @if ($lesson->video_url)

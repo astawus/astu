@@ -38,7 +38,7 @@
                 @else
                     <div class="small">
                         <div class="text-muted">Instructions</div>
-                        <div class="fw-semibold" style="white-space:pre-line">{{ $paymentInstructions ?: '—' }}</div>
+                        <div class="fw-semibold iems-pre-line">{{ $paymentInstructions ?: '—' }}</div>
                         <div class="text-muted mt-3">Finance office contact</div>
                         <div class="fw-semibold">{{ $paymentContact ?: '—' }}</div>
                     </div>

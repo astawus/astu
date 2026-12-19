@@ -49,11 +49,11 @@
                 </div>
                 @if ($course->objectives)
                     <hr><h6 class="small fw-bold text-uppercase text-muted">Learning objectives</h6>
-                    <div class="small" style="white-space:pre-line">{{ $course->objectives }}</div>
+                    <div class="small iems-pre-line">{{ $course->objectives }}</div>
                 @endif
                 @if ($course->prerequisites)
                     <hr><h6 class="small fw-bold text-uppercase text-muted">Prerequisites</h6>
-                    <div class="small" style="white-space:pre-line">{{ $course->prerequisites }}</div>
+                    <div class="small iems-pre-line">{{ $course->prerequisites }}</div>
                 @endif
             </div>
         </div>

@@ -107,10 +107,12 @@
                 <div class="d-flex justify-content-between mb-2"><span class="text-muted small">Billed</span><strong>{{ number_format($finance['billed'], 2) }} ETB</strong></div>
                 <div class="d-flex justify-content-between mb-2"><span class="text-muted small">Collected</span><strong class="text-success">{{ number_format($finance['collected'], 2) }} ETB</strong></div>
                 <div class="d-flex justify-content-between mb-3"><span class="text-muted small">Outstanding</span><strong class="text-danger">{{ number_format(max(0, $finance['billed'] - $finance['collected']), 2) }} ETB</strong></div>
+                @php($collectionRate = $finance['billed'] > 0 ? round($finance['collected'] / $finance['billed'] * 100, 1) : 0)
+                @php($collectionWidth = (int) round(max(0, min(100, $collectionRate)) / 5) * 5)
                 <div class="progress">
-                    <div class="progress-bar bg-success" style="width: {{ $finance['billed'] > 0 ? round($finance['collected'] / $finance['billed'] * 100, 1) : 0 }}%"></div>
+                    <div class="progress-bar bg-success iems-w-pct-{{ $collectionWidth }}" role="progressbar" aria-valuenow="{{ $collectionRate }}" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
-                <small class="text-muted">{{ $finance['billed'] > 0 ? round($finance['collected'] / $finance['billed'] * 100, 1) : 0 }}% collection rate (verified payments only)</small>
+                <small class="text-muted">{{ $collectionRate }}% collection rate (verified payments only)</small>
             </div>
         </div>
 

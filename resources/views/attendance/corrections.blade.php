@@ -46,7 +46,7 @@
                             <i class="bi bi-arrow-right mx-1"></i>
                             <span class="badge-soft {{ $correction->new_status === 'absent' ? 'red' : 'green' }}">{{ ucfirst($correction->new_status) }}</span>
                         </td>
-                        <td class="small" style="max-width:260px">{{ $correction->reason }}</td>
+                        <td class="small iems-maxw-260">{{ $correction->reason }}</td>
                         <td class="small">
                             {{ $correction->requestedBy?->name ?? '—' }}
                             <div class="text-muted">{{ $correction->created_at?->format('d M Y H:i') }}</div>

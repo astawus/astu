@@ -75,7 +75,7 @@
                 <div class="table-responsive">
                     <table class="table align-middle mb-3">
                         <thead>
-                            <tr><th>CSV column</th><th>Sample values</th><th style="min-width: 260px;">Map to field</th></tr>
+                            <tr><th>CSV column</th><th>Sample values</th><th class="iems-minw-260">Map to field</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($headers as $index => $header)

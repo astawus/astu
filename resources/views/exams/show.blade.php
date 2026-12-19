@@ -89,7 +89,7 @@
         @csrf
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>#</th><th>Student</th><th style="width:180px">Marks (max {{ (float) $exam->max_marks }})</th><th style="width:120px">Absent</th><th>Status</th></tr></thead>
+                <thead><tr><th>#</th><th>Student</th><th class="iems-w-180">Marks (max {{ (float) $exam->max_marks }})</th><th class="iems-w-120">Absent</th><th>Status</th></tr></thead>
                 <tbody>
                     @forelse ($roster as $index => $student)
                         @php($mark = $marks[$student->id] ?? null)

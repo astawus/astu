@@ -69,7 +69,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div class="mb-3" style="white-space:pre-line">{{ $discussion->body }}</div>
+            <div class="mb-3 iems-pre-line">{{ $discussion->body }}</div>
 
             @if ($discussion->replies->isNotEmpty())
                 <div class="border-start ps-3 mb-3 d-grid gap-2">
@@ -80,7 +80,7 @@
                             @if ($reply->status === 'hidden')
                                 <span class="badge-soft red ms-1">Hidden</span>
                             @endif
-                            <div style="white-space:pre-line">{{ $reply->body }}</div>
+                            <div class="iems-pre-line">{{ $reply->body }}</div>
                         </div>
                     @endforeach
                 </div>

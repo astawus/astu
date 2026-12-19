@@ -75,7 +75,7 @@
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
-                        <tr><th style="width:34%">Student</th><th>Status</th><th style="width:28%">Remarks</th></tr>
+                        <tr><th class="iems-w-34pct">Student</th><th>Status</th><th class="iems-w-28pct">Remarks</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($roster as $enrollment)

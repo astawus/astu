@@ -55,7 +55,7 @@
                             By {{ $announcement->author?->name ?? 'System' }} · {{ $announcement->publish_at?->format('d M Y H:i') ?? 'Not scheduled' }}
                             @if ($announcement->expires_at) · expires {{ $announcement->expires_at->format('d M Y') }} @endif
                         </div>
-                        <div class="small mt-2 text-muted" style="white-space:pre-line">{{ $announcement->body }}</div>
+                        <div class="small mt-2 text-muted iems-pre-line">{{ $announcement->body }}</div>
                     </div>
                     <div class="d-flex gap-1 align-items-start">
                         <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#edit-{{ $announcement->id }}">Edit</button>

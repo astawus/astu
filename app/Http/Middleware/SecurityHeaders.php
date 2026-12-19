@@ -64,9 +64,9 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'nonce-{$nonce}'",
-            // Inline style attributes are used throughout the Blade views; styles
-            // remain same-origin plus inline declarations (recorded as K-59).
-            "style-src 'self' 'unsafe-inline'",
+            // Inline style attributes were replaced by classes in public/assets/app.css;
+            // stylesheets are same-origin only (pass 22, K-59).
+            "style-src 'self'",
             "img-src 'self' data:",
             "font-src 'self'",
             "connect-src 'self'",

@@ -31,7 +31,7 @@
         <div class="stat-card">
             <div class="stat-icon {{ $session->locked_at ? 'gray' : 'amber' }}"><i class="bi bi-{{ $session->locked_at ? 'lock' : 'unlock' }}"></i></div>
             <div>
-                <div class="stat-value" style="font-size:1.05rem">{{ $session->locked_at ? 'Locked' : 'Open' }}</div>
+                <div class="stat-value iems-fs-105">{{ $session->locked_at ? 'Locked' : 'Open' }}</div>
                 <div class="stat-label">{{ $session->locked_at ? $session->locked_at->format('d M Y H:i') : 'Editable by assigned teacher' }}</div>
             </div>
         </div>

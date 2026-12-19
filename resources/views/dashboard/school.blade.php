@@ -172,8 +172,10 @@
                                 <span>{{ $row->grade }}</span>
                                 <strong>{{ number_format((float) $row->outstanding, 2) }} ETB</strong>
                             </div>
+                            @php($outstandingRate = round(max(0, min(100, (float) $row->outstanding / $maxOutstanding * 100)), 1))
+                            @php($outstandingWidth = (int) round($outstandingRate / 5) * 5)
                             <div class="progress">
-                                <div class="progress-bar bg-danger" style="width: {{ round((float) $row->outstanding / $maxOutstanding * 100, 1) }}%"></div>
+                                <div class="progress-bar bg-danger iems-w-pct-{{ $outstandingWidth }}" role="progressbar" aria-valuenow="{{ $outstandingRate }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         </div>
                     @endforeach

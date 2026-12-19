@@ -17,16 +17,16 @@
     <div class="col-lg-8">
         <div class="card mb-4">
             <div class="card-header"><i class="bi bi-chat-left-text me-1"></i> Conversation</div>
-            <div class="card-body d-grid gap-3" style="max-height:520px;overflow:auto">
+            <div class="card-body d-grid gap-3 iems-scroll-520">
                 @forelse ($thread->messages as $message)
                     @php($mine = $message->sender_id === auth()->id())
                     <div class="d-flex {{ $mine ? 'justify-content-end' : '' }}">
-                        <div class="border rounded p-3 {{ $mine ? 'bg-primary bg-opacity-10' : 'bg-light' }}" style="max-width:85%">
+                        <div class="border rounded p-3 {{ $mine ? 'bg-primary bg-opacity-10' : 'bg-light' }} iems-maxw-85pct">
                             <div class="d-flex justify-content-between gap-3 small text-muted mb-1">
                                 <span class="fw-semibold">{{ $message->sender?->name ?? 'System' }}</span>
                                 <span class="text-nowrap">{{ $message->created_at?->format('d M Y H:i') }}</span>
                             </div>
-                            <div class="small" style="white-space:pre-line">{{ $message->body }}</div>
+                            <div class="small iems-pre-line">{{ $message->body }}</div>
                         </div>
                     </div>
                 @empty

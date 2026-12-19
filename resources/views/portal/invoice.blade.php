@@ -54,7 +54,7 @@
                     @if ($paymentInstructions !== '')
                         <div class="alert alert-light border small">
                             <div class="fw-semibold mb-1"><i class="bi bi-bank me-1"></i>Payment instructions</div>
-                            <div style="white-space:pre-line">{{ $paymentInstructions }}</div>
+                            <div class="iems-pre-line">{{ $paymentInstructions }}</div>
                             @if ($paymentContact !== '')
                                 <div class="text-muted mt-1">Finance office contact: {{ $paymentContact }}</div>
                             @endif

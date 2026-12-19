@@ -12,10 +12,10 @@
 @endsection
 
 @section('content')
-<div class="card border-0 shadow-sm mx-auto" style="max-width:820px">
-    <div class="card-body p-5 text-center" style="border:2px solid var(--iems-navy); border-radius:.75rem">
+<div class="card border-0 shadow-sm mx-auto iems-maxw-820 iems-certificate-print">
+    <div class="card-body p-5 text-center iems-cert-frame-sm">
         <div class="text-uppercase small fw-bold text-muted mb-2">{{ $certificate->school?->name ?? 'IEMS' }}</div>
-        <h2 class="fw-bold mb-1" style="color:var(--iems-navy)">Certificate of Course Completion</h2>
+        <h2 class="fw-bold mb-1 iems-text-navy">Certificate of Course Completion</h2>
         <p class="text-muted mb-4">This certificate is issued to</p>
         <div class="display-6 fw-bold mb-3">{{ $certificate->student?->fullName() ?? 'Student' }}</div>
         <p class="text-muted mb-1">Student number: <strong>{{ $certificate->student?->student_number ?? '-' }}</strong></p>
@@ -45,17 +45,8 @@
     </div>
 </div>
 
-<div class="alert alert-light border small mt-3 mx-auto" style="max-width:820px">
+<div class="alert alert-light border small mt-3 mx-auto iems-maxw-820">
     <i class="bi bi-info-circle me-1"></i>
     This certificate is issued automatically when a student completes every published lesson in the course. Public verification confirms the record exists in the school's system; it does not replace a signed original.
 </div>
 @endsection
-
-@push('styles')
-<style>
-    @media print {
-        .sidebar, .topbar, .page-title, .page-subtitle, .no-print, .alert { display: none !important; }
-        .page-content { padding: 0 !important; }
-    }
-</style>
-@endpush

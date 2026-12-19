@@ -11,14 +11,14 @@
 <body class="bg-light">
 <nav class="navbar navbar-expand-lg bg-white border-bottom">
     <div class="container py-2">
-        <a class="navbar-brand fw-bold" href="{{ route('public.home') }}" style="color:#0f2b46"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
+        <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1"></i>IEMS</a>
         <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Sign in</a>
     </div>
 </nav>
 
-<main class="container py-5" style="max-width:760px">
+<main class="container py-5 iems-maxw-760">
     <div class="text-center mb-4">
-        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 {{ $valid ? 'bg-success' : 'bg-danger' }} bg-opacity-10" style="width:74px;height:74px">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 {{ $valid ? 'bg-success' : 'bg-danger' }} bg-opacity-10 iems-icon-74">
             <i class="bi {{ $valid ? 'bi-patch-check' : 'bi-x-octagon' }} fs-1 {{ $valid ? 'text-success' : 'text-danger' }}"></i>
         </div>
         <h1 class="h3">{{ $valid ? 'Certificate verified' : 'Certificate not found' }}</h1>

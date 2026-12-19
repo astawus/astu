@@ -54,7 +54,7 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th style="width:110px">Time</th>
+                        <th class="iems-w-110">Time</th>
                         <th>Class</th>
                         <th>Subject</th>
                         <th>Absent teacher</th>
@@ -87,7 +87,7 @@
                                     <div class="d-flex flex-wrap justify-content-end gap-2">
                                         <form method="POST" action="{{ route('timetable.substitutions.assign', $substitution) }}" class="d-flex gap-1">
                                             @csrf
-                                            <select name="substitute_teacher_id" class="form-select form-select-sm" style="max-width:190px" required>
+                                            <select name="substitute_teacher_id" class="form-select form-select-sm iems-maxw-190" required>
                                                 <option value="">Select substitute</option>
                                                 @foreach ($teachers as $teacher)
                                                     @continue($teacher->id === $substitution->absent_teacher_id)
@@ -121,7 +121,7 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th style="width:110px">Time</th>
+                        <th class="iems-w-110">Time</th>
                         <th>Class</th>
                         <th>Subject</th>
                         <th>Regular teacher</th>

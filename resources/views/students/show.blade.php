@@ -20,9 +20,9 @@
         <div class="card h-100">
             <div class="card-body text-center">
                 @if ($student->photo_path)
-                    <img src="{{ route('students.photo', $student) }}" alt="Photo of {{ $student->fullName() }}" class="rounded-circle mb-3" style="width:110px;height:110px;object-fit:cover">
+                    <img src="{{ route('students.photo', $student) }}" alt="Photo of {{ $student->fullName() }}" class="rounded-circle mb-3 iems-photo-110">
                 @else
-                    <div class="avatar-circle mx-auto mb-3" style="width:110px;height:110px;font-size:2.2rem">{{ strtoupper(substr($student->first_name, 0, 1)) }}</div>
+                    <div class="avatar-circle mx-auto mb-3 iems-avatar-110">{{ strtoupper(substr($student->first_name, 0, 1)) }}</div>
                 @endif
                 <h5 class="mb-1">{{ $student->fullName() }}</h5>
                 <div class="text-muted small mb-2">{{ $student->student_number }}</div>

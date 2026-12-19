@@ -60,7 +60,7 @@
                         <td class="small">{{ $types[$record->type] ?? ucfirst($record->type) }}</td>
                         <td class="small">{{ $record->start_date?->format('d M Y') }} - {{ $record->end_date?->format('d M Y') }}</td>
                         <td>{{ $record->days() }}</td>
-                        <td class="small text-muted" style="max-width:220px">{{ \Illuminate\Support\Str::limit($record->reason ?? '-', 80) }}</td>
+                        <td class="small text-muted iems-maxw-220">{{ \Illuminate\Support\Str::limit($record->reason ?? '-', 80) }}</td>
                         <td>
                             <span class="badge-soft {{ $record->status === 'approved' ? 'green' : ($record->status === 'rejected' ? 'red' : ($record->status === 'pending' ? 'amber' : 'gray')) }}">{{ ucfirst($record->status) }}</span>
                             @if ($record->approver)

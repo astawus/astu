@@ -41,7 +41,7 @@
                     <tr class="{{ $item['flags'] !== [] ? 'table-warning' : '' }}">
                         <td>
                             <div class="fw-semibold small">Q{{ $question->question_no }}</div>
-                            <div class="small text-muted" style="max-width:280px">{{ \Illuminate\Support\Str::limit($question->question_text, 90) }}</div>
+                            <div class="small text-muted iems-maxw-280">{{ \Illuminate\Support\Str::limit($question->question_text, 90) }}</div>
                             @if ($question->topic)
                                 <span class="badge-soft gray mt-1">{{ $question->topic }}</span>
                             @endif

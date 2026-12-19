@@ -26,7 +26,7 @@
                 <span class="badge-soft {{ $color }}">{{ ucfirst(str_replace('_', ' ', $message->status)) }}</span>
             </div>
             <div class="card-body">
-                <div class="p-3 rounded border bg-light mb-3" style="white-space:pre-wrap">{{ $message->body }}</div>
+                <div class="p-3 rounded border bg-light mb-3 iems-pre-wrap">{{ $message->body }}</div>
                 @if ($message->last_error)
                     <div class="alert alert-warning small mb-0">
                         <strong>Last error:</strong> {{ $message->last_error }}
@@ -48,7 +48,7 @@
                                 <td>
                                     <span class="badge-soft {{ in_array($log->status, ['accepted', 'sandbox_accepted', 'delivered'], true) ? 'green' : ($log->status === 'failed' ? 'red' : 'amber') }}">{{ ucfirst(str_replace('_', ' ', $log->status ?? '—')) }}</span>
                                 </td>
-                                <td class="small" style="max-width:320px">{{ \Illuminate\Support\Str::limit($log->response_body ?? $log->error ?? '—', 200) }}</td>
+                                <td class="small iems-maxw-320">{{ \Illuminate\Support\Str::limit($log->response_body ?? $log->error ?? '—', 200) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="text-muted small">No gateway attempts recorded yet. Run the queue worker to process queued messages.</td></tr>

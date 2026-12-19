@@ -14,7 +14,7 @@
         <div class="login-brand mb-4">
             <div class="logo">IE</div>
             <div>
-                <div class="fw-bold" style="color:#0f2b46">Integrated Education Management System</div>
+                <div class="fw-bold iems-text-navy">Integrated Education Management System</div>
                 <small class="text-muted">One platform · Multiple schools</small>
             </div>
         </div>

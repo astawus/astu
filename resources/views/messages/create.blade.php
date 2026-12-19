@@ -26,7 +26,7 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label">Recipients *</label>
-                        <div class="border rounded p-2" style="max-height:280px;overflow:auto">
+                        <div class="border rounded p-2 iems-scroll-280">
                             @forelse ($recipients as $recipient)
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="recipients[]" value="{{ $recipient->id }}" id="recipient-{{ $recipient->id }}" @checked(in_array($recipient->id, old('recipients', [])))>

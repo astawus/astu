@@ -7,7 +7,7 @@
 @section('content')
 <div class="card">
     <div class="card-body text-center py-5">
-        <div class="d-inline-flex align-items-center justify-content-center rounded-3 text-white mb-3" style="width:56px;height:56px;background:#0f2b46"><i class="bi bi-mortarboard-fill fs-4"></i></div>
+        <div class="d-inline-flex align-items-center justify-content-center rounded-3 text-white mb-3 iems-mark-56"><i class="bi bi-mortarboard-fill fs-4"></i></div>
         <h2 class="h4">Welcome to IEMS</h2>
         <p class="text-muted mb-4">Sign in with your school-issued account, or visit the public site to explore schools.</p>
         <div class="d-flex justify-content-center gap-2">

@@ -42,7 +42,7 @@
             <div class="card h-100">
                 <div class="card-body">
                     <div class="stat-label">{{ $indicator['name'] }}</div>
-                    <div class="fs-3 fw-bold" style="color:var(--iems-navy)">
+                    <div class="fs-3 fw-bold iems-text-navy">
                         @if ($indicator['value'] === null)
                             —
                         @elseif ($indicator['unit'] === 'percent')
@@ -110,9 +110,10 @@
                                 <td>{{ $row['subject'] }}</td>
                                 <td class="text-end fw-semibold">{{ number_format($row['average'], 1) }}%</td>
                                 <td class="text-end">{{ $row['marks'] }}</td>
-                                <td style="width:35%">
-                                    <div class="progress" style="height:8px">
-                                        <div class="progress-bar {{ $row['average'] >= 50 ? 'bg-success' : 'bg-danger' }}" style="width: {{ max(0, min(100, $row['average'])) }}%"></div>
+                                <td class="iems-w-35pct">
+                                    @php($averageWidth = (int) round(max(0, min(100, $row['average'])) / 5) * 5)
+                                    <div class="progress iems-progress-8">
+                                        <div class="progress-bar {{ $row['average'] >= 50 ? 'bg-success' : 'bg-danger' }} iems-w-pct-{{ $averageWidth }}" role="progressbar" aria-valuenow="{{ $averageWidth }}" aria-valuemin="0" aria-valuemax="100"></div>
                                     </div>
                                 </td>
                             </tr>

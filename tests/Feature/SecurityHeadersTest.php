@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\School;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
@@ -51,7 +52,8 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $policy);
         $this->assertStringContainsString("img-src 'self' data:", $policy);
         $this->assertStringContainsString("connect-src 'self'", $policy);
-        $this->assertStringContainsString("style-src 'self' 'unsafe-inline'", $policy);
+        $this->assertStringContainsString("style-src 'self'", $policy);
+        $this->assertStringNotContainsString("style-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringNotContainsString('unsafe-eval', $policy);
 
@@ -78,12 +80,54 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('<script nonce="'.$nonce.'">', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)(?![^>]*\bnonce=)[^>]*>/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\son(?:click|submit|change|input|load|error|keyup|keydown)="/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle="/i', $html);
+        $this->assertStringNotContainsString('<style', $html);
 
         // Confirmation and auto-submit behaviour is carried by data attributes.
         $users = $this->actingAs($admin)->get(route('users.index'))->assertOk();
         $usersHtml = $users->getContent();
         $this->assertStringContainsString('data-confirm="', $usersHtml);
         $this->assertDoesNotMatchRegularExpression('/\son(?:click|submit|change|input|load|error|keyup|keydown)="/i', $usersHtml);
+    }
+
+    public function test_csp_covered_views_contain_no_inline_style_attributes_or_style_blocks(): void
+    {
+        $excluded = [
+            DIRECTORY_SEPARATOR.'emails'.DIRECTORY_SEPARATOR,
+            DIRECTORY_SEPARATOR.'results'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR,
+            DIRECTORY_SEPARATOR.'finance'.DIRECTORY_SEPARATOR.'payments'.DIRECTORY_SEPARATOR.'receipt-pdf.blade.php',
+        ];
+
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $path = $file->getPathname();
+
+            foreach ($excluded as $excludedPath) {
+                if (str_contains($path, $excludedPath)) {
+                    continue 2;
+                }
+            }
+
+            $contents = $file->getContents();
+            $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $contents, $path.' contains an inline style attribute.');
+            $this->assertDoesNotMatchRegularExpression('/<style[\s>]/i', $contents, $path.' contains a style block.');
+        }
+    }
+
+    public function test_public_pages_render_without_inline_styles(): void
+    {
+        $school = School::factory()->create(['name' => 'CSP Public Academy']);
+
+        $responses = [
+            $this->get(route('login'))->assertOk(),
+            $this->get(route('public.home'))->assertOk(),
+            $this->get(route('public.school', $school))->assertOk(),
+        ];
+
+        foreach ($responses as $response) {
+            $html = $response->getContent();
+            $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html);
+            $this->assertStringNotContainsString('<style', $html);
+        }
     }
 
     public function test_nonce_is_unique_per_request_and_matches_header(): void

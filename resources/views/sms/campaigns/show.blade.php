@@ -74,7 +74,7 @@
                 <span class="badge-soft {{ $campaignColor }}">{{ ucfirst($campaign->status) }}</span>
             </div>
             <div class="card-body">
-                <div class="p-3 rounded border bg-light mb-3" style="white-space:pre-wrap">{{ $campaign->body }}</div>
+                <div class="p-3 rounded border bg-light mb-3 iems-pre-wrap">{{ $campaign->body }}</div>
                 <div class="small text-muted">
                     {{ $analysis['characters'] }} characters · {{ $analysis['encoding'] }} · {{ $analysis['segments'] }} segment(s) · {{ $analysis['remaining'] }} remaining in last segment
                 </div>
@@ -143,13 +143,13 @@
                             <div class="fw-semibold">{{ $message->recipient_name ?: '—' }}</div>
                             <small class="text-muted">{{ $message->recipient_phone }}</small>
                         </td>
-                        <td class="small text-muted" style="max-width:280px">
+                        <td class="small text-muted iems-maxw-280">
                             {{ data_get($message->payload, 'context') ?: ucfirst((string) data_get($message->payload, 'recipient_type', 'recipient')) }}
                         </td>
                         <td>
                             <span class="badge-soft {{ $color }}">{{ ucfirst(str_replace('_', ' ', $message->status)) }}</span>
                             @if ($message->last_error)
-                                <div class="small text-danger mt-1" style="max-width:220px">{{ \Illuminate\Support\Str::limit($message->last_error, 120) }}</div>
+                                <div class="small text-danger mt-1 iems-maxw-220">{{ \Illuminate\Support\Str::limit($message->last_error, 120) }}</div>
                             @endif
                         </td>
                         <td class="small">
