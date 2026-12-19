@@ -114,7 +114,7 @@
                                 <div class="form-check"><input class="form-check-input" type="radio" name="answers[{{ $question->id }}]" id="q{{ $question->id }}-false" value="false"><label class="form-check-label small" for="q{{ $question->id }}-false">False</label></div>
                             </div>
                         @else
-                            <input name="answers[{{ $question->id }}]" class="form-control form-control-sm" maxlength="500" placeholder="Your answer">
+                            <input name="answers[{{ $question->id }}]" class="form-control form-control-sm" maxlength="500" placeholder="Your answer" aria-label="Answer to question {{ $loop->iteration }}">
                         @endif
                     </div>
                 @endforeach
@@ -168,17 +168,17 @@
                         @csrf
                         <div class="col-md-5">
                             <label class="form-label">Type *</label>
-                            <select name="question_type" class="form-select form-select-sm" required>
+                            <select name="question_type" class="form-select form-select-sm" required aria-label="Type">
                                 @foreach ($questionTypes as $type)
                                     <option value="{{ $type }}">{{ ucfirst(str_replace('_', ' ', $type)) }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4"><label class="form-label">Marks *</label><input type="number" step="0.5" min="0.5" max="100" name="marks" value="1" class="form-control form-control-sm" required></div>
-                        <div class="col-12"><label class="form-label">Question *</label><textarea name="question_text" rows="2" class="form-control form-control-sm" required maxlength="2000"></textarea></div>
-                        <div class="col-12"><label class="form-label">Options (MCQ only, one per line)</label><textarea name="options_text" rows="3" class="form-control form-control-sm" maxlength="2000" placeholder="Option A&#10;Option B&#10;Option C"></textarea></div>
-                        <div class="col-md-4"><label class="form-label">Correct option index (0 = first)</label><input type="number" min="0" max="9" name="correct_index" class="form-control form-control-sm"></div>
-                        <div class="col-md-4"><label class="form-label">Correct text (true/false or short answer)</label><input name="correct_text" class="form-control form-control-sm" maxlength="500"></div>
+                        <div class="col-md-4"><label class="form-label">Marks *</label><input type="number" step="0.5" min="0.5" max="100" name="marks" value="1" class="form-control form-control-sm" required aria-label="Marks"></div>
+                        <div class="col-12"><label class="form-label">Question *</label><textarea name="question_text" rows="2" class="form-control form-control-sm" required maxlength="2000" aria-label="Question"></textarea></div>
+                        <div class="col-12"><label class="form-label">Options (MCQ only, one per line)</label><textarea name="options_text" rows="3" class="form-control form-control-sm" maxlength="2000" placeholder="Option A&#10;Option B&#10;Option C" aria-label="Options (MCQ only, one per line)"></textarea></div>
+                        <div class="col-md-4"><label class="form-label">Correct option index (0 = first)</label><input type="number" min="0" max="9" name="correct_index" class="form-control form-control-sm" aria-label="Correct option index (0 = first)"></div>
+                        <div class="col-md-4"><label class="form-label">Correct text (true/false or short answer)</label><input name="correct_text" class="form-control form-control-sm" maxlength="500" aria-label="Correct text (true/false or short answer)"></div>
                         <div class="col-md-4 d-grid align-self-end"><button class="btn btn-sm btn-primary">Add question</button></div>
                     </form>
                 </div>

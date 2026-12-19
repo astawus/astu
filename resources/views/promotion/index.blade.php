@@ -102,7 +102,7 @@
                                                 <p class="small text-muted">Average {{ $row['average'] !== null ? number_format($row['average'], 2).'%' : '—' }} · Attendance {{ $row['attendance'] !== null ? number_format($row['attendance'], 1).'%' : '—' }} · Proposed: <strong>{{ ucfirst($row['proposed']) }}</strong></p>
                                                 <div class="mb-3">
                                                     <label class="form-label">Decision *</label>
-                                                    <select name="decision" class="form-select" required>
+                                                    <select name="decision" class="form-select" required aria-label="Decision">
                                                         @foreach (['promote' => 'Promote to next grade', 'repeat' => 'Repeat the same grade', 'graduate' => 'Graduate (complete schooling)'] as $value => $label)
                                                             <option value="{{ $value }}" @selected($row['proposed'] === $value)>{{ $label }}</option>
                                                         @endforeach
@@ -110,7 +110,7 @@
                                                 </div>
                                                 <div class="mb-3">
                                                     <label class="form-label">Remarks</label>
-                                                    <textarea name="remarks" rows="2" class="form-control" maxlength="500"></textarea>
+                                                    <textarea name="remarks" rows="2" class="form-control" maxlength="500" aria-label="Remarks"></textarea>
                                                 </div>
                                                 <hr>
                                                 <div class="form-check mb-2">
@@ -121,7 +121,7 @@
                                                     <div class="row g-2">
                                                         <div class="col-md-6">
                                                             <label class="form-label small">Target academic year (if applying)</label>
-                                                            <select name="target_academic_year_id" class="form-select form-select-sm">
+                                                            <select name="target_academic_year_id" class="form-select form-select-sm" aria-label="Target academic year (if applying)">
                                                                 <option value="">Select year…</option>
                                                                 @foreach ($years->where('id', '!=', $year->id) as $candidate)
                                                                     <option value="{{ $candidate->id }}" @selected($nextYear && $candidate->id === $nextYear->id)>{{ $candidate->name }}</option>
@@ -130,7 +130,7 @@
                                                         </div>
                                                         <div class="col-md-6">
                                                             <label class="form-label small">Target section (optional)</label>
-                                                            <select name="section_id" class="form-select form-select-sm">
+                                                            <select name="section_id" class="form-select form-select-sm" aria-label="Target section (optional)">
                                                                 <option value="">Unassigned</option>
                                                                 @foreach ($grades as $grade)
                                                                     @foreach ($grade->sections ?? [] as $section)

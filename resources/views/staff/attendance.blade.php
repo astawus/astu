@@ -108,7 +108,7 @@
                                                         <p class="small text-muted mb-3">Current status: <strong>{{ $statuses[$record->status] ?? ucfirst($record->status) }}</strong>. Corrections are reviewed by a staff attendance approver.</p>
                                                         <div class="mb-3">
                                                             <label class="form-label">New status</label>
-                                                            <select name="new_status" class="form-select" required>
+                                                            <select name="new_status" class="form-select" required aria-label="New status">
                                                                 @foreach ($statuses as $value => $label)
                                                                     <option value="{{ $value }}" @selected($value !== $record->status)>{{ $label }}</option>
                                                                 @endforeach
@@ -116,11 +116,11 @@
                                                         </div>
                                                         <div class="mb-3">
                                                             <label class="form-label">New remarks</label>
-                                                            <input name="new_remarks" value="{{ $record->remarks }}" class="form-control" maxlength="255" placeholder="Optional">
+                                                            <input name="new_remarks" value="{{ $record->remarks }}" class="form-control" maxlength="255" placeholder="Optional" aria-label="New remarks">
                                                         </div>
                                                         <div>
                                                             <label class="form-label">Reason *</label>
-                                                            <textarea name="reason" rows="3" class="form-control" required maxlength="500"></textarea>
+                                                            <textarea name="reason" rows="3" class="form-control" required maxlength="500" aria-label="Reason"></textarea>
                                                         </div>
                                                     </div>
                                                     <div class="modal-footer">
@@ -160,13 +160,13 @@
                                     <td><code>{{ $member->employee_no }}</code></td>
                                     <td class="small">{{ $member->department ?? '-' }}</td>
                                     <td>
-                                        <select name="statuses[{{ $member->id }}]" class="form-select form-select-sm" required>
+                                        <select name="statuses[{{ $member->id }}]" class="form-select form-select-sm" required aria-label="Attendance status for {{ $member->fullName() }}">
                                             @foreach ($statuses as $value => $label)
                                                 <option value="{{ $value }}" @selected(old('statuses.'.$member->id, $record?->status ?? 'present') === $value)>{{ $label }}</option>
                                             @endforeach
                                         </select>
                                     </td>
-                                    <td><input name="remarks[{{ $member->id }}]" value="{{ old('remarks.'.$member->id, $record?->remarks) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional"></td>
+                                    <td><input name="remarks[{{ $member->id }}]" value="{{ old('remarks.'.$member->id, $record?->remarks) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional" aria-label="Remarks for {{ $member->fullName() }}"></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>

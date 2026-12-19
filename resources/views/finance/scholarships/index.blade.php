@@ -33,7 +33,7 @@
                 @csrf
                 <div class="col-md-4">
                     <label class="form-label">Student *</label>
-                    <select name="student_id" class="form-select form-select-sm" required>
+                    <select name="student_id" class="form-select form-select-sm" required aria-label="Student">
                         <option value="">Select active student</option>
                         @foreach ($students as $student)
                             <option value="{{ $student->id }}" @selected(old('student_id') == $student->id)>{{ $student->fullName() }} ({{ $student->student_number }})</option>
@@ -42,22 +42,22 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Scholarship name *</label>
-                    <input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" placeholder="e.g. Academic excellence award">
+                    <input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" placeholder="e.g. Academic excellence award" aria-label="Scholarship name">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Discount type *</label>
-                    <select name="discount_type" class="form-select form-select-sm" required>
+                    <select name="discount_type" class="form-select form-select-sm" required aria-label="Discount type">
                         <option value="percent" @selected(old('discount_type') !== 'amount')>Percentage</option>
                         <option value="amount" @selected(old('discount_type') === 'amount')>Fixed amount (ETB)</option>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Value *</label>
-                    <input type="number" step="0.01" min="0.01" name="discount_value" value="{{ old('discount_value') }}" class="form-control form-control-sm" required>
+                    <input type="number" step="0.01" min="0.01" name="discount_value" value="{{ old('discount_value') }}" class="form-control form-control-sm" required aria-label="Value">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Fee type (optional)</label>
-                    <select name="fee_type_id" class="form-select form-select-sm">
+                    <select name="fee_type_id" class="form-select form-select-sm" aria-label="Fee type (optional)">
                         <option value="">All fee types</option>
                         @foreach ($feeTypes as $feeType)
                             <option value="{{ $feeType->id }}" @selected(old('fee_type_id') == $feeType->id)>{{ $feeType->name }}</option>
@@ -66,7 +66,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Academic year (optional)</label>
-                    <select name="academic_year_id" class="form-select form-select-sm">
+                    <select name="academic_year_id" class="form-select form-select-sm" aria-label="Academic year (optional)">
                         <option value="">All years</option>
                         @foreach ($years as $year)
                             <option value="{{ $year->id }}" @selected(old('academic_year_id') == $year->id)>{{ $year->name }}</option>

@@ -47,30 +47,30 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('teachers.update', $teacher) }}" class="row g-2">
                         @csrf @method('PUT')
-                        <div class="col-6"><label class="form-label">First name</label><input name="first_name" value="{{ $teacher->first_name }}" class="form-control form-control-sm" required></div>
-                        <div class="col-6"><label class="form-label">Last name</label><input name="last_name" value="{{ $teacher->last_name }}" class="form-control form-control-sm" required></div>
-                        <div class="col-12"><label class="form-label">Middle name</label><input name="middle_name" value="{{ $teacher->middle_name }}" class="form-control form-control-sm"></div>
+                        <div class="col-6"><label class="form-label">First name</label><input name="first_name" value="{{ $teacher->first_name }}" class="form-control form-control-sm" required aria-label="First name"></div>
+                        <div class="col-6"><label class="form-label">Last name</label><input name="last_name" value="{{ $teacher->last_name }}" class="form-control form-control-sm" required aria-label="Last name"></div>
+                        <div class="col-12"><label class="form-label">Middle name</label><input name="middle_name" value="{{ $teacher->middle_name }}" class="form-control form-control-sm" aria-label="Middle name"></div>
                         <div class="col-6"><label class="form-label">Gender</label>
-                            <select name="gender" class="form-select form-select-sm">
+                            <select name="gender" class="form-select form-select-sm" aria-label="Gender">
                                 @foreach (['male', 'female', 'other'] as $gender)
                                     <option value="{{ $gender }}" @selected($teacher->gender === $gender)>{{ ucfirst($gender) }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="col-6"><label class="form-label">Status</label>
-                            <select name="status" class="form-select form-select-sm">
+                            <select name="status" class="form-select form-select-sm" aria-label="Status">
                                 @foreach (['active', 'inactive', 'suspended'] as $status)
                                     <option value="{{ $status }}" @selected($teacher->status === $status)>{{ ucfirst($status) }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-6"><label class="form-label">Phone</label><input name="phone" value="{{ $teacher->phone }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label">Email</label><input type="email" name="email" value="{{ $teacher->email }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label">Qualification</label><input name="qualification" value="{{ $teacher->qualification }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label">Specialization</label><input name="specialization" value="{{ $teacher->specialization }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label">Employment date</label><input type="date" name="employment_date" value="{{ $teacher->employment_date?->format('Y-m-d') }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label">Employee no.</label><input name="employee_no" value="{{ $teacher->employee_no }}" class="form-control form-control-sm" required></div>
-                        <div class="col-12"><label class="form-label">Address</label><input name="address" value="{{ $teacher->address }}" class="form-control form-control-sm"></div>
+                        <div class="col-6"><label class="form-label">Phone</label><input name="phone" value="{{ $teacher->phone }}" class="form-control form-control-sm" aria-label="Phone"></div>
+                        <div class="col-6"><label class="form-label">Email</label><input type="email" name="email" value="{{ $teacher->email }}" class="form-control form-control-sm" aria-label="Email"></div>
+                        <div class="col-6"><label class="form-label">Qualification</label><input name="qualification" value="{{ $teacher->qualification }}" class="form-control form-control-sm" aria-label="Qualification"></div>
+                        <div class="col-6"><label class="form-label">Specialization</label><input name="specialization" value="{{ $teacher->specialization }}" class="form-control form-control-sm" aria-label="Specialization"></div>
+                        <div class="col-6"><label class="form-label">Employment date</label><input type="date" name="employment_date" value="{{ $teacher->employment_date?->format('Y-m-d') }}" class="form-control form-control-sm" aria-label="Employment date"></div>
+                        <div class="col-6"><label class="form-label">Employee no.</label><input name="employee_no" value="{{ $teacher->employee_no }}" class="form-control form-control-sm" required aria-label="Employee no."></div>
+                        <div class="col-12"><label class="form-label">Address</label><input name="address" value="{{ $teacher->address }}" class="form-control form-control-sm" aria-label="Address"></div>
                         <div class="col-12"><button class="btn btn-sm btn-primary">Save changes</button></div>
                     </form>
                 </div>
@@ -112,7 +112,7 @@
                         @csrf
                         <div class="col-md-4">
                             <label class="form-label">Subject</label>
-                            <select name="subject_id" class="form-select form-select-sm" required>
+                            <select name="subject_id" class="form-select form-select-sm" required aria-label="Subject">
                                 @foreach ($subjects as $subject)
                                     <option value="{{ $subject->id }}">{{ $subject->name }}</option>
                                 @endforeach
@@ -120,7 +120,7 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Section</label>
-                            <select name="section_id" class="form-select form-select-sm" required>
+                            <select name="section_id" class="form-select form-select-sm" required aria-label="Section">
                                 @foreach ($sections as $section)
                                     <option value="{{ $section->id }}">{{ $section->gradeLevel?->name }} {{ $section->name }}</option>
                                 @endforeach
@@ -128,7 +128,7 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Academic year</label>
-                            <select name="academic_year_id" class="form-select form-select-sm" required>
+                            <select name="academic_year_id" class="form-select form-select-sm" required aria-label="Academic year">
                                 @foreach ($years as $year)
                                     <option value="{{ $year->id }}" @selected($year->is_current)>{{ $year->name }}</option>
                                 @endforeach

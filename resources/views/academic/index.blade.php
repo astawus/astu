@@ -52,9 +52,9 @@
                                     <div class="collapse mt-3" id="yearEdit{{ $year->id }}">
                                         <form method="POST" action="{{ route('academic.years.update', $year) }}" class="row g-2 align-items-end">
                                             @csrf @method('PUT')
-                                            <div class="col-md-4"><label class="form-label">Name</label><input name="name" value="{{ $year->name }}" class="form-control form-control-sm" required></div>
-                                            <div class="col-md-3"><label class="form-label">Opens</label><input type="date" name="start_date" value="{{ $year->start_date->format('Y-m-d') }}" class="form-control form-control-sm" required></div>
-                                            <div class="col-md-3"><label class="form-label">Closes</label><input type="date" name="end_date" value="{{ $year->end_date->format('Y-m-d') }}" class="form-control form-control-sm" required></div>
+                                            <div class="col-md-4"><label class="form-label">Name</label><input name="name" value="{{ $year->name }}" class="form-control form-control-sm" required aria-label="Name"></div>
+                                            <div class="col-md-3"><label class="form-label">Opens</label><input type="date" name="start_date" value="{{ $year->start_date->format('Y-m-d') }}" class="form-control form-control-sm" required aria-label="Opens"></div>
+                                            <div class="col-md-3"><label class="form-label">Closes</label><input type="date" name="end_date" value="{{ $year->end_date->format('Y-m-d') }}" class="form-control form-control-sm" required aria-label="Closes"></div>
                                             <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Save</button></div>
                                         </form>
                                     </div>
@@ -101,9 +101,9 @@
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.years.store') }}" class="row g-2">
                                 @csrf
-                                <div class="col-12"><label class="form-label">Name</label><input name="name" class="form-control form-control-sm" placeholder="e.g. 2026/2027" value="{{ old('name') }}" required></div>
-                                <div class="col-6"><label class="form-label">Opening date</label><input type="date" name="start_date" class="form-control form-control-sm" value="{{ old('start_date') }}" required></div>
-                                <div class="col-6"><label class="form-label">Closing date</label><input type="date" name="end_date" class="form-control form-control-sm" value="{{ old('end_date') }}" required></div>
+                                <div class="col-12"><label class="form-label">Name</label><input name="name" class="form-control form-control-sm" placeholder="e.g. 2026/2027" value="{{ old('name') }}" required aria-label="Name"></div>
+                                <div class="col-6"><label class="form-label">Opening date</label><input type="date" name="start_date" class="form-control form-control-sm" value="{{ old('start_date') }}" required aria-label="Opening date"></div>
+                                <div class="col-6"><label class="form-label">Closing date</label><input type="date" name="end_date" class="form-control form-control-sm" value="{{ old('end_date') }}" required aria-label="Closing date"></div>
                                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_current" value="1" id="yearCurrent" checked><label class="form-check-label small" for="yearCurrent">Set as current academic year</label></div></div>
                                 <div class="col-12"><button class="btn btn-sm btn-primary">Create academic year</button></div>
                             </form>
@@ -118,11 +118,11 @@
                             @else
                                 <form method="POST" action="{{ route('academic.terms.store') }}" class="row g-2">
                                     @csrf
-                                    <div class="col-12"><label class="form-label">Academic year</label><select name="academic_year_id" class="form-select form-select-sm" required>@foreach ($years as $year)<option value="{{ $year->id }}">{{ $year->name }}</option>@endforeach</select></div>
-                                    <div class="col-7"><label class="form-label">Term name</label><input name="name" class="form-control form-control-sm" placeholder="Term 1" required></div>
-                                    <div class="col-5"><label class="form-label">Order</label><input type="number" name="sequence" class="form-control form-control-sm" min="1" max="10" value="1" required></div>
-                                    <div class="col-6"><label class="form-label">Starts</label><input type="date" name="start_date" class="form-control form-control-sm" required></div>
-                                    <div class="col-6"><label class="form-label">Ends</label><input type="date" name="end_date" class="form-control form-control-sm" required></div>
+                                    <div class="col-12"><label class="form-label">Academic year</label><select name="academic_year_id" class="form-select form-select-sm" required aria-label="Academic year">@foreach ($years as $year)<option value="{{ $year->id }}">{{ $year->name }}</option>@endforeach</select></div>
+                                    <div class="col-7"><label class="form-label">Term name</label><input name="name" class="form-control form-control-sm" placeholder="Term 1" required aria-label="Term name"></div>
+                                    <div class="col-5"><label class="form-label">Order</label><input type="number" name="sequence" class="form-control form-control-sm" min="1" max="10" value="1" required aria-label="Order"></div>
+                                    <div class="col-6"><label class="form-label">Starts</label><input type="date" name="start_date" class="form-control form-control-sm" required aria-label="Starts"></div>
+                                    <div class="col-6"><label class="form-label">Ends</label><input type="date" name="end_date" class="form-control form-control-sm" required aria-label="Ends"></div>
                                     <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_current" value="1" id="termCurrent"><label class="form-check-label small" for="termCurrent">Set as current term</label></div></div>
                                     <div class="col-12"><button class="btn btn-sm btn-primary">Add term</button></div>
                                 </form>
@@ -180,10 +180,10 @@
                                 <form method="POST" action="{{ route('academic.sections.store') }}" class="row g-2 align-items-end">
                                     @csrf
                                     <input type="hidden" name="grade_level_id" value="{{ $grade->id }}">
-                                    <div class="col-3"><label class="form-label">Section</label><input name="name" class="form-control form-control-sm" placeholder="A" required></div>
-                                    <div class="col-3"><label class="form-label">Capacity</label><input type="number" name="capacity" class="form-control form-control-sm" min="1" max="200"></div>
+                                    <div class="col-3"><label class="form-label">Section</label><input name="name" class="form-control form-control-sm" placeholder="A" required aria-label="Section"></div>
+                                    <div class="col-3"><label class="form-label">Capacity</label><input type="number" name="capacity" class="form-control form-control-sm" min="1" max="200" aria-label="Capacity"></div>
                                     <div class="col-6"><label class="form-label">Class teacher</label>
-                                        <select name="class_teacher_id" class="form-select form-select-sm">
+                                        <select name="class_teacher_id" class="form-select form-select-sm" aria-label="Class teacher">
                                             <option value="">— None —</option>
                                             @foreach ($teachers as $teacher)<option value="{{ $teacher->id }}">{{ $teacher->fullName() }}</option>@endforeach
                                         </select>
@@ -197,8 +197,8 @@
                                 <div class="collapse mt-2" id="gradeEdit{{ $grade->id }}">
                                     <form method="POST" action="{{ route('academic.grades.update', $grade) }}" class="row g-2 align-items-end">
                                         @csrf @method('PUT')
-                                        <div class="col-5"><label class="form-label">Name</label><input name="name" value="{{ $grade->name }}" class="form-control form-control-sm" required></div>
-                                        <div class="col-4"><label class="form-label">Level</label><input type="number" name="level" value="{{ $grade->level }}" min="7" max="12" class="form-control form-control-sm" required></div>
+                                        <div class="col-5"><label class="form-label">Name</label><input name="name" value="{{ $grade->name }}" class="form-control form-control-sm" required aria-label="Name"></div>
+                                        <div class="col-4"><label class="form-label">Level</label><input type="number" name="level" value="{{ $grade->level }}" min="7" max="12" class="form-control form-control-sm" required aria-label="Level"></div>
                                         <div class="col-3"><button class="btn btn-sm btn-primary w-100">Save</button></div>
                                     </form>
                                 </div>
@@ -217,8 +217,8 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('academic.grades.store') }}" class="row g-2 align-items-end">
                         @csrf
-                        <div class="col-md-4"><label class="form-label">Grade name</label><input name="name" class="form-control form-control-sm" placeholder="Grade 7" value="{{ old('name') }}" required></div>
-                        <div class="col-md-3"><label class="form-label">Level (7–12)</label><input type="number" name="level" min="7" max="12" class="form-control form-control-sm" value="{{ old('level') }}" required></div>
+                        <div class="col-md-4"><label class="form-label">Grade name</label><input name="name" class="form-control form-control-sm" placeholder="Grade 7" value="{{ old('name') }}" required aria-label="Grade name"></div>
+                        <div class="col-md-3"><label class="form-label">Level (7–12)</label><input type="number" name="level" min="7" max="12" class="form-control form-control-sm" value="{{ old('level') }}" required aria-label="Level (7–12)"></div>
                         <div class="col-md-3"><button class="btn btn-sm btn-primary">Add grade</button></div>
                     </form>
                 </div>
@@ -236,13 +236,13 @@
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.subjects.store') }}" class="row g-2">
                                 @csrf
-                                <div class="col-8"><label class="form-label">Subject name</label><input name="name" class="form-control form-control-sm" value="{{ old('name') }}" required></div>
-                                <div class="col-4"><label class="form-label">Code</label><input name="code" class="form-control form-control-sm text-uppercase" value="{{ old('code') }}" required></div>
-                                <div class="col-12"><label class="form-label">Grade (optional)</label><select name="grade_level_id" class="form-select form-select-sm"><option value="">All grades / general</option>@foreach ($grades as $grade)<option value="{{ $grade->id }}">{{ $grade->name }}</option>@endforeach</select></div>
-                                <div class="col-6"><label class="form-label">Category</label><input name="category" class="form-control form-control-sm" placeholder="Core / Elective" value="{{ old('category') }}"></div>
-                                <div class="col-6"><label class="form-label">Credit / weight</label><input type="number" name="credit" class="form-control form-control-sm" min="1" max="10" value="{{ old('credit') }}"></div>
-                                <div class="col-6"><label class="form-label">Max marks</label><input type="number" step="0.01" name="max_marks" class="form-control form-control-sm" value="{{ old('max_marks', 100) }}" required></div>
-                                <div class="col-6"><label class="form-label">Pass marks</label><input type="number" step="0.01" name="pass_marks" class="form-control form-control-sm" value="{{ old('pass_marks', 50) }}" required></div>
+                                <div class="col-8"><label class="form-label">Subject name</label><input name="name" class="form-control form-control-sm" value="{{ old('name') }}" required aria-label="Subject name"></div>
+                                <div class="col-4"><label class="form-label">Code</label><input name="code" class="form-control form-control-sm text-uppercase" value="{{ old('code') }}" required aria-label="Code"></div>
+                                <div class="col-12"><label class="form-label">Grade (optional)</label><select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade (optional)"><option value="">All grades / general</option>@foreach ($grades as $grade)<option value="{{ $grade->id }}">{{ $grade->name }}</option>@endforeach</select></div>
+                                <div class="col-6"><label class="form-label">Category</label><input name="category" class="form-control form-control-sm" placeholder="Core / Elective" value="{{ old('category') }}" aria-label="Category"></div>
+                                <div class="col-6"><label class="form-label">Credit / weight</label><input type="number" name="credit" class="form-control form-control-sm" min="1" max="10" value="{{ old('credit') }}" aria-label="Credit / weight"></div>
+                                <div class="col-6"><label class="form-label">Max marks</label><input type="number" step="0.01" name="max_marks" class="form-control form-control-sm" value="{{ old('max_marks', 100) }}" required aria-label="Max marks"></div>
+                                <div class="col-6"><label class="form-label">Pass marks</label><input type="number" step="0.01" name="pass_marks" class="form-control form-control-sm" value="{{ old('pass_marks', 50) }}" required aria-label="Pass marks"></div>
                                 <div class="col-12"><button class="btn btn-sm btn-primary">Add subject</button></div>
                             </form>
                         </div>
@@ -264,14 +264,14 @@
                                             <div class="collapse mt-2" id="subjectEdit{{ $subject->id }}">
                                                 <form method="POST" action="{{ route('academic.subjects.update', $subject) }}" class="row g-1">
                                                     @csrf @method('PUT')
-                                                    <div class="col-6"><input name="name" value="{{ $subject->name }}" class="form-control form-control-sm" required></div>
-                                                    <div class="col-6"><input name="code" value="{{ $subject->code }}" class="form-control form-control-sm" required></div>
-                                                    <div class="col-6"><select name="grade_level_id" class="form-select form-select-sm"><option value="">General</option>@foreach ($grades as $grade)<option value="{{ $grade->id }}" @selected($subject->grade_level_id === $grade->id)>{{ $grade->name }}</option>@endforeach</select></div>
-                                                    <div class="col-6"><input name="category" value="{{ $subject->category }}" class="form-control form-control-sm" placeholder="Category"></div>
-                                                    <div class="col-3"><input type="number" name="credit" value="{{ $subject->credit }}" class="form-control form-control-sm" placeholder="Credit"></div>
-                                                    <div class="col-3"><input type="number" step="0.01" name="max_marks" value="{{ $subject->max_marks }}" class="form-control form-control-sm" placeholder="Max"></div>
-                                                    <div class="col-3"><input type="number" step="0.01" name="pass_marks" value="{{ $subject->pass_marks }}" class="form-control form-control-sm" placeholder="Pass"></div>
-                                                    <div class="col-3"><select name="status" class="form-select form-select-sm"><option value="active" @selected($subject->status === 'active')>Active</option><option value="archived" @selected($subject->status === 'archived')>Archived</option></select></div>
+                                                    <div class="col-6"><input name="name" value="{{ $subject->name }}" class="form-control form-control-sm" required aria-label="Subject name for {{ $subject->name }}"></div>
+                                                    <div class="col-6"><input name="code" value="{{ $subject->code }}" class="form-control form-control-sm" required aria-label="Subject code for {{ $subject->name }}"></div>
+                                                    <div class="col-6"><select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade level for {{ $subject->name }}"><option value="">General</option>@foreach ($grades as $grade)<option value="{{ $grade->id }}" @selected($subject->grade_level_id === $grade->id)>{{ $grade->name }}</option>@endforeach</select></div>
+                                                    <div class="col-6"><input name="category" value="{{ $subject->category }}" class="form-control form-control-sm" placeholder="Category" aria-label="Category for {{ $subject->name }}"></div>
+                                                    <div class="col-3"><input type="number" name="credit" value="{{ $subject->credit }}" class="form-control form-control-sm" placeholder="Credit" aria-label="Credit / weight for {{ $subject->name }}"></div>
+                                                    <div class="col-3"><input type="number" step="0.01" name="max_marks" value="{{ $subject->max_marks }}" class="form-control form-control-sm" placeholder="Max" aria-label="Max marks for {{ $subject->name }}"></div>
+                                                    <div class="col-3"><input type="number" step="0.01" name="pass_marks" value="{{ $subject->pass_marks }}" class="form-control form-control-sm" placeholder="Pass" aria-label="Pass marks for {{ $subject->name }}"></div>
+                                                    <div class="col-3"><select name="status" class="form-select form-select-sm" aria-label="Status for {{ $subject->name }}"><option value="active" @selected($subject->status === 'active')>Active</option><option value="archived" @selected($subject->status === 'archived')>Archived</option></select></div>
                                                     <div class="col-12"><button class="btn btn-sm btn-primary">Save subject</button></div>
                                                 </form>
                                             </div>
@@ -309,9 +309,9 @@
                         <div class="card-body">
                             <form method="POST" action="{{ route('academic.classrooms.store') }}" class="row g-2">
                                 @csrf
-                                <div class="col-12"><label class="form-label">Room name</label><input name="name" class="form-control form-control-sm" placeholder="Block A – Room 12" required></div>
-                                <div class="col-6"><label class="form-label">Capacity</label><input type="number" name="capacity" min="1" max="500" class="form-control form-control-sm"></div>
-                                <div class="col-6"><label class="form-label">Location</label><input name="location" class="form-control form-control-sm"></div>
+                                <div class="col-12"><label class="form-label">Room name</label><input name="name" class="form-control form-control-sm" placeholder="Block A – Room 12" required aria-label="Room name"></div>
+                                <div class="col-6"><label class="form-label">Capacity</label><input type="number" name="capacity" min="1" max="500" class="form-control form-control-sm" aria-label="Capacity"></div>
+                                <div class="col-6"><label class="form-label">Location</label><input name="location" class="form-control form-control-sm" aria-label="Location"></div>
                                 <div class="col-12"><button class="btn btn-sm btn-primary">Add classroom</button></div>
                             </form>
                         </div>
@@ -358,7 +358,7 @@
                         <form method="POST" action="{{ route('academic.grading.update') }}">
                             @csrf
                             <div class="row g-2 align-items-end mb-3">
-                                <div class="col-md-5"><label class="form-label">Scale name</label><input name="name" value="{{ $gradingScale->name }}" class="form-control form-control-sm" required></div>
+                                <div class="col-md-5"><label class="form-label">Scale name</label><input name="name" value="{{ $gradingScale->name }}" class="form-control form-control-sm" required aria-label="Scale name"></div>
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-sm align-middle">
@@ -366,11 +366,11 @@
                                     <tbody>
                                     @foreach ($gradingScale->rules as $i => $rule)
                                         <tr>
-                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][min]" value="{{ $rule->min_score }}" class="form-control form-control-sm" required></td>
-                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][max]" value="{{ $rule->max_score }}" class="form-control form-control-sm" required></td>
-                                            <td><input name="rules[{{ $i }}][grade]" value="{{ $rule->grade }}" class="form-control form-control-sm" required></td>
-                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][point]" value="{{ $rule->grade_point }}" class="form-control form-control-sm"></td>
-                                            <td><input name="rules[{{ $i }}][remark]" value="{{ $rule->remark }}" class="form-control form-control-sm"></td>
+                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][min]" value="{{ $rule->min_score }}" class="form-control form-control-sm" required aria-label="Minimum score (%) for grade {{ $loop->iteration }}"></td>
+                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][max]" value="{{ $rule->max_score }}" class="form-control form-control-sm" required aria-label="Maximum score (%) for grade {{ $loop->iteration }}"></td>
+                                            <td><input name="rules[{{ $i }}][grade]" value="{{ $rule->grade }}" class="form-control form-control-sm" required aria-label="Grade letter for rule {{ $loop->iteration }}"></td>
+                                            <td><input type="number" step="0.01" name="rules[{{ $i }}][point]" value="{{ $rule->grade_point }}" class="form-control form-control-sm" aria-label="Grade point for rule {{ $loop->iteration }}"></td>
+                                            <td><input name="rules[{{ $i }}][remark]" value="{{ $rule->remark }}" class="form-control form-control-sm" aria-label="Remark for rule {{ $loop->iteration }}"></td>
                                         </tr>
                                     @endforeach
                                     </tbody>

@@ -87,30 +87,30 @@
                                             @csrf @method('PUT')
                                             <div class="modal-header"><h5 class="modal-title">Edit {{ $indicator->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <div class="modal-body row g-2">
-                                                <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ $indicator->code }}" class="form-control form-control-sm" required maxlength="40"></div>
-                                                <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ $indicator->name }}" class="form-control form-control-sm" required maxlength="150"></div>
-                                                <div class="col-md-3"><label class="form-label">Value</label><input type="number" step="0.01" name="value" value="{{ $indicator->value }}" class="form-control form-control-sm"></div>
+                                                <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ $indicator->code }}" class="form-control form-control-sm" required maxlength="40" aria-label="Code"></div>
+                                                <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ $indicator->name }}" class="form-control form-control-sm" required maxlength="150" aria-label="Name"></div>
+                                                <div class="col-md-3"><label class="form-label">Value</label><input type="number" step="0.01" name="value" value="{{ $indicator->value }}" class="form-control form-control-sm" aria-label="Value"></div>
                                                 <div class="col-md-3">
                                                     <label class="form-label">Unit *</label>
-                                                    <select name="unit" class="form-select form-select-sm" required>
+                                                    <select name="unit" class="form-select form-select-sm" required aria-label="Unit">
                                                         @foreach ($units as $unit)
                                                             <option value="{{ $unit }}" @selected($indicator->unit === $unit)>{{ ucfirst($unit) }}</option>
                                                         @endforeach
                                                     </select>
                                                 </div>
-                                                <div class="col-md-3"><label class="form-label">Period</label><input name="period" value="{{ $indicator->period }}" class="form-control form-control-sm" maxlength="40" placeholder="e.g. 2026 Term 1"></div>
+                                                <div class="col-md-3"><label class="form-label">Period</label><input name="period" value="{{ $indicator->period }}" class="form-control form-control-sm" maxlength="40" placeholder="e.g. 2026 Term 1" aria-label="Period"></div>
                                                 <div class="col-md-3">
                                                     <label class="form-label">Data quality *</label>
-                                                    <select name="data_quality" class="form-select form-select-sm" required>
+                                                    <select name="data_quality" class="form-select form-select-sm" required aria-label="Data quality">
                                                         @foreach ($qualities as $quality)
                                                             <option value="{{ $quality }}" @selected($indicator->data_quality === $quality)>{{ ucfirst($quality) }}</option>
                                                         @endforeach
                                                     </select>
                                                 </div>
-                                                <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ $indicator->numerator_label }}" class="form-control form-control-sm" maxlength="150"></div>
-                                                <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ $indicator->denominator_label }}" class="form-control form-control-sm" maxlength="150"></div>
-                                                <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ $indicator->data_source }}" class="form-control form-control-sm" maxlength="150"></div>
-                                                <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000">{{ $indicator->definition }}</textarea></div>
+                                                <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ $indicator->numerator_label }}" class="form-control form-control-sm" maxlength="150" aria-label="Numerator label"></div>
+                                                <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ $indicator->denominator_label }}" class="form-control form-control-sm" maxlength="150" aria-label="Denominator label"></div>
+                                                <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ $indicator->data_source }}" class="form-control form-control-sm" maxlength="150" aria-label="Data source"></div>
+                                                <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Definition">{{ $indicator->definition }}</textarea></div>
                                             </div>
                                             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Save changes</button></div>
                                         </form>
@@ -137,30 +137,30 @@
                 @csrf
                 <div class="modal-header"><h5 class="modal-title">New educational indicator</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body row g-2">
-                    <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" required maxlength="40" placeholder="e.g. dropout_rate"></div>
-                    <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150"></div>
-                    <div class="col-md-3"><label class="form-label">Value</label><input type="number" step="0.01" name="value" value="{{ old('value') }}" class="form-control form-control-sm"></div>
+                    <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" required maxlength="40" placeholder="e.g. dropout_rate" aria-label="Code"></div>
+                    <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" aria-label="Name"></div>
+                    <div class="col-md-3"><label class="form-label">Value</label><input type="number" step="0.01" name="value" value="{{ old('value') }}" class="form-control form-control-sm" aria-label="Value"></div>
                     <div class="col-md-3">
                         <label class="form-label">Unit *</label>
-                        <select name="unit" class="form-select form-select-sm" required>
+                        <select name="unit" class="form-select form-select-sm" required aria-label="Unit">
                             @foreach ($units as $unit)
                                 <option value="{{ $unit }}" @selected(old('unit') === $unit)>{{ ucfirst($unit) }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3"><label class="form-label">Period</label><input name="period" value="{{ old('period') }}" class="form-control form-control-sm" maxlength="40" placeholder="e.g. 2026 Term 1"></div>
+                    <div class="col-md-3"><label class="form-label">Period</label><input name="period" value="{{ old('period') }}" class="form-control form-control-sm" maxlength="40" placeholder="e.g. 2026 Term 1" aria-label="Period"></div>
                     <div class="col-md-3">
                         <label class="form-label">Data quality *</label>
-                        <select name="data_quality" class="form-select form-select-sm" required>
+                        <select name="data_quality" class="form-select form-select-sm" required aria-label="Data quality">
                             @foreach ($qualities as $quality)
                                 <option value="{{ $quality }}" @selected(old('data_quality') === $quality)>{{ ucfirst($quality) }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ old('numerator_label') }}" class="form-control form-control-sm" maxlength="150"></div>
-                    <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ old('denominator_label') }}" class="form-control form-control-sm" maxlength="150"></div>
-                    <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ old('data_source') }}" class="form-control form-control-sm" maxlength="150"></div>
-                    <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000">{{ old('definition') }}</textarea></div>
+                    <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ old('numerator_label') }}" class="form-control form-control-sm" maxlength="150" aria-label="Numerator label"></div>
+                    <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ old('denominator_label') }}" class="form-control form-control-sm" maxlength="150" aria-label="Denominator label"></div>
+                    <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ old('data_source') }}" class="form-control form-control-sm" maxlength="150" aria-label="Data source"></div>
+                    <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Definition">{{ old('definition') }}</textarea></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Add indicator</button></div>
             </form>

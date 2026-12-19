@@ -110,7 +110,7 @@
                 <div class="modal-body row g-3">
                     <div class="col-12">
                         <label class="form-label">Staff member *</label>
-                        <select name="staff_id" class="form-select form-select-sm" required>
+                        <select name="staff_id" class="form-select form-select-sm" required aria-label="Staff member">
                             <option value="">Select staff</option>
                             @foreach ($staff as $member)
                                 <option value="{{ $member->id }}" @selected(old('staff_id') == $member->id)>{{ $member->fullName() }} ({{ $member->employee_no }})</option>
@@ -119,15 +119,15 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Leave type *</label>
-                        <select name="type" class="form-select form-select-sm" required>
+                        <select name="type" class="form-select form-select-sm" required aria-label="Leave type">
                             @foreach ($types as $value => $label)
                                 <option value="{{ $value }}" @selected(old('type', 'annual') === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3"><label class="form-label">Start date *</label><input type="date" name="start_date" value="{{ old('start_date', today()->toDateString()) }}" class="form-control form-control-sm" required></div>
-                    <div class="col-md-3"><label class="form-label">End date *</label><input type="date" name="end_date" value="{{ old('end_date', today()->toDateString()) }}" class="form-control form-control-sm" required></div>
-                    <div class="col-12"><label class="form-label">Reason</label><textarea name="reason" rows="3" class="form-control form-control-sm" maxlength="1000">{{ old('reason') }}</textarea></div>
+                    <div class="col-md-3"><label class="form-label">Start date *</label><input type="date" name="start_date" value="{{ old('start_date', today()->toDateString()) }}" class="form-control form-control-sm" required aria-label="Start date"></div>
+                    <div class="col-md-3"><label class="form-label">End date *</label><input type="date" name="end_date" value="{{ old('end_date', today()->toDateString()) }}" class="form-control form-control-sm" required aria-label="End date"></div>
+                    <div class="col-12"><label class="form-label">Reason</label><textarea name="reason" rows="3" class="form-control form-control-sm" maxlength="1000" aria-label="Reason">{{ old('reason') }}</textarea></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Save request</button></div>
             </form>

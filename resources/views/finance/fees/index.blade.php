@@ -29,11 +29,11 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('finance.fee-types.store') }}" class="row g-2 mb-3">
                         @csrf
-                        <div class="col-md-5"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="100"></div>
-                        <div class="col-md-3"><label class="form-label">Code *</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" required maxlength="40" placeholder="TUIT"></div>
+                        <div class="col-md-5"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="100" aria-label="Name"></div>
+                        <div class="col-md-3"><label class="form-label">Code *</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" required maxlength="40" placeholder="TUIT" aria-label="Code"></div>
                         <div class="col-md-4">
                             <label class="form-label">Category *</label>
-                            <select name="category" class="form-select form-select-sm" required>
+                            <select name="category" class="form-select form-select-sm" required aria-label="Category">
                                 @foreach ($categories as $category)
                                     <option value="{{ $category }}" @selected(old('category') === $category)>{{ ucfirst(str_replace('_', ' ', $category)) }}</option>
                                 @endforeach
@@ -88,7 +88,7 @@
                         @csrf
                         <div class="col-md-6">
                             <label class="form-label">Fee type *</label>
-                            <select name="fee_type_id" class="form-select form-select-sm" required>
+                            <select name="fee_type_id" class="form-select form-select-sm" required aria-label="Fee type">
                                 <option value="">Select type…</option>
                                 @foreach ($feeTypes as $type)
                                     <option value="{{ $type->id }}" @selected(old('fee_type_id') == $type->id)>{{ $type->name }}</option>
@@ -97,7 +97,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Academic year *</label>
-                            <select name="academic_year_id" class="form-select form-select-sm" required>
+                            <select name="academic_year_id" class="form-select form-select-sm" required aria-label="Academic year">
                                 @foreach ($years as $item)
                                     <option value="{{ $item->id }}" @selected(old('academic_year_id', $year?->id) == $item->id)>{{ $item->name }}</option>
                                 @endforeach
@@ -105,24 +105,24 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Grade (blank = all)</label>
-                            <select name="grade_level_id" class="form-select form-select-sm">
+                            <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade (blank = all)">
                                 <option value="">All grades</option>
                                 @foreach ($grades as $grade)
                                     <option value="{{ $grade->id }}" @selected(old('grade_level_id') == $grade->id)>{{ $grade->name }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" placeholder="Grade 9 tuition — Semester 1"></div>
-                        <div class="col-md-4"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0" name="amount" value="{{ old('amount') }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-6"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" placeholder="Grade 9 tuition — Semester 1" aria-label="Name"></div>
+                        <div class="col-md-4"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0" name="amount" value="{{ old('amount') }}" class="form-control form-control-sm" required aria-label="Amount (ETB)"></div>
                         <div class="col-md-4">
                             <label class="form-label">Billing *</label>
-                            <select name="billing_period" class="form-select form-select-sm" required>
+                            <select name="billing_period" class="form-select form-select-sm" required aria-label="Billing">
                                 @foreach (['once' => 'Once', 'monthly' => 'Monthly', 'termly' => 'Termly', 'annual' => 'Annual'] as $value => $label)
                                     <option value="{{ $value }}" @selected(old('billing_period', 'termly') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4"><label class="form-label">Due date</label><input type="date" name="due_date" value="{{ old('due_date') }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label">Due date</label><input type="date" name="due_date" value="{{ old('due_date') }}" class="form-control form-control-sm" aria-label="Due date"></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Add structure</button></div>
                     </form>
                 </div>

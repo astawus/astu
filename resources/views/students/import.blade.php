@@ -33,7 +33,7 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label">Academic year *</label>
-                        <select name="academic_year_id" class="form-select" required>
+                        <select name="academic_year_id" class="form-select" required aria-label="Academic year">
                             @foreach ($years as $year)
                                 <option value="{{ $year->id }}" @selected((string) old('academic_year_id') === (string) $year->id)>
                                     {{ $year->name }}{{ $year->is_current ? ' (current)' : '' }}
@@ -43,7 +43,7 @@
                     </div>
                     <div class="col-md-5">
                         <label class="form-label">CSV file *</label>
-                        <input type="file" name="file" accept=".csv,text/csv" class="form-control" required>
+                        <input type="file" name="file" accept=".csv,text/csv" class="form-control" required aria-label="CSV file">
                         <div class="form-text">UTF-8 CSV up to 4 MB. First row must be a header row.</div>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
@@ -87,7 +87,7 @@
                                         {{ $samples !== [] ? implode(' · ', array_slice(array_values($samples), 0, 3)) : '—' }}
                                     </td>
                                     <td>
-                                        <select name="mapping[{{ $index }}]" class="form-select form-select-sm">
+                                        <select name="mapping[{{ $index }}]" class="form-select form-select-sm" aria-label="Import field for column {{ $header }}">
                                             <option value="">Ignore</option>
                                             @foreach ($fields as $field => $label)
                                                 <option value="{{ $field }}" @selected($selected === $field)>

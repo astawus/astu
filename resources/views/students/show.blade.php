@@ -126,12 +126,12 @@
                         <div class="card-body">
                             <form method="POST" action="{{ route('students.guardians.store', $student) }}" class="row g-2">
                                 @csrf
-                                <div class="col-12"><label class="form-label">Full name</label><input name="full_name" class="form-control form-control-sm" required></div>
-                                <div class="col-6"><label class="form-label">Phone</label><input name="phone" class="form-control form-control-sm" required></div>
-                                <div class="col-6"><label class="form-label">Relationship</label><input name="relationship" class="form-control form-control-sm" placeholder="mother, uncle…" required></div>
-                                <div class="col-6"><label class="form-label">Alternate phone</label><input name="alt_phone" class="form-control form-control-sm"></div>
-                                <div class="col-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control form-control-sm"></div>
-                                <div class="col-12"><label class="form-label">Address</label><input name="address" class="form-control form-control-sm"></div>
+                                <div class="col-12"><label class="form-label">Full name</label><input name="full_name" class="form-control form-control-sm" required aria-label="Full name"></div>
+                                <div class="col-6"><label class="form-label">Phone</label><input name="phone" class="form-control form-control-sm" required aria-label="Phone"></div>
+                                <div class="col-6"><label class="form-label">Relationship</label><input name="relationship" class="form-control form-control-sm" placeholder="mother, uncle…" required aria-label="Relationship"></div>
+                                <div class="col-6"><label class="form-label">Alternate phone</label><input name="alt_phone" class="form-control form-control-sm" aria-label="Alternate phone"></div>
+                                <div class="col-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control form-control-sm" aria-label="Email"></div>
+                                <div class="col-12"><label class="form-label">Address</label><input name="address" class="form-control form-control-sm" aria-label="Address"></div>
                                 <div class="col-12">
                                     <div class="form-check"><input class="form-check-input" type="checkbox" name="is_primary" value="1" id="newPrimary"><label class="form-check-label small" for="newPrimary">Make primary contact</label></div>
                                     <div class="form-check"><input class="form-check-input" type="checkbox" name="is_emergency" value="1" id="newEmergency"><label class="form-check-label small" for="newEmergency">Emergency contact</label></div>
@@ -180,7 +180,7 @@
                                 @csrf
                                 <div class="col-12">
                                     <label class="form-label">Academic year</label>
-                                    <select name="academic_year_id" class="form-select form-select-sm" required>
+                                    <select name="academic_year_id" class="form-select form-select-sm" required aria-label="Academic year">
                                         @foreach ($years as $year)
                                             <option value="{{ $year->id }}">{{ $year->name }}</option>
                                         @endforeach
@@ -188,7 +188,7 @@
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label">Grade</label>
-                                    <select name="grade_level_id" class="form-select form-select-sm" required>
+                                    <select name="grade_level_id" class="form-select form-select-sm" required aria-label="Grade">
                                         @foreach ($grades as $grade)
                                             <option value="{{ $grade->id }}">{{ $grade->name }}</option>
                                         @endforeach
@@ -196,7 +196,7 @@
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label">Section</label>
-                                    <select name="section_id" class="form-select form-select-sm">
+                                    <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                                         <option value="">Unassigned</option>
                                         @foreach ($grades as $grade)
                                             @foreach ($grade->sections as $section)
@@ -205,9 +205,9 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-6"><label class="form-label">Enrolled on</label><input type="date" name="enrolled_on" value="{{ now()->toDateString() }}" class="form-control form-control-sm" required></div>
-                                <div class="col-6"><label class="form-label">Category</label><input name="admission_category" value="regular" class="form-control form-control-sm"></div>
-                                <div class="col-12"><label class="form-label">Transfer note</label><textarea name="transfer_note" rows="2" class="form-control form-control-sm"></textarea></div>
+                                <div class="col-6"><label class="form-label">Enrolled on</label><input type="date" name="enrolled_on" value="{{ now()->toDateString() }}" class="form-control form-control-sm" required aria-label="Enrolled on"></div>
+                                <div class="col-6"><label class="form-label">Category</label><input name="admission_category" value="regular" class="form-control form-control-sm" aria-label="Category"></div>
+                                <div class="col-12"><label class="form-label">Transfer note</label><textarea name="transfer_note" rows="2" class="form-control form-control-sm" aria-label="Transfer note"></textarea></div>
                                 <div class="col-12"><button class="btn btn-sm btn-primary">Record enrolment</button></div>
                                 <div class="col-12"><div class="form-text">The current active enrolment is closed automatically.</div></div>
                             </form>

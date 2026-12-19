@@ -23,7 +23,7 @@
                         @csrf
                         <div class="col-12">
                             <label class="form-label">Student *</label>
-                            <select name="student_id" class="form-select form-select-sm" required>
+                            <select name="student_id" class="form-select form-select-sm" required aria-label="Student">
                                 <option value="">Select student…</option>
                                 @foreach ($students as $student)
                                     <option value="{{ $student->id }}" @selected(old('student_id') == $student->id)>{{ $student->fullName() }} ({{ $student->student_number }})</option>
@@ -32,7 +32,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label">Certificate type *</label>
-                            <select name="type" class="form-select form-select-sm" required>
+                            <select name="type" class="form-select form-select-sm" required aria-label="Certificate type">
                                 @foreach ($types as $value => $label)
                                     <option value="{{ $value }}" @selected(old('type') === $value)>{{ $label }}</option>
                                 @endforeach
@@ -40,11 +40,11 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label">Title (optional override)</label>
-                            <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" maxlength="150" placeholder="Defaults to certificate type">
+                            <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" maxlength="150" placeholder="Defaults to certificate type" aria-label="Title (optional override)">
                         </div>
                         <div class="col-12">
                             <label class="form-label">Academic year</label>
-                            <select name="academic_year_id" class="form-select form-select-sm">
+                            <select name="academic_year_id" class="form-select form-select-sm" aria-label="Academic year">
                                 <option value="">Not specified</option>
                                 @foreach ($years as $year)
                                     <option value="{{ $year->id }}" @selected(old('academic_year_id') == $year->id)>{{ $year->name }}</option>
@@ -53,7 +53,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label">Remarks</label>
-                            <textarea name="remarks" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Optional remarks included on the certificate">{{ old('remarks') }}</textarea>
+                            <textarea name="remarks" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Optional remarks included on the certificate" aria-label="Remarks">{{ old('remarks') }}</textarea>
                         </div>
                         <div class="col-12 d-grid">
                             <button class="btn btn-primary"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Issue certificate</button>

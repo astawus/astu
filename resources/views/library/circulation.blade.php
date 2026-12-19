@@ -24,7 +24,7 @@
             @csrf
             <div class="col-md-4">
                 <label class="form-label">Student *</label>
-                <select name="student_id" class="form-select form-select-sm" required>
+                <select name="student_id" class="form-select form-select-sm" required aria-label="Student">
                     <option value="">Select active student</option>
                     @foreach ($students as $student)
                         <option value="{{ $student->id }}" @selected(old('student_id') == $student->id)>{{ $student->fullName() }} ({{ $student->student_number }})</option>
@@ -33,11 +33,11 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Barcode or QR payload *</label>
-                <input name="copy_code" value="{{ old('copy_code') }}" class="form-control form-control-sm" required maxlength="100" placeholder="Scan or type library barcode / IEMS:CP:ID">
+                <input name="copy_code" value="{{ old('copy_code') }}" class="form-control form-control-sm" required maxlength="100" placeholder="Scan or type library barcode / IEMS:CP:ID" aria-label="Barcode or QR payload">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Notes</label>
-                <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="500">
+                <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="500" aria-label="Notes">
             </div>
             <div class="col-md-2 d-grid">
                 <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Issue copy</button>

@@ -95,7 +95,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <input type="text" name="remarks[{{ $student->id }}]" value="{{ old('remarks.'.$student->id) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional note" @disabled($session?->isLocked())>
+                                    <input type="text" name="remarks[{{ $student->id }}]" value="{{ old('remarks.'.$student->id) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional note" aria-label="Remarks for {{ $student->fullName() }}" @disabled($session?->isLocked())>
                                 </td>
                             </tr>
                         @endforeach

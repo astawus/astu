@@ -37,7 +37,7 @@
                     @csrf
                     <div class="col-md-5">
                         <label class="form-label">Verified payment *</label>
-                        <select name="payment_id" class="form-select form-select-sm" required data-refund-payment data-refund-form="refundForm" data-refund-base="{{ url('finance/payments') }}">
+                        <select name="payment_id" class="form-select form-select-sm" required data-refund-payment data-refund-form="refundForm" data-refund-base="{{ url('finance/payments') }}" aria-label="Verified payment">
                             <option value="">Select payment</option>
                             @foreach ($payments as $payment)
                                 <option value="{{ $payment->id }}" @selected(old('payment_id') == $payment->id)>
@@ -48,11 +48,11 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label">Amount (ETB) *</label>
-                        <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount') }}" class="form-control form-control-sm" required>
+                        <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount') }}" class="form-control form-control-sm" required aria-label="Amount (ETB)">
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Reason *</label>
-                        <input name="reason" value="{{ old('reason') }}" class="form-control form-control-sm" required maxlength="1000" placeholder="e.g. withdrawn before term">
+                        <input name="reason" value="{{ old('reason') }}" class="form-control form-control-sm" required maxlength="1000" placeholder="e.g. withdrawn before term" aria-label="Reason">
                     </div>
                     <div class="col-md-2 d-grid align-self-end">
                         <button class="btn btn-sm btn-primary">Submit request</button>

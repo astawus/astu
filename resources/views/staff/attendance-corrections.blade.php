@@ -71,7 +71,7 @@
                                 @can('staff.attendance.approve')
                                     <form method="POST" action="{{ route('staff.attendance.corrections.review', $correction) }}" class="d-inline-flex flex-column gap-1 align-items-end">
                                         @csrf
-                                        <input type="text" name="review_remarks" class="form-control form-control-sm" placeholder="Optional remark" maxlength="500">
+                                        <input type="text" name="review_remarks" class="form-control form-control-sm" placeholder="Optional remark" maxlength="500" aria-label="Staff attendance review remarks">
                                         <div class="d-flex gap-1">
                                             <button name="decision" value="approved" class="btn btn-sm btn-outline-success">Approve</button>
                                             <button name="decision" value="rejected" class="btn btn-sm btn-outline-danger">Reject</button>

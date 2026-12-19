@@ -105,7 +105,7 @@
                             <input type="hidden" name="section_id" value="{{ $section->id }}">
                             <div class="col-12">
                                 <label class="form-label">Subject *</label>
-                                <select name="subject_id" class="form-select form-select-sm" required>
+                                <select name="subject_id" class="form-select form-select-sm" required aria-label="Subject">
                                     @foreach ($subjects as $subject)
                                         <option value="{{ $subject->id }}">{{ $subject->name }}</option>
                                     @endforeach
@@ -113,7 +113,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Teacher</label>
-                                <select name="teacher_id" class="form-select form-select-sm">
+                                <select name="teacher_id" class="form-select form-select-sm" aria-label="Teacher">
                                     <option value="">Unassigned</option>
                                     @foreach ($teachers as $teacher)
                                         <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>{{ $teacher->fullName() }}</option>
@@ -122,7 +122,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Classroom</label>
-                                <select name="classroom_id" class="form-select form-select-sm">
+                                <select name="classroom_id" class="form-select form-select-sm" aria-label="Classroom">
                                     <option value="">No room</option>
                                     @foreach ($classrooms as $classroom)
                                         <option value="{{ $classroom->id }}">{{ $classroom->name }}{{ $classroom->capacity ? ' ('.$classroom->capacity.' seats)' : '' }}</option>
@@ -131,14 +131,14 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Day *</label>
-                                <select name="day_of_week" class="form-select form-select-sm" required>
+                                <select name="day_of_week" class="form-select form-select-sm" required aria-label="Day">
                                     @foreach ($days as $value => $label)
                                         <option value="{{ $value }}" @selected(old('day_of_week') == $value)>{{ $label }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-6"><label class="form-label">Start *</label><input type="time" name="start_time" value="{{ old('start_time', '08:00') }}" class="form-control form-control-sm" required></div>
-                            <div class="col-6"><label class="form-label">End *</label><input type="time" name="end_time" value="{{ old('end_time', '08:45') }}" class="form-control form-control-sm" required></div>
+                            <div class="col-6"><label class="form-label">Start *</label><input type="time" name="start_time" value="{{ old('start_time', '08:00') }}" class="form-control form-control-sm" required aria-label="Start"></div>
+                            <div class="col-6"><label class="form-label">End *</label><input type="time" name="end_time" value="{{ old('end_time', '08:45') }}" class="form-control form-control-sm" required aria-label="End"></div>
                             <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Add period</button></div>
                         </form>
                     </div>

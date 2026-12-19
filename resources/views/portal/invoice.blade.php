@@ -68,8 +68,8 @@
                             </div>
                             <form method="POST" action="{{ $initiateRoute }}" class="row g-2">
                                 @csrf
-                                <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required></div>
-                                <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone', auth()->user()->phone) }}" class="form-control form-control-sm" maxlength="30" placeholder="09..."></div>
+                                <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required aria-label="Amount (ETB)"></div>
+                                <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone', auth()->user()->phone) }}" class="form-control form-control-sm" maxlength="30" placeholder="09..." aria-label="Payer phone"></div>
                                 <div class="col-12">
                                     @if ($onlinePayment['mode'] === 'live')
                                         <div class="alert alert-info small mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>This starts a live payment with the school's provider. The invoice changes only after the provider confirms and the finance office verifies the payment.</div>
@@ -87,20 +87,20 @@
                     <div class="fw-semibold small mb-2"><i class="bi bi-bank me-1" aria-hidden="true"></i>Submit a manual payment reference</div>
                     <form method="POST" action="{{ $paymentRoute }}" class="row g-2">
                         @csrf
-                        <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required aria-label="Amount (ETB)"></div>
                         <div class="col-md-6">
                             <label class="form-label">Method *</label>
-                            <select name="method" class="form-select form-select-sm" required>
+                            <select name="method" class="form-select form-select-sm" required aria-label="Method">
                                 @foreach (\App\Models\Payment::METHODS as $method)
                                     <option value="{{ $method }}" @selected(old('method', 'manual') === $method)>{{ ucfirst(str_replace('_', ' ', $method)) }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6"><label class="form-label">Reference</label><input name="reference" value="{{ old('reference') }}" class="form-control form-control-sm" maxlength="120" placeholder="Bank / receipt reference"></div>
-                        <div class="col-md-6"><label class="form-label">Transaction ID</label><input name="provider_transaction_id" value="{{ old('provider_transaction_id') }}" class="form-control form-control-sm" maxlength="120" placeholder="Provider transaction ID"></div>
-                        <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone') }}" class="form-control form-control-sm" maxlength="30" placeholder="09..."></div>
-                        <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm"></div>
-                        <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500">{{ old('notes') }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label">Reference</label><input name="reference" value="{{ old('reference') }}" class="form-control form-control-sm" maxlength="120" placeholder="Bank / receipt reference" aria-label="Reference"></div>
+                        <div class="col-md-6"><label class="form-label">Transaction ID</label><input name="provider_transaction_id" value="{{ old('provider_transaction_id') }}" class="form-control form-control-sm" maxlength="120" placeholder="Provider transaction ID" aria-label="Transaction ID"></div>
+                        <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone') }}" class="form-control form-control-sm" maxlength="30" placeholder="09..." aria-label="Payer phone"></div>
+                        <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm" aria-label="Paid at"></div>
+                        <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500" aria-label="Notes">{{ old('notes') }}</textarea></div>
                         <div class="col-12">
                             <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Your payment is submitted as pending. The school finance office must verify it before the balance changes.</div>
                         </div>

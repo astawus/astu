@@ -105,12 +105,12 @@
                                             @csrf @method('PUT')
                                             <div class="modal-header"><h5 class="modal-title">Edit {{ $user->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <div class="modal-body row g-2">
-                                                <div class="col-12"><label class="form-label">Name *</label><input name="name" value="{{ $user->name }}" class="form-control form-control-sm" required maxlength="120"></div>
-                                                <div class="col-12"><label class="form-label">Email *</label><input type="email" name="email" value="{{ $user->email }}" class="form-control form-control-sm" required maxlength="150"></div>
-                                                <div class="col-12"><label class="form-label">Phone</label><input name="phone" value="{{ $user->phone }}" class="form-control form-control-sm" maxlength="30"></div>
+                                                <div class="col-12"><label class="form-label">Name *</label><input name="name" value="{{ $user->name }}" class="form-control form-control-sm" required maxlength="120" aria-label="Name"></div>
+                                                <div class="col-12"><label class="form-label">Email *</label><input type="email" name="email" value="{{ $user->email }}" class="form-control form-control-sm" required maxlength="150" aria-label="Email"></div>
+                                                <div class="col-12"><label class="form-label">Phone</label><input name="phone" value="{{ $user->phone }}" class="form-control form-control-sm" maxlength="30" aria-label="Phone"></div>
                                                 <div class="col-12">
                                                     <label class="form-label">Role *</label>
-                                                    <select name="role_slug" class="form-select form-select-sm" required>
+                                                    <select name="role_slug" class="form-select form-select-sm" required aria-label="Role">
                                                         @foreach ($roles as $role)
                                                             <option value="{{ $role->slug }}" @selected($user->roles->contains('id', $role->id))>{{ $role->name }}</option>
                                                         @endforeach
@@ -118,7 +118,7 @@
                                                 </div>
                                                 <div class="col-12">
                                                     <label class="form-label">Status *</label>
-                                                    <select name="status" class="form-select form-select-sm" required>
+                                                    <select name="status" class="form-select form-select-sm" required aria-label="Status">
                                                         @foreach (['active', 'suspended'] as $status)
                                                             <option value="{{ $status }}" @selected($user->status === $status)>{{ ucfirst($status) }}</option>
                                                         @endforeach
@@ -216,19 +216,19 @@
             @csrf
             <div class="modal-header"><h5 class="modal-title">New user account</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body row g-2">
-                <div class="col-12"><label class="form-label">Full name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120"></div>
+                <div class="col-12"><label class="form-label">Full name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Full name"></div>
                 <div class="col-12">
                     <label class="form-label">Role *</label>
-                    <select name="role_slug" class="form-select form-select-sm" required>
+                    <select name="role_slug" class="form-select form-select-sm" required aria-label="Role">
                         <option value="">Select role…</option>
                         @foreach ($roles as $role)
                             <option value="{{ $role->slug }}" @selected(old('role_slug') === $role->slug)>{{ $role->name }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-6"><label class="form-label">Username</label><input name="username" value="{{ old('username') }}" class="form-control form-control-sm" maxlength="60" placeholder="Auto-generated if blank"></div>
-                <div class="col-md-6"><label class="form-label">Phone</label><input name="phone" value="{{ old('phone') }}" class="form-control form-control-sm" maxlength="30"></div>
-                <div class="col-12"><label class="form-label">Email</label><input type="email" name="email" value="{{ old('email') }}" class="form-control form-control-sm" maxlength="150"></div>
+                <div class="col-md-6"><label class="form-label">Username</label><input name="username" value="{{ old('username') }}" class="form-control form-control-sm" maxlength="60" placeholder="Auto-generated if blank" aria-label="Username"></div>
+                <div class="col-md-6"><label class="form-label">Phone</label><input name="phone" value="{{ old('phone') }}" class="form-control form-control-sm" maxlength="30" aria-label="Phone"></div>
+                <div class="col-12"><label class="form-label">Email</label><input type="email" name="email" value="{{ old('email') }}" class="form-control form-control-sm" maxlength="150" aria-label="Email"></div>
                 <div class="col-12"><div class="alert alert-light border small mb-0">A temporary password is generated and shown once. The user must change it at first sign-in.</div></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Create account</button></div>
@@ -243,9 +243,9 @@
                 @csrf
                 <div class="modal-header"><h5 class="modal-title">New custom role</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body row g-2">
-                    <div class="col-md-6"><label class="form-label">Role name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120"></div>
-                    <div class="col-md-6"><label class="form-label">Slug</label><input name="slug" value="{{ old('slug') }}" class="form-control form-control-sm" maxlength="60" placeholder="Auto from name"></div>
-                    <div class="col-12"><label class="form-label">Description</label><input name="description" value="{{ old('description') }}" class="form-control form-control-sm" maxlength="300"></div>
+                    <div class="col-md-6"><label class="form-label">Role name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Role name"></div>
+                    <div class="col-md-6"><label class="form-label">Slug</label><input name="slug" value="{{ old('slug') }}" class="form-control form-control-sm" maxlength="60" placeholder="Auto from name" aria-label="Slug"></div>
+                    <div class="col-12"><label class="form-label">Description</label><input name="description" value="{{ old('description') }}" class="form-control form-control-sm" maxlength="300" aria-label="Description"></div>
                     <div class="col-12">
                         <label class="form-label">Permissions</label>
                         @foreach ($permissions as $group => $groupPermissions)

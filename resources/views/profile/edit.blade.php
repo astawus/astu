@@ -48,15 +48,15 @@
                     @csrf @method('PUT')
                     <div class="col-12">
                         <label class="form-label">Full name *</label>
-                        <input name="name" value="{{ old('name', $user->name) }}" class="form-control form-control-sm" required maxlength="120">
+                        <input name="name" value="{{ old('name', $user->name) }}" class="form-control form-control-sm" required maxlength="120" aria-label="Full name">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Email *</label>
-                        <input type="email" name="email" value="{{ old('email', $user->email) }}" class="form-control form-control-sm" required maxlength="150">
+                        <input type="email" name="email" value="{{ old('email', $user->email) }}" class="form-control form-control-sm" required maxlength="150" aria-label="Email">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Phone</label>
-                        <input name="phone" value="{{ old('phone', $user->phone) }}" class="form-control form-control-sm" maxlength="30" placeholder="+2519...">
+                        <input name="phone" value="{{ old('phone', $user->phone) }}" class="form-control form-control-sm" maxlength="30" placeholder="+2519..." aria-label="Phone">
                     </div>
                     <div class="col-12 small text-muted">
                         Your username and role are managed by your school administrator. Changes to your profile are recorded in the audit log.

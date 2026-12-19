@@ -25,38 +25,38 @@
             @csrf
             <div class="col-md-4">
                 <label class="form-label">Title *</label>
-                <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="200">
+                <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="200" aria-label="Title">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Author</label>
-                <input name="author" value="{{ old('author') }}" class="form-control form-control-sm" maxlength="150">
+                <input name="author" value="{{ old('author') }}" class="form-control form-control-sm" maxlength="150" aria-label="Author">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Publisher</label>
-                <input name="publisher" value="{{ old('publisher') }}" class="form-control form-control-sm" maxlength="150">
+                <input name="publisher" value="{{ old('publisher') }}" class="form-control form-control-sm" maxlength="150" aria-label="Publisher">
             </div>
             <div class="col-md-3">
                 <label class="form-label">ISBN</label>
-                <input name="isbn" value="{{ old('isbn') }}" class="form-control form-control-sm" maxlength="40">
+                <input name="isbn" value="{{ old('isbn') }}" class="form-control form-control-sm" maxlength="40" aria-label="ISBN">
             </div>
             <div class="col-md-3">
                 <label class="form-label">Category</label>
-                <input name="category" value="{{ old('category') }}" class="form-control form-control-sm" maxlength="80" placeholder="Textbook, Reference...">
+                <input name="category" value="{{ old('category') }}" class="form-control form-control-sm" maxlength="80" placeholder="Textbook, Reference..." aria-label="Category">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Loan days</label>
-                <input type="number" min="1" max="120" name="loan_days" value="{{ old('loan_days', 14) }}" class="form-control form-control-sm">
+                <input type="number" min="1" max="120" name="loan_days" value="{{ old('loan_days', 14) }}" class="form-control form-control-sm" aria-label="Loan days">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Fine / day (ETB)</label>
-                <input type="number" step="0.01" min="0" max="1000" name="fine_per_day" value="{{ old('fine_per_day', 5) }}" class="form-control form-control-sm">
+                <input type="number" step="0.01" min="0" max="1000" name="fine_per_day" value="{{ old('fine_per_day', 5) }}" class="form-control form-control-sm" aria-label="Fine / day (ETB)">
             </div>
             <div class="col-md-2 d-grid align-self-end">
                 <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Add title</button>
             </div>
             <div class="col-12">
                 <label class="form-label">Description</label>
-                <textarea name="description" rows="2" class="form-control form-control-sm" maxlength="2000">{{ old('description') }}</textarea>
+                <textarea name="description" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Description">{{ old('description') }}</textarea>
             </div>
         </form>
     </div>
@@ -91,11 +91,11 @@
                 @csrf
                 <div class="col-md-4">
                     <label class="form-label">Barcode (optional)</label>
-                    <input name="barcode" value="{{ old('barcode') }}" class="form-control form-control-sm" maxlength="60" placeholder="Leave blank to auto-generate">
+                    <input name="barcode" value="{{ old('barcode') }}" class="form-control form-control-sm" maxlength="60" placeholder="Leave blank to auto-generate" aria-label="Barcode (optional)">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Shelf location</label>
-                    <input name="shelf_location" value="{{ old('shelf_location') }}" class="form-control form-control-sm" maxlength="80" placeholder="e.g. A-2">
+                    <input name="shelf_location" value="{{ old('shelf_location') }}" class="form-control form-control-sm" maxlength="80" placeholder="e.g. A-2" aria-label="Shelf location">
                 </div>
                 <div class="col-md-4 d-grid">
                     <button class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add copy</button>

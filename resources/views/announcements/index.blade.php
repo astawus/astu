@@ -72,18 +72,18 @@
                             @csrf @method('PUT')
                             <div class="modal-header"><h5 class="modal-title">Edit announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                             <div class="modal-body row g-3">
-                                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ $announcement->title }}" class="form-control" required maxlength="150"></div>
+                                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ $announcement->title }}" class="form-control" required maxlength="150" aria-label="Title"></div>
                                 <div class="col-md-4">
                                     <label class="form-label">Audience *</label>
-                                    <select name="audience" class="form-select" required>
+                                    <select name="audience" class="form-select" required aria-label="Audience">
                                         @foreach ($audiences as $audience)
                                             <option value="{{ $audience }}" @selected($announcement->audience === $audience)>{{ ucfirst($audience) }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-6"><label class="form-label">Publish at</label><input type="datetime-local" name="publish_at" value="{{ $announcement->publish_at?->format('Y-m-d\TH:i') }}" class="form-control"></div>
-                                <div class="col-md-6"><label class="form-label">Expires at</label><input type="datetime-local" name="expires_at" value="{{ $announcement->expires_at?->format('Y-m-d\TH:i') }}" class="form-control"></div>
-                                <div class="col-12"><label class="form-label">Body *</label><textarea name="body" rows="6" class="form-control" required maxlength="5000">{{ $announcement->body }}</textarea></div>
+                                <div class="col-md-6"><label class="form-label">Publish at</label><input type="datetime-local" name="publish_at" value="{{ $announcement->publish_at?->format('Y-m-d\TH:i') }}" class="form-control" aria-label="Publish at"></div>
+                                <div class="col-md-6"><label class="form-label">Expires at</label><input type="datetime-local" name="expires_at" value="{{ $announcement->expires_at?->format('Y-m-d\TH:i') }}" class="form-control" aria-label="Expires at"></div>
+                                <div class="col-12"><label class="form-label">Body *</label><textarea name="body" rows="6" class="form-control" required maxlength="5000" aria-label="Body">{{ $announcement->body }}</textarea></div>
                                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_published" value="1" id="pub-{{ $announcement->id }}" @checked($announcement->is_published)><label class="form-check-label" for="pub-{{ $announcement->id }}">Published</label></div></div>
                             </div>
                             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Save changes</button></div>
@@ -106,18 +106,18 @@
             @csrf
             <div class="modal-header"><h5 class="modal-title">New announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body row g-3">
-                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control" required maxlength="150"></div>
+                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control" required maxlength="150" aria-label="Title"></div>
                 <div class="col-md-4">
                     <label class="form-label">Audience *</label>
-                    <select name="audience" class="form-select" required>
+                    <select name="audience" class="form-select" required aria-label="Audience">
                         @foreach ($audiences as $audience)
                             <option value="{{ $audience }}" @selected(old('audience', 'all') === $audience)>{{ ucfirst($audience) }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-6"><label class="form-label">Publish at (blank = now)</label><input type="datetime-local" name="publish_at" value="{{ old('publish_at') }}" class="form-control"></div>
-                <div class="col-md-6"><label class="form-label">Expires at</label><input type="datetime-local" name="expires_at" value="{{ old('expires_at') }}" class="form-control"></div>
-                <div class="col-12"><label class="form-label">Body *</label><textarea name="body" rows="6" class="form-control" required maxlength="5000">{{ old('body') }}</textarea></div>
+                <div class="col-md-6"><label class="form-label">Publish at (blank = now)</label><input type="datetime-local" name="publish_at" value="{{ old('publish_at') }}" class="form-control" aria-label="Publish at (blank = now)"></div>
+                <div class="col-md-6"><label class="form-label">Expires at</label><input type="datetime-local" name="expires_at" value="{{ old('expires_at') }}" class="form-control" aria-label="Expires at"></div>
+                <div class="col-12"><label class="form-label">Body *</label><textarea name="body" rows="6" class="form-control" required maxlength="5000" aria-label="Body">{{ old('body') }}</textarea></div>
                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_published" value="1" id="newPublished" @checked(old('is_published', true))><label class="form-check-label" for="newPublished">Publish immediately</label></div></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Create announcement</button></div>

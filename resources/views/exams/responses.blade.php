@@ -64,12 +64,12 @@
                         @else
                             <div class="mb-2">
                                 <label class="form-label small">Submitted answer</label>
-                                <textarea name="answers[{{ $question->id }}][text]" rows="2" class="form-control form-control-sm">{{ old('answers.'.$question->id.'.text', $response?->response_text) }}</textarea>
+                                <textarea name="answers[{{ $question->id }}][text]" rows="2" class="form-control form-control-sm" aria-label="Submitted answer">{{ old('answers.'.$question->id.'.text', $response?->response_text) }}</textarea>
                             </div>
                             <div class="row g-2 align-items-end">
                                 <div class="col-md-4">
                                     <label class="form-label small">Marks awarded (max {{ (float) $question->marks }})</label>
-                                    <input type="number" step="0.01" min="0" max="{{ (float) $question->marks }}" name="answers[{{ $question->id }}][marks]" value="{{ old('answers.'.$question->id.'.marks', $response?->marks_awarded !== null ? (float) $response->marks_awarded : '') }}" class="form-control form-control-sm">
+                                    <input type="number" step="0.01" min="0" max="{{ (float) $question->marks }}" name="answers[{{ $question->id }}][marks]" value="{{ old('answers.'.$question->id.'.marks', $response?->marks_awarded !== null ? (float) $response->marks_awarded : '') }}" class="form-control form-control-sm" aria-label="Marks awarded (max {{ (float) $question->marks }})">
                                 </div>
                                 @if ($response)
                                     <div class="col-md-8">

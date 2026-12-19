@@ -58,7 +58,7 @@
                     @can('exams.approve')
                         <form method="POST" action="{{ route('exams.approve', $exam) }}" class="d-grid gap-2">
                             @csrf
-                            <input name="remarks" class="form-control form-control-sm" placeholder="Approval remarks (optional)" maxlength="500">
+                            <input name="remarks" class="form-control form-control-sm" placeholder="Approval remarks (optional)" maxlength="500" aria-label="Approval remarks">
                             <button class="btn btn-sm btn-primary w-100"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Approve results</button>
                         </form>
                     @endcan
@@ -103,7 +103,7 @@
                                 <input type="number" step="0.01" min="0" max="{{ (float) $exam->max_marks }}"
                                        name="marks[{{ $student->id }}][marks]"
                                        value="{{ old('marks.'.$student->id.'.marks', $mark && ! $mark->is_absent ? (float) $mark->marks_obtained : '') }}"
-                                       class="form-control form-control-sm" @disabled(! $canEditMarks)>
+                                       class="form-control form-control-sm" aria-label="Marks for {{ $student->fullName() }}" @disabled(! $canEditMarks)>
                             </td>
                             <td>
                                 <div class="form-check">
@@ -180,24 +180,24 @@
                         @csrf
                         <div class="col-md-3">
                             <label class="form-label">Type</label>
-                            <select name="question_type" class="form-select form-select-sm" required>
+                            <select name="question_type" class="form-select form-select-sm" required aria-label="Type">
                                 @foreach (['mcq' => 'Multiple choice', 'true_false' => 'True / False', 'short_answer' => 'Short answer', 'essay' => 'Essay', 'fill_blank' => 'Fill in the blank'] as $value => $label)
                                     <option value="{{ $value }}" @selected(old('question_type', 'mcq') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-2"><label class="form-label">Marks</label><input type="number" step="0.5" min="0.5" max="100" name="marks" value="{{ old('marks', 1) }}" class="form-control form-control-sm" required></div>
-                        <div class="col-md-4"><label class="form-label">Topic</label><input name="topic" value="{{ old('topic') }}" class="form-control form-control-sm" maxlength="120"></div>
+                        <div class="col-md-2"><label class="form-label">Marks</label><input type="number" step="0.5" min="0.5" max="100" name="marks" value="{{ old('marks', 1) }}" class="form-control form-control-sm" required aria-label="Marks"></div>
+                        <div class="col-md-4"><label class="form-label">Topic</label><input name="topic" value="{{ old('topic') }}" class="form-control form-control-sm" maxlength="120" aria-label="Topic"></div>
                         <div class="col-md-3">
                             <label class="form-label">Difficulty</label>
-                            <select name="difficulty_level" class="form-select form-select-sm">
+                            <select name="difficulty_level" class="form-select form-select-sm" aria-label="Difficulty">
                                 <option value="">Unspecified</option>
                                 @foreach (['easy', 'medium', 'hard'] as $level)
                                     <option value="{{ $level }}" @selected(old('difficulty_level') === $level)>{{ ucfirst($level) }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-12"><label class="form-label">Question text *</label><textarea name="question_text" rows="2" class="form-control form-control-sm" required maxlength="3000">{{ old('question_text') }}</textarea></div>
+                        <div class="col-12"><label class="form-label">Question text *</label><textarea name="question_text" rows="2" class="form-control form-control-sm" required maxlength="3000" aria-label="Question text">{{ old('question_text') }}</textarea></div>
                         <div class="col-12">
                             <label class="form-label">Options (for multiple choice) — leave blank for non-objective questions</label>
                             <div class="row g-1">
@@ -205,7 +205,7 @@
                                     <div class="col-md-6">
                                         <div class="input-group input-group-sm">
                                             <span class="input-group-text">{{ $label }}</span>
-                                            <input name="options[{{ $index }}][text]" class="form-control" placeholder="Option {{ $label }}" maxlength="500">
+                                            <input name="options[{{ $index }}][text]" class="form-control" placeholder="Option {{ $label }}" maxlength="500" aria-label="Options (for multiple choice) — leave blank for non-objective questions">
                                         </div>
                                     </div>
                                 @endforeach
@@ -213,7 +213,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Correct option</label>
-                            <select name="correct_option" class="form-select form-select-sm">
+                            <select name="correct_option" class="form-select form-select-sm" aria-label="Correct option">
                                 <option value="-1">None / not applicable</option>
                                 <option value="0">A (or True for True/False)</option>
                                 <option value="1">B (or False for True/False)</option>

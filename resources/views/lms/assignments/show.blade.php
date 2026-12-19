@@ -57,8 +57,8 @@
                     <hr>
                     <form method="POST" action="{{ route('lms.assignments.submit', $assignment) }}" enctype="multipart/form-data" class="row g-2">
                         @csrf
-                        <div class="col-12"><label class="form-label">Answer</label><textarea name="content" rows="4" class="form-control form-control-sm" maxlength="20000">{{ old('content', $submission?->content) }}</textarea></div>
-                        <div class="col-12"><label class="form-label">Attach a file</label><input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.jpg,.jpeg,.png"></div>
+                        <div class="col-12"><label class="form-label">Answer</label><textarea name="content" rows="4" class="form-control form-control-sm" maxlength="20000" aria-label="Answer">{{ old('content', $submission?->content) }}</textarea></div>
+                        <div class="col-12"><label class="form-label">Attach a file</label><input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.jpg,.jpeg,.png" aria-label="Attach a file"></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ $submission ? 'Replace submission' : 'Submit assignment' }}</button></div>
                     </form>
                 @elseif ($assignment->due_at && now()->greaterThan($assignment->due_at) && ! $submission)
@@ -94,8 +94,8 @@
                                 @endif
                                 <form method="POST" action="{{ route('lms.submissions.grade', $item) }}" class="row g-1">
                                     @csrf
-                                    <div class="col-4"><input type="number" step="0.01" min="0" max="{{ (float) $assignment->max_marks }}" name="marks_obtained" value="{{ $item->marks_obtained !== null ? (float) $item->marks_obtained : '' }}" class="form-control form-control-sm" placeholder="Marks" required></div>
-                                    <div class="col-5"><input name="feedback" value="{{ $item->feedback }}" class="form-control form-control-sm" placeholder="Feedback" maxlength="3000"></div>
+                                    <div class="col-4"><input type="number" step="0.01" min="0" max="{{ (float) $assignment->max_marks }}" name="marks_obtained" value="{{ $item->marks_obtained !== null ? (float) $item->marks_obtained : '' }}" class="form-control form-control-sm" placeholder="Marks" required aria-label="Marks obtained by {{ $item->student?->fullName() ?? 'student' }}"></div>
+                                    <div class="col-5"><input name="feedback" value="{{ $item->feedback }}" class="form-control form-control-sm" placeholder="Feedback" maxlength="3000" aria-label="Feedback for {{ $item->student?->fullName() ?? 'student' }}"></div>
                                     <div class="col-3 d-grid"><button class="btn btn-sm btn-outline-primary">Grade</button></div>
                                 </form>
                                 @if ($item->grader)

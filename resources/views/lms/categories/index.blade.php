@@ -21,19 +21,19 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.categories.store') }}" class="row g-3">
                         @csrf
-                        <div class="col-12"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="120"></div>
-                        <div class="col-12"><label class="form-label">Code</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" maxlength="40" placeholder="STEM"></div>
+                        <div class="col-12"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Title"></div>
+                        <div class="col-12"><label class="form-label">Code</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" maxlength="40" placeholder="STEM" aria-label="Code"></div>
                         <div class="col-12">
                             <label class="form-label">Parent category</label>
-                            <select name="parent_id" class="form-select form-select-sm">
+                            <select name="parent_id" class="form-select form-select-sm" aria-label="Parent category">
                                 <option value="">Top level</option>
                                 @foreach ($parents as $parent)
                                     <option value="{{ $parent->id }}" @selected(old('parent_id') == $parent->id)>{{ $parent->title }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-12"><label class="form-label">Icon (Bootstrap Icons class)</label><input name="icon" value="{{ old('icon') }}" class="form-control form-control-sm" maxlength="40" placeholder="bi-book"></div>
-                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="3" class="form-control form-control-sm" maxlength="1000">{{ old('description') }}</textarea></div>
+                        <div class="col-12"><label class="form-label">Icon (Bootstrap Icons class)</label><input name="icon" value="{{ old('icon') }}" class="form-control form-control-sm" maxlength="40" placeholder="bi-book" aria-label="Icon (Bootstrap Icons class)"></div>
+                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="3" class="form-control form-control-sm" maxlength="1000" aria-label="Description">{{ old('description') }}</textarea></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Create category</button></div>
                     </form>
                 </div>

@@ -91,7 +91,7 @@
                                                 <p class="small text-muted mb-3">Current status: <strong>{{ ucfirst($record->status) }}</strong>. Corrections are reviewed by an attendance approver.</p>
                                                 <div class="mb-3">
                                                     <label class="form-label">New status</label>
-                                                    <select name="new_status" class="form-select" required>
+                                                    <select name="new_status" class="form-select" required aria-label="New status">
                                                         @foreach (\App\Models\AttendanceRecord::STATUSES as $status)
                                                             <option value="{{ $status }}" @selected($status !== $record->status)>{{ ucfirst($status) }}</option>
                                                         @endforeach
@@ -99,7 +99,7 @@
                                                 </div>
                                                 <div>
                                                     <label class="form-label">Reason *</label>
-                                                    <textarea name="reason" rows="3" class="form-control" required maxlength="500"></textarea>
+                                                    <textarea name="reason" rows="3" class="form-control" required maxlength="500" aria-label="Reason"></textarea>
                                                 </div>
                                             </div>
                                             <div class="modal-footer">

@@ -19,12 +19,12 @@
         <div class="card-body">
             <form method="POST" action="{{ route('lms.library.store') }}" enctype="multipart/form-data" class="row g-2">
                 @csrf
-                <div class="col-md-5"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="200"></div>
-                <div class="col-md-3"><label class="form-label">Category</label><input name="category" value="{{ old('category') }}" class="form-control form-control-sm" maxlength="80" placeholder="Past papers, notes…"></div>
-                <div class="col-md-4"><label class="form-label">File *</label><input type="file" name="file" class="form-control form-control-sm" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.mp4"></div>
+                <div class="col-md-5"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="200" aria-label="Title"></div>
+                <div class="col-md-3"><label class="form-label">Category</label><input name="category" value="{{ old('category') }}" class="form-control form-control-sm" maxlength="80" placeholder="Past papers, notes…" aria-label="Category"></div>
+                <div class="col-md-4"><label class="form-label">File *</label><input type="file" name="file" class="form-control form-control-sm" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.mp4" aria-label="File"></div>
                 <div class="col-md-4">
                     <label class="form-label">Course</label>
-                    <select name="course_id" class="form-select form-select-sm">
+                    <select name="course_id" class="form-select form-select-sm" aria-label="Course">
                         <option value="">No course</option>
                         @foreach ($courses as $course)
                             <option value="{{ $course->id }}" @selected(old('course_id') == $course->id)>{{ $course->title }}</option>
@@ -33,7 +33,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Subject</label>
-                    <select name="subject_id" class="form-select form-select-sm">
+                    <select name="subject_id" class="form-select form-select-sm" aria-label="Subject">
                         <option value="">No subject</option>
                         @foreach ($subjects as $subject)
                             <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>{{ $subject->name }}</option>
@@ -42,14 +42,14 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Grade</label>
-                    <select name="grade_level_id" class="form-select form-select-sm">
+                    <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                         <option value="">All grades</option>
                         @foreach ($grades as $grade)
                             <option value="{{ $grade->id }}" @selected(old('grade_level_id') == $grade->id)>{{ $grade->name }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-10"><label class="form-label">Description</label><input name="description" value="{{ old('description') }}" class="form-control form-control-sm" maxlength="3000"></div>
+                <div class="col-md-10"><label class="form-label">Description</label><input name="description" value="{{ old('description') }}" class="form-control form-control-sm" maxlength="3000" aria-label="Description"></div>
                 <div class="col-md-2 d-grid align-self-end"><button class="btn btn-sm btn-primary">Upload</button></div>
             </form>
         </div>

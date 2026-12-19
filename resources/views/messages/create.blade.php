@@ -22,7 +22,7 @@
                     @csrf
                     <div class="col-12">
                         <label class="form-label">Subject *</label>
-                        <input name="subject" value="{{ old('subject') }}" class="form-control form-control-sm" required maxlength="150">
+                        <input name="subject" value="{{ old('subject') }}" class="form-control form-control-sm" required maxlength="150" aria-label="Subject">
                     </div>
                     <div class="col-12">
                         <label class="form-label">Recipients *</label>
@@ -43,7 +43,7 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label">Message *</label>
-                        <textarea name="body" rows="8" class="form-control form-control-sm" required maxlength="5000">{{ old('body') }}</textarea>
+                        <textarea name="body" rows="8" class="form-control form-control-sm" required maxlength="5000" aria-label="Message">{{ old('body') }}</textarea>
                     </div>
                     <div class="col-12 d-flex justify-content-end gap-2">
                         <a href="{{ route('messages.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>

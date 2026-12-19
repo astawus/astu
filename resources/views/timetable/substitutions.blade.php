@@ -87,7 +87,7 @@
                                     <div class="d-flex flex-wrap justify-content-end gap-2">
                                         <form method="POST" action="{{ route('timetable.substitutions.assign', $substitution) }}" class="d-flex gap-1">
                                             @csrf
-                                            <select name="substitute_teacher_id" class="form-select form-select-sm iems-maxw-190" required>
+                                            <select name="substitute_teacher_id" class="form-select form-select-sm iems-maxw-190" required aria-label="Substitute teacher">
                                                 <option value="">Select substitute</option>
                                                 @foreach ($teachers as $teacher)
                                                     @continue($teacher->id === $substitution->absent_teacher_id)
@@ -171,7 +171,7 @@
                                             <input type="hidden" name="timetable_session_id" value="{{ $session->id }}">
                                             <input type="hidden" name="date" value="{{ $dateString }}">
                                             <div class="col-md-4">
-                                                <select name="substitute_teacher_id" class="form-select form-select-sm">
+                                                <select name="substitute_teacher_id" class="form-select form-select-sm" aria-label="Substitute teacher">
                                                     <option value="">Unassigned (pending)</option>
                                                     @foreach ($teachers as $teacher)
                                                         @continue($teacher->id === $session->teacher_id)
@@ -180,7 +180,7 @@
                                                 </select>
                                             </div>
                                             <div class="col-md-5">
-                                                <input name="reason" class="form-control form-control-sm" placeholder="Reason (optional)" maxlength="255">
+                                                <input name="reason" class="form-control form-control-sm" placeholder="Reason (optional)" maxlength="255" aria-label="Reason for substitution">
                                             </div>
                                             <div class="col-md-3 d-grid">
                                                 <button class="btn btn-sm btn-outline-primary">Record</button>

@@ -102,7 +102,7 @@
                             @csrf
                             <div class="col-12">
                                 <label class="form-label">Teacher *</label>
-                                <select name="teacher_id" class="form-select form-select-sm" required>
+                                <select name="teacher_id" class="form-select form-select-sm" required aria-label="Teacher">
                                     <option value="">Select teacher</option>
                                     @foreach ($availableTeachers as $teacher)
                                         <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>{{ $teacher->fullName() }}</option>
@@ -111,7 +111,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Role *</label>
-                                <select name="role" class="form-select form-select-sm" required>
+                                <select name="role" class="form-select form-select-sm" required aria-label="Role">
                                     @foreach ($roles as $value => $label)
                                         <option value="{{ $value }}" @selected(old('role', 'invigilator') === $value)>{{ $label }}</option>
                                     @endforeach
@@ -119,7 +119,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Room</label>
-                                <select name="classroom_id" class="form-select form-select-sm">
+                                <select name="classroom_id" class="form-select form-select-sm" aria-label="Room">
                                     <option value="">No room specified</option>
                                     @foreach ($classrooms as $classroom)
                                         <option value="{{ $classroom->id }}" @selected(old('classroom_id') == $classroom->id)>{{ $classroom->name }}</option>
@@ -128,7 +128,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Notes</label>
-                                <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional">
+                                <input name="notes" value="{{ old('notes') }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional" aria-label="Notes">
                             </div>
                             <div class="col-12 d-grid">
                                 <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Assign invigilator</button>

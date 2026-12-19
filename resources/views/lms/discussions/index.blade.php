@@ -23,7 +23,7 @@
             @csrf
             <div class="col-md-8">
                 <label class="form-label">Title *</label>
-                <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="150" placeholder="What would you like to discuss?">
+                <input name="title" value="{{ old('title') }}" class="form-control form-control-sm" required maxlength="150" placeholder="What would you like to discuss?" aria-label="Title">
             </div>
             @if ($canModerate)
                 <div class="col-md-4 d-flex align-items-end">
@@ -35,7 +35,7 @@
             @endif
             <div class="col-12">
                 <label class="form-label">Message *</label>
-                <textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="5000">{{ old('body') }}</textarea>
+                <textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="5000" aria-label="Message">{{ old('body') }}</textarea>
             </div>
             <div class="col-12 d-flex justify-content-end">
                 <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Post discussion</button>
@@ -90,7 +90,7 @@
                 <form method="POST" action="{{ route('lms.discussions.reply', $discussion) }}" class="row g-2">
                     @csrf
                     <div class="col-md-10">
-                        <textarea name="body" rows="2" class="form-control form-control-sm" required maxlength="5000" placeholder="Write a reply"></textarea>
+                        <textarea name="body" rows="2" class="form-control form-control-sm" required maxlength="5000" placeholder="Write a reply" aria-label="Reply to {{ $discussion->title }}"></textarea>
                     </div>
                     <div class="col-md-2 d-grid align-self-end">
                         <button class="btn btn-sm btn-outline-primary">Reply</button>

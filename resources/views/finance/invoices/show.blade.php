@@ -51,20 +51,20 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('finance.payments.store', $invoice) }}" class="row g-2">
                         @csrf
-                        <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-6"><label class="form-label">Amount (ETB) *</label><input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->balance }}" name="amount" value="{{ old('amount', (float) $invoice->balance) }}" class="form-control form-control-sm" required aria-label="Amount (ETB)"></div>
                         <div class="col-md-6">
                             <label class="form-label">Method *</label>
-                            <select name="method" class="form-select form-select-sm" required>
+                            <select name="method" class="form-select form-select-sm" required aria-label="Method">
                                 @foreach (\App\Models\Payment::METHODS as $method)
                                     <option value="{{ $method }}" @selected(old('method', 'manual') === $method)>{{ ucfirst(str_replace('_', ' ', $method)) }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6"><label class="form-label">Reference</label><input name="reference" value="{{ old('reference') }}" class="form-control form-control-sm" maxlength="120" placeholder="Bank / receipt reference"></div>
-                        <div class="col-md-6"><label class="form-label">Provider transaction ID</label><input name="provider_transaction_id" value="{{ old('provider_transaction_id') }}" class="form-control form-control-sm" maxlength="120"></div>
-                        <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone') }}" class="form-control form-control-sm" maxlength="30" placeholder="09…"></div>
-                        <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm"></div>
-                        <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500">{{ old('notes') }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label">Reference</label><input name="reference" value="{{ old('reference') }}" class="form-control form-control-sm" maxlength="120" placeholder="Bank / receipt reference" aria-label="Reference"></div>
+                        <div class="col-md-6"><label class="form-label">Provider transaction ID</label><input name="provider_transaction_id" value="{{ old('provider_transaction_id') }}" class="form-control form-control-sm" maxlength="120" aria-label="Provider transaction ID"></div>
+                        <div class="col-md-6"><label class="form-label">Payer phone</label><input name="payer_phone" value="{{ old('payer_phone') }}" class="form-control form-control-sm" maxlength="30" placeholder="09…" aria-label="Payer phone"></div>
+                        <div class="col-md-6"><label class="form-label">Paid at</label><input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\TH:i')) }}" class="form-control form-control-sm" aria-label="Paid at"></div>
+                        <div class="col-12"><label class="form-label">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm" maxlength="500" aria-label="Notes">{{ old('notes') }}</textarea></div>
                         <div class="col-12">
                             <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>The payment is recorded as pending. A finance officer must verify it before it affects the balance or unlocks LMS access.</div>
                         </div>
@@ -123,7 +123,7 @@
                                                 <div class="modal-header"><h5 class="modal-title">Reject payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                                 <div class="modal-body">
                                                     <label class="form-label">Reason *</label>
-                                                    <textarea name="rejection_reason" rows="3" class="form-control" required maxlength="500" placeholder="e.g. transaction reference not found"></textarea>
+                                                    <textarea name="rejection_reason" rows="3" class="form-control" required maxlength="500" placeholder="e.g. transaction reference not found" aria-label="Reason"></textarea>
                                                 </div>
                                                 <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-danger">Reject payment</button></div>
                                             </form>

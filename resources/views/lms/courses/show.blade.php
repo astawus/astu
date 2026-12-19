@@ -90,7 +90,7 @@
                         <form method="POST" action="{{ route('lms.courses.enroll-student', $course) }}" class="row g-2">
                             @csrf
                             <div class="col-12">
-                                <select name="student_id" class="form-select form-select-sm" required>
+                                <select name="student_id" class="form-select form-select-sm" required aria-label="Student to enrol">
                                     <option value="">Select active student…</option>
                                     @foreach ($students as $item)
                                         <option value="{{ $item->id }}">{{ $item->fullName() }} ({{ $item->student_number }})</option>
@@ -222,11 +222,11 @@
         <div class="card-body">
             <form method="POST" action="{{ route('lms.courses.update', $course) }}" class="row g-2">
                 @csrf @method('PUT')
-                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title', $course->title) }}" class="form-control form-control-sm" required maxlength="150"></div>
-                <div class="col-md-4"><label class="form-label">Course code *</label><input name="code" value="{{ old('code', $course->code) }}" class="form-control form-control-sm" required maxlength="40"></div>
+                <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title', $course->title) }}" class="form-control form-control-sm" required maxlength="150" aria-label="Title"></div>
+                <div class="col-md-4"><label class="form-label">Course code *</label><input name="code" value="{{ old('code', $course->code) }}" class="form-control form-control-sm" required maxlength="40" aria-label="Course code"></div>
                 <div class="col-md-4">
                     <label class="form-label">Category</label>
-                    <select name="category_id" class="form-select form-select-sm">
+                    <select name="category_id" class="form-select form-select-sm" aria-label="Category">
                         <option value="">No category</option>
                         @foreach ($categories as $category)
                             <option value="{{ $category->id }}" @selected(old('category_id', $course->category_id) == $category->id)>{{ $category->title }}</option>
@@ -235,7 +235,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Subject</label>
-                    <select name="subject_id" class="form-select form-select-sm">
+                    <select name="subject_id" class="form-select form-select-sm" aria-label="Subject">
                         <option value="">No subject</option>
                         @foreach ($subjects as $subject)
                             <option value="{{ $subject->id }}" @selected(old('subject_id', $course->subject_id) == $subject->id)>{{ $subject->name }}</option>
@@ -244,7 +244,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Grade level</label>
-                    <select name="grade_level_id" class="form-select form-select-sm">
+                    <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade level">
                         <option value="">All grades</option>
                         @foreach ($grades as $grade)
                             <option value="{{ $grade->id }}" @selected(old('grade_level_id', $course->grade_level_id) == $grade->id)>{{ $grade->name }}</option>
@@ -253,7 +253,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Instructor</label>
-                    <select name="instructor_id" class="form-select form-select-sm">
+                    <select name="instructor_id" class="form-select form-select-sm" aria-label="Instructor">
                         <option value="">Assign later</option>
                         @foreach ($teachers as $teacher)
                             <option value="{{ $teacher->id }}" @selected(old('instructor_id', $course->instructor_id) == $teacher->id)>{{ $teacher->fullName() }}</option>
@@ -262,18 +262,18 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Course type *</label>
-                    <select name="course_type" class="form-select form-select-sm" required>
+                    <select name="course_type" class="form-select form-select-sm" required aria-label="Course type">
                         @foreach ($types as $type)
                             <option value="{{ $type }}" @selected(old('course_type', $course->course_type) === $type)>{{ ucfirst($type) }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-4"><label class="form-label">Duration (hours)</label><input type="number" min="1" max="1000" name="duration_hours" value="{{ old('duration_hours', $course->duration_hours) }}" class="form-control form-control-sm"></div>
-                <div class="col-md-6"><label class="form-label">Price (ETB)</label><input type="number" step="0.01" min="0" max="1000000" name="price" value="{{ old('price', (float) $course->price) }}" class="form-control form-control-sm"></div>
+                <div class="col-md-4"><label class="form-label">Duration (hours)</label><input type="number" min="1" max="1000" name="duration_hours" value="{{ old('duration_hours', $course->duration_hours) }}" class="form-control form-control-sm" aria-label="Duration (hours)"></div>
+                <div class="col-md-6"><label class="form-label">Price (ETB)</label><input type="number" step="0.01" min="0" max="1000000" name="price" value="{{ old('price', (float) $course->price) }}" class="form-control form-control-sm" aria-label="Price (ETB)"></div>
                 <div class="col-md-6 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_free" value="1" id="courseFree" @checked(old('is_free', $course->is_free))><label class="form-check-label small" for="courseFree">This course is free</label></div></div>
-                <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000">{{ old('description', $course->description) }}</textarea></div>
-                <div class="col-md-6"><label class="form-label">Learning objectives</label><textarea name="objectives" rows="2" class="form-control form-control-sm" maxlength="3000">{{ old('objectives', $course->objectives) }}</textarea></div>
-                <div class="col-md-6"><label class="form-label">Prerequisites</label><textarea name="prerequisites" rows="2" class="form-control form-control-sm" maxlength="2000">{{ old('prerequisites', $course->prerequisites) }}</textarea></div>
+                <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000" aria-label="Description">{{ old('description', $course->description) }}</textarea></div>
+                <div class="col-md-6"><label class="form-label">Learning objectives</label><textarea name="objectives" rows="2" class="form-control form-control-sm" maxlength="3000" aria-label="Learning objectives">{{ old('objectives', $course->objectives) }}</textarea></div>
+                <div class="col-md-6"><label class="form-label">Prerequisites</label><textarea name="prerequisites" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Prerequisites">{{ old('prerequisites', $course->prerequisites) }}</textarea></div>
                 <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save changes</button></div>
             </form>
             @if ($enrollments->isNotEmpty())
@@ -288,7 +288,7 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.modules.store', $course) }}" class="row g-2">
                         @csrf
-                        <div class="col-md-8"><input name="title" class="form-control form-control-sm" required maxlength="150" placeholder="Module title"></div>
+                        <div class="col-md-8"><input name="title" class="form-control form-control-sm" required maxlength="150" placeholder="Module title" aria-label="Module title"></div>
                         <div class="col-md-4 d-grid"><button class="btn btn-sm btn-primary">Add module</button></div>
                     </form>
                 </div>
@@ -299,10 +299,10 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.lessons.store', $course) }}" enctype="multipart/form-data" class="row g-2">
                         @csrf
-                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150"></div>
+                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150" aria-label="Title"></div>
                         <div class="col-md-4">
                             <label class="form-label">Module</label>
-                            <select name="course_module_id" class="form-select form-select-sm">
+                            <select name="course_module_id" class="form-select form-select-sm" aria-label="Module">
                                 <option value="">No module</option>
                                 @foreach ($modules as $module)
                                     <option value="{{ $module->id }}">{{ $module->title }}</option>
@@ -311,16 +311,16 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Type *</label>
-                            <select name="lesson_type" class="form-select form-select-sm" required>
+                            <select name="lesson_type" class="form-select form-select-sm" required aria-label="Type">
                                 @foreach (['text' => 'Text', 'video' => 'Video link', 'document' => 'Document', 'link' => 'External link'] as $value => $label)
                                     <option value="{{ $value }}">{{ $label }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4"><label class="form-label">Duration (min)</label><input type="number" min="1" name="duration_minutes" class="form-control form-control-sm"></div>
-                        <div class="col-md-4"><label class="form-label">Video URL</label><input type="url" name="video_url" class="form-control form-control-sm" placeholder="https://…"></div>
-                        <div class="col-12"><label class="form-label">Content</label><textarea name="content" rows="3" class="form-control form-control-sm" maxlength="20000"></textarea></div>
-                        <div class="col-md-8"><label class="form-label">Attachment file</label><input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.jpg,.jpeg,.png"></div>
+                        <div class="col-md-4"><label class="form-label">Duration (min)</label><input type="number" min="1" name="duration_minutes" class="form-control form-control-sm" aria-label="Duration (min)"></div>
+                        <div class="col-md-4"><label class="form-label">Video URL</label><input type="url" name="video_url" class="form-control form-control-sm" placeholder="https://…" aria-label="Video URL"></div>
+                        <div class="col-12"><label class="form-label">Content</label><textarea name="content" rows="3" class="form-control form-control-sm" maxlength="20000" aria-label="Content"></textarea></div>
+                        <div class="col-md-8"><label class="form-label">Attachment file</label><input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.jpg,.jpeg,.png" aria-label="Attachment file"></div>
                         <div class="col-md-4 d-flex align-items-end">
                             <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_published" value="1" id="lessonPublished" checked><label class="form-check-label small" for="lessonPublished">Published</label></div>
                         </div>
@@ -336,11 +336,11 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.assignments.store', $course) }}" enctype="multipart/form-data" class="row g-2">
                         @csrf
-                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150"></div>
-                        <div class="col-md-4"><label class="form-label">Max marks *</label><input type="number" step="0.5" min="1" name="max_marks" value="10" class="form-control form-control-sm" required></div>
-                        <div class="col-md-6"><label class="form-label">Due at</label><input type="datetime-local" name="due_at" class="form-control form-control-sm"></div>
-                        <div class="col-md-6"><label class="form-label">Attachment</label><input type="file" name="attachment" class="form-control form-control-sm"></div>
-                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000"></textarea></div>
+                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150" aria-label="Title"></div>
+                        <div class="col-md-4"><label class="form-label">Max marks *</label><input type="number" step="0.5" min="1" name="max_marks" value="10" class="form-control form-control-sm" required aria-label="Max marks"></div>
+                        <div class="col-md-6"><label class="form-label">Due at</label><input type="datetime-local" name="due_at" class="form-control form-control-sm" aria-label="Due at"></div>
+                        <div class="col-md-6"><label class="form-label">Attachment</label><input type="file" name="attachment" class="form-control form-control-sm" aria-label="Attachment"></div>
+                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000" aria-label="Description"></textarea></div>
                         <div class="col-md-6 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_published" value="1" checked id="assignmentPublished"><label class="form-check-label small" for="assignmentPublished">Published</label></div></div>
                         <div class="col-md-6 d-grid"><button class="btn btn-sm btn-primary">Add assignment</button></div>
                     </form>
@@ -352,14 +352,14 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('lms.quizzes.store', $course) }}" class="row g-2">
                         @csrf
-                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150"></div>
-                        <div class="col-md-4"><label class="form-label">Pass mark % *</label><input type="number" step="0.01" min="0" max="100" name="pass_mark_percent" value="50" class="form-control form-control-sm" required></div>
-                        <div class="col-md-4"><label class="form-label">Attempts *</label><input type="number" min="1" max="10" name="attempts_allowed" value="1" class="form-control form-control-sm" required></div>
-                        <div class="col-md-4"><label class="form-label">Duration (min)</label><input type="number" min="1" name="duration_minutes" class="form-control form-control-sm"></div>
+                        <div class="col-md-8"><label class="form-label">Title *</label><input name="title" class="form-control form-control-sm" required maxlength="150" aria-label="Title"></div>
+                        <div class="col-md-4"><label class="form-label">Pass mark % *</label><input type="number" step="0.01" min="0" max="100" name="pass_mark_percent" value="50" class="form-control form-control-sm" required aria-label="Pass mark %"></div>
+                        <div class="col-md-4"><label class="form-label">Attempts *</label><input type="number" min="1" max="10" name="attempts_allowed" value="1" class="form-control form-control-sm" required aria-label="Attempts"></div>
+                        <div class="col-md-4"><label class="form-label">Duration (min)</label><input type="number" min="1" name="duration_minutes" class="form-control form-control-sm" aria-label="Duration (min)"></div>
                         <div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_published" value="1" id="quizPublished"><label class="form-check-label small" for="quizPublished">Published</label></div></div>
-                        <div class="col-md-6"><label class="form-label">Available from</label><input type="datetime-local" name="available_from" class="form-control form-control-sm"></div>
-                        <div class="col-md-6"><label class="form-label">Available until</label><input type="datetime-local" name="available_until" class="form-control form-control-sm"></div>
-                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="3000"></textarea></div>
+                        <div class="col-md-6"><label class="form-label">Available from</label><input type="datetime-local" name="available_from" class="form-control form-control-sm" aria-label="Available from"></div>
+                        <div class="col-md-6"><label class="form-label">Available until</label><input type="datetime-local" name="available_until" class="form-control form-control-sm" aria-label="Available until"></div>
+                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="3000" aria-label="Description"></textarea></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Create quiz and add questions</button></div>
                     </form>
                 </div>

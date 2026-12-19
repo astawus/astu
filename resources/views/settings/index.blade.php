@@ -23,22 +23,22 @@
                 @if ($canManageSchool)
                     <form method="POST" action="{{ route('settings.school.update') }}" enctype="multipart/form-data" class="row g-3">
                         @csrf
-                        <div class="col-md-8"><label class="form-label">School name *</label><input name="name" value="{{ $school->name }}" class="form-control form-control-sm" required maxlength="150"></div>
+                        <div class="col-md-8"><label class="form-label">School name *</label><input name="name" value="{{ $school->name }}" class="form-control form-control-sm" required maxlength="150" aria-label="School name"></div>
                         <div class="col-md-4">
                             <label class="form-label">Currency</label>
-                            <select name="currency" class="form-select form-select-sm">
+                            <select name="currency" class="form-select form-select-sm" aria-label="Currency">
                                 <option value="ETB" selected>ETB — Ethiopian Birr</option>
                             </select>
                         </div>
-                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="2000">{{ $school->description }}</textarea></div>
-                        <div class="col-md-6"><label class="form-label">Telephone</label><input name="telephone" value="{{ $school->telephone }}" class="form-control form-control-sm" maxlength="30"></div>
-                        <div class="col-md-6"><label class="form-label">Official email</label><input type="email" name="official_email" value="{{ $school->official_email }}" class="form-control form-control-sm" maxlength="150"></div>
-                        <div class="col-md-6"><label class="form-label">Website</label><input type="url" name="website" value="{{ $school->website }}" class="form-control form-control-sm" maxlength="150"></div>
-                        <div class="col-md-6"><label class="form-label">Principal name</label><input name="principal_name" value="{{ $school->principal_name }}" class="form-control form-control-sm" maxlength="120"></div>
-                        <div class="col-12"><label class="form-label">Address *</label><input name="address" value="{{ $school->address }}" class="form-control form-control-sm" required maxlength="255"></div>
-                        <div class="col-md-6"><label class="form-label">City</label><input name="city" value="{{ $school->city }}" class="form-control form-control-sm" maxlength="100"></div>
-                        <div class="col-md-6"><label class="form-label">Region</label><input name="region" value="{{ $school->region }}" class="form-control form-control-sm" maxlength="100"></div>
-                        <div class="col-md-6"><label class="form-label">Logo</label><input type="file" name="logo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp"></div>
+                        <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Description">{{ $school->description }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label">Telephone</label><input name="telephone" value="{{ $school->telephone }}" class="form-control form-control-sm" maxlength="30" aria-label="Telephone"></div>
+                        <div class="col-md-6"><label class="form-label">Official email</label><input type="email" name="official_email" value="{{ $school->official_email }}" class="form-control form-control-sm" maxlength="150" aria-label="Official email"></div>
+                        <div class="col-md-6"><label class="form-label">Website</label><input type="url" name="website" value="{{ $school->website }}" class="form-control form-control-sm" maxlength="150" aria-label="Website"></div>
+                        <div class="col-md-6"><label class="form-label">Principal name</label><input name="principal_name" value="{{ $school->principal_name }}" class="form-control form-control-sm" maxlength="120" aria-label="Principal name"></div>
+                        <div class="col-12"><label class="form-label">Address *</label><input name="address" value="{{ $school->address }}" class="form-control form-control-sm" required maxlength="255" aria-label="Address"></div>
+                        <div class="col-md-6"><label class="form-label">City</label><input name="city" value="{{ $school->city }}" class="form-control form-control-sm" maxlength="100" aria-label="City"></div>
+                        <div class="col-md-6"><label class="form-label">Region</label><input name="region" value="{{ $school->region }}" class="form-control form-control-sm" maxlength="100" aria-label="Region"></div>
+                        <div class="col-md-6"><label class="form-label">Logo</label><input type="file" name="logo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" aria-label="Logo"></div>
                         <div class="col-md-6 small text-muted d-flex align-items-end">@if ($school->logo_path)<span><i class="bi bi-image me-1" aria-hidden="true"></i>Logo uploaded</span>@else No logo uploaded.@endif</div>
 
                         <div class="col-12"><hr class="my-1"></div>
@@ -60,9 +60,9 @@
                                 @endif
                             </div>
                         </div>
-                        <div class="col-md-4"><label class="form-label">Promotion minimum average (%) *</label><input type="number" step="0.01" min="0" max="100" name="promotion_min_average" value="{{ $school->setting('promotion_min_average', 50) }}" class="form-control form-control-sm" required></div>
-                        <div class="col-md-4"><label class="form-label">Promotion minimum attendance (%) *</label><input type="number" step="0.01" min="0" max="100" name="promotion_min_attendance" value="{{ $school->setting('promotion_min_attendance', 75) }}" class="form-control form-control-sm" required></div>
-                        <div class="col-md-4"><label class="form-label">LMS access fee (ETB) *</label><input type="number" step="0.01" min="0" max="100000" name="lms_access_fee" value="{{ $school->setting('lms_access_fee', 500) }}" class="form-control form-control-sm" required></div>
+                        <div class="col-md-4"><label class="form-label">Promotion minimum average (%) *</label><input type="number" step="0.01" min="0" max="100" name="promotion_min_average" value="{{ $school->setting('promotion_min_average', 50) }}" class="form-control form-control-sm" required aria-label="Promotion minimum average (%)"></div>
+                        <div class="col-md-4"><label class="form-label">Promotion minimum attendance (%) *</label><input type="number" step="0.01" min="0" max="100" name="promotion_min_attendance" value="{{ $school->setting('promotion_min_attendance', 75) }}" class="form-control form-control-sm" required aria-label="Promotion minimum attendance (%)"></div>
+                        <div class="col-md-4"><label class="form-label">LMS access fee (ETB) *</label><input type="number" step="0.01" min="0" max="100000" name="lms_access_fee" value="{{ $school->setting('lms_access_fee', 500) }}" class="form-control form-control-sm" required aria-label="LMS access fee (ETB)"></div>
                         <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="lms_fee_required_for_paid_courses" value="1" id="lmsFeeRequired" @checked($school->setting('lms_fee_required_for_paid_courses', true))><label class="form-check-label small" for="lmsFeeRequired">Require verified LMS fee before paid-course enrolment</label></div></div>
                         <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="attendance_absence_alert" value="1" id="absenceAlert" @checked($school->setting('attendance_absence_alert', true))><label class="form-check-label small" for="absenceAlert">Queue SMS absence alerts when a student is marked absent</label></div></div>
                         <div class="col-12"><hr class="my-1"></div>
@@ -110,9 +110,9 @@
                     <form method="POST" action="{{ route('settings.sms.update') }}" class="row g-2">
                         @csrf
                         <input type="hidden" name="slug" value="attendance_absence">
-                        <div class="col-md-5"><label class="form-label">Template name *</label><input name="name" value="{{ old('name', $template?->name ?? 'Attendance absence alert') }}" class="form-control form-control-sm" required maxlength="120"></div>
+                        <div class="col-md-5"><label class="form-label">Template name *</label><input name="name" value="{{ old('name', $template?->name ?? 'Attendance absence alert') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Template name"></div>
                         <div class="col-md-7 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="templateActive" @checked($template?->is_active ?? true)><label class="form-check-label small" for="templateActive">Template is active</label></div></div>
-                        <div class="col-12"><label class="form-label">Message body *</label><textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="1000">{{ old('body', $template?->body ?? 'Dear {guardian_name}, {student_name} was marked absent on {date}. Please contact {school_name}.') }}</textarea></div>
+                        <div class="col-12"><label class="form-label">Message body *</label><textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="1000" aria-label="Message body">{{ old('body', $template?->body ?? 'Dear {guardian_name}, {student_name} was marked absent on {date}. Please contact {school_name}.') }}</textarea></div>
                         <div class="col-12"><div class="alert alert-light border small mb-0">Placeholders: <code>{guardian_name}</code>, <code>{student_name}</code>, <code>{student_number}</code>, <code>{date}</code>, <code>{session}</code>, <code>{subject}</code>, <code>{school_name}</code>. Alerts are queued only for guardians with a verified phone number.</div></div>
                         <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary">Save template</button></div>
                     </form>
@@ -130,9 +130,9 @@
                     <form method="POST" action="{{ route('settings.email.update') }}" class="row g-2">
                         @csrf
                         <input type="hidden" name="slug" value="attendance_absence">
-                        <div class="col-md-6"><label class="form-label">Template name *</label><input name="name" value="{{ old('name', $emailTemplate?->name ?? 'Absence alert email') }}" class="form-control form-control-sm" required maxlength="120"></div>
-                        <div class="col-md-6"><label class="form-label">Subject *</label><input name="subject" value="{{ old('subject', $emailTemplate?->subject ?? 'Absence notice for {student_name}') }}" class="form-control form-control-sm" required maxlength="150"></div>
-                        <div class="col-12"><label class="form-label">Message body *</label><textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="2000">{{ old('body', $emailTemplate?->body ?? 'Dear {guardian_name}, {student_name} was marked absent on {date}. Please contact {school_name}.') }}</textarea></div>
+                        <div class="col-md-6"><label class="form-label">Template name *</label><input name="name" value="{{ old('name', $emailTemplate?->name ?? 'Absence alert email') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Template name"></div>
+                        <div class="col-md-6"><label class="form-label">Subject *</label><input name="subject" value="{{ old('subject', $emailTemplate?->subject ?? 'Absence notice for {student_name}') }}" class="form-control form-control-sm" required maxlength="150" aria-label="Subject"></div>
+                        <div class="col-12"><label class="form-label">Message body *</label><textarea name="body" rows="3" class="form-control form-control-sm" required maxlength="2000" aria-label="Message body">{{ old('body', $emailTemplate?->body ?? 'Dear {guardian_name}, {student_name} was marked absent on {date}. Please contact {school_name}.') }}</textarea></div>
                         <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="emailTemplateActive" @checked($emailTemplate?->is_active ?? true)><label class="form-check-label small" for="emailTemplateActive">Template is active</label></div></div>
                         <div class="col-12"><div class="alert alert-light border small mb-0">Templates are stored per school for the <code>email</code> channel. Placeholders use the same <code>{name}</code> tokens as SMS.</div></div>
                         <div class="col-12 d-flex justify-content-end"><button class="btn btn-sm btn-primary">Save email template</button></div>
@@ -260,14 +260,14 @@
                         @csrf
                         <div class="col-6">
                             <label class="form-label">Type *</label>
-                            <select name="type" class="form-select form-select-sm" required>
+                            <select name="type" class="form-select form-select-sm" required aria-label="Type">
                                 <option value="sms">SMS</option>
                                 <option value="payment">Payment</option>
                             </select>
                         </div>
                         <div class="col-6">
                             <label class="form-label">Mode *</label>
-                            <select name="mode" class="form-select form-select-sm" required>
+                            <select name="mode" class="form-select form-select-sm" required aria-label="Mode">
                                 <option value="test">Test</option>
                                 <option value="sandbox">Sandbox (local simulation)</option>
                                 <option value="live">Live</option>
@@ -275,7 +275,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label">SMS provider</label>
-                            <select name="provider" class="form-select form-select-sm" required>
+                            <select name="provider" class="form-select form-select-sm" required aria-label="SMS provider">
                                 <optgroup label="SMS">
                                     @foreach ($smsProviders as $value => $label)
                                         <option value="{{ $value }}">{{ $label }}</option>
@@ -289,19 +289,19 @@
                             </select>
                             <div class="form-text">Provider must belong to the selected integration type.</div>
                         </div>
-                        <div class="col-12"><label class="form-label">API key / secret</label><input name="api_key" class="form-control form-control-sm" maxlength="255" autocomplete="off" placeholder="Leave blank to keep existing"></div>
-                        <div class="col-6"><label class="form-label">Sender ID</label><input name="sender_id" class="form-control form-control-sm" maxlength="60"></div>
-                        <div class="col-6"><label class="form-label">Short code</label><input name="short_code" class="form-control form-control-sm" maxlength="60"></div>
-                        <div class="col-12"><label class="form-label">Endpoint URL</label><input type="url" name="endpoint" class="form-control form-control-sm" maxlength="255"></div>
-                        <div class="col-6"><label class="form-label">HTTP method</label><select name="method" class="form-select form-select-sm"><option value="POST">POST</option><option value="GET">GET</option></select></div>
-                        <div class="col-6"><label class="form-label">Auth header</label><input name="auth_header" class="form-control form-control-sm" maxlength="60" placeholder="Authorization"></div>
-                        <div class="col-6"><label class="form-label">Auth scheme</label><input name="auth_scheme" class="form-control form-control-sm" maxlength="30" placeholder="Bearer"></div>
-                        <div class="col-6"><label class="form-label">Message ID path</label><input name="message_id_path" class="form-control form-control-sm" maxlength="120" placeholder="data.id"></div>
-                        <div class="col-6"><label class="form-label">Merchant ID</label><input name="merchant_id" class="form-control form-control-sm" maxlength="120"></div>
-                        <div class="col-6"><label class="form-label">Webhook secret</label><input name="webhook_secret" class="form-control form-control-sm" maxlength="255" autocomplete="off"></div>
-                        <div class="col-12"><label class="form-label">Base URL</label><input type="url" name="base_url" class="form-control form-control-sm" maxlength="255"></div>
-                        <div class="col-6"><label class="form-label">Initiate path</label><input name="initiate_path" class="form-control form-control-sm" maxlength="120" placeholder="payments/initiate"></div>
-                        <div class="col-6"><label class="form-label">Reconciliation path</label><input name="verify_path" class="form-control form-control-sm" maxlength="120" placeholder="payments/verify"></div>
+                        <div class="col-12"><label class="form-label">API key / secret</label><input name="api_key" class="form-control form-control-sm" maxlength="255" autocomplete="off" placeholder="Leave blank to keep existing" aria-label="API key / secret"></div>
+                        <div class="col-6"><label class="form-label">Sender ID</label><input name="sender_id" class="form-control form-control-sm" maxlength="60" aria-label="Sender ID"></div>
+                        <div class="col-6"><label class="form-label">Short code</label><input name="short_code" class="form-control form-control-sm" maxlength="60" aria-label="Short code"></div>
+                        <div class="col-12"><label class="form-label">Endpoint URL</label><input type="url" name="endpoint" class="form-control form-control-sm" maxlength="255" aria-label="Endpoint URL"></div>
+                        <div class="col-6"><label class="form-label">HTTP method</label><select name="method" class="form-select form-select-sm" aria-label="HTTP method"><option value="POST">POST</option><option value="GET">GET</option></select></div>
+                        <div class="col-6"><label class="form-label">Auth header</label><input name="auth_header" class="form-control form-control-sm" maxlength="60" placeholder="Authorization" aria-label="Auth header"></div>
+                        <div class="col-6"><label class="form-label">Auth scheme</label><input name="auth_scheme" class="form-control form-control-sm" maxlength="30" placeholder="Bearer" aria-label="Auth scheme"></div>
+                        <div class="col-6"><label class="form-label">Message ID path</label><input name="message_id_path" class="form-control form-control-sm" maxlength="120" placeholder="data.id" aria-label="Message ID path"></div>
+                        <div class="col-6"><label class="form-label">Merchant ID</label><input name="merchant_id" class="form-control form-control-sm" maxlength="120" aria-label="Merchant ID"></div>
+                        <div class="col-6"><label class="form-label">Webhook secret</label><input name="webhook_secret" class="form-control form-control-sm" maxlength="255" autocomplete="off" aria-label="Webhook secret"></div>
+                        <div class="col-12"><label class="form-label">Base URL</label><input type="url" name="base_url" class="form-control form-control-sm" maxlength="255" aria-label="Base URL"></div>
+                        <div class="col-6"><label class="form-label">Initiate path</label><input name="initiate_path" class="form-control form-control-sm" maxlength="120" placeholder="payments/initiate" aria-label="Initiate path"></div>
+                        <div class="col-6"><label class="form-label">Reconciliation path</label><input name="verify_path" class="form-control form-control-sm" maxlength="120" placeholder="payments/verify" aria-label="Reconciliation path"></div>
                         <div class="col-12"><div class="form-text">Sandbox mode never contacts a real gateway; it signs simulated callbacks with the webhook secret. Live adapters use the base URL plus these paths and require provider credentials.</div></div>
                         <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_enabled" value="1" id="integrationEnabled"><label class="form-check-label small" for="integrationEnabled">Enable this integration</label></div></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Save integration</button></div>

@@ -40,7 +40,7 @@
             <div class="card-body">
                 <form method="POST" action="{{ route('messages.reply', $thread) }}">
                     @csrf
-                    <textarea name="body" rows="4" class="form-control form-control-sm" required maxlength="5000" placeholder="Write your reply…">{{ old('body') }}</textarea>
+                    <textarea name="body" rows="4" class="form-control form-control-sm" required maxlength="5000" placeholder="Write your reply…" aria-label="Reply message">{{ old('body') }}</textarea>
                     <div class="d-flex justify-content-end mt-2">
                         <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send reply</button>
                     </div>

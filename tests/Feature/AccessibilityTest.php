@@ -35,6 +35,79 @@ class AccessibilityTest extends TestCase
         return new DOMXPath($document);
     }
 
+    private function readBladeTag(string $contents, int $start): array
+    {
+        $length = strlen($contents);
+        $index = $start;
+        $quote = null;
+        $parentheses = 0;
+        $braces = 0;
+
+        while ($index < $length) {
+            $character = $contents[$index];
+
+            if ($quote !== null) {
+                if ($character === $quote) {
+                    $quote = null;
+                }
+                $index++;
+
+                continue;
+            }
+
+            if ($character === '"' || $character === "'") {
+                $quote = $character;
+                $index++;
+
+                continue;
+            }
+
+            if ($character === '(') {
+                $parentheses++;
+                $index++;
+
+                continue;
+            }
+
+            if ($character === ')') {
+                $parentheses = max(0, $parentheses - 1);
+                $index++;
+
+                continue;
+            }
+
+            if ($character === '{') {
+                $braces++;
+                $index++;
+
+                continue;
+            }
+
+            if ($character === '}') {
+                $braces = max(0, $braces - 1);
+                $index++;
+
+                continue;
+            }
+
+            if ($character === '>' && $parentheses === 0 && $braces === 0) {
+                $previous = $index > 0 ? $contents[$index - 1] : '';
+
+                if ($previous === '-' || $previous === '=') {
+                    $index++;
+
+                    continue;
+                }
+
+                return [substr($contents, $start, $index - $start + 1), $index + 1];
+            }
+
+            $index++;
+        }
+
+        return [substr($contents, $start), $length];
+    }
+
     private function assertDocumentShell(TestResponse $response, string $context): void
     {
         $xpath = $this->xpath((string) $response->getContent());
@@ -59,7 +132,7 @@ class AccessibilityTest extends TestCase
 
     private function assertFormControlsLabelled(DOMXPath $xpath, string $context): void
     {
-        $controls = $xpath->query('//form//input[not(@type="hidden") and not(@type="submit") and not(@type="button")] | //form//select | //form//textarea');
+        $controls = $xpath->query('//form//input[not(@type="hidden") and not(@type="submit") and not(@type="button") and not(@type="reset") and not(@type="image")] | //form//select | //form//textarea');
 
         foreach ($controls as $control) {
             if (! $control instanceof DOMElement) {
@@ -178,6 +251,89 @@ class AccessibilityTest extends TestCase
         $this->assertGreaterThan(80, $controlCount);
     }
 
+    public function test_non_get_forms_have_programmatic_labels_in_blade_views(): void
+    {
+        $controlCount = 0;
+
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $contents = $file->getContents();
+            $length = strlen($contents);
+            $offset = 0;
+
+            while (($formStart = stripos($contents, '<form', $offset)) !== false) {
+                $afterForm = $contents[$formStart + 5] ?? '';
+
+                if (! ctype_space($afterForm) && $afterForm !== '>') {
+                    $offset = $formStart + 5;
+
+                    continue;
+                }
+
+                [$formOpen, $formContentStart] = $this->readBladeTag($contents, $formStart);
+                $formClose = stripos($contents, '</form>', $formContentStart);
+
+                if ($formClose === false) {
+                    $this->fail($file->getPathname().' contains an unclosed form.');
+                }
+
+                $form = substr($contents, $formContentStart, $formClose - $formContentStart);
+                $offset = $formClose + 7;
+
+                if (preg_match('/\bmethod\s*=\s*["\']?GET\b/i', $formOpen)) {
+                    continue;
+                }
+
+                $forIds = [];
+                preg_match_all('/<label\b/i', $form, $labelMatches, PREG_OFFSET_CAPTURE);
+
+                foreach ($labelMatches[0] as [, $labelStart]) {
+                    [$labelOpen] = $this->readBladeTag($form, $labelStart);
+
+                    if (preg_match('/\bfor\s*=\s*"([^"]+)"/i', $labelOpen, $forMatch)) {
+                        $forIds[$forMatch[1]] = true;
+                    }
+                }
+
+                $labelEnd = -1;
+                $formLength = strlen($form);
+                $tokenOffset = 0;
+
+                while ($tokenOffset < $formLength
+                    && preg_match('/<(?:label|input|select|textarea)\b/i', $form, $tokenMatch, PREG_OFFSET_CAPTURE, $tokenOffset)) {
+                    $tagStart = $tokenMatch[0][1];
+                    $tagName = strtolower(substr($tokenMatch[0][0], 1));
+                    [$tag, $nextOffset] = $this->readBladeTag($form, $tagStart);
+                    $tokenOffset = $nextOffset;
+
+                    if ($tagName === 'label') {
+                        $labelClose = stripos($form, '</label>', $nextOffset);
+                        $labelEnd = $labelClose === false ? $formLength : $labelClose;
+
+                        continue;
+                    }
+
+                    if (preg_match('/\btype\s*=\s*"(?:hidden|submit|button|reset|image)"/i', $tag)) {
+                        continue;
+                    }
+
+                    $controlCount++;
+                    $hasAriaLabel = (bool) preg_match('/\baria-label(?:ledby)?\s*=\s*"[^"]+"/i', $tag);
+                    $controlId = preg_match('/\bid\s*=\s*"([^"]+)"/i', $tag, $idMatch) ? $idMatch[1] : '';
+                    $hasAssociatedLabel = $hasAriaLabel
+                        || ($controlId !== '' && isset($forIds[$controlId]))
+                        || $tagStart < $labelEnd;
+
+                    $this->assertTrue(
+                        $hasAssociatedLabel,
+                        $file->getPathname().' non-GET form control lacks a programmatic label: '.$tag
+                    );
+                }
+            }
+        }
+
+        $this->assertGreaterThan(400, $controlCount);
+    }
+
     public function test_rendered_index_filter_forms_have_programmatic_labels(): void
     {
         $school = School::factory()->create();
@@ -197,6 +353,32 @@ class AccessibilityTest extends TestCase
         foreach ($urls as $context => $url) {
             $response = $this->actingAs($admin)->get($url)->assertOk();
             $this->assertFilterControlsLabelled($this->xpath((string) $response->getContent()), $context);
+        }
+    }
+
+    public function test_rendered_non_get_forms_have_programmatic_labels_on_key_screens(): void
+    {
+        $school = School::factory()->create();
+        $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        $urls = [
+            'settings' => route('settings.index'),
+            'academic' => route('academic.index'),
+            'students create' => route('students.create'),
+            'staff' => route('staff.index'),
+            'teachers create' => route('teachers.create'),
+            'users' => route('users.index'),
+            'exams create' => route('exams.create'),
+            'announcements' => route('announcements.index'),
+            'indicators' => route('indicators.index'),
+            'finance fees' => route('finance.fees.index'),
+            'lms courses create' => route('lms.courses.create'),
+        ];
+
+        foreach ($urls as $context => $url) {
+            $response = $this->actingAs($admin)->get($url)->assertOk();
+            $this->assertFormControlsLabelled($this->xpath((string) $response->getContent()), $context);
         }
     }
 
