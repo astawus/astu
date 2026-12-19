@@ -2,8 +2,9 @@
 
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
-migrations `database/migrations/2026_12_16_*.php` and `database/migrations/2026_12_17_*.php`
-(21 migrations on disk: 18 application + 3 framework; 91 tables).
+migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`
+and `database/migrations/2026_12_19_*.php` (22 migrations on disk: 19 application + 3
+framework; 91 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -16,6 +17,15 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
 - JSON columns: `settings`, `sociodemographic`, `support_needs`, `config`, `payload`,
   `criteria_snapshot`, `features`, `coefficients`, `meta`, quiz options/answers.
+- Query-path composite indexes (pass 27, migration `2026_12_19_184145_add_query_path_indexes`):
+  `student_enrollments (school_id, academic_year_id, status)`; `exams
+  (school_id, academic_year_id, academic_term_id, published_at)` and `(school_id, status)`;
+  `exam_marks (student_id, exam_id)`; `attendance_records (student_id,
+  attendance_session_id)`; `invoices (school_id, academic_year_id, invoice_number)` and
+  `(school_id, status)`; `payments (school_id, status, created_at)`; `audit_logs
+  (action, id)`. On MariaDB the redundant single-column FK-leading indexes on
+  `exam_marks.student_id` and `attendance_records.student_id` are dropped once the composite
+  exists; `down()` re-creates a supporting FK index before dropping the composite.
 - Framework tables: `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`,
   `job_batches`, `failed_jobs`, `notifications`, `personal_access_tokens` (Sanctum 4.5,
   migration `2026_12_16_165914`; columns `tokenable_type/id`, `name`, `token` unique
@@ -73,7 +83,8 @@ written with `SystemSetting::put()`.
 
 ### `audit_logs`
 `school_id`, `user_id`, `action`, `model_type`, `model_id`, `description`,
-`old_values` (JSON), `new_values` (JSON), `ip_address`; index `(model_type, model_id)`.
+`old_values` (JSON), `new_values` (JSON), `ip_address`; indexes `(model_type, model_id)` and
+`(action, id)` (pass 27).
 Entries are append-only from the application; `audit:prune` removes rows with
 `created_at < cutoff` in 1,000-row chunks according to `config/audit.php`
 (`retention_days`, default 365 via `AUDIT_RETENTION_DAYS`, minimum 30 unless `--force`) and
@@ -156,8 +167,9 @@ unique `(school_id, grade_level_id, name)`.
 ### `student_enrollments`
 `student_id`, `school_id`, `academic_year_id`, `grade_level_id`, `section_id`, `roll_number`,
 `status` (`active|completed|transferred|withdrawn`), `enrolled_on`, `left_on`,
-`admission_category`, `previous_school`, `previous_grade`, `transfer_note`; index
-`(school_id, academic_year_id, grade_level_id, section_id)` and `(student_id, status)`.
+`admission_category`, `previous_school`, `previous_grade`, `transfer_note`; indexes
+`(school_id, academic_year_id, grade_level_id, section_id)`, `(student_id, status)` and
+`(school_id, academic_year_id, status)` (pass 27).
 
 ### `student_transfers`
 `student_id`, `from_school_id`, `to_school_id`, `from_enrollment_id`, `transfer_date`,
@@ -236,7 +248,9 @@ overlapping regular timetable sessions and other same-date substitutions.
 ### `attendance_records`
 `attendance_session_id`, `school_id`, `student_id`, `status`
 (`present|absent|late|excused`), `remarks`, `recorded_by`; unique
-`(attendance_session_id, student_id)`; index `(school_id, student_id, status)`.
+`(attendance_session_id, student_id)`; indexes `(school_id, student_id, status)` and
+`(student_id, attendance_session_id)` (pass 27; the redundant single-column FK index on
+`student_id` is dropped on MariaDB once the composite exists).
 
 ### `attendance_corrections`
 `attendance_record_id`, `school_id`, `old_status`, `new_status`, `reason`, `requested_by`,
@@ -284,11 +298,15 @@ E 50–59.99 (0.5), F 0–49.99 (0).
 `subject_id`, `title`, `type`, `exam_date`, `max_marks`, `pass_marks`, `weight`,
 `duration_minutes`, `instructions`, `status` (`draft|submitted|approved|published|locked`),
 `created_by`, `submitted_by`, `submitted_at`, `approved_by`, `approved_at`, `published_at`,
-`locked_at`; index `(school_id, academic_year_id, section_id)`.
+`locked_at`; indexes `(school_id, academic_year_id, section_id)`,
+`(school_id, academic_year_id, academic_term_id, published_at)` and `(school_id, status)`
+(pass 27).
 
 ### `exam_marks`
 `exam_id`, `school_id`, `student_id`, `marks_obtained` (nullable when absent), `is_absent`,
-`remarks`, `entered_by`, `updated_by`; unique `(exam_id, student_id)`.
+`remarks`, `entered_by`, `updated_by`; unique `(exam_id, student_id)`; index
+`(student_id, exam_id)` (pass 27; the redundant single-column FK index on `student_id` is
+dropped on MariaDB once the composite exists).
 
 ### `exam_questions`
 `exam_id`, `school_id`, `question_no`, `question_type`, `question_text`, `marks`,
@@ -420,7 +438,8 @@ uppercase; labels encode the barcode as Code 128B and a QR payload `IEMS:CP:{cop
 `school_id`, `student_id`, `academic_year_id`, `fee_structure_id`, `category`
 (`school_fees|lms|library_fine|other`), `invoice_number` (unique), `description`, `amount`,
 `amount_paid`, `balance`, `currency`, `due_date`, `period_start`, `period_end`, `status`
-(`unpaid|partial|paid|cancelled`), `issued_by`; index `(school_id, student_id, status)`.
+(`unpaid|partial|paid|cancelled`), `issued_by`; indexes `(school_id, student_id, status)`,
+`(school_id, academic_year_id, invoice_number)` and `(school_id, status)` (pass 27).
 
 ### `payments`
 `school_id`, `invoice_id`, `student_id`, `amount`, `method`, `provider_transaction_id`,
@@ -433,7 +452,7 @@ nullable), `submitted_by`.
 
 Unique index `payments_school_method_reference_unique` on
 `(school_id, method, provider_transaction_id)` (migration `2026_12_16_161124`); nullable
-transaction IDs are not constrained.
+transaction IDs are not constrained. Index `(school_id, status, created_at)` (pass 27).
 
 ### `payment_webhooks`
 `school_id` (nullable FK → schools, null on delete; added by migration

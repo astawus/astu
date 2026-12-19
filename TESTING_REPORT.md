@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-19 (hardening pass 26 — query efficiency, batched aggregates and streamed CSV exports)
+Last run: 2026-12-19 (hardening pass 27 — query-path composite indexes and schema coverage)
 Command: `php artisan test --compact`
-Result: **220 passed, 5139 assertions, 0 failures** (43 classes, ~115 s, in-memory SQLite)
+Result: **221 passed, 5157 assertions, 0 failures** (44 classes, ~145 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -79,7 +79,8 @@ Result: **220 passed, 5139 assertions, 0 failures** (43 classes, ~115 s, in-memo
 | `SecurityHeadersTest` | 7 | 329 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, and a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded) |
 | `AccessibilityTest` | 12 | 1346 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), and analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure |
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
-| **Total** | **220** | **5139** | 43 classes |
+| `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
+| **Total** | **221** | **5157** | 44 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -95,6 +96,11 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   attributes or `<style>` blocks (styles live in `public/assets/app.css`; email/PDF templates
   excluded), inline scripts match the request nonce, error/API responses are covered, and
   HSTS is only sent on HTTPS.
+- **Query-path indexes**: the migration adds nine composite indexes for aggregate, report,
+  list and audit filters; MariaDB drops redundant FK-leading single-column indexes after
+  composite creation and rollback recreates a supporting FK-leading index before dropping a
+  composite (verified on local MariaDB); `QueryIndexCoverageTest` asserts each index name and
+  exact column order.
 - **Tenancy**: school B cannot list, open or mutate school A records; platform administrators
   can enter a school context intentionally. Implicit route-model binding is tenant-scoped
   because `ResolveTenant` runs before `SubstituteBindings`.
@@ -358,8 +364,8 @@ vendor\bin\phpunit --filter=PromotionTest
   `static`) on 2026-12-19. Pass 24 run `50502133691` on commit `18ee075` passed all three jobs
   (`tests` 211 passed / 4246 assertions, `lint`, `static`) on 2026-12-19. Pass 25 run
   `50504858075` on commit `516507f` passed all three jobs (`tests` 213 passed / 5089
-  assertions, `lint`, `static`) on 2026-12-19. Pass 26 run `50514210327` on commit `eaae8c4`
-  passed all three jobs (`tests` 220 passed / 5139 assertions, `lint`, `static`) on
+  assertions, `lint`, `static`) on 2026-12-19. Pass 27 run `50525991296` on commit `465c687`
+  passed all three jobs (`tests` 221 passed / 5157 assertions, `lint`, `static`) on
   2026-12-19.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty

@@ -458,5 +458,22 @@ flowchart TD
 Query-budget tests (`QueryEfficiencyTest`, 4 tests / 25 assertions) keep steady-state query
 counts constant as students/enrolments grow for analytics risk, promotion review, student
 register guardians and streamed student export. Batch aggregates preserve year/term filters
-and `TenantContext` exam/session scoping. Remaining scale work (real-volume index plan review,
-analytics caching, queue monitoring) stays tracked under F-41/F-43/F-44/F-45.
+and `TenantContext` exam/session scoping. Remaining scale work (real-volume `EXPLAIN` and
+workload tuning, analytics caching, queue monitoring) stays tracked under F-41/F-43/F-44/F-45.
+
+## 19. Query-path composite indexes (F-44 partial, pass 27)
+
+```mermaid
+flowchart TD
+    A[Aggregate, report, list and audit filters] --> B[2026_12_19_184145_add_query_path_indexes: nine composite B-tree indexes]
+    B --> C[student_enrollments, exams, exam_marks, attendance_records, invoices, payments, audit_logs]
+    C --> D[QueryIndexCoverageTest asserts each index name and column order]
+    D --> E[MariaDB: drop redundant single-column FK-leading indexes once composites exist]
+    E --> F[Rollback: recreate supporting FK-leading index before dropping a composite, then re-apply cleanly]
+```
+
+The migration preserves all filters and tenant scoping from pass 26 while adding covering
+composite indexes for enrolment status/year, result scope and exam status, per-student
+marks/attendance lookups, invoice reporting/status, pending-payment age and audit action
+history. Local MariaDB migrate, rollback and re-apply were verified; remaining scale work
+(real-volume `EXPLAIN`/workload tuning, caching, queue monitoring) stays F-41/F-44/F-45.

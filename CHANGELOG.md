@@ -3,6 +3,32 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 27 (2026-12-19)
+
+### Changed
+
+- **Query-path composite indexes (F-44 partial)**:
+  - Added migration `2026_12_19_184145_add_query_path_indexes.php` with nine composite
+    B-tree indexes: `student_enrollments (school_id, academic_year_id, status)`; `exams
+    (school_id, academic_year_id, academic_term_id, published_at)` and `(school_id, status)`;
+    `exam_marks (student_id, exam_id)`; `attendance_records (student_id,
+    attendance_session_id)`; `invoices (school_id, academic_year_id, invoice_number)` and
+    `(school_id, status)`; `payments (school_id, status, created_at)`; and `audit_logs
+    (action, id)`.
+  - On MariaDB the migration drops the redundant single-column FK-leading indexes
+    `exam_marks_student_id_foreign` and `attendance_records_student_id_foreign` when their
+    composite replacements exist; `down()` re-creates a supporting FK-leading index before
+    dropping either composite so rollback keeps FK constraints valid. Local MariaDB migrate,
+    rollback and re-apply succeeded with no redundant single-column index left behind.
+  - Added `QueryIndexCoverageTest` (1 test / 18 assertions) asserting each index name and
+    exact column order. Full suite **221 tests / 5157 assertions** across 44 classes; no
+    routes, permissions, roles, views or tables changed (328 routes: 279 web + 47 API v1 + 2
+    callbacks; 86 permissions; 17 roles; 22 migrations: 19 application + 3 framework; 91
+    tables).
+
+- CI / repository: pass 27 commit `465c687` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 26 (2026-12-19)
 
 ### Changed

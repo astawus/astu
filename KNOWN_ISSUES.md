@@ -110,10 +110,10 @@ The High items below are blocked external integrations, not regressions.
   (section 8) and webhooks (section 9); the authoritative list is
   `php artisan route:list --except-vendor` (328 routes: 279 web + 47 API v1 + 2 callback
   routes) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
+- `DATABASE_SCHEMA.md` reflects the 22 migrations (19 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (220 tests / 5139 assertions / 43 test classes at last verification).
+  should match it (221 tests / 5157 assertions / 44 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -382,6 +382,18 @@ The High items below are blocked external integrations, not regressions.
   migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91
   tables). Pushed to `astawus/astu` (`main`, commit `eaae8c4`); GitHub Actions CI run
   `50514210327` passed all three jobs (`tests` 220/5139, `lint`, `static`).
+- Pass 27 added composite query-path indexes (F-44 partial): migration
+  `2026_12_19_184145_add_query_path_indexes` adds nine composite B-tree indexes for
+  enrolment/exam/result, attendance, invoice, payment and audit filters (see
+  `DATABASE_SCHEMA.md`). On MariaDB it drops the redundant single-column FK-leading indexes on
+  `exam_marks.student_id` and `attendance_records.student_id` when composites exist, and
+  `down()` recreates a supporting FK-leading index before dropping either composite; local
+  MariaDB migrate, rollback and re-apply succeeded. New `QueryIndexCoverageTest` (1 test / 18
+  assertions) verifies each index name and column order. Suite **221 tests / 5157 assertions**
+  across 44 classes; no routes, permissions, roles, views or tables changed (328 routes: 279
+  web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22 migrations: 19 application + 3
+  framework; 91 tables). Pushed to `astawus/astu` (`main`, commit `465c687`); GitHub Actions
+  CI run `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
 
 ## 8. How to report a new issue
 

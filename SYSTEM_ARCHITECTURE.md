@@ -55,17 +55,18 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 21 migrations total: 18 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns) + 3 framework |
+| `database/migrations` | 22 migrations total: 19 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 43 feature test classes (220 tests) |
+| `tests/Feature` | 44 feature test classes (221 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50514210327`, pass 26, tests 220/5139, commit
-  `eaae8c4`; previous pass 25 run `50504858075`, tests 213/5089, commit
+  (`astawus/astu`; latest verified run `50525991296`, pass 27, tests 221/5157, commit
+  `465c687`; previous pass 26 run `50514210327`, tests 220/5139, commit `eaae8c4`;
+  previous pass 25 run `50504858075`, tests 213/5089, commit
   `516507f`; previous pass 24 run `50502133691`, tests 211/4246, commit
   `18ee075`; previous pass 23 run `50446205929`, tests 208/4102, commit
   `b4a4993`; previous pass 22 run `50444043883`, tests 201/3743, commit `5744c0e`; previous
@@ -471,7 +472,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `QueryEfficiencyTest` 4/25, `ExamResultsTest` 4/41, `PromotionTest` 4/28; suite 220/5139
   across 43 classes; no route/permission/schema changes; F-44 partial). Commit `eaae8c4`;
   GitHub Actions CI run `50514210327` passed all three jobs (`tests` 220/5139, `lint`,
-  `static`).
+  `static`). Pass 27 added nine composite query-path indexes on enrolments, exams, marks,
+  attendance, invoices, payments and audit logs, dropped redundant FK-leading single-column
+  indexes on MariaDB and made rollback re-create a supporting FK index; `QueryIndexCoverageTest`
+  1/18 asserts index names/column order; suite 221/5157 across 44 classes; 22 migrations
+  (19 application + 3 framework) and 91 tables unchanged; no route/permission/role changes;
+  F-44 partial. Commit `465c687`; GitHub Actions CI run `50525991296` passed all three jobs
+  (`tests` 221/5157, `lint`, `static`).
 
 ## 12. Extension points
 

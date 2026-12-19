@@ -534,11 +534,12 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   across 45 views; chart canvases expose `role="img"`, descriptive names and
   `aria-describedby` data tables. Keep both assets deployed. Remaining manual WCAG
   audit/contrast and PDF limits are recorded as K-61.
-- Query efficiency (pass 26; no `.env` options): `ResultService` grouped aggregates for
+- Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
-  all four school CSV report exports. No new configuration keys; keep database indexes aligned
-  with query plans when volumes grow (F-44).
+  all four school CSV report exports. Pass 27 adds nine composite query-path indexes via
+  migration `2026_12_19_184145_add_query_path_indexes.php` (no new configuration keys);
+  real-volume `EXPLAIN`/workload tuning remains F-44.
 
 ## 8. PDF configuration
 

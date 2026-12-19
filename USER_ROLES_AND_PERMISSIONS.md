@@ -46,7 +46,8 @@ one school.
   required. Pass 25 (accessibility labels for 439 non-GET form controls) changes no
   permissions, roles or routes, so no seeder re-run is required. Pass 26 (batched
   result/attendance aggregates and streamed report exports) changes no permissions, roles or
-  routes, so no seeder re-run is required.
+  routes, so no seeder re-run is required. Pass 27 (composite query-path indexes) changes no
+  permissions, roles or routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

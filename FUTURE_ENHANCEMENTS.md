@@ -297,6 +297,18 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `astawus/astu` (`main`, commit `eaae8c4`); GitHub Actions CI run `50514210327` passed all
 > three jobs (`tests` 220/5139, `lint`, `static`).
 >
+> Pass 27 added composite query-path indexes (F-44 partial): migration
+> `2026_12_19_184145_add_query_path_indexes.php` adds nine composite B-tree indexes on
+> `student_enrollments`, `exams`, `exam_marks`, `attendance_records`, `invoices`, `payments`
+> and `audit_logs`; on MariaDB it drops redundant single-column FK-leading indexes on
+> `exam_marks.student_id` and `attendance_records.student_id` once composites exist, and
+> rollback recreates a supporting FK-leading index before dropping a composite. New
+> `QueryIndexCoverageTest` 1/18 asserts index names/column order; suite **221 tests / 5157
+> assertions** across 44 classes; no routes, permissions, roles, views or tables changed
+> (328 routes, 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91
+> tables). Pushed to `astawus/astu` (`main`, commit `465c687`); GitHub Actions CI run
+> `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -380,7 +392,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-41 | Cache analytics aggregates | Large schools make dashboard queries heavy |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review with real data volumes (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports) | Current indexes cover FK lookups; add composite indexes based on query plans |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, analytics caching and queue monitoring |
 | F-45 | Horizontally scalable queue workers | Database queue is fine for one school; Redis/SQS later |
 
 ## 6. UX and accessibility

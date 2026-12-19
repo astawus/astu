@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 26 — query efficiency, streamed report exports)
+Last updated: 2026-12-19 (hardening pass 27 - query-path composite indexes)
 
 ## 1. Vision
 
@@ -341,8 +341,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 220
-  tests / 5139 assertions across 43 classes (pass 26). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 221
+  tests / 5157 assertions across 44 classes (pass 27). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -413,6 +413,26 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `ExamResultsTest` (4 tests / 41 assertions) and bulk approval in `PromotionTest`
   (4 tests / 28 assertions). No routes, permissions, roles, migrations or tables changed.
 
+### 3.20 Query-path composite indexes (F-44 partial, pass 27)
+
+- Migration `2026_12_19_184145_add_query_path_indexes` adds nine composite B-tree indexes
+  for the aggregate, report, list and audit filters: `student_enrollments`
+  `(school_id, academic_year_id, status)`; `exams`
+  `(school_id, academic_year_id, academic_term_id, published_at)` and `(school_id, status)`;
+  `exam_marks` `(student_id, exam_id)`; `attendance_records`
+  `(student_id, attendance_session_id)`; `invoices`
+  `(school_id, academic_year_id, invoice_number)` and `(school_id, status)`; `payments`
+  `(school_id, status, created_at)`; and `audit_logs` `(action, id)`.
+- On MariaDB the migration removes the redundant single-column FK-leading indexes
+  `exam_marks_student_id_foreign` and `attendance_records_student_id_foreign` once the
+  composite replacements exist. `down()` recreates a supporting FK-leading index before
+  dropping either composite so rollback is safe; local MariaDB `migrate`, rollback and
+  re-apply were verified with no redundant single-column index left behind.
+- New `QueryIndexCoverageTest` (1 test / 18 assertions) asserts each index name and exact
+  column order. No routes, permissions, roles, views or tables changed: **221 tests / 5157
+  assertions across 44 classes**, 328 routes (279 web + 47 API v1 + 2 callbacks), 86
+  permissions, 17 roles, 22 migrations (19 application + 3 framework) and 91 tables.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -422,7 +442,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume composite index tuning, caching and queue monitoring remain F-41/F-44/F-45 |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume `EXPLAIN`/workload tuning, caching and queue monitoring remain F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
