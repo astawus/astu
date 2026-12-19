@@ -24,7 +24,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year under review</label>
-                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
+                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit aria-label="Academic year under review">
                     @foreach ($years as $item)
                         <option value="{{ $item->id }}" @selected($year->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
                     @endforeach

@@ -29,8 +29,8 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-buildings me-1" aria-hidden="true"></i> School register</span>
         <form class="d-flex gap-2" method="GET" action="{{ route('platform.schools.index') }}">
-            <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search name, code, city">
-            <select name="status" class="form-select form-select-sm w-auto">
+            <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search name, code, city" aria-label="Search schools">
+            <select name="status" class="form-select form-select-sm w-auto" aria-label="School status">
                 <option value="">Any status</option>
                 @foreach (['active', 'suspended', 'archived'] as $status)
                     <option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>

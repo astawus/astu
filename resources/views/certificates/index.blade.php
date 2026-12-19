@@ -68,10 +68,10 @@
         <div class="card mb-4">
             <div class="card-body">
                 <form method="GET" class="row g-2 align-items-end">
-                    <div class="col-md-5"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Student name, title or verification number"></div>
+                    <div class="col-md-5"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Student name, title or verification number" aria-label="Search"></div>
                     <div class="col-md-3">
                         <label class="form-label">Type</label>
-                        <select name="type" class="form-select form-select-sm">
+                        <select name="type" class="form-select form-select-sm" aria-label="Type">
                             <option value="">All types</option>
                             @foreach ($types as $value => $label)
                                 <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>

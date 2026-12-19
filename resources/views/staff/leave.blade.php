@@ -31,7 +31,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Status</label>
-                <select name="status" class="form-select form-select-sm" data-auto-submit>
+                <select name="status" class="form-select form-select-sm" data-auto-submit aria-label="Status">
                     <option value="">All statuses</option>
                     @foreach ($statuses as $option)
                         <option value="{{ $option }}" @selected($status === $option)>{{ ucfirst($option) }}</option>

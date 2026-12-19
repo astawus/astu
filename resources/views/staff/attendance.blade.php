@@ -27,7 +27,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Attendance date</label>
-                <input type="date" name="date" value="{{ $date }}" class="form-control form-control-sm">
+                <input type="date" name="date" value="{{ $date }}" class="form-control form-control-sm" aria-label="Attendance date">
             </div>
             <div class="col-md-8 d-flex gap-2">
                 <button class="btn btn-sm btn-primary">View register</button>

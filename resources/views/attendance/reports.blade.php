@@ -19,15 +19,15 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label class="form-label">From</label>
-                <input type="date" name="from" value="{{ $from }}" class="form-control form-control-sm">
+                <input type="date" name="from" value="{{ $from }}" class="form-control form-control-sm" aria-label="From">
             </div>
             <div class="col-md-2">
                 <label class="form-label">To</label>
-                <input type="date" name="to" value="{{ $to }}" class="form-control form-control-sm">
+                <input type="date" name="to" value="{{ $to }}" class="form-control form-control-sm" aria-label="To">
             </div>
             <div class="col-md-3">
                 <label class="form-label">Grade</label>
-                <select name="grade_level_id" class="form-select form-select-sm">
+                <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                     <option value="">All grades</option>
                     @foreach ($grades as $grade)
                         <option value="{{ $grade->id }}" @selected(($filters['grade_level_id'] ?? '') == $grade->id)>{{ $grade->name }}</option>
@@ -36,7 +36,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm">
+                <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected(($filters['section_id'] ?? '') == $section->id)>{{ $section->gradeLevel?->name }} {{ $section->name }}</option>
@@ -93,7 +93,7 @@
                 @if ($byDate->isEmpty())
                     <p class="text-muted small mb-0">No data to chart yet.</p>
                 @else
-                    <canvas id="attendanceChart" height="190"></canvas>
+                    <canvas id="attendanceChart" height="190" role="img" aria-label="Daily attendance rate chart from {{ \Illuminate\Support\Carbon::parse($from)->format('d M Y') }} to {{ \Illuminate\Support\Carbon::parse($to)->format('d M Y') }}; daily breakdown data follows." aria-describedby="dailyBreakdown"></canvas>
                 @endif
             </div>
         </div>
@@ -101,7 +101,8 @@
         <div class="card">
             <div class="card-header"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Daily breakdown</div>
             <div class="table-responsive">
-                <table class="table table-sm mb-0">
+                <table class="table table-sm mb-0" id="dailyBreakdown">
+                    <caption class="visually-hidden">Daily attendance rate breakdown</caption>
                     <thead><tr><th scope="col">Date</th><th scope="col" class="text-end">Rate</th></tr></thead>
                     <tbody>
                         @forelse ($byDate as $day => $rate)

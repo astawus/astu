@@ -20,11 +20,11 @@
         <form method="GET" action="{{ route('timetable.substitutions.index') }}" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Date</label>
-                <input type="date" name="date" value="{{ $dateString }}" class="form-control form-control-sm">
+                <input type="date" name="date" value="{{ $dateString }}" class="form-control form-control-sm" aria-label="Date">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm">
+                <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected($sectionId == $section->id)>{{ $section->gradeLevel?->name }} {{ $section->name }}</option>

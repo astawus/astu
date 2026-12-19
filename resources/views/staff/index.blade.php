@@ -26,10 +26,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-md-5"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name, employee number, position"></div>
+            <div class="col-md-5"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name, employee number, position" aria-label="Search"></div>
             <div class="col-md-4">
                 <label class="form-label">Department</label>
-                <select name="department" class="form-select form-select-sm">
+                <select name="department" class="form-select form-select-sm" aria-label="Department">
                     <option value="">All departments</option>
                     @foreach ($departments as $department)
                         <option value="{{ $department }}" @selected(request('department') === $department)>{{ $department }}</option>

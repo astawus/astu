@@ -135,7 +135,7 @@
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span><i class="bi bi-list-check me-1" aria-hidden="true"></i> Fee structures</span>
                 <form method="GET" class="d-flex gap-2 align-items-center">
-                    <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
+                    <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit aria-label="Academic year">
                         @foreach ($years as $item)
                             <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}</option>
                         @endforeach

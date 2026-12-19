@@ -59,10 +59,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title or description"></div>
+            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title or description" aria-label="Search"></div>
             <div class="col-md-3">
                 <label class="form-label">Category</label>
-                <select name="category" class="form-select form-select-sm">
+                <select name="category" class="form-select form-select-sm" aria-label="Category">
                     <option value="">All categories</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>
@@ -71,7 +71,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Grade</label>
-                <select name="grade_level_id" class="form-select form-select-sm">
+                <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                     <option value="">All grades</option>
                     @foreach ($grades as $grade)
                         <option value="{{ $grade->id }}" @selected(request('grade_level_id') == $grade->id)>{{ $grade->name }}</option>

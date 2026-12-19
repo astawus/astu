@@ -23,7 +23,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year</label>
-                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit>
+                <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit aria-label="Academic year">
                     @foreach ($years as $item)
                         <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
                     @endforeach
@@ -68,7 +68,21 @@
                 @if ($attendanceByMonth->isEmpty())
                     <p class="text-muted small mb-0">No attendance registers for this year yet.</p>
                 @else
-                    <canvas id="monthChart" height="150"></canvas>
+                    <canvas id="monthChart" height="150" role="img" aria-label="Attendance rate by month: {{ $attendanceByMonth->map(fn ($row) => ($row['month'] ?? 'Unknown').' '.($row['rate'] !== null ? $row['rate'].'%' : 'no data'))->implode(', ') }}" aria-describedby="monthChartData"></canvas>
+                    <details class="small mt-2">
+                        <summary>View chart data</summary>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0" id="monthChartData">
+                                <caption>Attendance rate by month data</caption>
+                                <thead><tr><th scope="col">Month</th><th scope="col" class="text-end">Rate</th><th scope="col" class="text-end">Records</th></tr></thead>
+                                <tbody>
+                                    @foreach ($attendanceByMonth as $row)
+                                        <tr><td>{{ $row['month'] }}</td><td class="text-end">{{ $row['rate'] !== null ? $row['rate'].'%' : 'No data' }}</td><td class="text-end">{{ $row['records'] }}</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
                 @endif
             </div>
         </div>

@@ -118,7 +118,7 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-list-check me-1" aria-hidden="true"></i> Recipient delivery status</span>
         <form method="GET" class="d-flex gap-2 align-items-center">
-            <select name="status" class="form-select form-select-sm" data-auto-submit>
+            <select name="status" class="form-select form-select-sm" data-auto-submit aria-label="Delivery status">
                 <option value="">Any status</option>
                 @foreach ($statuses as $status)
                     <option value="{{ $status }}" @selected($filterStatus === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>

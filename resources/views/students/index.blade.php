@@ -37,11 +37,11 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-3">
                 <label class="form-label">Search</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name or student number">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name or student number" aria-label="Search">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Grade</label>
-                <select name="grade_level_id" class="form-select form-select-sm">
+                <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                     <option value="">All grades</option>
                     @foreach ($grades as $grade)
                         <option value="{{ $grade->id }}" @selected(request('grade_level_id') == $grade->id)>{{ $grade->name }}</option>
@@ -50,7 +50,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm">
+                <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected(request('section_id') == $section->id)>{{ $section->gradeLevel?->name }} {{ $section->name }}</option>
@@ -59,7 +59,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Status</label>
-                <select name="status" class="form-select form-select-sm">
+                <select name="status" class="form-select form-select-sm" aria-label="Status">
                     <option value="">Any status</option>
                     @foreach (['active', 'transferred', 'graduated', 'archived'] as $status)
                         <option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>
@@ -68,7 +68,7 @@
             </div>
             <div class="col-md-1">
                 <label class="form-label">Gender</label>
-                <select name="gender" class="form-select form-select-sm">
+                <select name="gender" class="form-select form-select-sm" aria-label="Gender">
                     <option value="">Any</option>
                     @foreach (['male', 'female', 'other'] as $gender)
                         <option value="{{ $gender }}" @selected(request('gender') === $gender)>{{ ucfirst($gender) }}</option>

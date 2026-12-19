@@ -21,7 +21,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-5">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm" data-auto-submit>
+                <select name="section_id" class="form-select form-select-sm" data-auto-submit aria-label="Section">
                     @forelse ($sections as $item)
                         <option value="{{ $item->id }}" @selected($section?->id == $item->id)>{{ $item->gradeLevel?->name }} {{ $item->name }}</option>
                     @empty

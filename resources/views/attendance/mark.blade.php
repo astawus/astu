@@ -19,7 +19,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-3">
                 <label class="form-label">Section / class *</label>
-                <select name="section_id" class="form-select form-select-sm" required>
+                <select name="section_id" class="form-select form-select-sm" required aria-label="Section / class">
                     <option value="">Select section…</option>
                     @foreach ($sections as $item)
                         <option value="{{ $item->id }}" @selected($selectedSection == $item->id)>{{ $item->gradeLevel?->name }} {{ $item->name }}</option>
@@ -28,7 +28,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Subject (optional)</label>
-                <select name="subject_id" class="form-select form-select-sm">
+                <select name="subject_id" class="form-select form-select-sm" aria-label="Subject (optional)">
                     <option value="">General / daily attendance</option>
                     @foreach ($subjects as $subject)
                         <option value="{{ $subject->id }}" @selected($selectedSubject == $subject->id)>{{ $subject->name }}</option>
@@ -37,7 +37,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Date *</label>
-                <input type="date" name="date" value="{{ $date }}" max="{{ today()->toDateString() }}" class="form-control form-control-sm" required>
+                <input type="date" name="date" value="{{ $date }}" max="{{ today()->toDateString() }}" class="form-control form-control-sm" required aria-label="Date">
             </div>
             <div class="col-md-2">
                 <button class="btn btn-sm btn-primary w-100"><i class="bi bi-people me-1" aria-hidden="true"></i>Load roster</button>

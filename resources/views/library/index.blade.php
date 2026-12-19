@@ -50,11 +50,11 @@
         <form method="GET" action="{{ route('library.catalogue.index') }}" class="row g-2 align-items-end">
             <div class="col-md-5">
                 <label class="form-label">Search</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title, author, publisher, ISBN or category">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title, author, publisher, ISBN or category" aria-label="Search">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Category</label>
-                <select name="category" class="form-select form-select-sm">
+                <select name="category" class="form-select form-select-sm" aria-label="Category">
                     <option value="">All categories</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>

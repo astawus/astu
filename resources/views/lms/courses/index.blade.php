@@ -26,10 +26,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title, code or description"></div>
+            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title, code or description" aria-label="Search"></div>
             <div class="col-md-3">
                 <label class="form-label">Category</label>
-                <select name="category_id" class="form-select form-select-sm">
+                <select name="category_id" class="form-select form-select-sm" aria-label="Category">
                     <option value="">All categories</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->title }}</option>
@@ -38,7 +38,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Type</label>
-                <select name="type" class="form-select form-select-sm">
+                <select name="type" class="form-select form-select-sm" aria-label="Type">
                     <option value="">Any type</option>
                     @foreach ($types as $type)
                         <option value="{{ $type }}" @selected(request('type') === $type)>{{ ucfirst($type) }}</option>

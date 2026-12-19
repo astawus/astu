@@ -25,7 +25,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Audience</label>
-                <select name="audience" class="form-select form-select-sm" data-auto-submit>
+                <select name="audience" class="form-select form-select-sm" data-auto-submit aria-label="Audience">
                     <option value="">All audiences</option>
                     @foreach ($audiences as $audience)
                         <option value="{{ $audience }}" @selected(request('audience') === $audience)>{{ ucfirst($audience) }}</option>

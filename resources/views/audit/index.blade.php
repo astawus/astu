@@ -19,11 +19,11 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-3">
                 <label class="form-label">Search</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Description or model">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Description or model" aria-label="Search">
             </div>
             <div class="col-md-3">
                 <label class="form-label">Action</label>
-                <select name="action" class="form-select form-select-sm">
+                <select name="action" class="form-select form-select-sm" aria-label="Action">
                     <option value="">All actions</option>
                     @foreach ($actionGroups as $action)
                         <option value="{{ $action }}" @selected(request('action') === $action)>{{ $action }}</option>
@@ -32,7 +32,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">User</label>
-                <select name="user_id" class="form-select form-select-sm">
+                <select name="user_id" class="form-select form-select-sm" aria-label="User">
                     <option value="">Any user</option>
                     @foreach ($users as $user)
                         <option value="{{ $user->id }}" @selected((string) request('user_id') === (string) $user->id)>{{ $user->name }}</option>
@@ -41,11 +41,11 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">From</label>
-                <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm">
+                <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm" aria-label="From">
             </div>
             <div class="col-md-2">
                 <label class="form-label">To</label>
-                <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
+                <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm" aria-label="To">
             </div>
             <div class="col-12 d-flex gap-2">
                 <button class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>

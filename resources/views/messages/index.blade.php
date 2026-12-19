@@ -14,7 +14,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-6">
                 <label class="form-label">Search conversations</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Subject or message text">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Subject or message text" aria-label="Search conversations">
             </div>
             <div class="col-md-3"><button class="btn btn-sm btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button></div>
             <div class="col-md-3 text-md-end small text-muted">{{ $unreadTotal }} unread message(s)</div>

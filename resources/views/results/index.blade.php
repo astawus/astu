@@ -14,7 +14,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label class="form-label">Academic year</label>
-                <select name="academic_year_id" class="form-select form-select-sm">
+                <select name="academic_year_id" class="form-select form-select-sm" aria-label="Academic year">
                     @foreach ($years as $year)
                         <option value="{{ $year->id }}" @selected($yearId == $year->id)>{{ $year->name }}</option>
                     @endforeach
@@ -22,7 +22,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Term</label>
-                <select name="academic_term_id" class="form-select form-select-sm">
+                <select name="academic_term_id" class="form-select form-select-sm" aria-label="Term">
                     <option value="">Full year</option>
                     @foreach ($terms as $term)
                         <option value="{{ $term->id }}" @selected($termId == $term->id)>{{ $term->name }}</option>
@@ -31,7 +31,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Grade</label>
-                <select name="grade_level_id" class="form-select form-select-sm">
+                <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                     <option value="">All grades</option>
                     @foreach ($grades as $grade)
                         <option value="{{ $grade->id }}" @selected(request('grade_level_id') == $grade->id)>{{ $grade->name }}</option>
@@ -40,7 +40,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm">
+                <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected(request('section_id') == $section->id)>{{ $section->gradeLevel?->name }} {{ $section->name }}</option>
@@ -49,7 +49,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">Search</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name or number">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name or number" aria-label="Search">
             </div>
             <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Apply</button></div>
         </form>

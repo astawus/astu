@@ -26,10 +26,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name, username, email or phone"></div>
+            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Name, username, email or phone" aria-label="Search"></div>
             <div class="col-md-3">
                 <label class="form-label">Role</label>
-                <select name="role" class="form-select form-select-sm">
+                <select name="role" class="form-select form-select-sm" aria-label="Role">
                     <option value="">Any role</option>
                     @foreach ($roles as $role)
                         <option value="{{ $role->slug }}" @selected(request('role') === $role->slug)>{{ $role->name }}</option>
@@ -38,7 +38,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Status</label>
-                <select name="status" class="form-select form-select-sm">
+                <select name="status" class="form-select form-select-sm" aria-label="Status">
                     <option value="">Any status</option>
                     @foreach (['active', 'suspended'] as $status)
                         <option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>

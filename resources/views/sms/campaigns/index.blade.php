@@ -26,11 +26,11 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Search</label>
-                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Campaign name or message">
+                <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Campaign name or message" aria-label="Search">
             </div>
             <div class="col-md-3">
                 <label class="form-label">Status</label>
-                <select name="status" class="form-select form-select-sm">
+                <select name="status" class="form-select form-select-sm" aria-label="Status">
                     <option value="">Any status</option>
                     @foreach ($statuses as $status)
                         <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucfirst($status) }}</option>
@@ -39,7 +39,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Audience</label>
-                <select name="audience" class="form-select form-select-sm">
+                <select name="audience" class="form-select form-select-sm" aria-label="Audience">
                     <option value="">Any audience</option>
                     @foreach ($audiences as $value => $label)
                         <option value="{{ $value }}" @selected(($filters['audience'] ?? '') === $value)>{{ $label }}</option>

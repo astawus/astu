@@ -25,10 +25,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Code, name or period"></div>
+            <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Code, name or period" aria-label="Search"></div>
             <div class="col-md-3">
                 <label class="form-label">Data quality</label>
-                <select name="data_quality" class="form-select form-select-sm">
+                <select name="data_quality" class="form-select form-select-sm" aria-label="Data quality">
                     <option value="">Any quality</option>
                     @foreach ($qualities as $quality)
                         <option value="{{ $quality }}" @selected(request('data_quality') === $quality)>{{ ucfirst($quality) }}</option>

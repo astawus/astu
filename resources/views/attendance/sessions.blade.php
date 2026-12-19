@@ -19,15 +19,15 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label class="form-label">From</label>
-                <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm">
+                <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm" aria-label="From">
             </div>
             <div class="col-md-2">
                 <label class="form-label">To</label>
-                <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
+                <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm" aria-label="To">
             </div>
             <div class="col-md-3">
                 <label class="form-label">Grade</label>
-                <select name="grade_level_id" class="form-select form-select-sm">
+                <select name="grade_level_id" class="form-select form-select-sm" aria-label="Grade">
                     <option value="">All grades</option>
                     @foreach ($grades as $grade)
                         <option value="{{ $grade->id }}" @selected(request('grade_level_id') == $grade->id)>{{ $grade->name }}</option>
@@ -36,7 +36,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Section</label>
-                <select name="section_id" class="form-select form-select-sm">
+                <select name="section_id" class="form-select form-select-sm" aria-label="Section">
                     <option value="">All sections</option>
                     @foreach ($sections as $section)
                         <option value="{{ $section->id }}" @selected(request('section_id') == $section->id)>{{ $section->gradeLevel?->name }} {{ $section->name }}</option>

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\AttendanceRecord;
+use App\Models\AttendanceSession;
 use App\Models\School;
 use DOMDocument;
 use DOMElement;
@@ -74,6 +76,32 @@ class AccessibilityTest extends TestCase
         }
     }
 
+    private function assertFilterControlsLabelled(DOMXPath $xpath, string $context): void
+    {
+        $getForm = '//form[contains(concat(" ", translate(normalize-space(@method), "get", "GET"), " "), " GET ")]';
+        $controls = $xpath->query(
+            $getForm.'//input[not(@type="hidden") and not(@type="submit") and not(@type="button")] | '
+            .$getForm.'//select | '
+            .$getForm.'//textarea'
+        );
+
+        $this->assertGreaterThan(0, $controls->length, $context.': expected at least one GET filter control.');
+
+        foreach ($controls as $control) {
+            if (! $control instanceof DOMElement) {
+                continue;
+            }
+
+            $id = $control->getAttribute('id');
+            $hasLabel = $control->getAttribute('aria-label') !== ''
+                || $control->getAttribute('aria-labelledby') !== ''
+                || ($id !== '' && $xpath->query('//label[@for="'.$id.'"]')->length > 0)
+                || $xpath->query('ancestor::label', $control)->length > 0;
+
+            $this->assertTrue($hasLabel, $context.': GET filter control '.($id ?: $control->nodeName).' has no accessible label.');
+        }
+    }
+
     public function test_public_and_auth_pages_share_accessible_document_structure(): void
     {
         $school = School::factory()->create(['name' => 'Accessible Academy']);
@@ -113,6 +141,107 @@ class AccessibilityTest extends TestCase
 
         $invalidVerify = $this->xpath((string) $responses['public verify']->getContent());
         $this->assertSame(1, $invalidVerify->query('//*[@role="alert"][contains(., "No certificate matches")]')->length);
+    }
+
+    public function test_get_filter_forms_have_programmatic_labels_in_blade_views(): void
+    {
+        $controlCount = 0;
+
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $contents = $file->getContents();
+            preg_match_all('/<form\b[^>]*\bmethod="GET"[^>]*>([\s\S]*?)<\/form>/i', $contents, $forms);
+
+            foreach ($forms[1] as $form) {
+                $form = preg_replace('/\{\{.*?\}\}|\{!!.*?\}!!\}/s', '', $form);
+                preg_match_all('/<(?:input|select|textarea)\b[^>]*>/i', $form, $controls);
+
+                foreach ($controls[0] as $control) {
+                    if (preg_match('/\btype="(?:hidden|submit|button|reset|image)"/i', $control)) {
+                        continue;
+                    }
+
+                    $controlCount++;
+                    $hasLabel = (bool) preg_match('/\baria-label(?:ledby)?\s*=/i', $control);
+
+                    if (! $hasLabel && preg_match('/\bid="([^"]+)"/i', $control, $idMatch)) {
+                        $hasLabel = (bool) preg_match('/<label\b[^>]*\bfor="'.preg_quote($idMatch[1], '/').'"/i', $form);
+                    }
+
+                    $this->assertTrue(
+                        $hasLabel,
+                        $file->getPathname().' GET filter control lacks a programmatic label: '.$control
+                    );
+                }
+            }
+        }
+
+        $this->assertGreaterThan(80, $controlCount);
+    }
+
+    public function test_rendered_index_filter_forms_have_programmatic_labels(): void
+    {
+        $school = School::factory()->create();
+        $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        $urls = [
+            'users' => route('users.index'),
+            'students' => route('students.index'),
+            'staff' => route('staff.index'),
+            'teachers' => route('teachers.index'),
+            'finance invoices' => route('finance.invoices.index'),
+            'analytics' => route('analytics.index'),
+            'sms campaigns' => route('sms.campaigns.index'),
+        ];
+
+        foreach ($urls as $context => $url) {
+            $response = $this->actingAs($admin)->get($url)->assertOk();
+            $this->assertFilterControlsLabelled($this->xpath((string) $response->getContent()), $context);
+        }
+    }
+
+    public function test_charts_expose_accessible_names_and_data_alternatives(): void
+    {
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $student = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        $sessionDate = $structure['year']->start_date->copy()->addMonth();
+        $session = AttendanceSession::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'date' => $sessionDate->toDateString(),
+        ]);
+        AttendanceRecord::factory()->create([
+            'attendance_session_id' => $session->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'status' => 'present',
+        ]);
+
+        $analytics = $this->actingAs($admin)->get(route('analytics.index'))->assertOk();
+        $analyticsXpath = $this->xpath((string) $analytics->getContent());
+
+        $monthChart = $analyticsXpath->query('//canvas[@id="monthChart"][@role="img"][@aria-describedby="monthChartData"][@aria-label]');
+        $this->assertSame(1, $monthChart->length);
+        $this->assertStringContainsString('Attendance rate by month:', $monthChart->item(0)->getAttribute('aria-label'));
+        $this->assertSame(1, $analyticsXpath->query('//table[@id="monthChartData"]//caption[contains(., "Attendance rate by month data")]')->length);
+        $this->assertSame(1, $analyticsXpath->query('//details/summary[contains(., "View chart data")]')->length);
+        $this->assertGreaterThan(0, $analyticsXpath->query('//table[@id="monthChartData"]//tbody/tr')->length);
+
+        $range = ['from' => $sessionDate->toDateString(), 'to' => $sessionDate->toDateString()];
+        $reports = $this->actingAs($admin)->get(route('attendance.reports', $range))->assertOk();
+        $reportsXpath = $this->xpath((string) $reports->getContent());
+
+        $attendanceChart = $reportsXpath->query('//canvas[@id="attendanceChart"][@role="img"][@aria-describedby="dailyBreakdown"][@aria-label]');
+        $this->assertSame(1, $attendanceChart->length);
+        $this->assertStringContainsString('Daily attendance rate chart', $attendanceChart->item(0)->getAttribute('aria-label'));
+        $this->assertSame(1, $reportsXpath->query('//table[@id="dailyBreakdown"]//caption[contains(., "Daily attendance rate breakdown")]')->length);
+        $this->assertGreaterThan(0, $reportsXpath->query('//table[@id="dailyBreakdown"]//tbody/tr/td')->length);
     }
 
     public function test_authenticated_shell_exposes_landmarks_navigation_state_and_table_headers(): void
@@ -218,6 +347,14 @@ class AccessibilityTest extends TestCase
                     $path.' contains an icon-only control without an accessible name.'
                 );
             }
+
+            $canvasSource = preg_replace('/\{\{.*?\}\}|\{!!.*?\}!!\}/s', 'BLADE', $contents);
+            preg_match_all('/<canvas\b[^>]*>/i', $canvasSource, $canvases);
+
+            foreach ($canvases[0] as $canvas) {
+                $this->assertMatchesRegularExpression('/\brole="img"/', $canvas, $path.' contains a canvas without role="img".');
+                $this->assertMatchesRegularExpression('/\baria-label="[^"]+"/', $canvas, $path.' contains a canvas without an accessible name.');
+            }
         }
     }
 
@@ -252,7 +389,14 @@ class AccessibilityTest extends TestCase
 
         $js = File::get(public_path('assets/app.js'));
         $this->assertStringContainsString('function setSidebarOpen', $js);
+        $this->assertStringContainsString('function sidebarFocusableElements', $js);
         $this->assertStringContainsString("setAttribute('aria-expanded'", $js);
+        $this->assertStringContainsString("setAttribute('role', 'dialog')", $js);
+        $this->assertStringContainsString("setAttribute('aria-modal', 'true')", $js);
+        $this->assertStringContainsString("removeAttribute('aria-modal')", $js);
         $this->assertStringContainsString("event.key === 'Escape'", $js);
+        $this->assertStringContainsString("event.key !== 'Tab'", $js);
+        $this->assertStringContainsString('first.focus()', $js);
+        $this->assertStringContainsString('last.focus()', $js);
     }
 }
