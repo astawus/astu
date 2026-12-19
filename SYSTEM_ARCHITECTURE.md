@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 42 feature test classes (211 tests) |
+| `tests/Feature` | 42 feature test classes (213 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50502133691`, pass 24, tests 211/4246, commit
+  (`astawus/astu`; latest verified run `50504858075`, pass 25, tests 213/5089, commit
+  `516507f`; previous pass 24 run `50502133691`, tests 211/4246, commit
   `18ee075`; previous pass 23 run `50446205929`, tests 208/4102, commit
   `b4a4993`; previous pass 22 run `50444043883`, tests 201/3743, commit `5744c0e`; previous
   pass 21 run `50441764310`, tests 199/3501, commit `8865489`; previous
@@ -401,7 +402,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
   `aria-atomic="true"`; pagination uses Bootstrap 5.
-- Accessibility baseline (passes 23–24): every HTML layout starts with a skip-to-content
+- Accessibility baseline (passes 23–25): every HTML layout starts with a skip-to-content
   link and focusable `<main id="main-content" tabindex="-1">`; app sidebar/public nav
   landmarks are labelled; active sidebar links carry `aria-current="page"`;
   account/notification/toggle controls have accessible names; the mobile sidebar toggle keeps
@@ -409,10 +410,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab trapped and
   focus restored to the toggle on Escape/toggle/overlay close; decorative icons are
   `aria-hidden="true"`; all table headers use `scope="col"`; icon-only controls have
-  accessible names; public verification input and all 87 GET filter/search controls are
-  labelled; analytics/attendance canvases expose `role="img"`, names and `aria-describedby`
-  data tables; focus-visible/skip-link/reduced-motion styles live in `app.css`. Remaining
-  WCAG/contrast/inline-row-control/PDF limits are recorded as K-61.
+  accessible names; public verification input, all 87 GET filter/search controls and all 439
+  non-GET form controls are labelled; analytics/attendance canvases expose `role="img"`,
+  names and `aria-describedby` data tables; focus-visible/skip-link/reduced-motion styles live
+  in `app.css`. Remaining WCAG/contrast/manual-screen-reader/PDF limits are recorded as K-61.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
   certificates, receipts).
 
@@ -459,7 +460,11 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   dialog semantics/Tab focus trap/focus restoration; `AccessibilityTest` 10/503; suite
   211/4246 across 42 classes; no route/permission/schema changes; K-61 narrowed). Commit
   `18ee075`; GitHub Actions CI run `50502133691` passed all three jobs (`tests` 211/4246,
-  `lint`, `static`).
+  `lint`, `static`). Pass 25 labelled 439 non-GET form controls across 45 views (static Blade
+  tag scanner and rendered non-GET form checks; `AccessibilityTest` 12/1346; suite 213/5089
+  across 42 classes; no route/permission/schema changes; K-61 narrowed). Commit `516507f`;
+  GitHub Actions CI run `50504858075` passed all three jobs (`tests` 213/5089, `lint`,
+  `static`).
 
 ## 12. Extension points
 
@@ -478,7 +483,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 | Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
-| Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on filter controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
+| Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
 
 ## 13. Security posture summary
 

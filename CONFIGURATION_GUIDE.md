@@ -492,7 +492,7 @@ Validation and storage enforce the same policy:
   OLE signature, and uploads remain served from private storage (logos are public by design).
   Configure an external scanner such as ClamAV for stronger detection.
 
-### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; accessibility baseline pass 23, follow-up pass 24)
+### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
 
 These headers are emitted automatically by `App\Http\Middleware\SecurityHeaders` on every
 response (web, `/api/v1`, provider callbacks and error pages) and are not configured through
@@ -522,17 +522,18 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
 - Limitations (K-59): there is no CSP report-only/report-uri collector; HSTS depends on
   Laravel seeing HTTPS; and confirm/print/auto-submit controls rely on `assets/app.js`
   (normal form submission and server authorization are unchanged).
-- Accessibility (pass 23 baseline and pass 24 follow-up, F-46; no `.env` options): all HTML
-  layouts include a skip-to-content link and focusable `<main id="main-content" tabindex="-1">`;
+- Accessibility (pass 23 baseline and pass 24–25 follow-ups, F-46; no `.env` options): all
+  HTML layouts include a skip-to-content link and focusable `<main id="main-content" tabindex="-1">`;
   app/public navigation landmarks are labelled; active sidebar links carry
   `aria-current="page"`; `/assets/app.css` provides skip-link, `:focus-visible` and
   `prefers-reduced-motion` rules and `/assets/app.js` keeps the mobile sidebar toggle's
   `aria-expanded` in sync, opens it as a modal dialog (`role="dialog"`/`aria-modal="true"`),
   moves focus inside, traps Tab/Shift+Tab and closes on Escape/toggle/overlay with focus
   returned to the toggle. All 87 GET filter/search controls across views have explicit
-  `aria-label` names; chart canvases expose `role="img"`, descriptive names and
+  `aria-label` names; pass 25 labelled all 439 previously unlabelled non-GET form controls
+  across 45 views; chart canvases expose `role="img"`, descriptive names and
   `aria-describedby` data tables. Keep both assets deployed. Remaining manual WCAG
-  audit/contrast/inline-row-control/PDF limits are recorded as K-61.
+  audit/contrast and PDF limits are recorded as K-61.
 
 ## 8. PDF configuration
 
@@ -555,7 +556,7 @@ notes:
 | Session invalidation | `SESSION_DRIVER=database`; suspension logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
 | CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
-| Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar ARIA/Escape behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
+| Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |

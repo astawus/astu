@@ -483,6 +483,24 @@ audit, inline row edit/action controls outside GET forms rely on table context, 
 audited. Pushed to `astawus/astu` (`main`, commit `18ee075`); GitHub Actions CI run
 `50502133691` passed all three jobs (`tests` 211/4246, `lint`, `static`).
 
+Hardening pass 25 (2026-12-19) added accessibility labels to non-GET forms (F-46, K-61
+narrowed): explicit `aria-label` names on 439 previously unlabelled non-GET form controls
+across 45 Blade views (407 derived from nearest visible `<label>` context and 32 inline
+row/modal/dynamic controls given contextual labels), covering create/edit forms, modals,
+approval/feedback forms and inline table row actions; every non-GET control now has a
+programmatic label via `aria-label`/`aria-labelledby`, associated `<label for>` or wrapping
+label (one pre-existing attendance status radio labelled through `<label for>`);
+`AccessibilityTest` expanded to 12 tests / 1346 assertions with a quote/parenthesis-aware
+Blade tag scanner static scan of every non-GET form control (excluding
+hidden/submit/button/reset/image) and rendered non-GET form label checks on 11 index/create
+screens (settings, academic, students create, staff, teachers create, users, exams create,
+announcements, indicators, finance fees, LMS courses create); suite **213 tests / 5089
+assertions** across 42 classes; no routes, permissions, roles, migrations or tables changed
+(328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables). Remaining K-61 limits: no
+full WCAG contrast/manual screen-reader audit, PDFs not audited. Pushed to `astawus/astu`
+(`main`, commit `516507f`); GitHub Actions CI run `50504858075` passed all three jobs (`tests`
+213/5089, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -494,10 +512,10 @@ Priority order for remaining work:
    exist. K-44 is closed (CI passes on GitHub); optionally add a MariaDB service job and
    database-service checks to `.github/workflows/ci.yml`.
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
-   baseline and pass 24 added GET filter labels, chart data alternatives and mobile sidebar
-   focus trapping (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit,
-   explicit labels for inline table row controls, PDF accessibility, mobile table/empty
-   states and broader focus-management checks.
+   baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
+   focus trapping, and pass 25 labelled all 439 non-GET form controls including inline row
+   actions (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit, PDF
+   accessibility, mobile table/empty states and broader focus-management checks.
 4. **Performance** — index review for analytics queries, eager-loading audit, pagination on
    large lists, queue monitoring.
 
@@ -524,7 +542,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and pass 23 accessibility baseline (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23–25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

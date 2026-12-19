@@ -271,6 +271,21 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > commit `18ee075`); GitHub Actions CI run `50502133691` passed all three jobs (`tests`
 > 211/4246, `lint`, `static`).
 >
+> Pass 25 added accessibility labels to non-GET forms (F-46, K-61 narrowed): explicit
+> `aria-label` names on 439 previously unlabelled non-GET form controls across 45 Blade
+> views (407 derived from nearest visible `<label>` context and 32 inline row/modal/dynamic
+> controls given contextual labels), covering create/edit forms, modals, approval/feedback
+> forms and inline table row actions; every non-GET control now has a programmatic label via
+> `aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label (one
+> pre-existing attendance status radio labelled through `<label for>`); `AccessibilityTest`
+> expanded to 12 tests / 1346 assertions with a quote/parenthesis-aware Blade tag scanner
+> static scan of every non-GET form control and rendered non-GET labels on 11 index/create
+> screens; suite 213 tests / 5089 assertions across 42 classes; no routes, permissions,
+> roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations,
+> 91 tables). Remaining K-61 limits: no full WCAG contrast/manual screen-reader audit, PDFs
+> not audited. Pushed to `astawus/astu` (`main`, commit `516507f`); GitHub Actions CI run
+> `50504858075` passed all three jobs (`tests` 213/5089, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -305,8 +320,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > empty (F-40 was the last core hardening item and is complete as of pass 20; pass 21
 > authenticated the backup format, pass 22 dropped inline styles with `style-src 'self'`, and
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
-> K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping);
-> remaining items are integration completion (credentials
+> K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
+> pass 25 labelled all 439 non-GET form controls); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 
@@ -361,7 +376,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-46 | Accessibility baseline complete (passes 23–24); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; remaining contrast, screen-reader, inline row-control label and PDF gaps are tracked as K-61 |
+| F-46 | Accessibility baseline complete (passes 23–25); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; remaining contrast, screen-reader and PDF gaps are tracked as K-61 |
 | F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |

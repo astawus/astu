@@ -58,7 +58,7 @@ The High items below are blocked external integrations, not regressions.
 | K-35 | Low | `public/storage` symlink is required for logos/ID cards | Missing link causes 404 images; link created in this environment | Include `php artisan storage:link` in deployment |
 | K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
 | K-60 | Medium | Database restore remains manual, key loss makes backups unrecoverable, and legacy `IEMSENC1` archives are unauthenticated | Pass 21 switched new database/files backups to `IEMSENC2` authenticated AES-256-GCM frames: AES-256-GCM tags and authenticated frame headers (magic, base nonce, index, final flag, length) reject ciphertext modification, reordering, truncation and trailing data, with no output written on failure; key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`. Legacy `IEMSENC1` AES-256-CBC archives remain readable for decryption but still have no authenticated MAC and rely on the `.sha256` sidecar. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` authenticate and decrypt dumps, but loading SQL into MariaDB/SQLite remains manual. Off-site upload still covers `backup:files` only (K-43) | Rewrite/re-encrypt legacy `IEMSENC1` archives as `IEMSENC2` during drills, keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY` and sidecar hashes, run monthly decrypt/import drills, and extend off-site coverage to database dumps with K-43 |
-| K-61 | Medium | Accessibility baseline is implemented but not a full WCAG 2.1 AA audit | Pass 23 added skip links and focusable `main#main-content` in all HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), descriptive account/notification/toggle labels, mobile sidebar `aria-controls`/`aria-expanded` with Escape-close/focus return in `app.js`, `aria-hidden="true"` on decorative icons (868 static + dynamic), `scope="col"` on all 524 table headers, accessible name on the icon-only library copy delete button, a label for the public certificate verification input, live-region flash/alert roles, heading-order fixes on public/auth pages, and skip-link/focus-visible/reduced-motion CSS. Pass 24 added explicit `aria-label` names to all 87 controls in GET search/filter forms across 40 Blade views, accessible chart names with data alternatives (`monthChart` `role="img"`/`aria-label`/`aria-describedby` to a `<details>` data table; `attendanceChart` `role="img"`/date-range label/`aria-describedby` to the daily breakdown table), a static canvas name guard, and mobile sidebar dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved into the sidebar, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close | Remaining gaps: no contrast/colour-blind/manual screen-reader audit, inline table row edit/action controls outside GET filter forms still rely on table headers/context instead of explicit programmatic labels, and PDFs are not screen-reader audited. Run a manual keyboard + screen-reader + contrast audit per screen and add explicit labels/`aria-describedby` for inline table controls; treat keyboard and screen-reader checks as release criteria for new screens |
+| K-61 | Medium | Accessibility baseline is implemented but not a full WCAG 2.1 AA audit | Pass 23 added skip links and focusable `main#main-content` in all HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), descriptive account/notification/toggle labels, mobile sidebar `aria-controls`/`aria-expanded` with Escape-close/focus return in `app.js`, `aria-hidden="true"` on decorative icons (868 static + dynamic), `scope="col"` on all 524 table headers, accessible name on the icon-only library copy delete button, a label for the public certificate verification input, live-region flash/alert roles, heading-order fixes on public/auth pages, and skip-link/focus-visible/reduced-motion CSS. Pass 24 added explicit `aria-label` names to all 87 controls in GET search/filter forms across 40 Blade views, accessible chart names with data alternatives (`monthChart` `role="img"`/`aria-label`/`aria-describedby` to a `<details>` data table; `attendanceChart` `role="img"`/date-range label/`aria-describedby` to the daily breakdown table), a static canvas name guard, and mobile sidebar dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved into the sidebar, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close. Pass 25 added explicit `aria-label` names to 439 previously unlabelled non-GET form controls across 45 Blade views (407 derived from nearest visible `<label>` context, 32 inline row/modal/dynamic controls given contextual labels; every non-GET control now has a programmatic label via `aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label, with one pre-existing attendance status radio labelled through `<label for>`) | Remaining gaps: no contrast/colour-blind/manual screen-reader audit, and PDFs are not screen-reader audited. Run a manual keyboard + screen-reader + contrast audit per screen; treat keyboard and screen-reader checks as release criteria for new screens |
 
 ## 6. Resolved issues (kept for history)
 
@@ -113,7 +113,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (211 tests / 4246 assertions / 42 test classes at last verification).
+  should match it (213 tests / 5089 assertions / 42 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -353,6 +353,23 @@ The High items below are blocked external integrations, not regressions.
   GET forms still rely on table context, PDFs not audited. Pushed to `astawus/astu` (`main`,
   commit `18ee075`); GitHub Actions CI run `50502133691` passed all three jobs (`tests`
   211/4246, `lint`, `static`).
+- Pass 25 added accessibility labels to non-GET forms (F-46, K-61 narrowed): explicit
+  `aria-label` names on 439 previously unlabelled non-GET form controls across 45 Blade
+  views (407 derived from nearest visible `<label>` context and 32 inline row/modal/dynamic
+  controls given contextual labels), covering create/edit forms, modals, approval/feedback
+  and inline table row actions. Every non-GET control now has a programmatic label via
+  `aria-label`/`aria-labelledby`, an associated `<label for>` or a wrapping label (one
+  pre-existing attendance status radio is labelled through `<label for>`). `AccessibilityTest`
+  expanded to 12 tests / 1346 assertions with a quote/parenthesis-aware Blade tag scanner
+  static scan of every non-GET form control (excluding hidden/submit/button/reset/image) and
+  rendered non-GET form label checks on 11 index/create screens (settings, academic, students
+  create, staff, teachers create, users, exams create, announcements, indicators, finance
+  fees, LMS courses create); suite **213 tests / 5089 assertions** across 42 classes; no
+  routes, permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17
+  roles, 21 migrations, 91 tables). Narrowed K-61 limits: no full WCAG contrast/manual
+  screen-reader audit, PDFs not audited. Pushed to `astawus/astu` (`main`, commit `516507f`);
+  GitHub Actions CI run `50504858075` passed all three jobs (`tests` 213/5089, `lint`,
+  `static`).
 
 ## 8. How to report a new issue
 

@@ -3,6 +3,33 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 25 (2026-12-19)
+
+### Changed
+
+- **Accessibility labels for non-GET forms (F-46, K-61 narrowed)**:
+  - Added explicit `aria-label` programmatic names to 439 previously unlabelled non-GET
+    form controls across 45 Blade views (407 derived from the nearest visible `<label>`
+    context and 32 inline row/modal/dynamic controls given contextual labels), covering
+    create/edit forms, modals, approval/feedback forms and inline table row controls. Every
+    non-GET form control now has a programmatic label via `aria-label`/`aria-labelledby`, an
+    associated `<label for>`, or a wrapping label (one pre-existing attendance status radio
+    is labelled through `<label for>`).
+  - `AccessibilityTest` expanded from 10/503 to 12 tests / 1346 assertions: a
+    quote/parenthesis-aware Blade tag scanner (`readBladeTag`) statically scans every
+    non-GET form control across Blade views (excluding hidden/submit/button/reset/image)
+    and requires a programmatic label, plus rendered non-GET form label checks on 11
+    index/create screens (settings, academic, students create, staff, teachers create,
+    users, exams create, announcements, indicators, finance fees, LMS courses create).
+    Full suite **213 tests / 5089 assertions** across 42 classes; no routes, permissions,
+    roles, migrations or tables changed (328 routes: 279 web + 47 API v1 + 2 callbacks;
+    86 permissions; 17 roles; 21 migrations; 91 tables).
+  - Remaining limits recorded as K-61: no full WCAG 2.1 AA contrast/manual screen-reader
+    audit, and PDF accessibility is not audited.
+
+- CI / repository: pass 25 commit `516507f` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50504858075` passed all three jobs (`tests` 213/5089, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 24 (2026-12-19)
 
 ### Changed

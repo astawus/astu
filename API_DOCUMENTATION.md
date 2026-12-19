@@ -48,7 +48,9 @@ focus-visible/skip-link/reduced-motion styles); it added no routes, permissions 
 changes and the JSON contract is unchanged. Pass 24 followed up accessibility (explicit
 labels on GET filter controls, chart `role="img"` names/data tables, mobile sidebar dialog
 semantics/focus trap); it added no routes, permissions or API changes and the JSON contract
-is unchanged.
+is unchanged. Pass 25 added labels to 439 previously unlabelled non-GET form controls across
+45 Blade views; it added no routes, permissions or API changes and the JSON contract is
+unchanged.
 
 ## 2. Authentication model
 

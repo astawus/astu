@@ -43,7 +43,8 @@ one school.
   permissions, roles or routes, so no seeder re-run is required. Pass 24 (accessibility
   follow-up: filter control labels, chart data alternatives and mobile sidebar focus
   trap/dialog semantics) changes no permissions, roles or routes, so no seeder re-run is
-  required.
+  required. Pass 25 (accessibility labels for 439 non-GET form controls) changes no
+  permissions, roles or routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

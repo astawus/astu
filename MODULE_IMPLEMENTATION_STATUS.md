@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 24 — accessibility follow-up) - Test suite: `php artisan test --compact` → **211 passed, 4246 assertions** across 42 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (hardening pass 25 — accessibility labels for non-GET forms) - Test suite: `php artisan test --compact` → **213 passed, 5089 assertions** across 42 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -68,7 +68,7 @@ Status legend:
 | 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
 | 48 | Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; pass 22 moved all inline styles in CSP-covered views to `public/assets/app.css` classes; tested in `SecurityHeadersTest` (7 tests / 329 assertions) |
 | 49 | Role-aware dashboard routing (2026-12-19 fix) | **Verified** | `User::dashboardRoute()` now returns the route names actually defined in `routes/web.php` (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`) instead of undefined `dashboard.*` names that broke `/dashboard` after login; redirect and target rendering tested for every role family in `DashboardRoutingTest` (5 tests / 55 assertions) |
-| 50 | Accessibility and keyboard navigation (F-46, pass 23, follow-up pass 24) | **Partial (baseline hardened)** | Skip links + focusable `main#main-content` in all 7 HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), labelled account/notification controls, mobile sidebar `aria-controls`/`aria-expanded` updated by `app.js`; pass 24 adds modal dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close; decorative icons `aria-hidden` across Blade views (868 static icons + dynamic), table `th` `scope="col"` (524 headers), accessible name on the icon-only library delete button, labelled public verify input, `role="status"`/`role="alert"` flash/validation with `aria-atomic`, skip-link/focus-visible/reduced-motion CSS in `app.css`; pass 24 adds explicit `aria-label` names to all 87 GET filter controls (40 views) and chart `role="img"`/names/`aria-describedby` data tables (`monthChartData`, `dailyBreakdown`); tested in `AccessibilityTest` (10 tests / 503 assertions); remaining WCAG/contrast/inline-row-control/PDF limits in K-61 |
+| 50 | Accessibility and keyboard navigation (F-46, pass 23, follow-ups passes 24–25) | **Partial (baseline hardened)** | Skip links + focusable `main#main-content` in all 7 HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), labelled account/notification controls, mobile sidebar `aria-controls`/`aria-expanded` updated by `app.js`; pass 24 adds modal dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close; decorative icons `aria-hidden` across Blade views (868 static icons + dynamic), table `th` `scope="col"` (524 headers), accessible name on the icon-only library delete button, labelled public verify input, `role="status"`/`role="alert"` flash/validation with `aria-atomic`, skip-link/focus-visible/reduced-motion CSS in `app.css`; pass 24 adds explicit `aria-label` names to all 87 GET filter controls (40 views) and chart `role="img"`/names/`aria-describedby` data tables (`monthChartData`, `dailyBreakdown`); pass 25 adds `aria-label` names to 439 previously unlabelled non-GET form controls across 45 views (407 label-derived + 32 inline row/modal/dynamic context labels; every non-GET control labelled including one pre-existing `<label for>` radio); tested in `AccessibilityTest` (12 tests / 1346 assertions); remaining WCAG/contrast/manual-screen-reader/PDF limits in K-61 |
 
 ## 2. Detail per module
 
@@ -229,7 +229,7 @@ directive), `public/assets/app.css`, `public/assets/app.js` and layout script in
   reported `Route [dashboard.platform] not defined`; tested in `DashboardRoutingTest`
   (5 tests / 55 assertions).
 
-### Accessibility and keyboard navigation — Partial (baseline hardened, passes 23–24, F-46)
+### Accessibility and keyboard navigation — Partial (baseline hardened, passes 23–25, F-46)
 `resources/views/layouts/app.blade.php`, `partials/sidebar.blade.php`,
 `partials/sidebar-nav.blade.php`, `partials/flash.blade.php`, auth/public/error layouts and
 views, `public/assets/app.css` and `public/assets/app.js`.
@@ -250,14 +250,24 @@ views, `public/assets/app.css` and `public/assets/app.js`.
   expose `role="img"`, descriptive labels and `aria-describedby` data tables
   (`monthChartData` in a "View chart data" `<details>`, `dailyBreakdown` with hidden
   caption); a static guard requires every Blade `<canvas>` to have `role="img"` and a name.
+- Pass 25: 439 previously unlabelled non-GET form controls across 45 Blade views carry
+  explicit `aria-label` names (407 derived from the nearest visible `<label>` context and 32
+  inline row/modal/dynamic controls given contextual labels), covering create/edit forms,
+  modals, approval/feedback forms and inline table row actions; every non-GET control now
+  has a programmatic label via `aria-label`/`aria-labelledby`, an associated `<label for>` or
+  a wrapping label (one pre-existing attendance status radio is labelled through `<label
+  for>`).
 - Flash success/warning messages use `role="status"`, errors/validation use `role="alert"`,
   all with `aria-atomic="true"`; login/two-factor/public headings follow h1→h2/h3 order.
 - `app.css` provides the hidden-until-focused skip link, `:focus-visible` outlines and a
   `prefers-reduced-motion` rule.
-- Tests: `AccessibilityTest` (10 tests / 503 assertions). Limitations (K-61): full WCAG 2.1
-  AA contrast/manual screen-reader audit not done; inline table row edit/action controls
-  outside GET filter forms rely on surrounding table headers/context rather than explicit
-  labels; PDF accessibility not audited.
+- Tests: `AccessibilityTest` (12 tests / 1346 assertions) adds a quote/parenthesis-aware
+  Blade tag scanner static scan of every non-GET form control (excluding
+  hidden/submit/button/reset/image) and rendered non-GET form label checks on 11
+  index/create screens (settings, academic, students create, staff, teachers create, users,
+  exams create, announcements, indicators, finance fees, LMS courses create). Limitations
+  (K-61): full WCAG 2.1 AA contrast/manual screen-reader audit not done; PDF accessibility
+  not audited.
 
 ### Academic structure — Verified
 `AcademicController` + views cover years, terms, grades, sections, subjects, classrooms.

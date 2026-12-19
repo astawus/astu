@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 24 — accessibility follow-up, K-61 narrowed)
+Last updated: 2026-12-19 (hardening pass 25 — accessibility labels for non-GET forms, K-61 narrowed)
 
 ## 1. Vision
 
@@ -341,13 +341,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 211
-  tests / 4246 assertions across 42 classes (pass 24). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 213
+  tests / 5089 assertions across 42 classes (pass 25). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
 
-### 3.18 Accessibility and keyboard navigation (F-46, passes 23–24)
+### 3.18 Accessibility and keyboard navigation (F-46, passes 23–25)
 
 - Every HTML layout (`layouts/app`, `auth/login`, `auth/two-factor`, `public/home`,
   `public/school`, `public/verify`, `errors/layout`) begins with a
@@ -368,7 +368,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   icons plus dynamic icon usages); icon-only controls have accessible names, table headers
   use `scope="col"` (524 headers), and content images keep meaningful `alt` text. All 87
   controls in GET search/filter forms across 40 Blade views carry explicit `aria-label`
-  programmatic names (pass 24). The public certificate verification input has a `<label>`.
+  programmatic names (pass 24). Pass 25 added explicit `aria-label` names to 439 previously
+  unlabelled non-GET form controls across 45 Blade views (407 derived from the nearest
+  visible `<label>` context and 32 inline row/modal/dynamic controls given contextual
+  labels); every non-GET control now has a programmatic label via
+  `aria-label`/`aria-labelledby`, an associated `<label for>` or a wrapping label (one
+  pre-existing attendance status radio is labelled through `<label for>`). The public
+  certificate verification input has a `<label>`.
   Login/two-factor validation and flash success/warning/error regions expose
   `role="alert"`/`role="status"` with `aria-atomic="true"`. Heading order is h1 for page
   titles and h2/h3 for cards/sections on the public, login and two-factor pages.
@@ -382,13 +388,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `prefers-reduced-motion` transition/animation reduction rule. All styling stays CSP-safe
   in `app.css`.
 - No routes, permissions, roles, migrations or tables changed. `AccessibilityTest`
-  (10 tests / 503 assertions) verifies rendered document shells, form labels, landmarks,
+  (12 tests / 1346 assertions) verifies rendered document shells, form labels, landmarks,
   flash live regions, active nav state, sidebar ARIA/dialog/focus-trap JS hooks, static
   icon/table/icon-only-name/canvas scans, GET filter form labels across views and rendered
-  index pages, chart names/data tables, layout skip links and CSS/JS hooks. Limitations
-  recorded as K-61: no full WCAG 2.1 AA audit/contrast remediation, inline table row
-  edit/action controls outside GET filter forms still rely on table context, and PDFs are
-  not screen-reader audited.
+  index pages, non-GET form control labels via a quote/parenthesis-aware Blade tag scanner
+  and rendered non-GET forms on 11 index/create screens, chart names/data tables, layout skip
+  links and CSS/JS hooks. Limitations recorded as K-61: no full WCAG 2.1 AA
+  audit/contrast remediation, and PDFs are not screen-reader audited.
 
 ## 4. Non-functional requirements
 
@@ -402,7 +408,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
-| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and inline row-control/PDF checks remain K-61 |
+| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
 
 ## 5. Constraints
 
