@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 25 — accessibility labels for non-GET forms, K-61 narrowed)
+Last updated: 2026-12-19 (hardening pass 26 — query efficiency, streamed report exports)
 
 ## 1. Vision
 
@@ -341,8 +341,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 213
-  tests / 5089 assertions across 42 classes (pass 25). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 220
+  tests / 5139 assertions across 43 classes (pass 26). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -396,6 +396,23 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   links and CSS/JS hooks. Limitations recorded as K-61: no full WCAG 2.1 AA
   audit/contrast remediation, and PDFs are not screen-reader audited.
 
+### 3.19 Query efficiency and streamed report exports (F-44 partial, pass 26)
+
+- `ResultService::averagesForStudents()` and `attendanceRatesForStudents()` compute grouped
+  SQL aggregates for sets of students while preserving academic year/term filters and
+  `TenantContext` school scoping on exams and attendance sessions; `averageFor()` and
+  `attendanceRate()` delegate to them.
+- Analytics risk scoring, promotion review and bulk promotion approval use the batched
+  aggregates; `AnalyticsController` eager-loads sections, `PromotionController::approveAll()`
+  preloads existing promotion records and the grade-level map, and `Student::primaryGuardian()`
+  reuses an eager-loaded `guardians` relation instead of querying per row.
+- School report CSV exports (students, attendance, finance, results) stream rows in 500-row
+  chunks (`lazy` / `lazyByIdDesc` with eager-loaded relations) rather than loading full tables.
+- `QueryEfficiencyTest` (4 tests / 25 assertions) asserts steady-state query counts stay
+  constant as enrolments/students grow; batch parity and tenant-scope checks live in
+  `ExamResultsTest` (4 tests / 41 assertions) and bulk approval in `PromotionTest`
+  (4 tests / 28 assertions). No routes, permissions, roles, migrations or tables changed.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -405,7 +422,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys; paginated lists; aggregates computed in SQL where practical |
+| Performance | Indexed foreign keys; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume composite index tuning, caching and queue monitoring remain F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |

@@ -501,6 +501,20 @@ full WCAG contrast/manual screen-reader audit, PDFs not audited. Pushed to `asta
 (`main`, commit `516507f`); GitHub Actions CI run `50504858075` passed all three jobs (`tests`
 213/5089, `lint`, `static`).
 
+Hardening pass 26 (2026-12-19) hardened query efficiency and report exports (F-44 partial):
+`ResultService` adds `averagesForStudents()` and `attendanceRatesForStudents()` grouped SQL
+aggregates (year/term filters and `TenantContext` exam/session scoping); analytics risk
+scoring and promotion review/bulk approval use the batched aggregates, eager-load sections
+and preload existing promotion records/grade-level map; `Student::primaryGuardian()` reuses
+eager-loaded guardians; all four school CSV report exports stream in 500-row
+`lazy`/`lazyByIdDesc` chunks with eager-loaded relations. New `QueryEfficiencyTest` (4 tests
+/ 25 assertions) asserts steady-state query counts stay constant as enrolments/students
+grow; `ExamResultsTest` expanded to 4/41 (batch parity/tenant scoping) and `PromotionTest` to
+4/28 (bulk approval). Suite **220 tests / 5139 assertions** across 43 classes; no routes,
+permissions, roles, migrations or tables changed (328 routes, 86 permissions, 17 roles, 21
+migrations, 91 tables). Pushed to `astawus/astu` (`main`, commit `eaae8c4`); GitHub Actions
+CI run `50514210327` passed all three jobs (`tests` 220/5139, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -516,8 +530,10 @@ Priority order for remaining work:
    focus trapping, and pass 25 labelled all 439 non-GET form controls including inline row
    actions (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit, PDF
    accessibility, mobile table/empty states and broader focus-management checks.
-4. **Performance** — index review for analytics queries, eager-loading audit, pagination on
-   large lists, queue monitoring.
+4. **Performance** — pass 26 delivered grouped result/attendance aggregates, batched
+   analytics/promotion evaluation (removing per-student N+1 queries), guardian relation reuse
+   and 500-row lazy/streamed report CSV exports with query-budget tests; remaining work is
+   real-volume index plan review, analytics caching and queue monitoring (F-41/F-44/F-45).
 
 ## Phase 7 — Product expansion (in progress)
 

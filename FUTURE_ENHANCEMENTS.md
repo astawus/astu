@@ -286,6 +286,17 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > not audited. Pushed to `astawus/astu` (`main`, commit `516507f`); GitHub Actions CI run
 > `50504858075` passed all three jobs (`tests` 213/5089, `lint`, `static`).
 >
+> Pass 26 hardened query efficiency and streamed report exports (F-44 partial):
+> `ResultService` grouped `averagesForStudents()`/`attendanceRatesForStudents()` aggregates
+> with tenant-scoped exam/session filters; analytics risk, promotion review and bulk approval
+> use batched aggregates with eager loading; `Student::primaryGuardian()` reuses loaded
+> guardians; all four school CSV report exports stream in 500-row lazy chunks. New
+> `QueryEfficiencyTest` 4/25, `ExamResultsTest` 4/41 and `PromotionTest` 4/28; suite **220
+> tests / 5139 assertions** across 43 classes; no routes, permissions, roles, migrations or
+> tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91 tables). Pushed to
+> `astawus/astu` (`main`, commit `eaae8c4`); GitHub Actions CI run `50514210327` passed all
+> three jobs (`tests` 220/5139, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -369,7 +380,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-41 | Cache analytics aggregates | Large schools make dashboard queries heavy |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review with real data volumes | Current indexes cover FK lookups; add composite indexes based on query plans |
+| F-44 | Index review with real data volumes (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports) | Current indexes cover FK lookups; add composite indexes based on query plans |
 | F-45 | Horizontally scalable queue workers | Database queue is fine for one school; Redis/SQS later |
 
 ## 6. UX and accessibility

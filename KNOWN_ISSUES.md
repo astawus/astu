@@ -113,7 +113,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (213 tests / 5089 assertions / 42 test classes at last verification).
+  should match it (220 tests / 5139 assertions / 43 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -370,6 +370,18 @@ The High items below are blocked external integrations, not regressions.
   screen-reader audit, PDFs not audited. Pushed to `astawus/astu` (`main`, commit `516507f`);
   GitHub Actions CI run `50504858075` passed all three jobs (`tests` 213/5089, `lint`,
   `static`).
+- Pass 26 hardened query efficiency and streamed report exports (F-44 partial):
+  `ResultService` grouped `averagesForStudents()`/`attendanceRatesForStudents()` SQL
+  aggregates with academic year/term filters and tenant-scoped exam/session filters;
+  analytics risk scoring and promotion review/bulk approval batch aggregates and preload
+  sections, existing promotion records and grade levels; `Student::primaryGuardian()` reuses
+  eager-loaded guardians; all four school CSV report exports stream in 500-row
+  `lazy`/`lazyByIdDesc` chunks with eager-loaded relations. New `QueryEfficiencyTest`
+  (4 tests / 25 assertions), `ExamResultsTest` expanded to 4/41 and `PromotionTest` to 4/28;
+  suite **220 tests / 5139 assertions** across 43 classes; no routes, permissions, roles,
+  migrations or tables changed (328 routes, 86 permissions, 17 roles, 21 migrations, 91
+  tables). Pushed to `astawus/astu` (`main`, commit `eaae8c4`); GitHub Actions CI run
+  `50514210327` passed all three jobs (`tests` 220/5139, `lint`, `static`).
 
 ## 8. How to report a new issue
 

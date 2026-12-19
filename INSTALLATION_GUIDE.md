@@ -107,7 +107,7 @@ C:\xampp\php\php.exe artisan storage:link
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
   pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23,
-  pass 24 and pass 25 made no permission or role changes).
+  pass 24, pass 25 and pass 26 made no permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce and `style-src 'self'`, `X-Content-Type-Options`,
@@ -311,7 +311,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 213 passed / 5089 assertions (42 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 220 passed / 5139 assertions (43 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -323,8 +323,9 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50504858075` (commit `516507f`, pass 25) passed all three jobs (`tests` 213/5089, `lint`,
-`static`); pass 24 run `50502133691` (commit `18ee075`) passed all three jobs (`tests`
+`50514210327` (commit `eaae8c4`, pass 26) passed all three jobs (`tests` 220/5139, `lint`,
+`static`); pass 25 run `50504858075` (commit `516507f`) passed all three jobs (`tests`
+213/5089, `lint`, `static`); pass 24 run `50502133691` (commit `18ee075`) passed all three jobs (`tests`
 211/4246, `lint`, `static`); pass 23 run `50446205929` (commit `b4a4993`) passed all three
 jobs (`tests` 208/4102, `lint`, `static`); pass 22 run `50444043883` (commit `5744c0e`) passed all three
 jobs (`tests` 201/3743, `lint`, `static`); pass 21 run `50441764310` (commit

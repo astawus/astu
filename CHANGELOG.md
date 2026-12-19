@@ -3,6 +3,35 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 26 (2026-12-19)
+
+### Changed
+
+- **Query efficiency and report export streaming**:
+  - `ResultService` adds `averagesForStudents()` and `attendanceRatesForStudents()` grouped
+    SQL aggregate queries (preserving year/term filters and `TenantContext` exam/session
+    scoping); `averageFor()` and `attendanceRate()` delegate to them instead of loading
+    per-student marks, attendance rows and grading scales.
+  - Analytics risk scoring and promotion review/bulk approval use the batch aggregates,
+    eager-load `section` where rendered, and bulk approval preloads existing promotion
+    records and grade levels.
+  - `Student::primaryGuardian()` reuses an eager-loaded `guardians` relation; student
+    register, invoice detail and student export no longer issue per-row guardian queries.
+  - School report CSV exports stream rows in 500-row chunks (`lazy` / `lazyByIdDesc` with
+    eager-loaded relations), including the previously eager student export (now ordered by
+    id).
+  - Tests: new `QueryEfficiencyTest` (4 tests / 25 assertions) verifies steady-state query
+    counts stay constant as enrolments/students grow for analytics risk, promotion review,
+    student register guardians and streamed student export; `ExamResultsTest` expanded from
+    2/25 to 4/41 (batch parity and tenant-context scoping); `PromotionTest` expanded from
+    3/19 to 4/28 (bulk approval decisions). Full suite **220 tests / 5139 assertions**
+    across 43 classes; no routes, permissions, roles, migrations or tables changed
+    (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 21 migrations;
+    91 tables).
+
+- CI / repository: pass 26 commit `eaae8c4` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50514210327` passed all three jobs (`tests` 220/5139, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 25 (2026-12-19)
 
 ### Changed

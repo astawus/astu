@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-19 (hardening pass 25 — accessibility labels for non-GET forms)
+Last run: 2026-12-19 (hardening pass 26 — query efficiency, batched aggregates and streamed CSV exports)
 Command: `php artisan test --compact`
-Result: **213 passed, 5089 assertions, 0 failures** (42 classes, ~231 s, in-memory SQLite)
+Result: **220 passed, 5139 assertions, 0 failures** (43 classes, ~115 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -43,12 +43,12 @@ Result: **213 passed, 5089 assertions, 0 failures** (42 classes, ~231 s, in-memo
 | `AttendanceAbsenceAlertTest` | 4 | 28 | Verified-only alert, idempotency, correction cancellation, school toggle, honest `pending_configuration` |
 | `AcademicOperationsTest` | 2 | 25 | Attendance register lock (423/422), attendance reports; timetable overlap rejection for section/teacher/classroom, valid slot, removal |
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
-| `ExamResultsTest` | 2 | 25 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks |
+| `ExamResultsTest` | 4 | 41 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates |
 | `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
 | `AnalyticsAndReportsTest` | 3 | 29 | Analytics dashboard aggregates on SQLite, reports index + CSV exports (students/attendance/finance/results), permissions/404 |
-| `PromotionTest` | 3 | 19 | Applied promotion, same-year refusal, graduation |
+| `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
 | `DatabaseBackupTest` | 9 | 102 | Encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation |
@@ -78,7 +78,8 @@ Result: **213 passed, 5089 assertions, 0 failures** (42 classes, ~231 s, in-memo
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `SecurityHeadersTest` | 7 | 329 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, and a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded) |
 | `AccessibilityTest` | 12 | 1346 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), and analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure |
-| **Total** | **213** | **5089** | 42 classes |
+| `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
+| **Total** | **220** | **5139** | 43 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -357,7 +358,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `static`) on 2026-12-19. Pass 24 run `50502133691` on commit `18ee075` passed all three jobs
   (`tests` 211 passed / 4246 assertions, `lint`, `static`) on 2026-12-19. Pass 25 run
   `50504858075` on commit `516507f` passed all three jobs (`tests` 213 passed / 5089
-  assertions, `lint`, `static`) on 2026-12-19.
+  assertions, `lint`, `static`) on 2026-12-19. Pass 26 run `50514210327` on commit `eaae8c4`
+  passed all three jobs (`tests` 220 passed / 5139 assertions, `lint`, `static`) on
+  2026-12-19.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 42 feature test classes (213 tests) |
+| `tests/Feature` | 43 feature test classes (220 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50504858075`, pass 25, tests 213/5089, commit
+  (`astawus/astu`; latest verified run `50514210327`, pass 26, tests 220/5139, commit
+  `eaae8c4`; previous pass 25 run `50504858075`, tests 213/5089, commit
   `516507f`; previous pass 24 run `50502133691`, tests 211/4246, commit
   `18ee075`; previous pass 23 run `50446205929`, tests 208/4102, commit
   `b4a4993`; previous pass 22 run `50444043883`, tests 201/3743, commit `5744c0e`; previous
@@ -188,7 +189,7 @@ account can reach platform routes or platform-wide data.
 | `StudentAdmissionService` | Admission transaction, enrolment, duplicate detection, guardian link, promotion enrolment |
 | `AttendanceAlertService` | Idempotent absence outbox creation, rendering, cancellation; also calls `NotificationService` for in-app absence notices |
 | `NotificationService` | In-app database notifications: linked student/guardian absence and payment-status notices, audience-targeted announcement notices, active-user/school checks and dedupe |
-| `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate |
+| `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate, and pass 26 grouped batch aggregates (`averagesForStudents`, `attendanceRatesForStudents`) with tenant scoping |
 | `ItemAnalysisService` | Classical test theory statistics from marks and responses |
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
@@ -464,6 +465,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   tag scanner and rendered non-GET form checks; `AccessibilityTest` 12/1346; suite 213/5089
   across 42 classes; no route/permission/schema changes; K-61 narrowed). Commit `516507f`;
   GitHub Actions CI run `50504858075` passed all three jobs (`tests` 213/5089, `lint`,
+  `static`). Pass 26 hardened query efficiency and report exports (grouped result/attendance
+  aggregates with tenant scoping; batched analytics risk and promotion review/bulk approval
+  with eager loading; guardian relation reuse; streamed 500-row lazy CSV exports;
+  `QueryEfficiencyTest` 4/25, `ExamResultsTest` 4/41, `PromotionTest` 4/28; suite 220/5139
+  across 43 classes; no route/permission/schema changes; F-44 partial). Commit `eaae8c4`;
+  GitHub Actions CI run `50514210327` passed all three jobs (`tests` 220/5139, `lint`,
   `static`).
 
 ## 12. Extension points

@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 25 — accessibility labels for non-GET forms) - Test suite: `php artisan test --compact` → **213 passed, 5089 assertions** across 42 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-19 (hardening pass 26 — query efficiency and streamed report exports) - Test suite: `php artisan test --compact` → **220 passed, 5139 assertions** across 43 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 21 migrations (18 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -46,10 +46,10 @@ Status legend:
 | 26 | Portal payment submission | **Verified** | Student ownership, pending payment and duplicate transaction ID validation tested; portal invoice pages also show online gateway state/reason and web initiation routes create pending-only payments (`SBX-...` in sandbox, audit, ownership/paid/balance guards, no HTTP in sandbox) tested |
 | 27 | Refunds / scholarships | **Verified** | Refund requests against verified payments with reserved balance, approve/reject by `finance.refund`; scholarship records (percent/fixed, optional fee type/year, toggle, delete); administrative records only, no ledger mutation — tested |
 | 28 | Online payment gateways / callbacks / reconciliation | **Partial** | Implemented and locally tested: `PaymentGateway` contract, `PaymentManager`, `HttpPaymentGateway` (generic configurable live adapter), `SandboxPaymentGateway` (`SBX-...`, no network), pending-only portal initiation on both web invoice pages and API portal endpoints, signed callback webhook (`POST /payments/callback/{provider}`) with `payment_webhooks` persistence + unique dedupe + quarantine + matching pending payments without verifying, `payments:reconcile` flag-only hourly job, `sandbox:configure`/`payments:simulate-callback` + fixtures (`PaymentSandboxWebhookTest`). Live merchant credentials and official provider-specific wire formats/signature schemes are still pending (K-03) |
-| 29 | Analytics dashboards | **Verified** | Live aggregates; driver-aware month grouping runs on SQLite and MariaDB; dashboard aggregates tested |
+| 29 | Analytics dashboards | **Verified** | Live aggregates; driver-aware month grouping runs on SQLite and MariaDB; pass 26 batches result/attendance aggregates for risk scoring and eager-loads sections; dashboard aggregates tested |
 | 29b | Educational indicators management | **Verified** | School-scoped CRUD with unique code per school, unit/data-quality validation, search/filter, audit and cross-school 404 tested |
 | 30 | Regression (predictive) model | **Verified** | Dataset, training, persistence, insufficient-data refusal tested |
-| 31 | Reports / CSV export | **Verified** | School reports index + CSV student/attendance/finance/results exports; permissions/404 tested |
+| 31 | Reports / CSV export | **Verified** | School reports index + CSV student/attendance/finance/results exports streamed in 500-row lazy chunks with eager-loaded relations (pass 26); permissions/404 and query-stability tested |
 | 32 | Announcements | **Verified** | CRUD, audience/date/public visibility rules, audit, tenant boundaries and public site display tested; published announcements also fan out in-app notifications by audience/school (author excluded, draft→published only), tested (`NotificationInboxTest`) |
 | 33 | Public site | **Verified** | Active-school filtering, inactive 404, verify pages (certificates and course certificates) tested |
 | 34 | User management / roles UI | **Verified** | Create/update/reset/status/self-suspend, role create/permissions/guarded deletion (system, platform, assigned-user blocks), cross-school/platform restrictions, and pass 16 admin two-factor reset (`POST /users/{user}/reset-two-factor`, `users.manage`, self-reset refusal, platform-admin-only guard for platform-admin targets, tenant scoping, 2FA badge/Reset 2FA UI, `user.two_factor_reset` audit) tested |
@@ -69,6 +69,7 @@ Status legend:
 | 48 | Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; pass 22 moved all inline styles in CSP-covered views to `public/assets/app.css` classes; tested in `SecurityHeadersTest` (7 tests / 329 assertions) |
 | 49 | Role-aware dashboard routing (2026-12-19 fix) | **Verified** | `User::dashboardRoute()` now returns the route names actually defined in `routes/web.php` (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`, `student.dashboard`, `parent.dashboard`) instead of undefined `dashboard.*` names that broke `/dashboard` after login; redirect and target rendering tested for every role family in `DashboardRoutingTest` (5 tests / 55 assertions) |
 | 50 | Accessibility and keyboard navigation (F-46, pass 23, follow-ups passes 24–25) | **Partial (baseline hardened)** | Skip links + focusable `main#main-content` in all 7 HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), labelled account/notification controls, mobile sidebar `aria-controls`/`aria-expanded` updated by `app.js`; pass 24 adds modal dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close; decorative icons `aria-hidden` across Blade views (868 static icons + dynamic), table `th` `scope="col"` (524 headers), accessible name on the icon-only library delete button, labelled public verify input, `role="status"`/`role="alert"` flash/validation with `aria-atomic`, skip-link/focus-visible/reduced-motion CSS in `app.css`; pass 24 adds explicit `aria-label` names to all 87 GET filter controls (40 views) and chart `role="img"`/names/`aria-describedby` data tables (`monthChartData`, `dailyBreakdown`); pass 25 adds `aria-label` names to 439 previously unlabelled non-GET form controls across 45 views (407 label-derived + 32 inline row/modal/dynamic context labels; every non-GET control labelled including one pre-existing `<label for>` radio); tested in `AccessibilityTest` (12 tests / 1346 assertions); remaining WCAG/contrast/manual-screen-reader/PDF limits in K-61 |
+| 51 | Query efficiency and streamed report exports (F-44 partial, pass 26) | **Verified (batch/streaming baseline)** | `ResultService::averagesForStudents()`/`attendanceRatesForStudents()` grouped SQL aggregates preserve year/term filters and `TenantContext` exam/session scoping; `AnalyticsController` risk scoring and `PromotionController` review/bulk approval use batched aggregates, eager-loaded sections, preloaded promotion records and grade-level map; `Student::primaryGuardian()` reuses eager-loaded guardians; `ReportController` streams all four school CSV exports with `lazy(500)`/`lazyByIdDesc(500)` and eager-loaded relations; tested in `QueryEfficiencyTest` (4 tests / 25 assertions), `ExamResultsTest` (4/41) and `PromotionTest` (4/28); remaining real-volume index tuning/caching/queue monitoring tracked as F-41/F-44/F-45 |
 
 ## 2. Detail per module
 
@@ -372,8 +373,8 @@ Laravel scheduler to run every minute.
 ### Examinations, results and PDFs — Verified
 `ExamController` (create, marks, submit, approve, publish, lock, questions, responses,
 analysis), `ResultService`, `ItemAnalysisService`, `ResultController`, `CertificateController`.
-Tests: `ExamResultsTest` (full lifecycle, summary averages, item analysis count/mean/min/max,
-immutability after publication), `PublicSiteTest` (verify) and `AdminAndDocumentsTest`
+Tests: `ExamResultsTest` (4 tests / 41 assertions: full lifecycle, summary averages, item analysis count/mean/min/max,
+immutability after publication, pass 26 batch average/attendance parity and tenant-scoped batch aggregates), `PublicSiteTest` (verify) and `AdminAndDocumentsTest`
 (PDF response smoke tests for report card, transcript and receipt; unverified receipt 404;
 certificate issuance + public verification). Visual PDF layout remains manual QA. Pass 14
 adds exam invigilation rosters: `ExamInvigilation`, `ExamInvigilationController`,
@@ -386,7 +387,7 @@ cross-exam warnings, wrong-exam/cross-school 404s, audits; tested in
 
 ### Promotion — Verified
 `PromotionController::index/decide/approveAll`.
-Tests: `PromotionTest` (applied promote, same-year refusal, graduate).
+Tests: `PromotionTest` (4 tests / 28 assertions: applied promote, same-year refusal, graduate, bulk approval decisions).
 
 ### LMS — Verified
 `Lms\CourseController`, `AssignmentController`, `QuizController`, `LibraryController`,

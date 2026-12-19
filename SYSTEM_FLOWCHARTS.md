@@ -439,3 +439,24 @@ Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; P
 screen-reader audited. Automated coverage lives in `AccessibilityTest` (12 tests / 1346
 assertions), including static and rendered programmatic-label checks for all GET filter and
 non-GET form controls (quote/parenthesis-aware Blade tag scanner).
+
+## 18. Query efficiency and streamed report exports (F-44 partial, pass 26)
+
+```mermaid
+flowchart TD
+    A[Analytics risk or promotion review / bulk approval] --> B[Collect active enrolment student IDs]
+    B --> C[ResultService averagesForStudents: one grouped SQL aggregate over published exam marks]
+    B --> D[ResultService attendanceRatesForStudents: one grouped SQL aggregate over session attendance]
+    C --> E[Map per-student averages to risk or eligibility rows]
+    D --> E
+    E --> F[Apply min-average and min-attendance rules; bulk approval preloads existing records and grade levels]
+    G[Student register / student detail / student export] --> H[Eager-load guardians once; Student primaryGuardian reuses the loaded relation]
+    I[Report CSV export: students, attendance, finance or results] --> J[lazy 500 or lazyByIdDesc 500 chunks with eager-loaded relations]
+    J --> K[Stream rows to php://output without loading the full table]
+```
+
+Query-budget tests (`QueryEfficiencyTest`, 4 tests / 25 assertions) keep steady-state query
+counts constant as students/enrolments grow for analytics risk, promotion review, student
+register guardians and streamed student export. Batch aggregates preserve year/term filters
+and `TenantContext` exam/session scoping. Remaining scale work (real-volume index plan review,
+analytics caching, queue monitoring) stays tracked under F-41/F-43/F-44/F-45.
