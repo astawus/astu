@@ -123,17 +123,17 @@ class ReportController extends Controller
 
     protected function exportStudents(?AcademicYear $year): StreamedResponse
     {
-        $enrollments = StudentEnrollment::query()
+        $query = StudentEnrollment::query()
             ->when($year, fn ($q) => $q->where('academic_year_id', $year->id))
             ->where('status', 'active')
             ->with(['student.guardians', 'gradeLevel', 'section'])
-            ->get();
+            ->orderBy('id');
 
-        return response()->streamDownload(function () use ($enrollments) {
+        return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Student number', 'Full name', 'Gender', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Verified', 'Status']);
 
-            foreach ($enrollments as $enrollment) {
+            foreach ($query->lazy(500) as $enrollment) {
                 $student = $enrollment->student;
 
                 if (! $student) {
@@ -161,18 +161,16 @@ class ReportController extends Controller
 
     protected function exportAttendance(?AcademicYear $year): StreamedResponse
     {
-        $records = AttendanceRecord::query()
+        $query = AttendanceRecord::query()
             ->with(['student', 'session.section.gradeLevel'])
             ->when($year, fn ($q) => $q->whereHas('session', fn ($inner) => $inner
-                ->whereBetween('date', [$year->start_date, $year->end_date])))
-            ->orderByDesc('id')
-            ->get();
+                ->whereBetween('date', [$year->start_date, $year->end_date])));
 
-        return response()->streamDownload(function () use ($records) {
+        return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Date', 'Grade', 'Section', 'Student number', 'Student', 'Status', 'Remarks']);
 
-            foreach ($records as $record) {
+            foreach ($query->lazyByIdDesc(500) as $record) {
                 fputcsv($out, [
                     $record->session?->date?->format('Y-m-d'),
                     $record->session?->section?->gradeLevel?->name,
@@ -190,17 +188,16 @@ class ReportController extends Controller
 
     protected function exportFinance(?AcademicYear $year): StreamedResponse
     {
-        $invoices = Invoice::query()
+        $query = Invoice::query()
             ->with('student')
             ->when($year, fn ($q) => $q->where('academic_year_id', $year->id))
-            ->orderBy('invoice_number')
-            ->get();
+            ->orderBy('invoice_number');
 
-        return response()->streamDownload(function () use ($invoices) {
+        return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Invoice', 'Student number', 'Student', 'Category', 'Description', 'Amount', 'Paid', 'Balance', 'Status', 'Due date']);
 
-            foreach ($invoices as $invoice) {
+            foreach ($query->lazy(500) as $invoice) {
                 fputcsv($out, [
                     $invoice->invoice_number,
                     $invoice->student?->student_number,
@@ -221,17 +218,15 @@ class ReportController extends Controller
 
     protected function exportResults(?AcademicYear $year): StreamedResponse
     {
-        $marks = ExamMark::query()
+        $query = ExamMark::query()
             ->with(['student', 'exam.subject', 'exam.section.gradeLevel'])
-            ->when($year, fn ($q) => $q->whereHas('exam', fn ($inner) => $inner->where('academic_year_id', $year->id)))
-            ->orderByDesc('id')
-            ->get();
+            ->when($year, fn ($q) => $q->whereHas('exam', fn ($inner) => $inner->where('academic_year_id', $year->id)));
 
-        return response()->streamDownload(function () use ($marks) {
+        return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Student number', 'Student', 'Grade', 'Subject', 'Exam', 'Type', 'Marks', 'Maximum', 'Percent', 'Absent', 'Published']);
 
-            foreach ($marks as $mark) {
+            foreach ($query->lazyByIdDesc(500) as $mark) {
                 $exam = $mark->exam;
 
                 fputcsv($out, [

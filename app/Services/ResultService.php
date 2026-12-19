@@ -8,6 +8,7 @@ use App\Models\AttendanceRecord;
 use App\Models\ExamMark;
 use App\Models\GradingScale;
 use App\Models\Student;
+use App\Support\TenantContext;
 use Illuminate\Support\Collection;
 
 class ResultService
@@ -99,7 +100,46 @@ class ResultService
 
     public function averageFor(Student $student, ?int $academicYearId = null, ?int $academicTermId = null): ?float
     {
-        return $this->summary($student, $academicYearId, $academicTermId)['average'];
+        return $this->averagesForStudents([$student->id], $academicYearId, $academicTermId)[(int) $student->id] ?? null;
+    }
+
+    /**
+     * Published-result averages for many students in one aggregate query.
+     *
+     * @param  iterable<int, int>  $studentIds
+     * @return array<int, float>
+     */
+    public function averagesForStudents(iterable $studentIds, ?int $academicYearId = null, ?int $academicTermId = null): array
+    {
+        $ids = collect($studentIds)
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $tenant = app(TenantContext::class);
+
+        return ExamMark::withoutGlobalScopes()
+            ->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
+            ->whereIn('exam_marks.student_id', $ids)
+            ->whereNotNull('exams.published_at')
+            ->when($tenant->shouldScope(), fn ($q) => $q->where('exams.school_id', $tenant->id()))
+            ->when($academicYearId, fn ($q) => $q->where('exams.academic_year_id', $academicYearId))
+            ->when($academicTermId, fn ($q) => $q->where('exams.academic_term_id', $academicTermId))
+            ->groupBy('exam_marks.student_id')
+            ->selectRaw('exam_marks.student_id, SUM(CASE WHEN exam_marks.is_absent THEN 0 ELSE exam_marks.marks_obtained END) as obtained, SUM(exams.max_marks) as maximum')
+            ->get()
+            ->mapWithKeys(fn ($row) => [
+                (int) $row->student_id => (float) $row->maximum > 0
+                    ? round((float) $row->obtained / (float) $row->maximum * 100, 2)
+                    : null,
+            ])
+            ->filter(fn ($average) => $average !== null)
+            ->all();
     }
 
     /**
@@ -107,20 +147,44 @@ class ResultService
      */
     public function attendanceRate(Student $student, ?AcademicYear $year = null): ?float
     {
-        $records = AttendanceRecord::withoutGlobalScopes()
-            ->where('student_id', $student->id)
-            ->when($year, function ($query) use ($year) {
-                $query->whereHas('session', fn ($q) => $q->whereBetween('date', [$year->start_date, $year->end_date]));
-            })
-            ->get();
+        return $this->attendanceRatesForStudents([$student->id], $year)[(int) $student->id] ?? null;
+    }
 
-        if ($records->isEmpty()) {
-            return null;
+    /**
+     * Attendance rates for many students in one aggregate query.
+     *
+     * @param  iterable<int, int>  $studentIds
+     * @return array<int, float>
+     */
+    public function attendanceRatesForStudents(iterable $studentIds, ?AcademicYear $year = null): array
+    {
+        $ids = collect($studentIds)
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [];
         }
 
-        $present = $records->whereIn('status', ['present', 'late'])->count();
+        $tenant = app(TenantContext::class);
 
-        return round($present / $records->count() * 100, 2);
+        return AttendanceRecord::withoutGlobalScopes()
+            ->join('attendance_sessions', 'attendance_sessions.id', '=', 'attendance_records.attendance_session_id')
+            ->whereIn('attendance_records.student_id', $ids)
+            ->when($tenant->shouldScope(), fn ($q) => $q->where('attendance_sessions.school_id', $tenant->id()))
+            ->when($year, fn ($q) => $q->whereBetween('attendance_sessions.date', [$year->start_date, $year->end_date]))
+            ->groupBy('attendance_records.student_id')
+            ->selectRaw("attendance_records.student_id, COUNT(*) as total, SUM(CASE WHEN attendance_records.status IN ('present', 'late') THEN 1 ELSE 0 END) as present")
+            ->get()
+            ->mapWithKeys(fn ($row) => [
+                (int) $row->student_id => (int) $row->total > 0
+                    ? round((int) $row->present / (int) $row->total * 100, 2)
+                    : null,
+            ])
+            ->filter(fn ($rate) => $rate !== null)
+            ->all();
     }
 
     public function gradingScale(int $schoolId): ?GradingScale

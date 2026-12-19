@@ -45,10 +45,14 @@ class PromotionController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $rows = $enrollments->map(function (StudentEnrollment $enrollment) use ($results, $year, $minAverage, $minAttendance, $records) {
+        $studentIds = $enrollments->pluck('student_id');
+        $averages = $results->averagesForStudents($studentIds, $year->id);
+        $attendanceRates = $results->attendanceRatesForStudents($studentIds, $year);
+
+        $rows = $enrollments->map(function (StudentEnrollment $enrollment) use ($averages, $attendanceRates, $minAverage, $minAttendance, $records) {
             $student = $enrollment->student;
-            $average = $results->averageFor($student, $year->id);
-            $attendance = $results->attendanceRate($student, $year);
+            $average = $averages[(int) $student->id] ?? null;
+            $attendance = $attendanceRates[(int) $student->id] ?? null;
 
             $decidable = $average !== null && $attendance !== null;
             $eligible = $decidable && $average >= $minAverage && $attendance >= $minAttendance;
@@ -239,18 +243,27 @@ class PromotionController extends Controller
             ->where('academic_year_id', $year->id)->where('status', 'active')
             ->with(['student', 'gradeLevel'])->get();
 
+        $studentIds = $enrollments->pluck('student_id');
+        $averages = $results->averagesForStudents($studentIds, $year->id);
+        $attendanceRates = $results->attendanceRatesForStudents($studentIds, $year);
+        $existing = PromotionRecord::query()
+            ->where('academic_year_id', $year->id)
+            ->pluck('student_id')
+            ->flip();
+        $gradesByLevel = GradeLevel::query()->where('school_id', $schoolId)->get()->keyBy('level');
+
         foreach ($enrollments as $enrollment) {
             $student = $enrollment->student;
             if (! $student || $student->status !== 'active' || ! $enrollment->gradeLevel) {
                 continue;
             }
 
-            if (PromotionRecord::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)->exists()) {
+            if ($existing->has($student->id)) {
                 continue;
             }
 
-            $average = $results->averageFor($student, $year->id);
-            $attendance = $results->attendanceRate($student, $year);
+            $average = $averages[(int) $student->id] ?? null;
+            $attendance = $attendanceRates[(int) $student->id] ?? null;
 
             if ($average === null) {
                 $skipped++;
@@ -263,7 +276,7 @@ class PromotionController extends Controller
 
             $decision = $eligible ? ($isFinal ? 'graduate' : 'promote') : 'repeat';
             $nextGrade = $eligible && ! $isFinal
-                ? GradeLevel::query()->where('school_id', $schoolId)->where('level', $enrollment->gradeLevel->level + 1)->first()
+                ? $gradesByLevel->get((int) $enrollment->gradeLevel->level + 1)
                 : $enrollment->gradeLevel;
 
             PromotionRecord::query()->create([

@@ -36,7 +36,7 @@ class AnalyticsController extends Controller
         $enrollments = StudentEnrollment::query()
             ->when($year, fn ($q) => $q->where('academic_year_id', $year->id))
             ->where('status', 'active')
-            ->with(['student', 'gradeLevel'])
+            ->with(['student', 'gradeLevel', 'section'])
             ->get();
 
         $byGrade = $enrollments->groupBy(fn ($enrollment) => $enrollment->gradeLevel?->name ?? 'Unassigned')
@@ -91,16 +91,20 @@ class AnalyticsController extends Controller
             'submissions' => AssignmentSubmission::query()->count(),
         ];
 
+        $studentIds = $enrollments->pluck('student_id');
+        $averages = $results->averagesForStudents($studentIds, $year?->id);
+        $attendanceRates = $results->attendanceRatesForStudents($studentIds, $year);
+
         $risk = $enrollments
-            ->map(function (StudentEnrollment $enrollment) use ($results, $year) {
+            ->map(function (StudentEnrollment $enrollment) use ($averages, $attendanceRates) {
                 $student = $enrollment->student;
 
                 if (! $student) {
                     return null;
                 }
 
-                $average = $results->averageFor($student, $year?->id);
-                $attendance = $results->attendanceRate($student, $year);
+                $average = $averages[(int) $student->id] ?? null;
+                $attendance = $attendanceRates[(int) $student->id] ?? null;
 
                 if ($average === null && $attendance === null) {
                     return null;

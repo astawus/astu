@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\AttendanceRecord;
+use App\Models\AttendanceSession;
 use App\Models\Exam;
 use App\Models\ExamMark;
 use App\Models\GradeLevel;
@@ -169,5 +171,79 @@ class PromotionTest extends TestCase
         $record = PromotionRecord::query()->where('student_id', $student->id)->firstOrFail();
         $this->assertSame('graduate', $record->decision);
         $this->assertNull($record->to_grade_level_id);
+    }
+
+    public function test_bulk_approval_records_proposed_decisions_and_skips_students_without_results(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $admin = $this->userWithRole($school, 'school_admin');
+        $structure = $this->academicSetup($school);
+
+        $eligible = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+        $failing = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+        $withoutMarks = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+
+        $exam = Exam::factory()->published()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'academic_term_id' => $structure['term']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'max_marks' => 100,
+        ]);
+
+        ExamMark::factory()->create([
+            'exam_id' => $exam->id,
+            'school_id' => $school->id,
+            'student_id' => $eligible->id,
+            'marks_obtained' => 80,
+        ]);
+        ExamMark::factory()->create([
+            'exam_id' => $exam->id,
+            'school_id' => $school->id,
+            'student_id' => $failing->id,
+            'marks_obtained' => 40,
+        ]);
+
+        $session = AttendanceSession::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'date' => $structure['year']->start_date->copy()->addMonth()->toDateString(),
+        ]);
+
+        foreach ([$eligible, $failing, $withoutMarks] as $student) {
+            AttendanceRecord::factory()->create([
+                'attendance_session_id' => $session->id,
+                'school_id' => $school->id,
+                'student_id' => $student->id,
+                'status' => 'present',
+            ]);
+        }
+
+        $this->actingAs($admin)->post(route('promotion.approve-all'), [
+            'academic_year_id' => $structure['year']->id,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $eligibleRecord = PromotionRecord::query()->where('student_id', $eligible->id)->firstOrFail();
+        $failingRecord = PromotionRecord::query()->where('student_id', $failing->id)->firstOrFail();
+        $this->assertSame('promote', $eligibleRecord->decision);
+        $this->assertSame(80.0, (float) $eligibleRecord->average);
+        $this->assertSame(100.0, (float) $eligibleRecord->attendance_rate);
+        $this->assertSame('repeat', $failingRecord->decision);
+        $this->assertSame(40.0, (float) $failingRecord->average);
+        $this->assertDatabaseMissing('promotion_records', [
+            'student_id' => $withoutMarks->id,
+            'academic_year_id' => $structure['year']->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'promotion.bulk',
+            'school_id' => $school->id,
+        ]);
     }
 }

@@ -47,6 +47,11 @@ class Student extends Model
 
     public function primaryGuardian(): ?Guardian
     {
+        if ($this->relationLoaded('guardians')) {
+            return $this->guardians->first(fn (Guardian $guardian) => (bool) ($guardian->pivot->is_primary ?? false))
+                ?? $this->guardians->first();
+        }
+
         return $this->guardians()->wherePivot('is_primary', true)->first()
             ?? $this->guardians()->first();
     }
