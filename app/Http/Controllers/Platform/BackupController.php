@@ -67,6 +67,7 @@ class BackupController extends Controller
             'items' => collect($items),
             'databaseKeep' => (int) config('backup.keep', 7),
             'filesKeep' => (int) config('backup.files.keep', 7),
+            'databaseEncrypt' => (bool) config('backup.encrypt', true),
             'filesEncrypt' => (bool) config('backup.files.encrypt', true),
             'filesKeyConfigured' => $keyConfigured,
             'offsiteDisk' => trim((string) config('backup.offsite.disk', '')),

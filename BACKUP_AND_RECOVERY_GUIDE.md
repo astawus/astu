@@ -2,21 +2,32 @@
 
 ## 1. Honest status
 
-**Database backups and files/environment archives are automated; application code and
-production-grade off-site storage/restore verification remain operator responsibilities.**
+**Database backups and files/environment archives are automated and encrypted at rest by
+default; application code and production-grade off-site storage/restore verification remain
+operator responsibilities.**
 
-`php artisan db:backup` (daily 01:30) creates a database backup:
+`php artisan db:backup` (daily 01:30) creates an encrypted, checksummed database backup:
 
 - MySQL/MariaDB: runs `mysqldump --single-transaction --routines --triggers --result-file=...`
-  (set `DB_DUMP_BINARY` if `mysqldump` is not on PATH, e.g.
+  to a temporary plaintext dump (set `DB_DUMP_BINARY` if `mysqldump` is not on PATH, e.g.
   `C:\xampp\mysql\bin\mysqldump.exe` on Windows/XAMPP).
-- SQLite: uses `VACUUM INTO` to write a consistent compact copy.
-- Written to `storage/app/backups` (`BACKUP_PATH` override) as `iems-YYYYMMDD_HHMMSS.sql`
-  (MySQL) or `.sqlite` (SQLite). The directory is outside `public/`.
-- Retention defaults to keeping the newest 7 backups (`BACKUP_KEEP`; override per run with
-  `--keep=N`); older `iems-*` files in the directory are pruned. `--keep` must be at least 1.
-- Each successful run writes an audit row (`system.backup_created`). If the dump fails, the
-  partial file is deleted and the command exits non-zero with the error.
+- SQLite: uses `VACUUM INTO` to write a consistent compact temporary copy.
+- By default (`BACKUP_DB_ENCRYPT=true`) the temporary dump is encrypted as AES-256-CBC with
+  random 16-byte IV and `IEMSENC1` magic, streamed in 1 MiB chunks, with the key derived via
+  SHA-256 from `BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY`). Output is
+  `iems-YYYYMMDD_HHMMSS.sql.enc` (MySQL/MariaDB) or `.sqlite.enc` (SQLite) in
+  `storage/app/backups` (`BACKUP_PATH` override), outside `public/`.
+  `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` writes a plain `.sql`/`.sqlite` dump instead.
+- The temporary plaintext `.iems-db-*.tmp.sql|sqlite` file is removed in a `finally` block
+  whether the run succeeds or fails; a partial destination is also deleted on failure. If no
+  encryption key is configured, encryption fails before any backup or audit row is written.
+- A `.sha256` sidecar (checksum + filename) is written next to every database backup
+  (encrypted or plain). Retention defaults to keeping the newest 7 backups (`BACKUP_KEEP`;
+  override per run with `--keep=N`); older `iems-*` database backups (both `.enc` and plain)
+  and their sidecars in the directory are pruned. `--keep` must be at least 1.
+- Each successful run writes an audit row (`system.backup_created`) with the file name, size,
+  SHA-256 checksum and `encrypted` flag. If the dump or encryption fails, partial files are
+  deleted and the command exits non-zero with the error.
 - `--connection=` and `--path=` allow backing up a specific connection/directory.
 
 `php artisan backup:files` (daily 01:45) archives `storage/app/private`,
@@ -40,32 +51,44 @@ production-grade off-site storage/restore verification remain operator responsib
 Verification and restore helpers:
 
 - `php artisan backup:verify FILE [--checksum]` validates the `.sha256` sidecar (required
-  with `--checksum`), rejects empty files, and confirms `.zip`/`.zip.enc` archives decrypt and
-  open as readable ZIPs; `.sql`/`.sqlite` files pass when non-empty. Non-zero exit on any
-  failure.
+  with `--checksum`), rejects empty files, decrypts `.sql.enc`/`.sqlite.enc` database backups
+  and confirms the plaintext is non-empty (and that decrypted SQLite starts with the
+  `SQLite format 3` header), confirms `.zip`/`.zip.enc` archives decrypt and open as readable
+  ZIPs, and passes plain `.sql`/`.sqlite` files when non-empty. Non-zero exit on any failure.
+- `php artisan backup:decrypt FILE --output=FILE [--force]` verifies the `IEMSENC1` header
+  and sidecar checksum (when present), refuses to write over an existing output unless
+  `--force` is supplied, refuses an output path equal to the encrypted input, decrypts to the
+  chosen file for restore drills/recovery and audits `system.backup_decrypted`. It never
+  chooses an output path automatically and supports both database dumps and files archives.
 - `php artisan backup:restore-files ARCHIVE --target=DIR [--force]` verifies the checksum
   first, validates every archive entry before writing (rejecting absolute paths, drive
   letters, `..` traversal), requires `--target` (it never restores over the application
   root automatically), refuses to overwrite existing files unless `--force` is supplied, and
   audits `system.files_backup_restored`. Restore into a scratch directory for drills, then
   copy files into place using §5.
-- Platform → Backups (`/platform/backups`) lists database dumps and files archives with
-  category, size, modification time, encryption flag and checksum sidecar preview, and allows
-  safe downloads (`GET /platform/backups/{filename}`). Access requires platform access plus
+- Platform → Backups (`/platform/backups`) lists database dumps (including `.sql.enc` and
+  `.sqlite.enc`) and files archives with category, size, modification time, encryption flag
+  and checksum sidecar preview, and allows safe downloads
+  (`GET /platform/backups/{filename}`). It also shows database and files encryption settings
+  plus the `backup:decrypt` recovery hint. Access requires platform access plus
   `backups.manage` (effectively `super_admin`; school roles and `multi_school_admin` get 403).
   Each download audits `system.backup_downloaded`; unsafe or missing names return 404. The
-  screen does not trigger backups.
+  screen does not trigger backups or restores.
 
 The scheduler only runs if invoked (`php artisan schedule:work` in development, or a cron
 entry / Windows Task Scheduler job running `php artisan schedule:run` every minute).
 
-**Still operator-managed:** application code/release archives, database dump encryption at
-rest (files archives are encrypted; `.sql` dumps are not unless you wrap the backup
-directory/off-site storage with encryption), monthly restore drills, monitoring/alerting on
-backup failures, and configuring a real remote disk/SMTP. The local MariaDB `mysqldump` path
-was verified manually against MariaDB 10.11 (232,171-byte dump verified with
-`backup:verify`); off-site upload is covered by tests with a faked disk, not a real bucket.
-Manual procedures for files/environment/restore remain below for code archives and recovery.
+**Still operator-managed:** application code/release archives, database restore execution
+(the CLI decrypts and verifies dumps, but loading SQL into MariaDB remains manual — see §5),
+monthly restore drills, monitoring/alerting on backup failures, remote off-site copies of
+database dumps (the optional off-site upload covers `backup:files` only, K-43), and
+configuring a real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
+against MariaDB 10.11 on 2026-12-19 with encryption enabled: `db:backup` produced a
+254,696-byte `iems-*.sql.enc`, `backup:verify --checksum` decrypted it successfully and
+`backup:decrypt` wrote a 254,667-byte plaintext MariaDB dump starting with `-- MariaDB dump`;
+an earlier plain manual path produced a 232,171-byte dump. Off-site upload is covered by tests
+with a faked disk, not a real bucket. Manual procedures for files/environment/restore remain
+below for code archives and recovery.
 
 ## 2. What must be backed up
 
@@ -83,6 +106,13 @@ Manual procedures for files/environment/restore remain below for code archives a
 database backup **without** the matching `.env`/`APP_KEY` restores the rows but the encrypted
 credentials become unreadable. Store the `.env` separately and securely (password manager /
 secrets vault), and never commit it to source control.
+
+**Backup encryption key:** database dumps and files archives use the key derived from
+`BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY` when unset). Losing that key makes every
+encrypted `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable — there is no
+recovery path or back door. Keep at least one copy of the key outside the backup storage
+location and test that the recovery copy works during drills. Rotating/changing the key does
+not re-encrypt old backups; keep the old key until old backups expire.
 
 Sessions and cache live in the database (`SESSION_DRIVER=database`,
 `CACHE_STORE=database`). Restoring the database restores sessions and cached data; users may
@@ -114,6 +144,11 @@ Get-Content "$dir\iems.sql" -Tail 3
 include `-- Dump completed on ...`. If `root` has a password, add `-p` and enter it
 interactively (never embed passwords in scripts committed to the repo).
 
+This ad-hoc command writes a plaintext SQL file. For routine backups prefer
+`php artisan db:backup --path="D:\iems-backups\$stamp"` (encrypted `.sql.enc` + `.sha256`
+sidecar, automatic cleanup); if you keep manual dumps, encrypt them before storing them
+off-site (for example with `gpg --symmetric --cipher-algo AES256`).
+
 ### 3.2 Files
 
 ```powershell
@@ -141,7 +176,10 @@ Restore dependencies with `composer install --no-dev --optimize-autoloader` afte
 ### 3.4 Verify the backup
 
 - Database dump size is stable across days (a sudden drop suggests truncation).
-- Check tail for `Dump completed`; on the server run `php artisan backup:verify FILE`.
+- Check tail for `Dump completed` in a decrypted scratch copy; on the server run
+  `php artisan backup:verify FILE --checksum` (for `.sql.enc`/`.sqlite.enc` this decrypts to
+  a temp file and validates the plaintext) and run a decrypt drill with
+  `php artisan backup:decrypt FILE --output=<scratch-file>` before importing.
 - For `backup:files` output run `php artisan backup:verify <archive> --checksum` and perform
   a restore drill with `php artisan backup:restore-files <archive> --target=<scratch-dir>`
   at least monthly.
@@ -171,7 +209,10 @@ gpg --symmetric --cipher-algo AES256 "$DIR/env" && shred -u "$DIR/env"
 ```
 
 Run from cron, e.g. daily at 01:30, and prune old backups after N days. Keep at least one
-off-site copy so a server loss does not take the backups with it.
+off-site copy so a server loss does not take the backups with it. These ad-hoc shell commands
+produce unencrypted SQL/archives unless piped through gpg/age or another encryption tool;
+`php artisan db:backup` and `php artisan backup:files` already encrypt by default and can be
+scheduled instead when PHP/composer dependencies are available on the server.
 
 ## 5. Restore procedure
 
@@ -192,13 +233,28 @@ off-site copy so a server loss does not take the backups with it.
 # Drop and recreate the target database (destructive — double-check the name!)
 C:\xampp\mysql\bin\mysql.exe -u root -e "DROP DATABASE IF EXISTS iems; CREATE DATABASE iems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
+# For an encrypted automated backup, verify and decrypt to a scratch plaintext file first
+php artisan backup:verify "C:\xampp\htdocs\iems\storage\app\backups\iems-<stamp>.sql.enc" --checksum
+php artisan backup:decrypt "C:\xampp\htdocs\iems\storage\app\backups\iems-<stamp>.sql.enc" --output="D:\restore\iems-<stamp>.sql"
+C:\xampp\mysql\bin\mysql.exe -u root iems < "D:\restore\iems-<stamp>.sql"
+
+# Or for a plain .sql backup (e.g. --no-encrypt / BACKUP_DB_ENCRYPT=false / manual dump)
 C:\xampp\mysql\bin\mysql.exe -u root iems < "D:\iems-backups\<stamp>\iems.sql"
 ```
+
+Delete the decrypted scratch SQL file after the restore/verification is complete; keep the
+encrypted `.enc` backup as the retained copy. If the target is a SQLite `.sqlite.enc`
+backup, decrypt it with `backup:decrypt` (or verify it with `backup:verify --checksum`) and
+confirm the plaintext starts with `SQLite format 3` before replacing the database file.
 
 On Linux:
 
 ```bash
-zcat /var/backups/iems/<stamp>/iems.sql.gz | mysql iems
+php artisan backup:verify /var/backups/iems/<stamp>/iems-<stamp>.sql.enc --checksum
+php artisan backup:decrypt /var/backups/iems/<stamp>/iems-<stamp>.sql.enc --output=/var/backups/iems/<stamp>/iems.sql
+mysql iems < /var/backups/iems/<stamp>/iems.sql
+# For a manual gzip dump instead:
+# zcat /var/backups/iems/<stamp>/iems.sql.gz | mysql iems
 ```
 
 If you are restoring the dump into a *different* database name for testing, that is fine for
@@ -227,9 +283,11 @@ Copy-Item -Recurse -Force "D:\iems-backups\<stamp>\storage-public\*"  "C:\xampp\
 Copy-Item -Force "D:\iems-backups\<stamp>\.env" "C:\xampp\htdocs\iems\.env"
 ```
 
-The files archive is encrypted with `BACKUP_ENCRYPTION_KEY` (or `APP_KEY` when unset);
-restoring on another machine requires the same key that was active when the archive was
-created. Keep that key separately from the backups.
+Database dumps and files archives are encrypted with the key derived from
+`BACKUP_ENCRYPTION_KEY` (or `APP_KEY` when unset); restoring
+on another machine requires the same key that was active when the backup was created. Keep
+that key separately from the backups. `backup:decrypt` also works on `.zip.enc` archives if
+you need to inspect a files archive as plain ZIP; otherwise use `backup:restore-files`.
 
 Ensure `public/storage` still links to `storage/app/public`:
 
@@ -287,12 +345,18 @@ record counts in the scratch database instead of pointing production at it.
 - Do **not** run `migrate:fresh` or `migrate:reset` on production — it destroys all data.
 - If schema/data is corrupted, restore from the pre-deployment backup (§5).
 
-### 6.3 Lost or rotated `APP_KEY`
+### 6.3 Lost or rotated `APP_KEY` / backup encryption key
 
 - Restoring the matching `.env` from backup recovers encrypted integration configs.
-- If the key is gone forever, integrations must be re-entered through Settings →
-  Integrations. Other data is unaffected because only `integrations.config` is encrypted.
-- Do not generate a new key and assume old rows decrypt; they will not.
+- If `APP_KEY` is gone forever, integrations must be re-entered through Settings →
+  Integrations. Other data is unaffected because only `integrations.config` (and 2FA
+  secrets/recovery codes) is encrypted with `APP_KEY`. Do not generate a new key and assume
+  old rows decrypt; they will not.
+- Backups encrypted with `BACKUP_ENCRYPTION_KEY` or `APP_KEY` cannot be decrypted without
+  that exact key; a lost key means encrypted database dumps and files archives are
+  unrecoverable. Keep the key in a separate secrets vault/offline copy. If the old key is
+  still known, old backups remain readable after rotation; only future backups use the new
+  key.
 
 ### 6.4 Lost upload files only
 
@@ -322,7 +386,7 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
 | Retention | 7 daily, 4 weekly, 12 monthly (adjust to policy) |
 | Off-site | At least one encrypted off-site copy |
 | Access | Backups contain PII and financial records; restrict to authorised staff |
-| Encryption | Encrypt backups at rest and in transit |
+| Encryption | Encrypt backups at rest and in transit; `db:backup` and `backup:files` encrypt by default (`IEMSENC1` AES-256-CBC) with `.sha256` sidecars; keep the key separately and consider storage-layer encryption as defence in depth |
 | Testing | Restore drill monthly; record the result and time taken |
 | Monitoring | Alert if a scheduled dump fails or is unexpectedly small |
 
@@ -334,37 +398,60 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
   the bank/aggregator are outside IEMS; keep provider statements.
 - **User browser data**: nothing important is stored client-side beyond the session cookie.
 - **Malicious tampering with backups**: protect backup storage credentials separately from
-  the application server.
+  the application server. The `IEMSENC1` format uses AES-256-CBC without an authenticated
+  encryption MAC; integrity relies on the `.sha256` sidecar, so an attacker who can rewrite
+  both an encrypted backup and its sidecar could alter ciphertext undetected (K-60). Store
+  sidecar hashes or backup copies separately where tampering is in scope.
+- **Lost backup encryption key**: losing `BACKUP_ENCRYPTION_KEY`/`APP_KEY` permanently makes
+  encrypted `.sql.enc`, `.sqlite.enc` and `.zip.enc` backups unreadable; keep an offline
+  recovery copy of the key.
 
 ## 9. Automation status and remaining work
 
 Implemented and tested:
 
-- `db:backup` — MySQL/MariaDB `mysqldump` and SQLite `VACUUM INTO`, daily 01:30 schedule in
-  `routes/console.php`, retention pruning (`BACKUP_KEEP` / `--keep`), partial-file cleanup,
-  `system.backup_created` audit. Tested by `DatabaseBackupTest`; the MariaDB dump was also
-  exercised manually against local MariaDB and passed `backup:verify`.
+- `db:backup` — MySQL/MariaDB `mysqldump` and SQLite `VACUUM INTO` to a temporary dump,
+  encrypted by default into `.sql.enc`/`.sqlite.enc` (AES-256-CBC `IEMSENC1`, streaming key
+  derivation from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), plain `.sql`/`.sqlite` via
+  `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`, `.sha256` sidecars, temporary plaintext cleanup
+  on success/failure, daily 01:30 schedule in `routes/console.php`, retention pruning
+  (`BACKUP_KEEP` / `--keep`, both encrypted and plain forms plus sidecars), missing-key
+  refusal with no artifacts, and `system.backup_created` audit including `sha256`/`encrypted`.
+  Tested by `DatabaseBackupTest` (8 tests / 93 assertions, including streaming large files and
+  legacy `IEMSENC1` readability); the MariaDB `mysqldump` encrypted path was also exercised
+  manually against local MariaDB 10.11 and passed `backup:verify --checksum` and
+  `backup:decrypt` (plaintext dump readable).
+- `backup:decrypt` — verifies `IEMSENC1`/sidecar, requires explicit `--output`, overwrite
+  guard/`--force`, rejects output equal to input and audits `system.backup_decrypted`; tested
+  for database dumps including decrypted SQLite integrity, wrong-key/tamper/failure cleanup
+  and malformed input.
 - `backup:files` — encrypted/plain archives of `storage/app/private`,
   `storage/app/public` and `.env`, `.sha256` sidecars, retention pruning, optional off-site
   upload (`BACKUP_OFFSITE_DISK`), daily 01:45 schedule, audit rows. Tested by
   `FilesBackupTest` including off-site upload via `Storage::fake`.
-- `backup:verify` — checksum and archive readability verification (tamper detection tested).
+- `backup:verify` — checksum and archive readability verification for plain/encrypted
+  database dumps and files archives (decrypts `.sql.enc`/`.sqlite.enc`, checks non-empty
+  plaintext/SQLite header; tamper and truncation failures tested).
 - `backup:restore-files` — checksum verification, zip-slip rejection, required `--target`,
   overwrite guard/`--force` and restore audit (tested).
 - Platform → Backups screen guarded by platform access + `backups.manage` with safe
-  download, path-containment checks and download audit (tested; school roles forbidden).
-- `backup:files` checksums and restore drill can be run in CI/staging with
-  `backup:verify`/`backup:restore-files` (the current `.github/workflows/ci.yml` runs the
-  PHPUnit suite, Pint lint and static checks; backup drills are not automated in CI).
+  download, path-containment checks and download audit (tested; school roles forbidden); shows
+  database/files encryption state and lists encrypted database dumps with checksum sidecars.
+- `backup:verify` checksums and decrypt/restore drills can be run in CI/staging (the current
+  `.github/workflows/ci.yml` runs the PHPUnit suite, Pint lint and static checks; backup
+  drills are not automated in CI).
 
-Remaining operator hardening (see `KNOWN_ISSUES.md` K-43):
+Remaining operator hardening (see `KNOWN_ISSUES.md` K-43 and K-60):
 
-- Configure and verify a real remote off-site disk (`BACKUP_OFFSITE_DISK`) and real
-  monitoring/alerts for failed scheduled backups.
-- Decide whether database `.sql` dumps need encryption at rest at the storage layer.
-- Keep one copy of `BACKUP_ENCRYPTION_KEY`/`.env`/`APP_KEY` outside the backup location;
-  losing it makes encrypted files archives unrecoverable.
-- Never store backup files under `public/`.
+- Configure and verify a real remote off-site disk (`BACKUP_OFFSITE_DISK`) for files archives
+  and a remote copy/monitoring path for encrypted database dumps, plus alerts for failed
+  scheduled backups.
+- Database restore remains manual (there is no `backup:restore-db` command or web restore
+  UI); verify decrypted dumps by importing into a scratch database during monthly drills.
+- The `IEMSENC1` format is AES-256-CBC without an authenticated MAC; sidecar SHA-256 detects
+  corruption/tampering unless the attacker can rewrite both files, and key loss makes
+  encrypted backups unrecoverable (K-60). Keep `BACKUP_ENCRYPTION_KEY`/`.env`/`APP_KEY`
+  copies outside the backup location; never store backup files under `public/`.
 
 Related retention note: scheduled `audit:prune` deletes audit rows older than the configured
 `AUDIT_RETENTION_DAYS` window in chunks and records `system.audit_pruned`; pruned audit rows

@@ -87,9 +87,11 @@ timetable/locking tests, staff attendance/leave screens with tests, academic/dir
 student-record/announcement coverage, refunds/scholarships administrative workflows,
 educational indicators management, profile editing, guarded role deletion, `.env.example`
 aligned with IEMS, `db:backup` (daily 01:30, retention, audit, SQLite tests and local
-MariaDB `mysqldump` verified manually), `backup:files` (daily 01:45, encrypted archives,
-checksums, optional off-site upload, prune, audit), `backup:verify`/`backup:restore-files`
-(overwrite guard, zip-slip rejection), platform-only Backups list/download screen
+MariaDB `mysqldump` verified manually; pass 20 encrypts dumps by default into
+`.sql.enc`/`.sqlite.enc` with `.sha256` sidecars and supports `--no-encrypt`), `backup:files`
+(daily 01:45, encrypted archives, checksums, optional off-site upload, prune, audit),
+`backup:verify`/`backup:decrypt`/`backup:restore-files` (overwrite guard, zip-slip rejection),
+platform-only Backups list/download screen with encryption state
 (`backups.manage` + platform access), student number format settings UI with preview and
 issuance lock, email notification channel (templates, `SendEmailJob` retries, honest
 `email_logs`, Settings test email/log), per-user throttles for exports/analytics/reports,
@@ -405,6 +407,21 @@ routes, permissions, roles or migration. Pushed to `astawus/astu` (`main`, commi
 GitHub Actions CI run `50389841652` passed all three jobs (`tests` 194/3411, `lint`,
 `static`).
 
+Hardening pass 20 (2026-12-19) implemented F-40 (encrypted database backups at rest):
+`db:backup` now encrypts MySQL/MariaDB `.sql` and SQLite dumps by default into
+`.sql.enc`/`.sqlite.enc` via `BackupFileService` (`IEMSENC1` AES-256-CBC, random 16-byte IV,
+streamed 1 MiB chunks, key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`) with `.sha256` sidecars;
+`--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps. Temporary plaintext dumps are
+deleted on success/failure, partial outputs are cleaned up and a missing key fails before any
+artifact/audit row. New `backup:decrypt FILE --output=FILE [--force]` performs audited
+recovery decryption with an overwrite guard; `backup:verify` decrypt-verifies
+`.sql.enc`/`.sqlite.enc` (SQLite header check); the Backups screen shows database encryption
+state and lists encrypted dumps. No new routes, permissions, roles, migration or tables (328
+routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged). `DatabaseBackupTest`
+8/93, `FilesBackupTest` 3/69; suite **198 tests / 3492 assertions** across 41 classes.
+Limitations recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
+restore, database off-site still K-43). Local MariaDB encryption/decrypt drill passed.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -443,7 +460,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, DB + files backups, verify/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 backup format/restore limits documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

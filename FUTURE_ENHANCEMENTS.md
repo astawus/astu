@@ -198,7 +198,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > across 41 classes. Pushed to `astawus/astu` (`main`, commit `816adb1`); GitHub Actions CI
 > run `50389841652` passed all three jobs (`tests` 194/3411, `lint`, `static`).
 >
-> Completed and removed from this list: F-39 (Content Security Policy and browser security
+> Pass 20 implemented F-40 (encrypted database backups at rest): `db:backup` now encrypts
+> MySQL/MariaDB `.sql` and SQLite dumps by default into `.sql.enc`/`.sqlite.enc` through
+> `BackupFileService` (`IEMSENC1` magic, AES-256-CBC, random 16-byte IV, streamed 1 MiB
+> chunks, key = SHA-256 of `BACKUP_ENCRYPTION_KEY`/`APP_KEY`) with `.sha256` sidecars;
+> `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps. Temporary plaintext dumps are
+> deleted in a `finally` block, partial outputs are cleaned up, and a missing key fails before
+> any artifact/audit row. New `backup:decrypt FILE --output=FILE [--force]` performs an
+> audited recovery decryption with an overwrite guard; `backup:verify` decrypt-verifies
+> `.sql.enc`/`.sqlite.enc` (including the SQLite header) and the Backups screen shows
+> database encryption state. No new routes, permissions, roles, migration or tables (328
+> routes, 86 permissions, 17 roles, 21 migrations, 91 tables unchanged); `DatabaseBackupTest`
+> 8/93, `FilesBackupTest` 3/69, suite 198 tests / 3492 assertions across 41 classes.
+> Limitations recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
+> restore, database off-site still K-43). Local MariaDB verification produced a
+> 254,696-byte encrypted dump that verified and decrypted to a readable 254,667-byte SQL file.
+>
+> Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20),
+> F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels,
@@ -228,9 +245,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > audited). Pass 12 implemented F-26 (in-app notification inbox using framework
 > `notifications`, closing K-09).
 > Remaining coverage gaps are listed in `TESTING_REPORT.md` §5 and `KNOWN_ISSUES.md`. The next-up list is therefore
-> empty (F-39 was the last core hardening item and is complete as of pass 19); remaining
+> empty (F-40 was the last core hardening item and is complete as of pass 20); remaining
 > items are integration completion (credentials pending), product expansion
-> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-40–F-50) and later hardening.
+> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 
 ## 2. Integration completion
 
@@ -260,7 +277,12 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | --- | --- | --- |
 | F-35 | SSO / OIDC for schools | Centralised identity management |
 | F-37 | Data retention and student archive policy | Archived students keep history; define purge/anonymisation rules |
-| F-40 | Encryption-at-rest guidance for database dumps and code archives | Files archives are already encrypted by `backup:files`; database `.sql` dumps remain plain on disk unless the deployment wraps `BACKUP_PATH`/off-site storage with encryption |
+
+> F-40 (encryption-at-rest guidance for database dumps and code archives) was implemented in
+> pass 20: `db:backup` encrypts dumps by default (`.sql.enc`/`.sqlite.enc` + `.sha256`
+> sidecars, `--no-encrypt` opt-out) and `backup:decrypt` supports recovery drills. Remaining
+> gaps are recorded as K-60 (unauthenticated AES-256-CBC/sidecar trust, key loss, manual
+> restore) and K-43 (no live off-site verification).
 
 ## 5. Performance and scale
 

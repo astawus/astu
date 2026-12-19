@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**194 tests / 3411 assertions**, 41 classes). Real SMS delivery and real online
+> passes (**198 tests / 3492 assertions**, 41 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -29,7 +29,7 @@ analytics.
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30, `backup:files` daily 01:45, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
 
 ## Quick start (XAMPP on Windows)
 
@@ -145,10 +145,15 @@ absence SMS and email templates, the student number format and an audit row.
   neutralisation and `audit.exported` audit) and scheduled retention pruning
   (`php artisan audit:prune` daily 02:15, `AUDIT_RETENTION_DAYS` default 365 days, minimum
   30 unless `--force`, records `system.audit_pruned`); scheduled database backups
-  (`php artisan db:backup`, daily 01:30) and encrypted, checksummed files/`.env` archives
+  (`php artisan db:backup`, daily 01:30) that encrypt dumps by default into
+  `.sql.enc`/`.sqlite.enc` (`IEMSENC1` AES-256-CBC, key from `BACKUP_ENCRYPTION_KEY` or
+  `APP_KEY`; `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps) with `.sha256`
+  sidecars, retention and audit, plus encrypted, checksummed files/`.env` archives
   (`php artisan backup:files`, daily 01:45) with retention, optional off-site upload
-  (`BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip
-  rejection) and a platform-only Backups screen (`backups.manage`) for listing/downloading.
+  (`BACKUP_OFFSITE_DISK`), `backup:verify` (including decrypted `.sql.enc`/`.sqlite.enc`
+  verification), `backup:decrypt FILE --output=FILE [--force]` (audited recovery helper),
+  `backup:restore-files` (overwrite guard, zip-slip rejection) and a platform-only Backups
+  screen (`backups.manage`) for listing/downloading and encryption status.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
 - REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens with login/logout/
@@ -174,9 +179,10 @@ absence SMS and email templates, the student number format and an audit row.
   `50386256365` passed with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard
   routing fix run `50389841652` passed with `tests` 194/3411, commit `816adb1`; previous
   pass 17 run `50224255588` passed with `tests`
-  178/3182); **194 feature tests** across 41 classes covering tenancy, RBAC, two-factor
+  178/3182); **198 feature tests** across 41 classes covering tenancy, RBAC, two-factor
   authentication, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
+  encrypted database backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue and

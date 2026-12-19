@@ -42,6 +42,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Database dump encryption
+    |--------------------------------------------------------------------------
+    |
+    | `php artisan db:backup` encrypts dumps with AES-256-CBC (IEMSENC1 magic,
+    | streamed in 1 MiB chunks) and writes a .sha256 sidecar. The key is
+    | BACKUP_ENCRYPTION_KEY (falling back to APP_KEY). Set BACKUP_DB_ENCRYPT=false
+    | or pass --no-encrypt to write plain .sql/.sqlite dumps.
+    |
+    */
+
+    'encrypt' => filter_var(env('BACKUP_DB_ENCRYPT', true), FILTER_VALIDATE_BOOL),
+
+    /*
+    |--------------------------------------------------------------------------
     | File archives (uploads and .env)
     |--------------------------------------------------------------------------
     |

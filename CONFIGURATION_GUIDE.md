@@ -29,11 +29,12 @@ Configuration is split into three layers:
 | `FILESYSTEM_DISK` | no | `local` | Private LMS files are stored on `local`; logos use `public` |
 | `BACKUP_PATH` | no | `storage/app/backups` | Directory for `db:backup` output; keep outside `public/` |
 | `BACKUP_KEEP` | no | `7` | Number of newest database backups retained; older `iems-*` files are pruned |
+| `BACKUP_DB_ENCRYPT` | no | `true` | Encrypt database dumps by default as `.sql.enc`/`.sqlite.enc` (AES-256-CBC `IEMSENC1`); set `false` for plain `.sql`/`.sqlite` |
 | `DB_DUMP_BINARY` | no | `mysqldump` | Full path to `mysqldump` if not on PATH (e.g. `C:\xampp\mysql\bin\mysqldump.exe`) |
 | `BACKUP_FILES_PATH` | no | `storage/app/backups/files` | Directory for `backup:files` archives; keep outside `public/` |
 | `BACKUP_FILES_KEEP` | no | `7` | Number of newest files archives retained (`iems-files-*` and sidecars) |
 | `BACKUP_FILES_ENCRYPT` | no | `true` | Encrypt files archives as `.zip.enc` (AES-256-CBC); set `false` for plain zip only |
-| `BACKUP_ENCRYPTION_KEY` | recommended | falls back to `APP_KEY` | Dedicated files-backup encryption key; keep it separately from backups. Changing it makes older archives unreadable |
+| `BACKUP_ENCRYPTION_KEY` | recommended | falls back to `APP_KEY` | Shared database/files-backup encryption key; keep it separately from backups. Changing it makes older `.sql.enc`, `.sqlite.enc` and `.zip.enc` archives unreadable |
 | `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
@@ -344,7 +345,7 @@ dispatches them early.
 Monitoring: `php artisan queue:failed`, `php artisan queue:retry all`, or the SMS screen
 (`/sms` and `/sms/campaigns`), which lists statuses and per-attempt logs.
 
-Scheduled tasks in `routes/console.php`: `db:backup` daily at 01:30, `backup:files` daily
+Scheduled tasks in `routes/console.php`: `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily
 at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at minute 15, and
 `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`). The audit prune task removes
 entries older than the configured retention window and records `system.audit_pruned`; the
@@ -370,10 +371,19 @@ manually or via your own task scheduler. Configuration lives in `config/backup.p
 - `BACKUP_PATH` — destination directory (default `storage/app/backups`; must stay outside
   `public/`).
 - `BACKUP_KEEP` — retention count (default 7; override with `--keep=N`, must be ≥ 1).
+- `BACKUP_DB_ENCRYPT` — encrypt dumps by default (default `true`). MySQL/MariaDB dumps become
+  `iems-YYYYMMDD_HHMMSS.sql.enc`, SQLite dumps `.sqlite.enc`; each gets a `.sha256` sidecar.
+  `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` writes plain `.sql`/`.sqlite`. Encryption uses
+  the shared `BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY`) and streams in 1 MiB chunks.
 - `DB_DUMP_BINARY` — `mysqldump` path/name for MySQL/MariaDB (SQLite uses `VACUUM INTO`).
 
 Options: `--connection=` selects the database connection, `--path=` overrides the directory,
-`--keep=` overrides retention. Successful runs write an audit row (`system.backup_created`).
+`--keep=` overrides retention, `--no-encrypt` writes a plain dump. Temporary plaintext dumps
+and partial outputs are removed on success/failure; a missing encryption key fails before any
+file or audit row. Successful runs write `system.backup_created` with `file`, `size`,
+`sha256` and `encrypted`. Encrypted dumps can be verified/decrypted with
+`backup:verify`/`backup:decrypt` (section 7.2); loading a dump into the database remains a
+manual step.
 
 ### 7.2 Files backups, verification and restore
 
@@ -390,8 +400,13 @@ plain `.zip`. Every archive gets a `.sha256` sidecar; old archives beyond
 `system.files_backup_created`.
 
 - Verify: `php artisan backup:verify FILE [--checksum]` checks the sidecar (required with
-  `--checksum`), non-empty size and archive readability (encrypted archives are decrypted and
-  opened as ZIP).
+  `--checksum`), non-empty size, decrypts `.sql.enc`/`.sqlite.enc` database dumps (rejecting
+  empty plaintext and non-`SQLite format 3` decrypted SQLite) and decrypts/opens encrypted
+  files archives as ZIP.
+- Decrypt/recovery: `php artisan backup:decrypt FILE --output=FILE [--force]` verifies the
+  `IEMSENC1` header and sidecar (when present), requires an explicit output path, refuses an
+  output equal to the input or an existing file without `--force`, and audits
+  `system.backup_decrypted`. Delete decrypted scratch files after the restore drill.
 - Restore drill/recovery: `php artisan backup:restore-files ARCHIVE --target=DIR [--force]`
   verifies checksum, rejects unsafe paths (absolute paths, `..`, drive letters) before
   writing, requires `--target` (never restores over the application root automatically),
@@ -399,9 +414,10 @@ plain `.zip`. Every archive gets a `.sha256` sidecar; old archives beyond
   `system.files_backup_restored`.
 - UI: Platform → Backups (`GET /platform/backups`, `GET /platform/backups/{filename}`)
   requires platform access plus `backups.manage` (in practice `super_admin`; school roles and
-  `multi_school_admin` get 403). It lists database dumps and files archives with sizes,
-  timestamps, encryption flag and sidecar checksum preview, and streams downloads with an
-  audit row (`system.backup_downloaded`). It does not trigger backups.
+  `multi_school_admin` get 403). It lists database dumps (including `.sql.enc`/`.sqlite.enc`)
+  and files archives with sizes, timestamps, encryption flag and sidecar checksum preview,
+  shows database/files encryption state and the `backup:decrypt` hint, and streams downloads
+  with an audit row (`system.backup_downloaded`). It does not trigger backups.
 
 See `BACKUP_AND_RECOVERY_GUIDE.md` for full recovery procedures.
 
@@ -521,6 +537,7 @@ notes:
 | CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
+| Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); `.sha256` sidecars detect corruption/tampering, but `IEMSENC1` AES-256-CBC has no authenticated MAC and key loss makes backups unrecoverable (K-60) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; no env var required |
 | Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; no stateful/cookie API auth is configured |

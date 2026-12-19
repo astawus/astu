@@ -3,6 +3,61 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 20 (2026-12-19)
+
+### Added
+
+- **Encrypted database backups at rest (F-40)**: `php artisan db:backup` now encrypts
+  MySQL/MariaDB `.sql` and SQLite `.sqlite` dumps by default into
+  `iems-YYYYMMDD_HHMMSS.sql.enc` / `.sqlite.enc` using the shared `BackupFileService`
+  (`IEMSENC1` magic, AES-256-CBC with a random 16-byte IV, key derived via SHA-256 from
+  `BACKUP_ENCRYPTION_KEY`, falling back to `APP_KEY`) and writes a `.sha256` sidecar.
+  - `--no-encrypt` or `BACKUP_DB_ENCRYPT=false` (`config/backup.php` `encrypt`) writes a plain
+    `.sql`/`.sqlite` dump. Encryption is streamed in 1 MiB chunks so large dumps do not need
+    to be buffered in memory and remain compatible with the existing `IEMSENC1` format.
+  - Dumps are written to a temporary `.iems-db-*.tmp.sql|sqlite` file inside the backup
+    directory and encrypted to the final destination; the plaintext temp file is removed in a
+    `finally` block on success or failure. Partial destination files and sidecars are deleted
+    on failure, and a missing encryption key fails before any audit row is written.
+  - Retention pruning now matches `iems-*` files ending in `.sql`, `.sqlite`, `.sql.enc` or
+    `.sqlite.enc` and removes their `.sha256` sidecars too. `system.backup_created` audit
+    payload now records `file`, `size`, `sha256` and `encrypted`.
+- **Backup decryption and verification**:
+  - New `php artisan backup:decrypt FILE --output=FILE [--force]` (`BackupDecryptCommand`)
+    requires an explicit output path, verifies the `IEMSENC1` header and `.sha256` sidecar
+    when present, refuses an output equal to the encrypted input, refuses to overwrite an
+    existing file without `--force`, removes temp files on failure and audits
+    `system.backup_decrypted` with file, output and size.
+  - `php artisan backup:verify FILE [--checksum]` now recognizes `.sql.enc` and `.sqlite.enc`:
+    it validates the sidecar (required with `--checksum`), decrypts to a temp file, rejects
+    empty plaintext and requires the `SQLite format 3` header for decrypted SQLite backups;
+    plain `.sql`/`.sqlite` non-empty checks and `.zip`/`.zip.enc` readability checks remain.
+  - `BackupFileService::encryptFile()`/`decryptToFile()` now stream in 1 MiB chunks for both
+    database dumps and files archives while preserving existing one-shot `IEMSENC1` archives;
+    key error message now covers database and files encryption.
+- **Backups UI**: Platform → Backups now shows database encryption state alongside files
+  encryption, key status and the `backup:decrypt` recovery hint; encrypted database dumps
+  (`.sql.enc`/`.sqlite.enc`) are listed with the existing encrypted badge and checksum
+  sidecar preview and downloadable with audit.
+- Tests: `DatabaseBackupTest` expanded to 8 tests / 93 assertions (encrypted SQLite dump with
+  `IEMSENC1` header and non-plaintext check, SHA-256 sidecar, audit payload, decrypt round-trip
+  with `PRAGMA integrity_check`, overwrite guard/`--force`, plain `--no-encrypt` and config
+  disabled, missing-key cleanup with no artifacts/audit, mixed-format retention pruning,
+  tamper/wrong-key/malformed verify/decrypt failures, streamed 2 MiB+ encryption and legacy
+  one-shot readability, in-memory refusal, `--keep` validation). `FilesBackupTest` assertions
+  updated for the new UI copy and `.sql.enc` download (3 tests / 69 assertions). Full suite:
+  **198 tests / 3492 assertions** across 41 classes; **328 routes** (279 web + 47 API v1 + 2
+  callbacks), 86 permissions, 17 roles, 21 migrations (18 application + 3 framework), 91
+  tables unchanged.
+- Limitations recorded as K-60: `IEMSENC1` is AES-256-CBC without an authenticated MAC
+  (integrity relies on the `.sha256` sidecar; an attacker able to rewrite both files can alter
+  ciphertext undetected), key loss makes encrypted backups unrecoverable, database restore
+  remains manual, and off-site upload still applies to `backup:files` only (K-43).
+- Manual verification against local MariaDB 10.11: `db:backup` with `DB_DUMP_BINARY` pointed
+  at `C:\xampp\mysql\bin\mysqldump.exe` produced a 254,696-byte `.sql.enc` with sidecar;
+  `backup:verify --checksum` decrypted it and `backup:decrypt` produced a readable
+  254,667-byte SQL dump.
+
 ## [Unreleased] - dashboard routing fix (2026-12-19)
 
 ### Fixed

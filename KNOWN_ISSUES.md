@@ -57,6 +57,7 @@ The High items below are blocked external integrations, not regressions.
 | K-34 | Low | Windows/XAMPP local environment: MariaDB must be started manually and DDL is very slow | Migrations can take minutes on this machine | Be patient; do not interrupt migrations |
 | K-35 | Low | `public/storage` symlink is required for logos/ID cards | Missing link causes 404 images; link created in this environment | Include `php artisan storage:link` in deployment |
 | K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
+| K-60 | Medium | Backup encryption uses unauthenticated AES-256-CBC and restore remains manual | `db:backup` and `backup:files` encrypt by default (`IEMSENC1` magic + random 16-byte IV + AES-256-CBC, key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`), but the format has no authenticated MAC; integrity relies on the `.sha256` sidecar, so an attacker who can rewrite both the encrypted backup and its sidecar could alter ciphertext undetected. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` validate and decrypt dumps, but loading SQL into MariaDB/SQLite is still a manual step. Off-site upload still covers `backup:files` only (K-43) | Store sidecar hashes or backup copies separately where tampering is in scope (or move to an authenticated AEAD format in a future pass), keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, run monthly decrypt/import drills, and extend off-site coverage to database dumps with K-43 |
 ## 6. Resolved issues (kept for history)
 
 | ID | Was | Resolution |
@@ -69,7 +70,7 @@ The High items below are blocked external integrations, not regressions.
 | K-23 | PDFs untested | Smoke tests in `AdminAndDocumentsTest` assert `application/pdf` responses for report card, transcript and receipt, plus unverified receipt 404; certificate PDF not separately asserted (verification tested) |
 | K-25 | LMS assignments/quizzes/library/messaging untested | Covered in `LmsModulesTest` |
 | K-26 | User management, settings, audit untested | Covered in `AdminAndDocumentsTest` |
-| K-29 | No automated database backups or scheduler entry | Added `db:backup` command (MySQL/MariaDB dump, SQLite `VACUUM INTO`), daily 01:30 schedule in `routes/console.php`, retention pruning, audit row and `DatabaseBackupTest`; file/off-site/UI gaps were later closed under K-41 |
+| K-29 | No automated database backups or scheduler entry | Added `db:backup` command (MySQL/MariaDB dump, SQLite `VACUUM INTO`), daily 01:30 schedule in `routes/console.php`, retention pruning, audit row and `DatabaseBackupTest`; file/off-site/UI gaps were later closed under K-41, and pass 20 (F-40) made database dumps encrypted at rest by default (`.sql.enc`/`.sqlite.enc` + `.sha256`) |
 | K-06 | Refunds and scholarships were schema-only | Added refund request/approve/reject flow (`finance.refund` for decisions, reserved refundable balance) and administrative scholarship records (percent/fixed, toggle, delete) with audit and tests in `FinanceWorkflowTest`; no ledger mutation by design (see K-42) |
 | K-07 | LMS discussions and course certificates were schema-only | Added course discussion threads/replies/moderation and auto-issued course certificates with ownership views, public verification and tests in `LmsDiscussionsAndCertificatesTest` |
 | K-11 | Profile editing was password-only | Added `PUT /profile` (`profile.update`) for name/email/phone with validation, privileged-field protection and audit row; tests in `IndicatorsAndAccountManagementTest` |
@@ -82,7 +83,7 @@ The High items below are blocked external integrations, not regressions.
 | K-30 | No CI pipeline | Added `.github/workflows/tests.yml` (PHP 8.3 + SQLite: composer install, key generate, view cache, full suite); pass 8 replaced it with `.github/workflows/ci.yml` adding Pint lint and static checks alongside the test job |
 | K-33 | Email channel was not implemented | Added school-scoped email templates, `EmailManager`/`EmailNotifier`, queued `SendEmailJob` with retries, honest `email_logs` statuses, Settings test-email form and recent log (`EmailChannelTest`) |
 | K-37 | Only login was rate limited | Added named per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) applied to heavy endpoints (`SettingsAndRateLimitTest`) |
-| K-41 | Automated backups covered the database only | Added `backup:files` (encrypted/checksummed archives of uploads + `.env`, retention, optional off-site upload), `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip checks), platform-only Backups screen with safe download/audit; local MariaDB `mysqldump` path verified manually (`FilesBackupTest`) |
+| K-41 | Automated backups covered the database only | Added `backup:files` (encrypted/checksummed archives of uploads + `.env`, retention, optional off-site upload), `backup:verify`, `backup:restore-files` (overwrite guard, zip-slip checks), platform-only Backups screen with safe download/audit; local MariaDB `mysqldump` path verified manually (`FilesBackupTest`). Pass 20 added default encryption for database dumps plus `backup:decrypt` and decrypt-aware `backup:verify` (K-60 records the remaining format/restore limits) |
 | K-45 | Administrators had no way to test SMS without marking a student absent | Added Settings "Send test SMS" (`settings.sms.test`, `sms.configure`) using the same outbox/`SendSmsJob` pipeline and `sms_logs`, with honest `accepted`/`failed`/`pending_configuration` outcomes and no delivery claim (`SmsTestMessageTest`) |
 | K-46 | Fee types/structures lacked edit/delete UI and routes; public course screen crashed for staff (`$student` undefined) and courses had no delete action | Added fee type/structure update/delete with guards and audits; fixed `$student` view data; added course edit form and admin-only delete with enrollment guard and file cleanup (`FeeAndCourseCrudTest`) |
 | K-48 | Duplicate provider transaction IDs could be submitted to multiple invoices | Added `UniquePaymentReference` validation for staff and portal payments and unique index `payments_school_method_reference_unique` on `(school_id, method, provider_transaction_id)` (migration `2026_12_16_161124`); tested in `FinanceIntegrityTest` | 
@@ -110,7 +111,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 21 migrations (18 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (194 tests / 3411 assertions / 41 test classes at last verification).
+  should match it (198 tests / 3492 assertions / 41 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -272,6 +273,20 @@ The High items below are blocked external integrations, not regressions.
   across 41 classes. No new routes, permissions, roles or migration. Pushed to
   `astawus/astu` (`main`, commit `816adb1`); GitHub Actions CI run `50389841652` passed
   all three jobs (`tests` 194/3411, `lint`, `static`).
+- Pass 20 implemented F-40 (encrypted database backups at rest):
+  `db:backup` now encrypts MySQL/MariaDB `.sql` and SQLite dumps by default into
+  `.sql.enc`/`.sqlite.enc` via `BackupFileService` (`IEMSENC1` AES-256-CBC, random 16-byte
+  IV, streamed 1 MiB chunks, key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`) with `.sha256`
+  sidecars; `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` opts out; temporary plaintext dumps are
+  removed in `finally` and missing keys fail before any artifact/audit row. New
+  `backup:decrypt FILE --output=FILE [--force]` verifies/decrypts with an overwrite guard and
+  `system.backup_decrypted` audit; `backup:verify` decrypt-verifies `.sql.enc`/`.sqlite.enc`
+  (SQLite header check) and the Backups screen shows database encryption state. No new
+  routes, permissions, roles or tables (328 routes, 86 permissions, 17 roles, 21 migrations,
+  91 tables unchanged); `DatabaseBackupTest` expanded to 8 tests / 93 assertions,
+  `FilesBackupTest` 3 tests / 69 assertions; suite 198 tests / 3492 assertions across 41
+  classes. Limitations recorded as K-60. Local MariaDB `mysqldump` encryption path verified
+  manually (254,696-byte `.sql.enc`, verify/decrypt OK).
 
 ## 8. How to report a new issue
 

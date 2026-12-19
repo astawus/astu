@@ -232,6 +232,11 @@ class FilesBackupTest extends TestCase
         $dbFile = $dbDirectory.DIRECTORY_SEPARATOR.'iems-20261216_013000.sql';
         File::put($dbFile, '-- dump');
 
+        $encryptedDbFile = $dbDirectory.DIRECTORY_SEPARATOR.'iems-20261215_013000.sql.enc';
+        File::put($encryptedDbFile, 'IEMSENC1-encrypted-dump');
+        $dbChecksum = hash_file('sha256', $encryptedDbFile);
+        File::put($encryptedDbFile.'.sha256', $dbChecksum.'  iems-20261215_013000.sql.enc'.PHP_EOL);
+
         $filesArchive = $filesDirectory.DIRECTORY_SEPARATOR.'iems-files-20261216_014500.zip.enc';
         File::put($filesArchive, 'IEMSENC1-dummy');
         $checksum = hash_file('sha256', $filesArchive);
@@ -242,6 +247,7 @@ class FilesBackupTest extends TestCase
             'backup.files.path' => $filesDirectory,
             'backup.keep' => 4,
             'backup.files.keep' => 6,
+            'backup.encrypt' => true,
             'backup.files.encrypt' => true,
             'backup.files.key' => 'secret',
             'backup.offsite.disk' => 's3',
@@ -260,15 +266,24 @@ class FilesBackupTest extends TestCase
             ->get(route('platform.backups.index'))
             ->assertOk()
             ->assertSee('iems-20261216_013000.sql')
+            ->assertSee('iems-20261215_013000.sql.enc')
             ->assertSee('iems-files-20261216_014500.zip.enc')
+            ->assertSee('Database encryption:')
+            ->assertSee('Files encryption:')
             ->assertSee('Encrypted')
             ->assertSee('sidecar present')
+            ->assertSee('backup:decrypt')
             ->assertSee('4 database, 6 files');
 
         $this->actingAs($superAdmin)
             ->get(route('platform.backups.download', 'iems-20261216_013000.sql'))
             ->assertOk()
             ->assertDownload('iems-20261216_013000.sql');
+
+        $this->actingAs($superAdmin)
+            ->get(route('platform.backups.download', 'iems-20261215_013000.sql.enc'))
+            ->assertOk()
+            ->assertDownload('iems-20261215_013000.sql.enc');
 
         $this->actingAs($superAdmin)
             ->get(route('platform.backups.download', 'iems-files-20261216_014500.zip.enc'))

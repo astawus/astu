@@ -20,7 +20,7 @@ Laravel 13 ── routes/web.php (279) ── routes/api.php (47) ── callbac
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
-        ├── Scheduler: db:backup (01:30) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
+        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
         └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
@@ -34,8 +34,8 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30, `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
-| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
@@ -51,7 +51,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 12 API Resources for JSON output |
 | `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
-| `app/Services/Backup` | `BackupFileService` encryption/decryption, checksum sidecars, encrypted/plain ZIP access |
+| `app/Services/Backup` | `BackupFileService` encryption/decryption (streamed 1 MiB chunks), checksum sidecars, encrypted/plain database dumps and ZIP access |
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
@@ -61,7 +61,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 41 feature test classes (194 tests) |
+| `tests/Feature` | 41 feature test classes (198 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3 + SQLite test job, Pint lint job and static checks job; passing on GitHub (`astawus/astu`; latest verified run `50386256365`, pass 19, tests 189/3356, commit `e628589`; previous pass 18 run `50372023461` and docs run `50372463780`, tests 184/3269, commit `53a80d4`; pass 17 run `50224255588`, tests 178/3182, commit `4db29cb`) with `actions/checkout@v7` for the SHA-256 repository format and tracked `tests/Unit/.gitkeep` (K-44 closed) |
 
 ## 3. Request lifecycle
@@ -187,7 +187,7 @@ account can reach platform routes or platform-wide data.
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
-| `BackupFileService` | Files archive encryption (`IEMSENC1` + AES-256-CBC), decryption, SHA-256 sidecars, ZIP access |
+| `BackupFileService` | Database dump and files archive encryption (`IEMSENC1` + AES-256-CBC, streamed), decryption, SHA-256 sidecars, ZIP access |
 | `Audit` (support) | Central audit-log writer with school/user/request context |
 | `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning and optional fail-closed external scanner |
 
@@ -279,15 +279,24 @@ queue:work → SendEmailJob::handle(EmailManager)
 
 ## 7.2 Backups and rate limiting
 
-- `db:backup` (daily 01:30) dumps MariaDB via `mysqldump` or SQLite via `VACUUM INTO` with
-  retention, audit and partial-file cleanup.
+- `db:backup` (daily 01:30) dumps MariaDB via `mysqldump` or SQLite via `VACUUM INTO` to a
+  temporary plaintext file, encrypts it by default into `.sql.enc`/`.sqlite.enc`
+  (`IEMSENC1` + AES-256-CBC, key from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, streamed 1 MiB
+  chunks), writes a `.sha256` sidecar, prunes mixed encrypted/plain backups and their
+  sidecars, removes the temp file in a `finally` block and audits `system.backup_created`
+  (`file`, `size`, `sha256`, `encrypted`). `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes
+  plain `.sql`/`.sqlite`; a missing key fails before any artifact/audit row.
 - `backup:files` (daily 01:45) zips configured paths (default `storage/app/private`,
   `storage/app/public`, `.env`), encrypts with `IEMSENC1` + AES-256-CBC using
   `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, writes `.sha256` sidecars, prunes, and optionally
-  uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` and `backup:restore-files` (required
-  `--target`, overwrite guard, zip-slip rejection) support verification and drills.
+  uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` decrypt-verifies encrypted database
+  dumps/archives, `backup:decrypt FILE --output=FILE [--force]` performs an audited recovery
+  decryption, and `backup:restore-files` (required `--target`, overwrite guard, zip-slip
+  rejection) supports drills. The `IEMSENC1` format has no authenticated MAC (integrity via
+  sidecar), key loss makes backups unrecoverable and database import remains manual (K-60).
 - Platform Backups (`platform/backups*`) requires platform access and `backups.manage`;
-  downloads are path-contained and audited.
+  downloads are path-contained and audited, and the screen shows database/files encryption
+  state.
 - Named rate limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min,
   `reports` 30/min, plus API `api` 60/min and `api-auth` 5/min (per `login|ip`), keyed per
   user/IP; web login remains 5/60 s. Two-factor challenge/API verification failures are
@@ -398,7 +407,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   now matches routes `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
   `student.dashboard`/`parent.dashboard` (regression test `DashboardRoutingTest` 5/55;
   suite 194/3411 across 41 classes). Fix commit `816adb1`; CI run `50389841652` passed
-  all three jobs (`tests` 194/3411, `lint`, `static`).
+  all three jobs (`tests` 194/3411, `lint`, `static`). Pass 20 made database dumps encrypted
+  by default with `backup:decrypt` recovery (`DatabaseBackupTest` 8/93, `FilesBackupTest`
+  3/69; suite 198/3492 across 41 classes; no route/permission/schema changes; K-60).
 
 ## 12. Extension points
 
@@ -410,7 +421,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
 | New report | Controller + Blade view + optional CSV branch in `ReportController` |
 | REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens, API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
-| Backups | `db:backup`, `backup:files` (encryption, checksum, off-site via `BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
+| Backups | `db:backup` (encrypted dumps + sidecars), `backup:files` (encryption, checksum, off-site via `BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |

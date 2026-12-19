@@ -11,7 +11,7 @@ use ZipArchive;
 class BackupVerifyCommand extends Command
 {
     protected $signature = 'backup:verify
-        {file : Path to a backup archive (.sql, .sqlite, .zip or .zip.enc)}
+        {file : Path to a backup archive (.sql, .sqlite, .sql.enc, .sqlite.enc, .zip or .zip.enc)}
         {--checksum : Fail if no .sha256 sidecar is present}';
 
     protected $description = 'Verify a backup checksum sidecar and confirm the archive is readable';
@@ -56,6 +56,39 @@ class BackupVerifyCommand extends Command
 
         $name = strtolower(basename($file));
 
+        if (str_ends_with($name, '.sql.enc') || str_ends_with($name, '.sqlite.enc')) {
+            $temp = null;
+
+            try {
+                $temp = $service->decryptToTemp($file);
+                $plainSize = File::size($temp);
+
+                if ($plainSize === 0) {
+                    throw new \RuntimeException('Decrypted database backup is empty.');
+                }
+
+                if (str_ends_with($name, '.sqlite.enc')) {
+                    $header = file_get_contents($temp, false, null, 0, 15);
+
+                    if ($header !== 'SQLite format 3') {
+                        throw new \RuntimeException('Decrypted SQLite backup does not start with a SQLite header.');
+                    }
+                }
+            } catch (Throwable $exception) {
+                $this->error('Database backup verification failed: '.$exception->getMessage());
+
+                return self::FAILURE;
+            } finally {
+                if ($temp !== null && is_file($temp)) {
+                    @unlink($temp);
+                }
+            }
+
+            $this->info("Database backup OK: {$size} bytes (encrypted, {$plainSize} bytes decrypted).");
+
+            return self::SUCCESS;
+        }
+
         if (str_ends_with($name, '.sql') || str_ends_with($name, '.sqlite')) {
             $this->info("Database backup OK: {$size} bytes.");
 
@@ -82,7 +115,7 @@ class BackupVerifyCommand extends Command
             return self::SUCCESS;
         }
 
-        $this->error('Unsupported backup file type. Expected .sql, .sqlite, .zip or .zip.enc.');
+        $this->error('Unsupported backup file type. Expected .sql, .sqlite, .sql.enc, .sqlite.enc, .zip or .zip.enc.');
 
         return self::FAILURE;
     }

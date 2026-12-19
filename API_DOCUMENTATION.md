@@ -32,7 +32,10 @@ API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Con
 nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
 `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`,
 `X-Permitted-Cross-Domain-Policies: none` and (HTTPS only) HSTS. The CSP is aimed at the
-Blade web UI; it does not alter the JSON contract.
+Blade web UI; it does not alter the JSON contract. Pass 20 (F-40) added no routes,
+permissions or API changes; database backup encryption/decryption is CLI-only
+(`db:backup`, `backup:verify`, `backup:decrypt`) and the platform Backups screen is
+web-only.
 
 ## 2. Authentication model
 

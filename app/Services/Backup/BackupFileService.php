@@ -9,6 +9,8 @@ class BackupFileService
 {
     public const MAGIC = 'IEMSENC1';
 
+    private const STREAM_CHUNK_BYTES = 1048576;
+
     public function encryptionKey(): string
     {
         $configured = trim((string) config('backup.files.key', ''));
@@ -18,7 +20,7 @@ class BackupFileService
         }
 
         if ($configured === '') {
-            throw new RuntimeException('No backup encryption key is configured. Set BACKUP_ENCRYPTION_KEY in .env or configure BACKUP_FILES_ENCRYPT=false.');
+            throw new RuntimeException('No backup encryption key is configured. Set BACKUP_ENCRYPTION_KEY in .env (or APP_KEY), or disable backup encryption.');
         }
 
         if (str_starts_with($configured, 'base64:')) {
@@ -34,54 +36,160 @@ class BackupFileService
 
     public function encryptFile(string $source, string $destination): void
     {
-        $plain = file_get_contents($source);
+        if (! is_file($source)) {
+            throw new RuntimeException("Backup source not found: {$source}");
+        }
 
-        if ($plain === false) {
+        $key = $this->encryptionKey();
+        $input = @fopen($source, 'rb');
+
+        if ($input === false) {
             throw new RuntimeException("Unable to read archive for encryption: {$source}");
         }
 
-        $iv = random_bytes(16);
-        $cipher = openssl_encrypt($plain, 'aes-256-cbc', $this->encryptionKey(), OPENSSL_RAW_DATA, $iv);
+        $output = @fopen($destination, 'wb');
 
-        if ($cipher === false) {
-            throw new RuntimeException('Unable to encrypt the backup archive.');
+        if ($output === false) {
+            fclose($input);
+            throw new RuntimeException("Unable to write encrypted backup archive: {$destination}");
         }
 
-        if (file_put_contents($destination, self::MAGIC.$iv.$cipher) === false) {
-            throw new RuntimeException("Unable to write encrypted backup archive: {$destination}");
+        $iv = random_bytes(16);
+        $currentIv = $iv;
+        $carry = '';
+
+        try {
+            // Stream AES-256-CBC in 1 MiB chunks; the ciphertext matches the one-shot IEMSENC1 format.
+            $this->writeAll($output, self::MAGIC.$iv);
+
+            while (($chunk = $this->readChunk($input, self::STREAM_CHUNK_BYTES)) !== '') {
+                if ($carry !== '') {
+                    $encrypted = openssl_encrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $currentIv);
+
+                    if ($encrypted === false || strlen($encrypted) !== strlen($carry)) {
+                        throw new RuntimeException('Unable to encrypt the backup archive.');
+                    }
+
+                    $this->writeAll($output, $encrypted);
+                    $currentIv = substr($encrypted, -16);
+                }
+
+                $carry = $chunk;
+            }
+
+            $final = openssl_encrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $currentIv);
+
+            if ($final === false) {
+                throw new RuntimeException('Unable to encrypt the backup archive.');
+            }
+
+            $this->writeAll($output, $final);
+        } catch (\Throwable $exception) {
+            fclose($input);
+            fclose($output);
+            @unlink($destination);
+
+            throw $exception;
+        }
+
+        fclose($input);
+        fclose($output);
+    }
+
+    public function decryptToFile(string $encryptedPath, string $destination): void
+    {
+        $key = $this->encryptionKey();
+        $input = @fopen($encryptedPath, 'rb');
+
+        if ($input === false) {
+            throw new RuntimeException("Unable to read encrypted archive: {$encryptedPath}");
+        }
+
+        $output = null;
+
+        try {
+            $header = $this->readChunk($input, strlen(self::MAGIC) + 16);
+
+            if (! $this->hasMagic($header)) {
+                throw new RuntimeException('The archive is not a recognized encrypted IEMS backup.');
+            }
+
+            if (strlen($header) < strlen(self::MAGIC) + 16) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $currentIv = substr($header, strlen(self::MAGIC), 16);
+            $output = @fopen($destination, 'wb');
+
+            if ($output === false) {
+                throw new RuntimeException("Unable to write decrypted backup archive: {$destination}");
+            }
+
+            $carry = '';
+
+            while (($chunk = $this->readChunk($input, self::STREAM_CHUNK_BYTES)) !== '') {
+                if (strlen($chunk) % 16 !== 0) {
+                    throw new RuntimeException('The encrypted archive is truncated or malformed.');
+                }
+
+                if ($carry !== '') {
+                    $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $currentIv);
+
+                    if ($plain === false) {
+                        throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
+                    }
+
+                    $this->writeAll($output, $plain);
+                    $currentIv = substr($carry, -16);
+                }
+
+                $carry = $chunk;
+            }
+
+            if ($carry === '' || strlen($carry) % 16 !== 0) {
+                throw new RuntimeException('The encrypted archive is truncated or malformed.');
+            }
+
+            $plain = openssl_decrypt($carry, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $currentIv);
+
+            if ($plain === false) {
+                throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
+            }
+
+            $this->writeAll($output, $plain);
+        } catch (\Throwable $exception) {
+            if (is_resource($output)) {
+                fclose($output);
+                $output = null;
+                @unlink($destination);
+            }
+
+            throw $exception;
+        } finally {
+            if (is_resource($output)) {
+                fclose($output);
+            }
+
+            fclose($input);
         }
     }
 
     public function decryptToTemp(string $encryptedPath): string
     {
-        $raw = file_get_contents($encryptedPath);
-
-        if ($raw === false) {
-            throw new RuntimeException("Unable to read encrypted archive: {$encryptedPath}");
-        }
-
-        if (! $this->hasMagic($raw)) {
-            throw new RuntimeException('The archive is not a recognized encrypted IEMS backup.');
-        }
-
-        $body = substr($raw, strlen(self::MAGIC));
-        $iv = substr($body, 0, 16);
-        $cipher = substr($body, 16);
-
-        if (strlen($iv) !== 16 || $cipher === '') {
-            throw new RuntimeException('The encrypted archive is truncated or malformed.');
-        }
-
-        $plain = openssl_decrypt($cipher, 'aes-256-cbc', $this->encryptionKey(), OPENSSL_RAW_DATA, $iv);
-
-        if ($plain === false) {
-            throw new RuntimeException('Unable to decrypt the backup archive. Check the encryption key.');
-        }
-
         $temp = tempnam(sys_get_temp_dir(), 'iems-decrypt-');
 
-        if ($temp === false || file_put_contents($temp, $plain) === false) {
+        if ($temp === false) {
             throw new RuntimeException('Unable to create a temporary decrypted archive.');
+        }
+
+        try {
+            $this->decryptToFile($encryptedPath, $temp);
+        } catch (\Throwable $exception) {
+            if (is_file($temp)) {
+                @unlink($temp);
+            }
+
+            throw $exception;
         }
 
         return $temp;
@@ -104,6 +212,49 @@ class BackupFileService
     protected function hasMagic(string $prefix): bool
     {
         return substr($prefix, 0, strlen(self::MAGIC)) === self::MAGIC;
+    }
+
+    /**
+     * @param  resource  $handle
+     */
+    protected function readChunk($handle, int $length): string
+    {
+        $buffer = '';
+
+        while (strlen($buffer) < $length && ! feof($handle)) {
+            $read = fread($handle, $length - strlen($buffer));
+
+            if ($read === false) {
+                throw new RuntimeException('Unable to read backup data.');
+            }
+
+            if ($read === '') {
+                break;
+            }
+
+            $buffer .= $read;
+        }
+
+        return $buffer;
+    }
+
+    /**
+     * @param  resource  $handle
+     */
+    protected function writeAll($handle, string $data): void
+    {
+        $length = strlen($data);
+        $written = 0;
+
+        while ($written < $length) {
+            $result = fwrite($handle, substr($data, $written));
+
+            if ($result === false || $result === 0) {
+                throw new RuntimeException('Unable to write backup data.');
+            }
+
+            $written += $result;
+        }
     }
 
     public function sha256(string $path): string

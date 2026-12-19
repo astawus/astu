@@ -19,10 +19,11 @@
 <div class="alert alert-light border small">
     <div class="d-flex flex-wrap gap-3">
         <span><i class="bi bi-clock me-1"></i>Schedule: <code>db:backup</code> daily 01:30, <code>backup:files</code> daily 01:45 (<code>php artisan schedule:work</code> or cron).</span>
+        <span><i class="bi bi-shield-lock me-1"></i>Database encryption: <strong>{{ $databaseEncrypt ? 'On' : 'Off' }}</strong></span>
         <span><i class="bi bi-shield-lock me-1"></i>Files encryption: <strong>{{ $filesEncrypt ? 'On' : 'Off' }}</strong> · key {{ $filesKeyConfigured ? 'configured' : 'missing' }}</span>
         <span><i class="bi bi-collection me-1"></i>Retention: {{ $databaseKeep }} database, {{ $filesKeep }} files</span>
     </div>
-    <div class="mt-2">Backups contain personal and financial data. Download only to secure storage. Create: <code>php artisan db:backup</code> and <code>php artisan backup:files</code>; verify: <code>php artisan backup:verify FILE --checksum</code>; restore drill: <code>php artisan backup:restore-files ARCHIVE --target=DIR</code>.</div>
+    <div class="mt-2">Backups contain personal and financial data. Download only to secure storage. Create: <code>php artisan db:backup</code> and <code>php artisan backup:files</code>; verify: <code>php artisan backup:verify FILE --checksum</code>; decrypt: <code>php artisan backup:decrypt FILE --output=FILE</code>; restore drill: <code>php artisan backup:restore-files ARCHIVE --target=DIR</code>.</div>
 </div>
 
 <div class="card">

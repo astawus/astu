@@ -106,7 +106,7 @@ C:\xampp\php\php.exe artisan storage:link
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
-  pass 19 and pass 18 made no permission or role changes).
+  pass 19 and pass 18 made no permission or role changes; pass 20 made no permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `X-Content-Type-Options`, `X-Frame-Options`,
@@ -249,7 +249,9 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl sta
 
 ### 4.2 Scheduled tasks and backups
 
-`routes/console.php` schedules `php artisan db:backup` daily at 01:30 (database dump),
+`routes/console.php` schedules `php artisan db:backup` daily at 01:30 (database dump,
+encrypted by default into `.sql.enc`/`.sqlite.enc` with `.sha256` sidecars; `--no-encrypt` or
+`BACKUP_DB_ENCRYPT=false` opts out),
 `php artisan payments:reconcile` hourly at minute 15 (flag-only reconciliation of stale
 pending online payments; never changes payment status), `php artisan backup:files` daily at
 01:45 (encrypted/checksummed archive of `storage/app/private`, `storage/app/public` and
@@ -259,7 +261,9 @@ pending online payments; never changes payment status), `php artisan backup:file
 scheduled SMS campaigns subject to per-school limits; temporary blockers are deferred to the
 next run). Set
 `BACKUP_ENCRYPTION_KEY` to a dedicated key and keep a copy outside the backup location; see
-`BACKUP_AND_RECOVERY_GUIDE.md`. For the schedule to run automatically, either run the
+`BACKUP_AND_RECOVERY_GUIDE.md`. Encrypted dumps can be verified/decrypted with
+`backup:verify` and `backup:decrypt FILE --output=FILE`; database import remains manual.
+For the schedule to run automatically, either run the
 scheduler loop (`php artisan schedule:work` in development) or add the cron entry:
 
 ```cron
@@ -294,9 +298,9 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 194 passed / 3411 assertions (41 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 198 passed / 3492 assertions (41 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 328 routes (279 web + 47 API v1 + 2 callbacks)
-C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30, backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
+C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```
@@ -310,7 +314,8 @@ runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified r
 pass 18; docs-only run `50372463780` passed too); pass 19 run `50386256365` (commit
 `e628589`) passed all three jobs (`tests` 189/3356, `lint`, `static`); post-pass 19
 dashboard routing fix run `50389841652` (commit `816adb1`) passed all three jobs
-(`tests` 194/3411, `lint`, `static`); previous pass 17
+(`tests` 194/3411, `lint`, `static`); pass 20 run recorded after push (expect `tests`
+198/3492, `lint`, `static`); previous pass 17
 run `50224255588` passed all three jobs (`tests` 178/3182, `lint`,
 `static`). Note: the
 repository uses GitHub's SHA-256 object format, so the workflow uses `actions/checkout@v7`
@@ -337,7 +342,7 @@ Then in the browser:
 | API requests return 401 | Missing/invalid/revoked Sanctum token, suspended user, or forced password change | Sign in via `POST /api/v1/auth/login` (5/min per login + IP), change password via web if forced; see `API_DOCUMENTATION.md` §8 |
 | Payment callback quarantined (202) | Callback didn't match a pending payment or had `failed`/`pending`/unsupported status | Inspect `payment_webhooks.processed/error` and `audit_logs` (`finance.webhook_quarantined`); finance verifies/rejects manually — never auto-verified (`PAYMENT_INTEGRATION_GUIDE.md` §9) |
 | Email logs at `unconfigured` | Mailer is `log`/`array` or SMTP/from settings are incomplete | Configure `MAIL_MAILER=smtp` and full `MAIL_*` credentials; use Settings → Send test email |
-| `backup:files` / `backup:verify` fails to decrypt | Missing or changed `BACKUP_ENCRYPTION_KEY`/`APP_KEY` | Restore the key that was active when the archive was created; archives are not recoverable without it |
+| `backup:files` / `backup:verify` / `backup:decrypt` fails to decrypt | Missing or changed `BACKUP_ENCRYPTION_KEY`/`APP_KEY` | Restore the key that was active when the archive was created; encrypted database dumps and files archives are not recoverable without it |
 | Platform → Backups returns 403 | Account lacks `backups.manage` or platform access (school roles / `multi_school_admin`) | Sign in as `super_admin` for platform backups |
 | `419 Page Expired` | CSRF token/session expired | Reload the form; check `SESSION_DRIVER` |
 | 403 on every workspace page | Account has no school linked | Link the user to a school or use a school account |

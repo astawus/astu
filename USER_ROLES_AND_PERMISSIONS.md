@@ -31,7 +31,10 @@ one school.
   `super_admin`/`school_admin` wildcards), bringing the catalogue to 86 permissions; roles
   remain 17. Pass 18 (F-38) changes no permissions or roles; it applies central upload
   validation and scanning to existing upload routes. Pass 19 (F-39) changes no permissions
-  or roles; security headers and CSP apply globally to every response.
+  or roles; security headers and CSP apply globally to every response. Pass 20 (F-40)
+  changes no permissions or roles; database backup encryption/decryption uses CLI commands
+  (`db:backup`, `backup:verify`, `backup:decrypt`) and the existing platform-only Backups
+  screen (`backups.manage`), so no seeder re-run is required.
 
 ## 2. Role catalogue
 

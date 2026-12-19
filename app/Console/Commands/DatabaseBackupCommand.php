@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Backup\BackupFileService;
 use App\Support\Audit;
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
@@ -15,11 +16,12 @@ class DatabaseBackupCommand extends Command
     protected $signature = 'db:backup
         {--connection= : Database connection name (defaults to the default connection)}
         {--path= : Directory to write backups into (defaults to backup.path)}
-        {--keep= : Number of backup files to retain (defaults to backup.keep)}';
+        {--keep= : Number of backup files to retain (defaults to backup.keep)}
+        {--no-encrypt : Store an unencrypted .sql/.sqlite dump even when database backup encryption is enabled}';
 
-    protected $description = 'Create a database backup and prune backups beyond the retention limit';
+    protected $description = 'Create an encrypted, checksummed database backup and prune backups beyond the retention limit';
 
-    public function handle(): int
+    public function handle(BackupFileService $service): int
     {
         $connectionName = $this->option('connection') ?: config('database.default');
         $connection = DB::connection($connectionName);
@@ -30,6 +32,7 @@ class DatabaseBackupCommand extends Command
         $keep = $keepOption !== null
             ? (int) $keepOption
             : (int) config('backup.keep', 7);
+        $encrypt = ! $this->option('no-encrypt') && (bool) config('backup.encrypt', true);
 
         if ($keep < 1) {
             $this->error('The --keep option must be at least 1.');
@@ -51,21 +54,49 @@ class DatabaseBackupCommand extends Command
 
         File::ensureDirectoryExists($directory);
 
-        $destination = $this->destinationPath($directory, $extension);
+        $destination = $this->destinationPath($directory, $encrypt ? $extension.'.enc' : $extension);
+        $tempDump = null;
 
         try {
-            if ($driver === 'sqlite') {
-                $this->backupSqlite($connection, $destination);
-            } else {
-                $this->backupMysql($connection, $destination);
+            $dumpTarget = $destination;
+
+            if ($encrypt) {
+                $tempDump = rtrim($directory, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'.iems-db-'.bin2hex(random_bytes(8)).'.tmp.'.$extension;
+                $dumpTarget = $tempDump;
             }
+
+            if ($driver === 'sqlite') {
+                $this->backupSqlite($connection, $dumpTarget);
+            } else {
+                $this->backupMysql($connection, $dumpTarget);
+            }
+
+            if ($encrypt) {
+                if (! File::exists($dumpTarget) || File::size($dumpTarget) === 0) {
+                    throw new \RuntimeException('Database dump file was not created or is empty.');
+                }
+
+                $service->encryptFile($dumpTarget, $destination);
+
+                if (! File::exists($destination) || File::size($destination) === 0) {
+                    throw new \RuntimeException('Encrypted database backup was not created or is empty.');
+                }
+            }
+
+            $checksum = $service->writeChecksum($destination);
         } catch (\Throwable $e) {
             File::delete($destination);
+            File::delete($destination.'.sha256');
             $this->error('Backup failed: '.$e->getMessage());
 
             return self::FAILURE;
+        } finally {
+            if ($tempDump !== null && File::exists($tempDump)) {
+                File::delete($tempDump);
+            }
         }
 
+        $size = File::size($destination);
         $pruned = $this->prune($directory, $keep);
 
         Audit::log(
@@ -74,11 +105,14 @@ class DatabaseBackupCommand extends Command
             "Database backup created for connection {$connectionName}",
             new: [
                 'file' => basename($destination),
-                'size' => File::size($destination),
+                'size' => $size,
+                'sha256' => $checksum,
+                'encrypted' => $encrypt,
             ],
         );
 
-        $this->info('Backup created: '.$destination.' ('.number_format(File::size($destination)).' bytes)');
+        $this->info('Backup created: '.$destination.' ('.number_format($size).' bytes, '.($encrypt ? 'encrypted' : 'unencrypted').')');
+        $this->line("SHA-256: {$checksum}");
 
         if ($pruned > 0) {
             $this->line("Pruned {$pruned} old backup(s), keeping {$keep}.");
@@ -175,8 +209,7 @@ class DatabaseBackupCommand extends Command
     protected function prune(string $directory, int $keep): int
     {
         $backups = collect(File::files($directory))
-            ->filter(fn ($file) => str_starts_with($file->getFilename(), 'iems-')
-                && in_array($file->getExtension(), ['sql', 'sqlite'], true))
+            ->filter(fn ($file) => $this->isDatabaseBackup($file->getFilename()))
             ->sortByDesc(fn ($file) => sprintf('%010d-%s', $file->getMTime(), $file->getFilename()))
             ->values();
 
@@ -184,8 +217,16 @@ class DatabaseBackupCommand extends Command
 
         foreach ($stale as $file) {
             File::delete($file->getPathname());
+            File::delete($file->getPathname().'.sha256');
         }
 
         return $stale->count();
+    }
+
+    protected function isDatabaseBackup(string $filename): bool
+    {
+        return str_starts_with($filename, 'iems-')
+            && ! str_ends_with($filename, '.sha256')
+            && preg_match('/\.(sql|sqlite)(\.enc)?$/', $filename) === 1;
     }
 }
