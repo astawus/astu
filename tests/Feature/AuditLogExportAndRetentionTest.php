@@ -87,6 +87,120 @@ class AuditLogExportAndRetentionTest extends TestCase
         $this->assertStringContainsString('School B secret', $platformCsv);
     }
 
+    public function test_audit_export_caps_rows_and_pages_with_after_id_cursor(): void
+    {
+        config(['audit.export_max_rows' => 2]);
+
+        $school = School::factory()->create();
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        foreach (range(1, 5) as $index) {
+            $this->makeLog($school, $admin, 'announcement.created', "Cursor row {$index}");
+        }
+
+        $first = $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created']))
+            ->assertOk()
+            ->assertHeader('X-IEMS-Export-Limit', '2')
+            ->assertHeader('X-IEMS-Export-Truncated', 'true');
+        $firstCsv = $first->streamedContent();
+        $firstNext = $first->headers->get('X-IEMS-Export-Next-After-Id');
+
+        $this->assertNotNull($firstNext);
+        $this->assertStringContainsString('Cursor row 1', $firstCsv);
+        $this->assertStringContainsString('Cursor row 2', $firstCsv);
+        $this->assertStringNotContainsString('Cursor row 3', $firstCsv);
+        $this->assertCount(3, $this->csvLines($firstCsv));
+
+        $firstAudit = AuditLog::query()
+            ->where('action', 'audit.exported')
+            ->where('user_id', $admin->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame(2, $firstAudit->new_values['limit']);
+        $this->assertNull($firstAudit->new_values['after_id']);
+        $this->assertTrue($firstAudit->new_values['truncated']);
+        $this->assertSame((int) $firstNext, $firstAudit->new_values['next_after_id']);
+
+        $second = $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created', 'after_id' => $firstNext]))
+            ->assertOk()
+            ->assertHeader('X-IEMS-Export-Limit', '2')
+            ->assertHeader('X-IEMS-Export-Truncated', 'true');
+        $secondCsv = $second->streamedContent();
+        $secondNext = $second->headers->get('X-IEMS-Export-Next-After-Id');
+
+        $this->assertNotNull($secondNext);
+        $this->assertNotSame($firstNext, $secondNext);
+        $this->assertStringContainsString('Cursor row 3', $secondCsv);
+        $this->assertStringContainsString('Cursor row 4', $secondCsv);
+        $this->assertStringNotContainsString('Cursor row 1', $secondCsv);
+        $this->assertStringNotContainsString('Cursor row 5', $secondCsv);
+        $this->assertCount(3, $this->csvLines($secondCsv));
+
+        $third = $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created', 'after_id' => $secondNext]))
+            ->assertOk()
+            ->assertHeader('X-IEMS-Export-Limit', '2')
+            ->assertHeader('X-IEMS-Export-Truncated', 'false');
+        $thirdCsv = $third->streamedContent();
+
+        $this->assertNull($third->headers->get('X-IEMS-Export-Next-After-Id'));
+        $this->assertStringContainsString('Cursor row 5', $thirdCsv);
+        $this->assertStringNotContainsString('Cursor row 4', $thirdCsv);
+        $this->assertCount(2, $this->csvLines($thirdCsv));
+
+        $lastAudit = AuditLog::query()
+            ->where('action', 'audit.exported')
+            ->where('user_id', $admin->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame((int) $secondNext, $lastAudit->new_values['after_id']);
+        $this->assertFalse($lastAudit->new_values['truncated']);
+        $this->assertNull($lastAudit->new_values['next_after_id']);
+    }
+
+    public function test_audit_export_limit_override_validation_and_configuration_floor(): void
+    {
+        config(['audit.export_max_rows' => 5]);
+
+        $school = School::factory()->create();
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        foreach (range(1, 3) as $index) {
+            $this->makeLog($school, $admin, 'announcement.created', "Limit row {$index}");
+        }
+
+        $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created', 'limit' => 2]))
+            ->assertOk()
+            ->assertHeader('X-IEMS-Export-Limit', '2')
+            ->assertHeader('X-IEMS-Export-Truncated', 'true');
+
+        $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created', 'limit' => 6]))
+            ->assertSessionHasErrors('limit');
+
+        $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created', 'limit' => 0]))
+            ->assertSessionHasErrors('limit');
+
+        config(['audit.export_max_rows' => 0]);
+        $floored = $this->actingAs($admin)
+            ->get(route('audit.export', ['action' => 'announcement.created']))
+            ->assertOk()
+            ->assertHeader('X-IEMS-Export-Limit', '1')
+            ->assertHeader('X-IEMS-Export-Truncated', 'true');
+        $this->assertCount(2, $this->csvLines($floored->streamedContent()));
+
+        config(['audit.export_max_rows' => 2500]);
+        $this->actingAs($admin)
+            ->get(route('audit.index'))
+            ->assertOk()
+            ->assertSee('2,500 matching rows per file')
+            ->assertSee('AUDIT_EXPORT_MAX_ROWS');
+    }
+
     public function test_audit_export_neutralises_spreadsheet_formula_cells(): void
     {
         $school = School::factory()->create();
@@ -187,6 +301,16 @@ class AuditLogExportAndRetentionTest extends TestCase
             fn ($event) => str_contains((string) $event->command, 'audit:prune')
                 && $event->expression === '15 2 * * *'
         ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function csvLines(string $csv): array
+    {
+        $lines = preg_split('/\r\n|\n|\r/', trim($csv));
+
+        return array_values(array_filter($lines ?? [], fn ($line) => $line !== ''));
     }
 
     protected function makeLog(

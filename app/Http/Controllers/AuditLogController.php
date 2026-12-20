@@ -30,6 +30,7 @@ class AuditLogController extends Controller
                 ->pluck('action'),
             'isPlatform' => $isPlatform,
             'retentionDays' => (int) config('audit.retention_days', 365),
+            'exportMaxRows' => $this->exportMaxRows(),
         ]);
     }
 
@@ -37,9 +38,26 @@ class AuditLogController extends Controller
     {
         $this->schoolId();
 
+        $maxRows = $this->exportMaxRows();
+        $data = $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', "max:{$maxRows}"],
+            'after_id' => ['nullable', 'integer', 'min:0'],
+        ]);
+        $limit = isset($data['limit']) ? (int) $data['limit'] : $maxRows;
+        $afterId = isset($data['after_id']) ? (int) $data['after_id'] : null;
+
         $query = $this->filteredQuery($request)->with(['user:id,name,email', 'school:id,name']);
         $maxId = (clone $query)->max('id') ?? 0;
         $query->where('id', '<=', $maxId);
+
+        if ($afterId !== null) {
+            $query->where('id', '>', $afterId);
+        }
+
+        $lastReturnedId = (clone $query)->orderBy('id')->skip($limit - 1)->value('id');
+        $truncated = $lastReturnedId !== null
+            && (clone $query)->where('id', '>', $lastReturnedId)->exists();
+        $nextAfterId = $truncated ? (int) $lastReturnedId : null;
 
         $this->audit('audit.exported', null, 'Audit log exported as CSV', [], [
             'action' => $request->string('action')->toString() ?: null,
@@ -48,9 +66,23 @@ class AuditLogController extends Controller
             'to' => $request->date('to')?->toDateString(),
             'q' => trim((string) $request->string('q')) ?: null,
             'platform_scope' => $request->user()->isPlatformAdmin(),
+            'limit' => $limit,
+            'after_id' => $afterId,
+            'truncated' => $truncated,
+            'next_after_id' => $nextAfterId,
         ]);
 
-        return response()->streamDownload(function () use ($query): void {
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-IEMS-Export-Limit' => (string) $limit,
+            'X-IEMS-Export-Truncated' => $truncated ? 'true' : 'false',
+        ];
+
+        if ($nextAfterId !== null) {
+            $headers['X-IEMS-Export-Next-After-Id'] = (string) $nextAfterId;
+        }
+
+        return response()->streamDownload(function () use ($query, $limit): void {
             $out = fopen('php://output', 'w');
 
             fputcsv($out, [
@@ -58,7 +90,7 @@ class AuditLogController extends Controller
                 'School', 'IP address', 'Old values', 'New values',
             ]);
 
-            foreach ($query->orderBy('id')->cursor() as $log) {
+            foreach ($query->orderBy('id')->limit($limit)->cursor() as $log) {
                 fputcsv($out, [
                     $log->created_at?->toDateTimeString(),
                     $this->csvCell($log->user?->name ?? 'System'),
@@ -75,7 +107,12 @@ class AuditLogController extends Controller
             }
 
             fclose($out);
-        }, 'audit-log-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'audit-log-'.now()->format('Ymd-His').'.csv', $headers);
+    }
+
+    protected function exportMaxRows(): int
+    {
+        return max(1, (int) config('audit.export_max_rows', 10000));
     }
 
     /**

@@ -109,6 +109,6 @@
 </div>
 
 <div class="alert alert-light border small mt-3">
-    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery. The scheduled <code>audit:prune</code> command removes entries older than {{ $retentionDays }} days (retention is configurable via <code>AUDIT_RETENTION_DAYS</code>), records the prune itself as <code>system.audit_pruned</code>, and CSV exports are recorded as <code>audit.exported</code>.
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Audit entries are append-only from the application. Deleting a database record through SQL outside the application is not recorded here; use database backups for forensic recovery. The scheduled <code>audit:prune</code> command removes entries older than {{ $retentionDays }} days (retention is configurable via <code>AUDIT_RETENTION_DAYS</code>), records the prune itself as <code>system.audit_pruned</code>, and CSV exports are recorded as <code>audit.exported</code>. Exports return up to {{ number_format($exportMaxRows) }} matching rows per file (<code>AUDIT_EXPORT_MAX_ROWS</code>); for larger result sets narrow the filters or follow the <code>X-IEMS-Export-Next-After-Id</code> response header with <code>after_id</code>.
 </div>
 @endsection

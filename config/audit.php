@@ -19,4 +19,18 @@ return [
 
     'minimum_retention_days' => 30,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Audit CSV export row cap
+    |--------------------------------------------------------------------------
+    |
+    | Each filtered export returns at most this many rows. Responses expose
+    | `X-IEMS-Export-Truncated` and `X-IEMS-Export-Next-After-Id` headers so
+    | callers can fetch the next page with `after_id`; `limit` may lower the
+    | per-request cap. Values below 1 are treated as 1.
+    |
+    */
+
+    'export_max_rows' => (int) env('AUDIT_EXPORT_MAX_ROWS', 10000),
+
 ];
