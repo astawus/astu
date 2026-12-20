@@ -26,7 +26,10 @@ one school.
   Privileged accounts cannot disable 2FA in the profile. Resetting another user's 2FA uses
   the existing `users.manage` permission (tenant-scoped, self-reset refused, platform-admin
   targets restricted to platform admins) and is audited. No new permission or role was added
-  in pass 16 (catalogue 85, roles 17). Pass 17 adds `audit.export` for filtered audit CSV
+  in pass 16 (catalogue 85, roles 17). Pass 28 credential/session revocation is orthogonal
+  to permissions: admin resets/suspension and profile password changes revoke sessions and
+  tokens under the same existing permissions, and disabling own non-privileged 2FA revokes
+  API tokens; no permission or role changes. Pass 17 adds `audit.export` for filtered audit CSV
   export, granted to `multi_school_admin`, `principal` and `ict_admin` (plus the
   `super_admin`/`school_admin` wildcards), bringing the catalogue to 86 permissions; roles
   remain 17. Pass 18 (F-38) changes no permissions or roles; it applies central upload
@@ -47,7 +50,9 @@ one school.
   permissions, roles or routes, so no seeder re-run is required. Pass 26 (batched
   result/attendance aggregates and streamed report exports) changes no permissions, roles or
   routes, so no seeder re-run is required. Pass 27 (composite query-path indexes) changes no
-  permissions, roles or routes, so no seeder re-run is required.
+  permissions, roles or routes, so no seeder re-run is required. Pass 28 (credential/session
+  lifecycle revocation) changes no permissions, roles or routes, so no seeder re-run is
+  required.
 
 ## 2. Role catalogue
 

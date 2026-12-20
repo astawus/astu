@@ -61,14 +61,14 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 44 feature test classes (221 tests) |
+| `tests/Feature` | 45 feature test classes (230 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50525991296`, pass 27, tests 221/5157, commit
-  `465c687`; previous pass 26 run `50514210327`, tests 220/5139, commit `eaae8c4`;
-  previous pass 25 run `50504858075`, tests 213/5089, commit
-  `516507f`; previous pass 24 run `50502133691`, tests 211/4246, commit
-  `18ee075`; previous pass 23 run `50446205929`, tests 208/4102, commit
+  (`astawus/astu`; latest verified run `50528731122`, pass 28, tests 230/5224, commit
+  `2e67039`; previous pass 27 run `50525991296`, tests 221/5157, commit `465c687`; previous
+  pass 26 run `50514210327`, tests 220/5139, commit `eaae8c4`; previous pass 25 run
+  `50504858075`, tests 213/5089, commit `516507f`; previous pass 24 run `50502133691`, tests
+  211/4246, commit `18ee075`; previous pass 23 run `50446205929`, tests 208/4102, commit
   `b4a4993`; previous pass 22 run `50444043883`, tests 201/3743, commit `5744c0e`; previous
   pass 21 run `50441764310`, tests 199/3501, commit `8865489`; previous
   pass 20 run `50440431297`, tests 198/3492, commit `a653a02`; previous pass 19 run
@@ -169,7 +169,14 @@ account can reach platform routes or platform-wide data.
   user's 2FA within tenant/platform-admin guards. API login requires `two_factor_code` for
   enabled accounts, refuses unenrolled privileged accounts (403) and throttles failures
   (422, `api-two-factor:` 5/60 s per user+IP).
-- `must_change_password` forces a password change before other pages.
+- Credential/session lifecycle (pass 28): `CredentialRevocationService::revokeAll()` deletes
+  stored database sessions (optionally keeping the current id), revokes Sanctum tokens and
+  rotates `remember_token` in one transaction; admin password reset, admin 2FA reset and
+  suspension (toggle or update) revoke all target credentials, profile password changes
+  regenerate the current session and revoke other sessions/tokens, and disabling own
+  non-privileged 2FA revokes API tokens while keeping browser sessions.
+- `must_change_password` forces a password change before other pages, but `logout` remains
+  reachable.
 - Suspended users (`status != active`) are rejected at login and logged out mid-session.
 - Tables: `roles` (slug, scope `platform|school`), `permissions` (slug, group),
   `permission_role`, `user_roles` (user, role, nullable school).
@@ -196,6 +203,7 @@ account can reach platform routes or platform-wide data.
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
 | `LibraryService` | Transactional physical library issue/return, barcode generation, single active title loan guard and overdue fine invoicing |
 | `TwoFactorService` | TOTP setup/confirm/disable, recovery-code hashing/consumption, replay-checked verification and session pending/enrollment keys |
+| `CredentialRevocationService` | Transactional session/token/remember-token revocation (`revokeAll`, `revokeTokens`) used by admin resets, suspension and profile credential changes |
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
@@ -430,10 +438,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest verified run `50386256365` passed all
-  three jobs (pass 19, tests 189/3356, commit `e628589`; previous pass 18 run `50372023461`
-  and docs run `50372463780` passed with tests 184/3269; pass 17 run `50224255588` passed
-  with tests 178/3182; K-44 closed). Post-pass 19 dashboard routing fix: `User::dashboardRoute()`
+  on GitHub for the `astawus/astu` repository; latest verified run `50528731122` passed all
+  three jobs (pass 28, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
+  tests 221/5157, commit `465c687`; previous pass 26 run `50514210327`, tests 220/5139;
+  previous pass 19 run `50386256365` passed all three jobs with tests 189/3356, commit
+  `e628589`; previous pass 18 run `50372023461` and docs run `50372463780` passed with tests
+  184/3269; pass 17 run `50224255588` passed with tests 178/3182; K-44 closed). Post-pass 19 dashboard routing fix: `User::dashboardRoute()`
   now matches routes `platform.dashboard`/`school.dashboard`/`teacher.dashboard`/
   `student.dashboard`/`parent.dashboard` (regression test `DashboardRoutingTest` 5/55;
   suite 194/3411 across 41 classes). Fix commit `816adb1`; CI run `50389841652` passed
@@ -478,7 +488,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   1/18 asserts index names/column order; suite 221/5157 across 44 classes; 22 migrations
   (19 application + 3 framework) and 91 tables unchanged; no route/permission/role changes;
   F-44 partial. Commit `465c687`; GitHub Actions CI run `50525991296` passed all three jobs
-  (`tests` 221/5157, `lint`, `static`).
+  (`tests` 221/5157, `lint`, `static`). Pass 28 added credential/session lifecycle revocation
+  (`CredentialRevocationService`; admin password/2FA resets, suspension and profile password
+  changes revoke stored sessions/tokens/remember token; own 2FA disable revokes API tokens;
+  self-suspension via update refused; forced-password logout allowed); `CredentialRevocationTest`
+  9/67; suite 230/5224 across 45 classes; no route/permission/role/schema/view changes;
+  K-56 updated. Commit `2e67039`; GitHub Actions CI run `50528731122` passed all three jobs
+  (`tests` 230/5224, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -495,6 +511,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
+| Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 | Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
 | Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
@@ -503,8 +520,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 
 - Tenant isolation at query scope and controller boundary; portals add ownership checks.
 - Permission checks on every mutating route; finance verification is privileged.
-- Passwords hashed; forced rotation; session invalidation on suspension; optional TOTP
-  2FA with encrypted secrets/recovery codes, replay protection and throttled challenge/API
+- Passwords hashed; forced rotation; database sessions, remember token and Sanctum API
+  tokens revoked on admin password/2FA resets, suspension and profile password changes, and
+  API tokens revoked when a non-privileged user disables own 2FA; optional TOTP 2FA with
+  encrypted secrets/recovery codes, replay protection and throttled challenge/API
   verification (mandatory enrolment for privileged roles, admin reset audited).
 - App keys and integration configs live in `.env`/encrypted casts.
 - Audit trail for sensitive operations.

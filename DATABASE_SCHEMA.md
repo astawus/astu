@@ -12,6 +12,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
 
 - Tenant tables carry `school_id` (`foreignId … constrained()->cascadeOnDelete()`), indexed.
 - `user_id` references are nullable where a user account is optional.
+- Pass 28 credential/session revocation adds no schema change: it deletes stored framework
+  `sessions` rows, deletes Sanctum `personal_access_tokens` rows and rotates the existing
+  `users.remember_token` column.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

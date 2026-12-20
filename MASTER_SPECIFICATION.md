@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 27 - query-path composite indexes)
+Last updated: 2026-12-19 (hardening pass 28 - credential/session lifecycle revocation)
 
 ## 1. Vision
 
@@ -210,9 +210,17 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - API login requires `two_factor_code` when 2FA is enabled, refuses privileged accounts
   without 2FA (403), throttles failed verification (422, 5 attempts/minute per user+IP) and
   adds `two_factor_enabled`/`two_factor_enrollment_required` to user resources.
-- No new permissions or roles. Limitations: web-only enrolment, no WebAuthn/push factor,
-  existing API tokens unaffected until revoked, no recovery-code regeneration screen
-  (K-56).
+- Pass 28 credential/session lifecycle: admin password resets, admin 2FA resets and
+  account suspension (status toggle or user update) revoke the target user's stored database
+  sessions, rotate `remember_token` and revoke all Sanctum API tokens; profile password
+  changes regenerate the current session, revoke all other database sessions, rotate the
+  remember token and revoke all API tokens; disabling own non-privileged 2FA revokes API
+  tokens while keeping the browser session; `EnsurePasswordIsCurrent` permits logout while a
+  password change is pending.
+- No new permissions or roles. Limitations: web-only enrolment, no WebAuthn/push factor, no
+  recovery-code regeneration screen (K-56); enabling 2FA leaves existing API tokens intact
+  (subsequent API calls enforce TOTP), while disabling it or an admin reset revokes them as
+  above.
 
 ### 3.13 Audit log export and retention (F-36, pass 17)
 
@@ -341,8 +349,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 221
-  tests / 5157 assertions across 44 classes (pass 27). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 230
+  tests / 5224 assertions across 45 classes (pass 28). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -433,11 +441,37 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   assertions across 44 classes**, 328 routes (279 web + 47 API v1 + 2 callbacks), 86
   permissions, 17 roles, 22 migrations (19 application + 3 framework) and 91 tables.
 
+### 3.21 Credential and session lifecycle (pass 28)
+
+- New `App\Services\CredentialRevocationService`: `revokeAll(User $user,
+  ?string $exceptSessionId = null)` transactionally deletes the user's stored database
+  session rows (optionally keeping the current session id), revokes all Sanctum API tokens
+  and rotates `remember_token`; `revokeTokens(User $user)` revokes only API tokens and
+  returns the count.
+- `UserManagementController`: admin password reset (`POST /users/{user}/reset-password`),
+  admin 2FA reset (`POST /users/{user}/reset-two-factor`), suspension through the status
+  toggle (`POST /users/{user}/status`) and a status transition to `suspended` through
+  `PUT /users/{user}` invoke `revokeAll()`; reactivation does not revoke. Self-suspension
+  through user update is refused with 422 (matching the status toggle). Audit descriptions
+  include revoked session/token counts.
+- `ProfileController::passwordUpdate` regenerates the current session and revokes every
+  other database session, the remember token and all API tokens; own non-privileged 2FA
+  disable (`ProfileTwoFactorController::disable`) revokes API tokens while keeping browser
+  sessions. Flash messages and audit rows state what was revoked.
+- `EnsurePasswordIsCurrent` exempts the `logout` route alongside `profile.password.*` so a
+  forced-password-change session can always sign out.
+- `CredentialRevocationTest` (9 tests / 67 assertions) covers each path, counts and audit
+  rows, self-suspension refusal via update, non-target isolation, browser-session
+  preservation on own 2FA disable, forced-password logout and keeping a named current
+  session. No routes, permissions, roles, views, migrations or tables changed: **230 tests /
+  5224 assertions across 45 classes**, 328 routes (279 web + 47 API v1 + 2 callbacks), 86
+  permissions, 17 roles, 22 migrations (19 application + 3 framework) and 91 tables.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, session invalidation on suspend, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |

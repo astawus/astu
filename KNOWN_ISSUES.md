@@ -29,7 +29,7 @@ The High items below are blocked external integrations, not regressions.
 | K-52 | Medium (feature) | Live payment provider wire formats/signature schemes are generic | `HttpPaymentGateway` speaks a configurable generic contract (initiate/verify paths, bearer key, HMAC `X-IEMS-Signature` callbacks); official Telebirr/CBE Birr/eBirr payload and signature schemes are not yet known, so provider-specific adapters may be required before live use | Obtain official API documents with credentials; subclass/extend `HttpPaymentGateway` per provider; see `PAYMENT_INTEGRATION_GUIDE.md` §5.4 |
 | K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
 | K-55 | Low | Physical library is web-only with no renewal/lost-copy workflow or PDF label-sheet export | Catalogue/circulation/labels (Code 128B + QR SVG in printable HTML) and late fines computed on return work; there are no `/api/v1` library endpoints; copy statuses `lost`/`damaged`/`withdrawn` exist in schema/views but have no dedicated status-transition UI; fines are not renewed/accrued daily while overdue | Add API resources, label PDF sheets, renewal/status transition actions and daily accrual if required |
-| K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor or recovery-code regeneration screen | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; existing API tokens are unaffected when 2FA is enabled/disabled; no separate recovery-code regeneration screen (admin reset disables 2FA so the user re-enrols); non-privileged 2FA is optional | Add WebAuthn/push factors, recovery-code regeneration and optional API token revocation on 2FA changes if required |
+| K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor or recovery-code regeneration screen | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; enabling 2FA leaves existing API tokens intact but subsequent API calls must supply TOTP; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions, and admin 2FA reset revokes sessions, remember token and API tokens; no separate recovery-code regeneration screen (admin reset disables 2FA so the user re-enrols); non-privileged 2FA is optional | Add WebAuthn/push factors and recovery-code regeneration; extend token-revocation policy only if required |
 | K-57 | Low | Audit export streams all matching rows and retention pruning is destructive | CSV export has no row cap beyond the `exports` limiter (10/min), only prefixes risky spreadsheet cells with `'` instead of stripping content, and excludes its own `audit.exported` row; `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups); formula neutralisation is a mitigation, not a guarantee for every client | Add row/chunk caps and a cursor parameter if exports become large; keep database backups before shortening retention; treat exported CSVs as sensitive PII |
 | K-58 | Low | Upload scanning is signature/heuristic-based with no bundled antivirus engine | Built-in checks validate extension/content signatures, blocked filename segments, PDF/image/Office/ZIP/MP4 structure, NUL-free UTF-8 CSV, EICAR pattern and embedded `<?php`/`<?=` tags, and audit scanner blocks; ZIP/Office entries are not decompressed/scanned, legacy `doc`/`ppt`/`xls` share the OLE header, client MIME is ignored in favour of extension + content, and public school logos remain publicly served by design. External scanning runs only when `UPLOAD_SCANNER_COMMAND` is configured and fails closed | Configure an external scanner such as ClamAV/recommended engine via `UPLOAD_SCANNER_COMMAND` (with `{file}`) and `UPLOAD_SCANNER_TIMEOUT` in production; add archive-entry scanning if ZIP uploads become untrusted external content |
 | K-59 | Low | Content Security Policy has no report collection endpoint and depends on app-visible HTTPS for HSTS | `script-src` uses a per-request nonce with no `unsafe-inline`/`unsafe-eval`, inline Blade handlers were replaced by `data-*` attributes handled by `public/assets/app.js`, and pass 22 moved all inline style attributes and `<style>` blocks in CSP-covered Blade views into `public/assets/app.css` with `style-src 'self'` (no `'unsafe-inline'`); dynamic progress bars use 5% width classes. Email/dompdf-only templates keep inline styles because they are not served as CSP-governed HTML. Remaining gaps: no CSP report-only/`report-uri` collection, HSTS is emitted only when the request reaches Laravel as HTTPS (TLS-terminating proxies must forward the scheme correctly), and confirm prompts/print/auto-submit UI behavior needs `app.js` (forms remain server-authorised without it). CSP does not replace output escaping (`{{ }}`) | Add a report-only rollout/report endpoint if desired, ensure trusted proxies/`APP_URL` make HTTPS requests appear secure, and keep CSP/header tests updated when adding inline scripts (use `nonce="@cspNonce"`) or styles (use classes in `public/assets/app.css`) |
@@ -113,7 +113,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 22 migrations (19 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (221 tests / 5157 assertions / 44 test classes at last verification).
+  should match it (230 tests / 5224 assertions / 45 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -213,8 +213,10 @@ The High items below are blocked external integrations, not regressions.
   migrations (18 application + 3 framework); 91 tables. New `TwoFactorAuthenticationTest`
   (14 tests / 261 assertions); updated `ApiV1Test` (13/150); suite 172 tests / 3121
   assertions across 37 classes. Limitations recorded as K-56 (web-only enrolment, no
-  WebAuthn/push, existing API tokens unaffected, no recovery-code regeneration screen,
-  2FA optional for non-privileged users). Pushed to `astawus/astu` (`main`, commit
+  WebAuthn/push, no recovery-code regeneration screen, 2FA optional for non-privileged
+  users; at pass 16 time existing API tokens were unaffected until revoked, while pass 28
+  added token revocation on own-2FA disable and session/token revocation on admin resets
+  and suspension). Pushed to `astawus/astu` (`main`, commit
   `c75dfbf`); GitHub Actions CI run `50222004195` passed all three jobs (`tests` 172/3121,
   `lint`, `static`).
 - Pass 17 implemented F-36 (audit log export and retention): `GET /audit/export`
@@ -394,6 +396,19 @@ The High items below are blocked external integrations, not regressions.
   web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22 migrations: 19 application + 3
   framework; 91 tables). Pushed to `astawus/astu` (`main`, commit `465c687`); GitHub Actions
   CI run `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
+- Pass 28 hardened credential and session lifecycle revocation: `CredentialRevocationService`
+  transactionally deletes stored database sessions (optionally keeping the current id),
+  revokes Sanctum tokens and rotates `remember_token`; admin password resets, admin 2FA
+  resets, suspension toggle and update-to-suspended revoke the target's sessions/tokens and
+  record counts in audits (self-suspension via update returns 422); profile password changes
+  regenerate the current session and revoke other sessions/tokens; disabling own
+  non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password users
+  can log out. New `CredentialRevocationTest` (9 tests / 67 assertions). Suite **230 tests /
+  5224 assertions** across 45 classes; no routes, permissions, roles, migrations, tables or
+  views changed (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22
+  migrations: 19 application + 3 framework; 91 tables). K-56 updated. Pushed to
+  `astawus/astu` (`main`, commit `2e67039`); GitHub Actions CI run `50528731122` passed all
+  three jobs (`tests` 230/5224, `lint`, `static`).
 
 ## 8. How to report a new issue
 

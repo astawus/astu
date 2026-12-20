@@ -331,11 +331,12 @@ flowchart TD
     D -- valid --> F[Enable 2FA + flash 8 recovery codes once + audit]
     F --> G{User privileged?}
     G -- yes --> H[Disable blocked; admin reset only]
-    G -- no --> I[DELETE /profile/two-factor with current password disables + audit]
+    G -- no --> I[DELETE /profile/two-factor with current password]
+    I --> I1[Disable 2FA + revoke all API tokens, keep browser sessions + audit]
 
     J[Admin with users.manage] --> K[POST /users/user/reset-two-factor]
     K -- self or cross-school or non-platform admin targeting platform admin --> L[Refuse: error/403/404]
-    K -- valid target with configured 2FA --> M[Disable 2FA + audit user.two_factor_reset]
+    K -- valid target --> M[Disable 2FA + revoke target sessions, remember token and API tokens + audit user.two_factor_reset with counts]
 
     N[POST /api/v1/auth/login: login + password + two_factor_code?] --> O{Privileged without 2FA?}
     O -- yes --> P[403: enrol via web first]
@@ -477,3 +478,21 @@ composite indexes for enrolment status/year, result scope and exam status, per-s
 marks/attendance lookups, invoice reporting/status, pending-payment age and audit action
 history. Local MariaDB migrate, rollback and re-apply were verified; remaining scale work
 (real-volume `EXPLAIN`/workload tuning, caching, queue monitoring) stays F-41/F-44/F-45.
+
+## 20. Credential and session revocation (pass 28)
+
+```mermaid
+flowchart TD
+    A[CredentialRevocationService::revokeAll(user, exceptSessionId?)] --> B[Database transaction]
+    B --> C[Delete user's sessions rows, optionally keeping current session id]
+    C --> D[Revoke all user Sanctum personal_access_tokens + count]
+    D --> E[Rotate user remember_token with Str::random 60 + forceFill]
+    E --> F[Return sessions and tokens revoked counts]
+
+    G[Admin password reset / admin 2FA reset / suspend toggle / update to suspended] --> A
+    G --> G1[Audit description includes revoked counts; self-suspend via update is 422]
+    H[Profile password change] --> H1[Regenerate current session id]
+    H1 --> A
+    I[Disable own non-privileged 2FA] --> J[revokeTokens only: API tokens revoked, browser sessions kept]
+    K[EnsurePasswordIsCurrent] --> K1[Allows logout while must_change_password is pending]
+```

@@ -320,8 +320,9 @@ Hardening pass 16 implemented F-34 (two-factor authentication for privileged rol
   assertions** across 37 classes; **327 routes** (278 web + 47 API + 2 callbacks); 21
   migrations (18 app + 3 framework); 91 tables; 76 models; 30 factories. K-43 remains
   deferred; live SMS/payment/SMTP integration remains blocked on credentials. Limitations
-  recorded as K-56 (web-only enrolment, no WebAuthn/push, existing API tokens unaffected,
-  no recovery-code regeneration screen). Pushed to `astawus/astu` (`main`, commit
+  recorded as K-56 (web-only enrolment, no WebAuthn/push, no recovery-code regeneration
+  screen; pass 28 later added API-token revocation on own 2FA disable and full
+  session/token/remember revocation on admin resets and suspension). Pushed to `astawus/astu` (`main`, commit
   `c75dfbf`); GitHub Actions CI run `50222004195` passed all three jobs (`tests` 172/3121,
   `lint`, `static`).
 
@@ -528,6 +529,21 @@ tables changed (328 routes, 86 permissions, 17 roles, 22 migrations: 19 applicat
 framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `465c687`); GitHub Actions CI
 run `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
 
+Hardening pass 28 (2026-12-19) added credential/session lifecycle revocation:
+`CredentialRevocationService::revokeAll()` transactionally deletes stored database sessions
+(optionally keeping the current id), revokes Sanctum API tokens and rotates `remember_token`.
+Admin password resets, admin 2FA resets, suspension via the status toggle and a status
+transition to `suspended` through user update revoke the target's sessions/tokens
+(self-suspension via update is refused with 422), and audits record revoked counts.
+Profile password changes regenerate the current session and revoke other sessions/tokens;
+disabling own non-privileged 2FA revokes API tokens while keeping browser sessions;
+`EnsurePasswordIsCurrent` permits logout while a password change is pending. New
+`CredentialRevocationTest` (9 tests / 67 assertions). Suite **230 tests / 5224 assertions**
+across 45 classes; no routes, permissions, roles, migrations, tables or views changed
+(328 routes, 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91
+tables). K-56 updated. Pushed to `astawus/astu` (`main`, commit `2e67039`); GitHub Actions
+CI run `50528731122` passed all three jobs (`tests` 230/5224, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -548,6 +564,7 @@ Priority order for remaining work:
    and 500-row lazy/streamed report CSV exports with query-budget tests; pass 27 added nine
    composite query-path indexes with schema coverage tests. Remaining work is real-volume
    `EXPLAIN`/workload tuning, analytics caching and queue monitoring (F-41/F-44/F-45).
+   Pass 28 added credential/session revocation with no route or schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -572,7 +589,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23–25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23–25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

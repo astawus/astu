@@ -3,6 +3,36 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 28 (2026-12-19)
+
+### Changed
+
+- **Credential and session lifecycle revocation**:
+  - Added `App\Services\CredentialRevocationService` with `revokeAll(User $user,
+    ?string $exceptSessionId = null)` (transactionally deletes stored database sessions for
+    the user, optionally preserving the current session, revokes all Sanctum tokens and
+    rotates `remember_token`) and `revokeTokens(User $user)`.
+  - Admin password resets (`POST /users/{user}/reset-password`), admin 2FA resets
+    (`POST /users/{user}/reset-two-factor`), status suspension via the toggle and status
+    changes to `suspended` through `PUT /users/{user}` now revoke the target user's database
+    sessions, remember token and Sanctum API tokens; self-suspension through user update is
+    refused with 422. Audit descriptions record revoked session/token counts.
+  - Profile password changes regenerate the current session and revoke every other database
+    session, rotate the remember token and revoke all API tokens; disabling own two-factor
+    authentication (non-privileged accounts) revokes all API tokens while keeping the browser
+    session. Flash messages and audits state what was revoked.
+  - `EnsurePasswordIsCurrent` allows `POST /logout` while `must_change_password` is set so
+    users with a forced temporary password are no longer trapped on the password page.
+  - Added `CredentialRevocationTest` (9 tests / 67 assertions). Full suite **230 tests / 5224
+    assertions** across 45 classes; no routes, permissions, roles, migrations, tables or views
+    changed (328 routes: 279 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22
+    migrations: 19 application + 3 framework; 91 tables). K-56 updated: disabling 2FA and
+    admin resets now revoke API tokens/sessions as applicable; remaining limits are web-only
+    enrolment, no WebAuthn/push factor and no recovery-code regeneration screen.
+
+- CI / repository: pass 28 commit `2e67039` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `50528731122` passed all three jobs (`tests` 230/5224, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 27 (2026-12-19)
 
 ### Changed

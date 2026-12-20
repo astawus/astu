@@ -127,7 +127,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > classes. Limitations: web-only enrolment, no WebAuthn/push, existing API tokens
 > unaffected, no recovery-code regeneration screen, optional for non-privileged users
 > (K-56). Pushed to `astawus/astu` (`main`, commit `c75dfbf`); GitHub Actions CI run
-> `50222004195` passed all three jobs (`tests` 172/3121, `lint`, `static`).
+> `50222004195` passed all three jobs (`tests` 172/3121, `lint`, `static`). Pass 28 later
+> added API-token revocation when non-privileged users disable own 2FA and full
+> session/token/remember-token revocation on admin 2FA resets, admin password resets,
+> suspension and profile password changes.
 >
 > Pass 17 implemented F-36 (audit log export and retention): `GET /audit/export` (`audit.export`,
 > `throttle:exports` 10/min) streams filtered UTF-8 CSV (`action`, `user_id`, `from`, `to`, `q`
@@ -309,6 +312,19 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > tables). Pushed to `astawus/astu` (`main`, commit `465c687`); GitHub Actions CI run
 > `50525991296` passed all three jobs (`tests` 221/5157, `lint`, `static`).
 >
+> Pass 28 hardened credential/session lifecycle revocation: `CredentialRevocationService`
+> transactionally deletes stored database sessions (optionally keeping the current id),
+> revokes Sanctum API tokens and rotates `remember_token`; admin password/2FA resets,
+> suspension toggle and update-to-suspended revoke the target's credentials (self-suspension
+> via update refused with 422); profile password changes regenerate the current session and
+> revoke other sessions/tokens; own non-privileged 2FA disable revokes API tokens while
+> keeping browser sessions; forced-password users can log out. New
+> `CredentialRevocationTest` 9/67; suite **230 tests / 5224 assertions** across 45 classes;
+> no routes, permissions, roles, migrations, tables or views changed (328 routes, 86
+> permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91 tables). Pushed to
+> `astawus/astu` (`main`, commit `2e67039`); GitHub Actions CI run `50528731122` passed all
+> three jobs (`tests` 230/5224, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -344,7 +360,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > authenticated the backup format, pass 22 dropped inline styles with `style-src 'self'`, and
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
-> pass 25 labelled all 439 non-GET form controls); remaining items are integration completion (credentials
+> pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
+> revocation); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

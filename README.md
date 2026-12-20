@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**221 tests / 5157 assertions**, 44 classes). Real SMS delivery and real online
+> passes (**230 tests / 5224 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -142,7 +142,11 @@ absence SMS and email templates, the student number format and an audit row.
   aggregates for analytics risk, promotion review and bulk approval, reuses eager-loaded
   guardians, and streams all four school report CSV exports in 500-row chunks. Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 22; 91 tables unchanged) with schema coverage tests.
+  now 22; 91 tables unchanged) with schema coverage tests. Pass 28 revokes the target user's
+  database sessions, remember token and Sanctum API tokens on admin password resets, admin
+  2FA resets and account suspension; profile password changes regenerate the current session
+  and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
+  users can log out.
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -173,6 +177,9 @@ absence SMS and email templates, the student number format and an audit row.
   step and API `two_factor_code` enforcement (403 for unenrolled privileged accounts,
   throttled failures). Privileged/platform roles must enrol via `/profile/two-factor`;
   non-privileged users may opt in; admins with `users.manage` can reset another user's 2FA.
+  Pass 28 revokes sessions/remember tokens and API tokens on admin password/2FA resets,
+  suspension and profile password changes; disabling own 2FA revokes API tokens while keeping
+  the browser session.
 - Sandbox/local integration readiness for SMS and payments: per-school integration modes
   `test|sandbox|live`, sandbox driver outcomes (`sandbox_accepted` / `sandbox_initiated`,
   no network calls), signed HMAC callback endpoints for SMS delivery receipts and payment
@@ -190,9 +197,10 @@ absence SMS and email templates, the student number format and an audit row.
   controls, chart `role="img"` names with data tables/disclosures; remaining manual WCAG
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50525991296`
-  passed all three jobs (`tests` 221/5157, `lint`, `static`) on commit `465c687`, pass 27;
-  previous pass 26 run `50514210327` with `tests` 220/5139, commit `eaae8c4`; previous pass
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50528731122`
+  passed all three jobs (`tests` 230/5224, `lint`, `static`) on commit `2e67039`, pass 28;
+  previous pass 27 run `50525991296` with `tests` 221/5157, commit `465c687`; previous pass
+  26 run `50514210327` with `tests` 220/5139, commit `eaae8c4`; previous pass
   25 run `50504858075` with `tests` 213/5089, commit `516507f`; previous pass
   24 run `50502133691` with `tests` 211/4246, commit `18ee075`; previous pass
   23 run `50446205929` with `tests` 208/4102, commit `b4a4993`; previous pass
@@ -201,8 +209,8 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **221 tests** across 44 classes covering tenancy, RBAC, two-factor
-  authentication, admissions, the student CSV import wizard, file upload safety and
+  **230 tests** across 45 classes covering tenancy, RBAC, two-factor
+  authentication, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
@@ -244,8 +252,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 221/5157, `lint`, `static`;
-  pass 27 latest verified run `50525991296`, commit `465c687`, tests 221/5157; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 230/5224, `lint`, `static`;
+  pass 28 latest verified run `50528731122`, commit `2e67039`, tests 230/5224; previous
+  pass 27 run `50525991296`, commit `465c687`, tests 221/5157; previous
   pass 26 run `50514210327`, commit `eaae8c4`, tests 220/5139; previous
   pass 25 run `50504858075` passed with `tests` 213/5089, commit `516507f`; previous
   pass 24 run `50502133691` passed with `tests` 211/4246, commit `18ee075`; previous

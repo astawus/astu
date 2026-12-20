@@ -53,7 +53,12 @@ is unchanged. Pass 25 added labels to 439 previously unlabelled non-GET form con
 unchanged. Pass 26 batched result/attendance aggregates and streamed report CSV exports; it
 added no routes, permissions or API changes and the JSON contract is unchanged. Pass 27
 added composite query-path indexes (schema-only migration plus coverage test); it added no
-routes, permissions or API changes and the JSON contract is unchanged.
+routes, permissions or API changes and the JSON contract is unchanged. Pass 28 revokes stored
+database sessions, remember tokens and Sanctum API tokens on admin password/2FA resets and
+suspension, and revokes other sessions/tokens on profile password changes; disabling own
+non-privileged 2FA revokes API tokens while keeping browser sessions. It added no routes,
+permissions or API contract changes (the existing token list/revoke endpoints remain the way
+clients manage tokens).
 
 ## 2. Authentication model
 
@@ -71,6 +76,12 @@ routes, permissions or API changes and the JSON contract is unchanged.
   `finance_officer`, `hr_officer`, `ict_admin`, and any platform-scoped role) without 2FA
   are redirected to `/profile/two-factor` after sign-in until they enrol, except profile
   password/2FA and logout routes.
+- Credential/session lifecycle (pass 28): a successful profile password change regenerates
+  the current session and revokes every other database session, the remember token and all
+  API tokens; disabling own non-privileged 2FA revokes API tokens but keeps browser sessions.
+  Admin password resets, admin 2FA resets and suspension revoke the target user's database
+  sessions, remember token and API tokens. `POST /logout` remains available while a forced
+  password change is pending.
 - Sign-out: `POST /logout`.
 - Unauthenticated browser requests redirect to `/login`; JSON requests receive 401/419 as
   appropriate.
@@ -519,8 +530,8 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
 | GET/POST/PUT | `/users…` | `users.*` | users.view / users.manage |
-| POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage |
-| POST | `/users/{user}/reset-two-factor` | `users.reset-two-factor` | users.manage (tenant-scoped; refuses self-reset; only platform admins may reset platform-admin targets; clears 2FA so the user must re-enrol; audits `user.two_factor_reset`) |
+| POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage (password reset and suspension revoke target sessions, remember token and API tokens; self-suspension refused with 422; audits include revoked counts) |
+| POST | `/users/{user}/reset-two-factor` | `users.reset-two-factor` | users.manage (tenant-scoped; refuses self-reset; only platform admins may reset platform-admin targets; clears 2FA so the user must re-enrol; revokes target sessions/remember token/API tokens; audits `user.two_factor_reset` with revoked counts) |
 | POST | `/roles`, `/roles/{role}/permissions` | `roles.store`, `roles.permissions` | roles.manage |
 | DELETE | `/roles/{role}` | `roles.destroy` | roles.manage (blocks system roles, platform roles for non-platform admins, and roles assigned to users) |
 | GET/POST/PUT/DELETE | `/indicators…` | `indicators.index/store/update/destroy` | analytics.view (list) / indicators.manage (mutations; codes unique per school) |

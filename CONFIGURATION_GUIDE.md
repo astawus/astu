@@ -539,7 +539,9 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
   all four school CSV report exports. Pass 27 adds nine composite query-path indexes via
   migration `2026_12_19_184145_add_query_path_indexes.php` (no new configuration keys);
-  real-volume `EXPLAIN`/workload tuning remains F-44.
+  real-volume `EXPLAIN`/workload tuning remains F-44. Pass 28 adds no configuration keys:
+  session/token revocation uses the configured database session driver and existing Sanctum
+  tables; `APP_KEY` rotation still invalidates encrypted 2FA secrets and integrations.
 
 ## 8. PDF configuration
 
@@ -559,16 +561,16 @@ notes:
 | Forced first-login password change | `users.must_change_password` (provisioning, reset, self-service change) |
 | Account suspension | Users screen (`users.status`) and `ResolveTenant` |
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
-| Session invalidation | `SESSION_DRIVER=database`; suspension logs the user out on next request |
+| Session invalidation | `SESSION_DRIVER=database`; pass 28 revokes stored database sessions, remember tokens and Sanctum tokens on admin password/2FA resets and suspension, and on profile password changes (other sessions/tokens); suspension also logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
 | CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
 | Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
-| Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; no env var required |
+| Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
 | Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
-| API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; no stateful/cookie API auth is configured |
+| API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
 
 Rotating `APP_KEY` without re-encrypting integration configs makes stored credentials
