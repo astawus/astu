@@ -29,6 +29,74 @@ class FileUploadSafetyTest extends TestCase
     }
 
     /**
+     * Build a stored (uncompressed) ZIP archive without touching the filesystem.
+     *
+     * @param  array<string, string>  $entries
+     */
+    protected function zipBytes(array $entries): string
+    {
+        $data = '';
+        $central = '';
+
+        foreach ($entries as $name => $contents) {
+            $offset = strlen($data);
+            $size = strlen($contents);
+            $crc = crc32($contents);
+            $nameLength = strlen($name);
+
+            $data .= pack(
+                'VvvvvvVVVvv',
+                0x04034B50,
+                20,
+                0,
+                0,
+                0,
+                0,
+                $crc,
+                $size,
+                $size,
+                $nameLength,
+                0
+            ).$name.$contents;
+
+            $central .= pack(
+                'VvvvvvvVVVvvvvvVV',
+                0x02014B50,
+                20,
+                20,
+                0,
+                0,
+                0,
+                0,
+                $crc,
+                $size,
+                $size,
+                $nameLength,
+                0,
+                0,
+                0,
+                0,
+                0,
+                $offset
+            ).$name;
+        }
+
+        $count = count($entries);
+
+        return $data.$central.pack(
+            'VvvvvVVv',
+            0x06054B50,
+            0,
+            0,
+            $count,
+            $count,
+            strlen($central),
+            strlen($data),
+            0
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function schoolPayload(School $school, array $overrides = []): array
@@ -415,5 +483,139 @@ class FileUploadSafetyTest extends TestCase
                 'file' => UploadedFile::fake()->create('oversized.csv', 4097, 'text/csv'),
             ])
             ->assertSessionHasErrors('file');
+    }
+
+    public function test_archive_entries_are_scanned_for_scripts_blocked_extensions_paths_and_nested_archives(): void
+    {
+        $this->seedAccessControl();
+        Storage::fake('local');
+
+        $school = School::factory()->create();
+        $librarian = $this->userWithRole($school, 'librarian');
+
+        $this->actingAs($librarian)
+            ->post(route('lms.library.store'), [
+                'title' => 'Clean archive',
+                'file' => UploadedFile::fake()->createWithContent(
+                    'clean.zip',
+                    $this->zipBytes(['notes/readme.txt' => 'hello'])
+                ),
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(1, LmsMaterial::query()->count());
+
+        $nestedZip = $this->zipBytes(['inner.txt' => 'nested']);
+        $cases = [
+            'script.zip' => $this->zipBytes(['payload.txt' => '<?php echo 1;']),
+            'blocked-entry.zip' => $this->zipBytes(['notes.php' => 'benign content']),
+            'traversal.zip' => $this->zipBytes(['../escape.txt' => 'escape']),
+            'nested.zip' => $this->zipBytes(['inner.zip' => $nestedZip]),
+        ];
+
+        foreach ($cases as $filename => $bytes) {
+            $this->actingAs($librarian)
+                ->post(route('lms.library.store'), [
+                    'title' => 'Rejected '.$filename,
+                    'file' => UploadedFile::fake()->createWithContent($filename, $bytes),
+                ])
+                ->assertSessionHasErrors('file');
+        }
+
+        $this->assertSame(1, LmsMaterial::query()->count());
+
+        $reasons = AuditLog::query()
+            ->where('action', 'security.upload_blocked')
+            ->get()
+            ->map(fn (AuditLog $log): string => (string) ($log->new_values['reason'] ?? ''))
+            ->implode("\n");
+
+        $this->assertSame(4, AuditLog::query()->where('action', 'security.upload_blocked')->count(), $reasons);
+
+        $this->assertStringContainsString('contains executable server script tags', $reasons);
+        $this->assertStringContainsString('blocked script or executable extension', $reasons);
+        $this->assertStringContainsString('unsafe path', $reasons);
+        $this->assertStringContainsString('Nested archives are not allowed', $reasons);
+    }
+
+    public function test_office_archive_entries_and_archive_expansion_limits_are_enforced(): void
+    {
+        $this->seedAccessControl();
+        Storage::fake('local');
+
+        $school = School::factory()->create();
+        $librarian = $this->userWithRole($school, 'librarian');
+
+        $cleanDocx = $this->zipBytes([
+            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types/>',
+            '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships/>',
+            'word/document.xml' => '<?xml version="1.0" encoding="UTF-8"?><w:document/>',
+        ]);
+
+        $this->actingAs($librarian)
+            ->post(route('lms.library.store'), [
+                'title' => 'Clean Word document',
+                'file' => UploadedFile::fake()->createWithContent('clean.docx', $cleanDocx),
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            LmsMaterial::query()->firstOrFail()->mime_type
+        );
+
+        $infectedDocx = $this->zipBytes([
+            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types/>',
+            'word/document.xml' => '<?xml version="1.0"?><?php echo "bad"; ?>',
+        ]);
+
+        $this->actingAs($librarian)
+            ->post(route('lms.library.store'), [
+                'title' => 'Infected Word document',
+                'file' => UploadedFile::fake()->createWithContent('infected.docx', $infectedDocx),
+            ])
+            ->assertSessionHasErrors('file');
+
+        config(['uploads.limits.max_archive_entries' => 1]);
+
+        $this->actingAs($librarian)
+            ->post(route('lms.library.store'), [
+                'title' => 'Too many entries',
+                'file' => UploadedFile::fake()->createWithContent(
+                    'many.zip',
+                    $this->zipBytes(['one.txt' => '1', 'two.txt' => '2'])
+                ),
+            ])
+            ->assertSessionHasErrors('file');
+
+        config([
+            'uploads.limits.max_archive_entries' => 1000,
+            'uploads.limits.max_archive_uncompressed_kb' => 1,
+        ]);
+
+        $this->actingAs($librarian)
+            ->post(route('lms.library.store'), [
+                'title' => 'Oversized expansion',
+                'file' => UploadedFile::fake()->createWithContent(
+                    'bomb.zip',
+                    $this->zipBytes(['bomb.txt' => str_repeat('a', 2048)])
+                ),
+            ])
+            ->assertSessionHasErrors('file');
+
+        $this->assertSame(1, LmsMaterial::query()->count());
+        $this->assertSame(3, AuditLog::query()->where('action', 'security.upload_blocked')->count());
+
+        $reasons = AuditLog::query()
+            ->where('action', 'security.upload_blocked')
+            ->get()
+            ->map(fn (AuditLog $log): string => (string) ($log->new_values['reason'] ?? ''))
+            ->implode("\n");
+
+        $this->assertStringContainsString('contains executable server script tags', $reasons);
+        $this->assertStringContainsString('too many entries', $reasons);
+        $this->assertStringContainsString('expands beyond the allowed size', $reasons);
     }
 }

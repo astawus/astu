@@ -89,6 +89,8 @@ return [
     'limits' => [
         'max_filename_length' => 180,
         'max_image_pixels' => 40000000,
+        'max_archive_entries' => 1000,
+        'max_archive_uncompressed_kb' => 102400,
     ],
 
     /*
@@ -109,7 +111,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Built-in signature checks (including the EICAR test pattern and embedded
-    | server script tags) always run. Set UPLOAD_SCANNER_COMMAND to an external
+    | server script tags) always run. ZIP and Office Open XML entries are
+    | inspected after decompression (blocked extensions, unsafe paths, nested
+    | archives and expansion limits max_archive_entries /
+    | max_archive_uncompressed_kb). Set UPLOAD_SCANNER_COMMAND to an external
     | engine such as ClamAV (use {file} as the placeholder for the file path);
     | any non-zero exit or execution error rejects the upload (fail closed).
     |
