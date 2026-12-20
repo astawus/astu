@@ -28,12 +28,17 @@ class FileUploadSafetyTest extends TestCase
         return (string) file_get_contents($image->getRealPath());
     }
 
+    protected function eicarBytes(): string
+    {
+        return 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+    }
+
     /**
-     * Build a stored (uncompressed) ZIP archive without touching the filesystem.
+     * Build a ZIP archive without touching the filesystem.
      *
      * @param  array<string, string>  $entries
      */
-    protected function zipBytes(array $entries): string
+    protected function zipBytes(array $entries, bool $compress = false): string
     {
         $data = '';
         $central = '';
@@ -43,21 +48,24 @@ class FileUploadSafetyTest extends TestCase
             $size = strlen($contents);
             $crc = crc32($contents);
             $nameLength = strlen($name);
+            $method = $compress ? 8 : 0;
+            $payload = $compress ? gzdeflate($contents) : $contents;
+            $compressedSize = strlen($payload);
 
             $data .= pack(
                 'VvvvvvVVVvv',
                 0x04034B50,
                 20,
                 0,
-                0,
+                $method,
                 0,
                 0,
                 $crc,
-                $size,
+                $compressedSize,
                 $size,
                 $nameLength,
                 0
-            ).$name.$contents;
+            ).$name.$payload;
 
             $central .= pack(
                 'VvvvvvvVVVvvvvvVV',
@@ -65,11 +73,11 @@ class FileUploadSafetyTest extends TestCase
                 20,
                 20,
                 0,
-                0,
+                $method,
                 0,
                 0,
                 $crc,
-                $size,
+                $compressedSize,
                 $size,
                 $nameLength,
                 0,
@@ -506,12 +514,13 @@ class FileUploadSafetyTest extends TestCase
 
         $this->assertSame(1, LmsMaterial::query()->count());
 
-        $nestedZip = $this->zipBytes(['inner.txt' => 'nested']);
+        $nestedZip = $this->zipBytes(['inner.txt' => 'nested'], true);
         $cases = [
-            'script.zip' => $this->zipBytes(['payload.txt' => '<?php echo 1;']),
-            'blocked-entry.zip' => $this->zipBytes(['notes.php' => 'benign content']),
-            'traversal.zip' => $this->zipBytes(['../escape.txt' => 'escape']),
-            'nested.zip' => $this->zipBytes(['inner.zip' => $nestedZip]),
+            'script.zip' => $this->zipBytes(['payload.txt' => '<?php echo 1;'], true),
+            'eicar.zip' => $this->zipBytes(['poison.txt' => $this->eicarBytes()], true),
+            'blocked-entry.zip' => $this->zipBytes(['notes.php' => 'benign content'], true),
+            'traversal.zip' => $this->zipBytes(['../escape.txt' => 'escape'], true),
+            'nested.zip' => $this->zipBytes(['inner.zip' => $nestedZip], true),
         ];
 
         foreach ($cases as $filename => $bytes) {
@@ -531,9 +540,10 @@ class FileUploadSafetyTest extends TestCase
             ->map(fn (AuditLog $log): string => (string) ($log->new_values['reason'] ?? ''))
             ->implode("\n");
 
-        $this->assertSame(4, AuditLog::query()->where('action', 'security.upload_blocked')->count(), $reasons);
+        $this->assertSame(5, AuditLog::query()->where('action', 'security.upload_blocked')->count(), $reasons);
 
-        $this->assertStringContainsString('contains executable server script tags', $reasons);
+        $this->assertStringContainsString('executable server script tags', $reasons);
+        $this->assertStringContainsString('failed malware scanning', $reasons);
         $this->assertStringContainsString('blocked script or executable extension', $reasons);
         $this->assertStringContainsString('unsafe path', $reasons);
         $this->assertStringContainsString('Nested archives are not allowed', $reasons);
@@ -569,7 +579,7 @@ class FileUploadSafetyTest extends TestCase
         $infectedDocx = $this->zipBytes([
             '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types/>',
             'word/document.xml' => '<?xml version="1.0"?><?php echo "bad"; ?>',
-        ]);
+        ], true);
 
         $this->actingAs($librarian)
             ->post(route('lms.library.store'), [
