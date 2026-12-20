@@ -4,8 +4,10 @@
 
 **Database backups and files/environment archives are automated and encrypted at rest by
 default with authenticated AES-256-GCM frames (`IEMSENC2`); legacy `IEMSENC1` archives stay
-readable. Application code and production-grade off-site storage/restore verification remain
-operator responsibilities.**
+readable. Optional off-site upload covers both database dumps and files archives when
+`BACKUP_OFFSITE_DISK` is configured (tested with a faked disk; a real remote bucket remains
+unverified, K-43). Application code and production-grade off-site storage/restore
+verification remain operator responsibilities.**
 
 `php artisan db:backup` (daily 01:30) creates an encrypted, checksummed database backup:
 
@@ -34,6 +36,12 @@ operator responsibilities.**
   SHA-256 checksum and `encrypted` flag. If the dump or encryption fails, partial files are
   deleted and the command exits non-zero with the error.
 - `--connection=` and `--path=` allow backing up a specific connection/directory.
+- When `BACKUP_OFFSITE_DISK` names a configured disk, pass 33 uploads the database dump and
+  its `.sha256` sidecar through the shared `BackupOffsiteUploader` under
+  `BACKUP_OFFSITE_DATABASE_PATH` (default `backups/database`); `--no-offsite` skips the
+  upload. Success audits `system.backup_uploaded` (`file`, `disk`, `remote`); failure audits
+  `system.backup_offsite_failed`, exits non-zero, keeps the local backup and attempts to
+  clean up any partial remote archive/sidecar pair.
 
 `php artisan backup:files` (daily 01:45) archives `storage/app/private`,
 `storage/app/public` and `.env`:
@@ -48,7 +56,8 @@ operator responsibilities.**
   to keeping the newest 7 archives (`BACKUP_FILES_KEEP` / `--keep=N`, minimum 1); pruned
   archives have their sidecars removed too.
 - When `BACKUP_OFFSITE_DISK` names a configured filesystem disk, the archive and sidecar are
-  uploaded under `BACKUP_OFFSITE_PATH` (default `backups/files`); `--no-offsite` skips it.
+  uploaded through the shared `BackupOffsiteUploader` under `BACKUP_OFFSITE_PATH` (default
+  `backups/files`); `--no-offsite` skips it.
   Upload failures audit `system.backup_offsite_failed` and exit non-zero. Successful runs
   audit `system.files_backup_created` (and `system.files_backup_uploaded` when uploaded).
 - `--include=PATH` (repeatable) overrides the configured path list; paths inside the output
@@ -90,15 +99,17 @@ entry / Windows Task Scheduler job running `php artisan schedule:run` every minu
 
 **Still operator-managed:** application code/release archives, database restore execution
 (the CLI decrypts and verifies dumps, but loading SQL into MariaDB remains manual — see §5),
-monthly restore drills, monitoring/alerting on backup failures, remote off-site copies of
-database dumps (the optional off-site upload covers `backup:files` only, K-43), and
-configuring a real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
+monthly restore drills, monitoring/alerting on backup failures, verifying real remote
+off-site copies (pass 33 uploads both database dumps and files archives when
+`BACKUP_OFFSITE_DISK` is configured, tested only with a faked disk, K-43), and configuring a
+real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
 against MariaDB 10.11 on 2026-12-19 with pass-20 encryption enabled (`IEMSENC1`): `db:backup`
 produced a 254,696-byte `iems-*.sql.enc`, `backup:verify --checksum` decrypted it and
 `backup:decrypt` wrote a 254,667-byte plaintext MariaDB dump starting with `-- MariaDB dump`;
 an earlier plain manual path produced a 232,171-byte dump. Pass 21 writes `IEMSENC2` through
 the same flow, covered by automated tests (including tamper/truncation/trailing-data
-rejection). Off-site upload is covered by tests with a faked disk, not a real bucket. Manual
+rejection). Off-site upload for both database dumps and files archives is covered by tests
+with a faked disk, not a real bucket. Manual
 procedures for files/environment/restore remain below for code archives and recovery.
 
 ## 2. What must be backed up
@@ -430,10 +441,14 @@ Implemented and tested:
   readable), plain `.sql`/`.sqlite` via `--no-encrypt`/`BACKUP_DB_ENCRYPT=false`, `.sha256`
   sidecars, temporary plaintext cleanup on success/failure, daily 01:30 schedule in
   `routes/console.php`, retention pruning (`BACKUP_KEEP` / `--keep`, both encrypted and plain
-  forms plus sidecars), missing-key refusal with no artifacts, and `system.backup_created`
-  audit including `sha256`/`encrypted`. Tested by `DatabaseBackupTest` (9 tests / 102
-  assertions, including streaming large files, tamper/truncation/trailing-data/wrong-key
-  rejection, empty-file authenticated frame, and legacy `IEMSENC1` readability); the pass-20
+  forms plus sidecars), missing-key refusal with no artifacts, `system.backup_created`
+  audit including `sha256`/`encrypted`, and optional off-site upload of the dump and
+  `.sha256` sidecar via `BackupOffsiteUploader` under `BACKUP_OFFSITE_DATABASE_PATH` with
+  `--no-offsite` and `system.backup_uploaded`/`system.backup_offsite_failed` audits. Tested
+  by `DatabaseBackupTest` (12 tests / 133 assertions, including pass 33 off-site upload,
+  skip and missing-disk failure preserving the local backup, streaming large files,
+  tamper/truncation/trailing-data/wrong-key rejection, empty-file authenticated frame, and
+  legacy `IEMSENC1` readability); the pass-20
   local MariaDB 10.11 `mysqldump` drill exercised the prior `IEMSENC1` format and passed
   `backup:verify --checksum` and `backup:decrypt` (plaintext dump readable). `IEMSENC2` uses
   the same dump/verify/decrypt flow and is covered by automated tests.
@@ -444,8 +459,9 @@ Implemented and tested:
   malformed input.
 - `backup:files` — encrypted/plain archives of `storage/app/private`,
   `storage/app/public` and `.env`, `IEMSENC2` authenticated AES-256-GCM encryption, `.sha256`
-  sidecars, retention pruning, optional off-site upload (`BACKUP_OFFSITE_DISK`), daily 01:45
-  schedule, audit rows. Tested by `FilesBackupTest` including off-site upload via
+  sidecars, retention pruning, optional off-site upload via shared `BackupOffsiteUploader`
+  (`BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_PATH`), daily 01:45 schedule, audit rows. Tested by
+  `FilesBackupTest` including off-site upload via
   `Storage::fake`.
 - `backup:verify` — checksum and archive readability verification for plain/encrypted
   database dumps and files archives (decrypts and authenticates `.sql.enc`/`.sqlite.enc`,
@@ -462,9 +478,9 @@ Implemented and tested:
 
 Remaining operator hardening (see `KNOWN_ISSUES.md` K-43 and K-60):
 
-- Configure and verify a real remote off-site disk (`BACKUP_OFFSITE_DISK`) for files archives
-  and a remote copy/monitoring path for encrypted database dumps, plus alerts for failed
-  scheduled backups.
+- Configure and verify a real remote off-site disk (`BACKUP_OFFSITE_DISK`) for both database
+  dumps (`BACKUP_OFFSITE_DATABASE_PATH`) and files archives (`BACKUP_OFFSITE_PATH`), plus
+  alerts for failed scheduled backups.
 - Database restore remains manual (there is no `backup:restore-db` command or web restore
   UI); verify decrypted dumps by importing into a scratch database during monthly drills.
 - Key loss makes encrypted backups unrecoverable (new `IEMSENC2` and legacy `IEMSENC1`

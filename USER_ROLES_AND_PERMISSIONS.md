@@ -59,7 +59,9 @@ one school.
   (ZIP/Office archive entry scanning) changes no permissions, roles or routes, so no seeder
   re-run is required. Pass 32 (CSP violation report collection) changes no permissions or
   roles and adds one unauthenticated, throttled, log-only public route
-  (`POST /security/csp-report`), so no seeder re-run is required.
+  (`POST /security/csp-report`), so no seeder re-run is required. Pass 33 (database backup
+  off-site copies) changes no permissions, roles, grants or routes, so no seeder re-run is
+  required.
 
 ## 2. Role catalogue
 

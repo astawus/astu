@@ -35,8 +35,9 @@ Configuration is split into three layers:
 | `BACKUP_FILES_KEEP` | no | `7` | Number of newest files archives retained (`iems-files-*` and sidecars) |
 | `BACKUP_FILES_ENCRYPT` | no | `true` | Encrypt files archives as `.zip.enc` (`IEMSENC2` authenticated AES-256-GCM frames); set `false` for plain zip only |
 | `BACKUP_ENCRYPTION_KEY` | recommended | falls back to `APP_KEY` | Shared database/files-backup encryption key; keep it separately from backups. Changing it makes older `.sql.enc`, `.sqlite.enc` and `.zip.enc` archives unreadable |
-| `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
-| `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
+| `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies of database dumps and files archives |
+| `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site files archives and `.sha256` sidecars |
+| `BACKUP_OFFSITE_DATABASE_PATH` | no | `backups/database` | Remote path prefix for `db:backup` dumps and `.sha256` sidecars when `BACKUP_OFFSITE_DISK` is set (`--no-offsite` skips) |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
 | `AUDIT_EXPORT_MAX_ROWS` | no | `10000` | Maximum matching rows per audit CSV export (`GET /audit/export`); requests may lower it with `limit` and page with `after_id` (response headers `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`); values below 1 are treated as 1 |
 | `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script/archive-entry checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
@@ -378,15 +379,21 @@ manually or via your own task scheduler. Configuration lives in `config/backup.p
   the shared `BACKUP_ENCRYPTION_KEY` (falling back to `APP_KEY`) and writes `IEMSENC2`
   authenticated AES-256-GCM frames (random 12-byte base nonce, up to 1 MiB frames with
   per-frame nonce/AAD); legacy `IEMSENC1` AES-256-CBC archives remain readable.
-- `DB_DUMP_BINARY` — `mysqldump` path/name for MySQL/MariaDB (SQLite uses `VACUUM INTO`).
+- `DB_DUMP_BINARY` - `mysqldump` path/name for MySQL/MariaDB (SQLite uses `VACUUM INTO`).
+- `BACKUP_OFFSITE_DISK` / `BACKUP_OFFSITE_DATABASE_PATH` - when a disk is configured,
+  `db:backup` uploads the dump and its `.sha256` sidecar under
+  `BACKUP_OFFSITE_DATABASE_PATH` (default `backups/database`) via the shared
+  `BackupOffsiteUploader`; `--no-offsite` skips.
 
 Options: `--connection=` selects the database connection, `--path=` overrides the directory,
-`--keep=` overrides retention, `--no-encrypt` writes a plain dump. Temporary plaintext dumps
-and partial outputs are removed on success/failure; a missing encryption key fails before any
-file or audit row. Successful runs write `system.backup_created` with `file`, `size`,
-`sha256` and `encrypted`. Encrypted dumps can be verified/decrypted with
-`backup:verify`/`backup:decrypt` (section 7.2); loading a dump into the database remains a
-manual step.
+`--keep=` overrides retention, `--no-encrypt` writes a plain dump, `--no-offsite` skips
+off-site upload. Temporary plaintext dumps and partial outputs are removed on
+success/failure; a missing encryption key fails before any file or audit row. Successful
+runs write `system.backup_created` with `file`, `size`, `sha256` and `encrypted`; off-site
+success writes `system.backup_uploaded` (`file`, `disk`, `remote`), while failure writes
+`system.backup_offsite_failed` (`file`, `error`), exits non-zero and keeps the local backup.
+Encrypted dumps can be verified/decrypted with `backup:verify`/`backup:decrypt` (section
+7.2); loading a dump into the database remains a manual step.
 
 ### 7.2 Files backups, verification and restore
 
@@ -398,9 +405,10 @@ or `APP_KEY`; legacy `IEMSENC1` readable) and named
 `iems-files-YYYYMMDD_HHMMSS.zip.enc`; `--no-encrypt` or `BACKUP_FILES_ENCRYPT=false` writes a
 plain `.zip`. Every archive gets a `.sha256` sidecar; old archives beyond
 `BACKUP_FILES_KEEP` / `--keep=N` are pruned. When `BACKUP_OFFSITE_DISK` is set and
-`--no-offsite` is not passed, the archive and sidecar are uploaded to that disk under
-`BACKUP_OFFSITE_PATH` (audit `system.files_backup_uploaded`; failures audit
-`system.backup_offsite_failed` and exit non-zero). Successful local creation audits
+`--no-offsite` is not passed, the archive and sidecar are uploaded through the shared
+`BackupOffsiteUploader` to that disk under `BACKUP_OFFSITE_PATH` (audit
+`system.files_backup_uploaded`; failures audit `system.backup_offsite_failed`, clean up any
+partial remote pair and exit non-zero). Successful local creation audits
 `system.files_backup_created`.
 
 - Verify: `php artisan backup:verify FILE [--checksum]` checks the sidecar (required with

@@ -61,11 +61,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (243 tests) |
+| `tests/Feature` | 45 feature test classes (246 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50603673797`, pass 32, tests 243/5448, commit
-  `cad488c`; previous pass 31 run `50601597981`, tests 239/5381, commit `8538545`;
+  (`astawus/astu`; latest verified run `50648276792`, pass 33, tests 246/5479, commit
+  `45e8445`; previous pass 32 run `50603673797`, tests 243/5448, commit `cad488c`;
+  previous pass 31 run `50601597981`, tests 239/5381, commit `8538545`;
   previous pass 30 run `50599589835`, tests 237/5347, commit
   `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
   `b17801a`; previous pass 28 run `50528731122`, tests 230/5224, commit
@@ -317,18 +318,24 @@ queue:work → SendEmailJob::handle(EmailManager)
   encrypted/plain backups and their sidecars, removes the temp file in a `finally` block and
   audits `system.backup_created` (`file`, `size`, `sha256`, `encrypted`).
   `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain `.sql`/`.sqlite`; a missing key fails
-  before any artifact/audit row.
+  before any artifact/audit row. When `BACKUP_OFFSITE_DISK` is configured, pass 33's shared
+  `BackupOffsiteUploader` streams the dump and `.sha256` sidecar to that disk under
+  `BACKUP_OFFSITE_DATABASE_PATH` (default `backups/database`; `--no-offsite` skips); success
+  audits `system.backup_uploaded` (`file`, `disk`, `remote`), failure audits
+  `system.backup_offsite_failed` and exits non-zero while keeping the local backup.
 - `backup:files` (daily 01:45) zips configured paths (default `storage/app/private`,
   `storage/app/public`, `.env`), encrypts with the same `IEMSENC2` authenticated AES-256-GCM
   format using `BACKUP_ENCRYPTION_KEY`/`APP_KEY`, writes `.sha256` sidecars, prunes, and
-  optionally uploads to `BACKUP_OFFSITE_DISK`. `backup:verify` decrypts, authenticates and
+  optionally uploads archive and sidecar through the shared `BackupOffsiteUploader` to
+  `BACKUP_OFFSITE_DISK` under `BACKUP_OFFSITE_PATH` (default `backups/files`; `--no-offsite`
+  skips). `backup:verify` decrypts, authenticates and
   checks encrypted database dumps/archives, `backup:decrypt FILE --output=FILE [--force]`
   performs an audited recovery decryption (accepting `IEMSENC1`/`IEMSENC2` headers), and
   `backup:restore-files` (required `--target`, overwrite guard, zip-slip rejection) supports
   drills. Tampering, truncation, reordering, trailing data and wrong keys fail with no
   partial output. Legacy `IEMSENC1` AES-256-CBC archives remain readable but lack an
   authenticated MAC (sidecar-only integrity); key loss makes backups unrecoverable and
-  database import remains manual (K-60).
+  database import remains manual (K-60); a real remote bucket is unverified (K-43).
 - Platform Backups (`platform/backups*`) requires platform access and `backups.manage`;
   downloads are path-contained and audited, and the screen shows database/files encryption
   state.
@@ -452,8 +459,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50603673797` passed all
-  three jobs (pass 32, tests 243/5448, commit `cad488c`; previous pass 31 run `50601597981`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50648276792` passed all
+  three jobs (pass 33, tests 246/5479, commit `45e8445`; previous pass 32 run `50603673797`,
+  tests 243/5448, commit `cad488c`; previous pass 31 run `50601597981`,
   tests 239/5381, commit `8538545`; feature commit `0692b35`; previous pass 30 run
   `50599589835`, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
   `50597947869`, tests 235/5291, commit `b17801a`; previous pass 28 run
@@ -550,7 +558,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   callbacks + 1 CSP report); no permission/role/migration/table/view/dependency changes;
   K-59 narrowed to no report-only rollout, HTTPS-dependent HSTS and CSP not replacing output
   escaping. Commit `cad488c`; GitHub Actions CI run `50603673797` passed all three jobs
-  (`tests` 243/5448, `lint`, `static`).
+  (`tests` 243/5448, `lint`, `static`). Pass 33 extends off-site upload to `db:backup`
+  through a shared `BackupOffsiteUploader` (`BACKUP_OFFSITE_DATABASE_PATH` default
+  `backups/database`, `--no-offsite` skips, `system.backup_uploaded`/`system.backup_offsite_failed`
+  audits, local backup retained on failure); `DatabaseBackupTest` expanded from 9/102 to
+  12/133, `FilesBackupTest` 3/69; suite 246/5479 across 45 classes; no
+  route/permission/role/migration/table/view/dependency changes. Commit `45e8445`; GitHub
+  Actions CI run `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -562,7 +576,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
 | New report | Controller + Blade view + optional CSV branch in `ReportController` |
 | REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens, API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
-| Backups | `db:backup` (encrypted dumps + sidecars), `backup:files` (encryption, checksum, off-site via `BACKUP_OFFSITE_DISK`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
+| Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |

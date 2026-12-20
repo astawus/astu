@@ -584,3 +584,16 @@ flowchart TD
     G --> H[Log csp.violation to daily csp channel; no DB/audit writes]
     H --> I[204 response]
 ```
+
+## 25. Backup off-site upload (pass 33)
+
+```mermaid
+flowchart TD
+    A[db:backup or backup:files] --> B[Create local archive + .sha256 sidecar, prune and audit local creation]
+    B --> C{BACKUP_OFFSITE_DISK configured and --no-offsite not passed?}
+    C -- no --> Z[Skip off-site upload]
+    C -- yes --> D[BackupOffsiteUploader: stream archive then sidecar to configured disk under configured path]
+    D -- both puts succeed --> E[Audit system.backup_uploaded or system.files_backup_uploaded]
+    D -- failure --> F[Attempt cleanup of partial remote archive/sidecar pair; keep local backup]
+    F --> G[Audit system.backup_offsite_failed and return failure]
+```

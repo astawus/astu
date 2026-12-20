@@ -77,7 +77,9 @@ throttled (60 reports/min/IP), log-only `POST /security/csp-report` endpoint acc
 `application/csp-report` and `application/reports+json` payloads, returning 204 after
 validating/sanitising and logging `csp.violation` to the daily `csp` channel (415/400/413 on
 unsupported/malformed/oversized or excessive payloads); it adds no API v1 `/api/v1` routes,
-permissions or JSON contract changes.
+permissions or JSON contract changes. Pass 33 adds optional off-site upload of `db:backup`
+dumps and sidecars with `--no-offsite` and success/failure audit rows; it adds no web or API
+v1 routes, permissions or JSON contract changes.
 
 ## 2. Authentication model
 

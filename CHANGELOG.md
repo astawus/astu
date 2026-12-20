@@ -3,6 +3,36 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 33 (2026-12-20)
+
+### Changed
+
+- **Database backup off-site copies (K-60 narrowed)**:
+  - Added `App\Services\Backup\BackupOffsiteUploader`, shared by `db:backup` and
+    `backup:files`: it streams the local archive and then its `.sha256` sidecar to the
+    configured `BACKUP_OFFSITE_DISK`, checks `put()` results and removes any partial remote
+    archive/sidecar pair on failure while preserving the original exception.
+  - `db:backup` now accepts `--no-offsite` and, after local creation/pruning/audit, uploads
+    the encrypted or plain dump and sidecar under new `backup.offsite.database_path`
+    (`BACKUP_OFFSITE_DATABASE_PATH`, default `backups/database`). Success audits
+    `system.backup_uploaded` (`file`, `disk`, `remote`); failure audits
+    `system.backup_offsite_failed` (`file`, `error`), exits non-zero and keeps the local
+    backup. `backup:files` uses the shared uploader while keeping
+    `BACKUP_OFFSITE_PATH`/`system.files_backup_uploaded` behavior.
+  - Expanded `DatabaseBackupTest` from 9 tests / 102 assertions to
+    **12 tests / 133 assertions** (encrypted dump + sidecar uploaded with matching
+    content/hash and audit; `--no-offsite` skips; missing-disk failure preserves the local
+    backup and audits failure). Full suite **246 tests / 5479 assertions** across 45
+    classes; no routes, permissions, roles, migrations, tables, views or dependencies
+    changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions;
+    17 roles; 22 migrations: 19 application + 3 framework; 91 tables). K-60 narrowed:
+    off-site upload covers both backup commands; remaining limits are legacy `IEMSENC1`
+    authentication, key loss, manual database restore and an unverified real remote bucket
+    (K-43).
+
+- CI / repository: pass 33 code commit `45e8445` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 32 (2026-12-20)
 
 ### Changed

@@ -391,6 +391,19 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `astawus/astu` (`main`, commit `cad488c`); GitHub Actions CI run `50603673797` passed all
 > three jobs (`tests` 243/5448, `lint`, `static`).
 >
+> Pass 33 extended optional off-site upload (`BACKUP_OFFSITE_DISK`) to `db:backup` (K-60
+> narrowed) through a shared `BackupOffsiteUploader`: `db:backup` accepts `--no-offsite` and
+> uploads encrypted/plain dumps and `.sha256` sidecars under `BACKUP_OFFSITE_DATABASE_PATH`
+> (default `backups/database`), auditing `system.backup_uploaded` on success and
+> `system.backup_offsite_failed` on failure while keeping the local backup; `backup:files`
+> keeps `BACKUP_OFFSITE_PATH` and `system.files_backup_uploaded`. `DatabaseBackupTest`
+> expanded from 9/102 to 12 tests / 133 assertions; `FilesBackupTest` 3/69; suite **246
+> tests / 5479 assertions** across 45 classes; no routes, permissions, roles, migrations,
+> tables, views or dependencies changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1
+> CSP report; 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91
+> tables). Pushed to `astawus/astu` (`main`, commit `45e8445`); GitHub Actions CI run
+> `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -428,8 +441,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
 > revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
-> caps/cursor paging, pass 31 added ZIP/Office archive entry scanning and pass 32 added CSP
-> violation report collection); remaining items are integration completion (credentials
+> caps/cursor paging, pass 31 added ZIP/Office archive entry scanning, pass 32 added CSP
+> violation report collection and pass 33 extended off-site upload to database dumps);
+> remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

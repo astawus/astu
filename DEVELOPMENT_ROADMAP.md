@@ -90,7 +90,8 @@ educational indicators management, profile editing, guarded role deletion, `.env
 aligned with IEMS, `db:backup` (daily 01:30, retention, audit, SQLite tests and local
 MariaDB `mysqldump` verified manually; encrypts dumps by default into `.sql.enc`/`.sqlite.enc`
 with authenticated `IEMSENC2` AES-256-GCM frames and `.sha256` sidecars, legacy `IEMSENC1`
-readable, `--no-encrypt` opt-out), `backup:files`
+readable, `--no-encrypt` opt-out, pass 33 optional off-site upload of dumps + sidecars with
+`--no-offsite`), `backup:files`
 (daily 01:45, `IEMSENC2` encrypted archives, checksums, optional off-site upload, prune, audit),
 `backup:verify`/`backup:decrypt`/`backup:restore-files` (overwrite guard, zip-slip rejection),
 platform-only Backups list/download screen with encryption state
@@ -612,6 +613,21 @@ rollout, HTTPS-dependent HSTS and CSP not replacing output escaping. Pushed to `
 (`main`, commit `cad488c`); GitHub Actions CI run `50603673797` passed all three jobs
 (`tests` 243/5448, `lint`, `static`).
 
+Hardening pass 33 (2026-12-20) extended optional off-site upload (`BACKUP_OFFSITE_DISK`) to
+`db:backup` through a shared `BackupOffsiteUploader` (`App\Services\Backup\BackupOffsiteUploader`):
+`db:backup` accepts `--no-offsite` and uploads the encrypted/plain dump and `.sha256` sidecar
+under `BACKUP_OFFSITE_DATABASE_PATH` (default `backups/database`) after local
+creation/pruning/audit, auditing `system.backup_uploaded` on success and
+`system.backup_offsite_failed` on failure while keeping the local backup; `backup:files`
+uses the same uploader under `BACKUP_OFFSITE_PATH`. `DatabaseBackupTest` expanded from 9/102
+to 12 tests / 133 assertions; `FilesBackupTest` 3/69. Suite **246 tests / 5479 assertions**
+across 45 classes; no routes, permissions, roles, migrations, tables, views or dependencies
+changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions, 17
+roles, 22 migrations: 19 application + 3 framework, 91 tables). K-60 narrowed to legacy
+`IEMSENC1` authentication, key loss, manual restore and an unverified real remote bucket
+(K-43). Pushed to `astawus/astu` (`main`, commit `45e8445`); GitHub Actions CI run
+`50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -636,7 +652,8 @@ Priority order for remaining work:
    added recovery-code regeneration with one new web route and no schema changes; pass 30
    added audit CSV export row caps and cursor paging with no route or schema changes; pass 31
    added ZIP/Office archive entry scanning with no route or schema changes; pass 32 added a
-   CSP report endpoint with no schema changes.
+   CSP report endpoint with no schema changes; pass 33 added database backup off-site
+   uploads with no route or schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -661,7 +678,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report-only/HSTS/proxy and escaping gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to report-only/HSTS/proxy and escaping gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

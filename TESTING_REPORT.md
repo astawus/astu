@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-20 (hardening pass 32 - CSP violation report collection)
+Last run: 2026-12-20 (hardening pass 33 - database backup off-site copies)
 Command: `php artisan test --compact`
-Result: **243 passed, 5448 assertions, 0 failures** (45 classes, ~220 s, in-memory SQLite)
+Result: **246 passed, 5479 assertions, 0 failures** (45 classes, ~230 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -51,7 +51,7 @@ Result: **243 passed, 5448 assertions, 0 failures** (45 classes, ~220 s, in-memo
 | `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
-| `DatabaseBackupTest` | 9 | 102 | Encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation |
+| `DatabaseBackupTest` | 12 | 133 | Encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation; pass 33 adds `Storage::fake('offsite')` upload of the encrypted dump and `.sha256` sidecar under `BACKUP_OFFSITE_DATABASE_PATH` with matching hash/content and `system.backup_uploaded` audit, `--no-offsite` skipping with no remote files or upload audit, and missing-disk upload failure preserving the local backup and auditing `system.backup_offsite_failed` |
 | `AcademicAndDirectoryTest` | 3 | 179 | Academic years/terms/grades/sections/subjects/classrooms CRUD, validation (including grade level bounds 7-12 on create and update), delete/current guards, audit, cross-school 404; teacher/staff directory CRUD, employee numbers, optional account provisioning; teacher assignment rules |
 | `StudentRecordsAndAnnouncementsTest` | 3 | 100 | Student archive soft-delete + portal suspension + audit; CSV import validation/mixed rows/warning counts/guardian creation; CSV export scoping/filter; announcement CRUD, audience/public/date visibility and tenant boundaries |
 | `FinanceWorkflowTest` | 3 | 93 | Refund requests against verified payments, reserved refundable balance, approve/reject permission and audit, no payment/invoice mutation; scholarship records, validation, toggle, delete, tenant scope |
@@ -81,7 +81,7 @@ Result: **243 passed, 5448 assertions, 0 failures** (45 classes, ~220 s, in-memo
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| **Total** | **243** | **5448** | 45 classes |
+| **Total** | **246** | **5479** | 45 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -214,7 +214,11 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   missing, prunes mixed encrypted/plain files with sidecars, validates `--keep`, and the
   MariaDB `mysqldump` encrypted path was exercised manually against the local server in pass
   20 under the prior `IEMSENC1` format (verify + decrypt; `IEMSENC2` uses the same flow).
-  Legacy one-shot `IEMSENC1` archives remain readable. `backup:verify` decrypts and
+  Pass 33 adds optional off-site upload of the database dump and `.sha256` sidecar through
+  the shared `BackupOffsiteUploader` under `BACKUP_OFFSITE_DATABASE_PATH` (`--no-offsite`
+  skips); success audits `system.backup_uploaded`, failure audits
+  `system.backup_offsite_failed`, exits non-zero and keeps the local backup. Legacy one-shot
+  `IEMSENC1` archives remain readable. `backup:verify` decrypts and
   authenticates encrypted dumps (SQLite header check) and rejects tampered ciphertext, header
   nonce, wrong keys, truncation and trailing data; `backup:decrypt` requires an explicit
   output, guards overwrites, rejects malformed/tampered input with no partial output and
@@ -326,7 +330,7 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | --- | --- | --- |
 | PDF visual layout | Binary output; tests assert 200 + `application/pdf` + key content, not pixel layout or Amharic glyphs (see `KNOWN_ISSUES.md` K-24) | Open each PDF in a browser and check formatting |
 | Real SMTP mail delivery | Tests use `Mail::fake()` or the `log` mailer; no SMTP credentials exist here | Configure `MAIL_*` and use Settings → Email delivery → Send test email; check the log status becomes `sent` |
-| Real remote off-site storage bucket | Off-site upload is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan backup:files`, verify the remote object and checksum |
+| Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps and `backup:files` archives) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip), verify the remote objects and checksums |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
 | Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
 
@@ -403,7 +407,8 @@ vendor\bin\phpunit --filter=PromotionTest
   test commit `8538545` run `50601597981` passed all three jobs (`tests` 239 passed / 5381
   assertions, `lint`, `static`) on 2026-12-20. Pass 32 commit `cad488c` run `50603673797`
   passed all three jobs (`tests` 243 passed / 5448 assertions, `lint`, `static`) on
-  2026-12-20.
+  2026-12-20. Pass 33 commit `45e8445` run `50648276792` passed all three jobs (`tests` 246
+  passed / 5479 assertions, `lint`, `static`) on 2026-12-20.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -488,7 +493,10 @@ vendor\bin\phpunit --filter=PromotionTest
       (configured SMTP).
 - [ ] Run `php artisan backup:files`, check the encrypted archive + `.sha256`, open Platform →
       Backups as `super_admin` (download works; school roles get 403), run
-      `php artisan backup:verify <archive> --checksum` and a restore drill into a scratch dir.
+      `php artisan backup:verify <archive> --checksum` and a restore drill into a scratch dir;
+      with `BACKUP_OFFSITE_DISK` configured also run `php artisan db:backup` and confirm the
+      dump and sidecar appear under `BACKUP_OFFSITE_DATABASE_PATH` (or pass `--no-offsite` to
+      skip).
 - [ ] REST API v1: `POST /api/v1/auth/login`, call `/api/v1/auth/me` and `/api/v1/students`
       with the bearer token, revoke the token via `/api/v1/auth/logout` and confirm 401.
 - [ ] Sandbox loop: `php artisan sandbox:configure --school=<id|code> --type=both`, send a

@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-20 (hardening pass 32 - CSP violation report collection) - Test suite: `php artisan test --compact` → **243 passed, 5448 assertions** across 45 classes; 330 routes (280 web + 47 REST API v1 + 2 provider callbacks + 1 CSP report); 22 migrations (19 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-20 (hardening pass 33 - database backup off-site copies) - Test suite: `php artisan test --compact` → **246 passed, 5479 assertions** across 45 classes; 330 routes (280 web + 47 REST API v1 + 2 provider callbacks + 1 CSP report); 22 migrations (19 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -56,7 +56,7 @@ Status legend:
 | 35 | Settings / integrations | **Verified** | School settings including student number format (preview, validation, locked after issuance), bulk SMS campaign switch/max recipients/daily limit, SMS and email templates, test SMS action, test email queueing, recent SMS log, encrypted integration config, disabled vs live provider resolution tested; pass 11 adds platform settings (`/platform/settings`, `system_settings`: platform name in titles, support contacts, maintenance notice banner, audit), finance payment instructions (`/finance/settings`, shown on portal invoices, audit) and message oversight (`/messages/oversight`) tested (`AdministrationSurfacesTest`); heavy endpoints throttled |
 | 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested; pass 17 adds filtered CSV export (`GET /audit/export`, `audit.export`, `throttle:exports` 10/min, tenant-scoped/platform-wide, formula neutralisation, `audit.exported` audit) and `audit:prune` retention command (config 365 days/min 30, `--dry-run`/`--days`/`--force`, chunked deletion, `system.audit_pruned` audit, daily 02:15); pass 30 caps exports (`AUDIT_EXPORT_MAX_ROWS` default 10000) with `limit`/`after_id` cursor paging and truncation headers; tested in `AuditLogExportAndRetentionTest` (8/117) |
 | 37 | Error pages | Implemented | 403/404/419/429/500/503 views; 404/403/422/429 asserted in tests |
-| 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested; encrypts dumps by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2` AES-256-GCM frames and `.sha256` sidecars, legacy `IEMSENC1` readable, `--no-encrypt` opt-out) + encrypted/checksummed `backup:files` archives (`IEMSENC2`), optional off-site upload, `backup:verify`/`backup:decrypt`/`backup:restore-files`, retention, schedules and platform-only `backups.manage` list/download screen tested; remaining legacy-format/key-loss/restore limits recorded as K-60 |
+| 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested; encrypts dumps by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2` AES-256-GCM frames and `.sha256` sidecars, legacy `IEMSENC1` readable, `--no-encrypt` opt-out, pass 33 optional off-site upload of dump + sidecar with `--no-offsite`) + encrypted/checksummed `backup:files` archives (`IEMSENC2`), optional off-site upload, `backup:verify`/`backup:decrypt`/`backup:restore-files`, retention, schedules and platform-only `backups.manage` list/download screen tested; remaining legacy-format/key-loss/restore/unverified-bucket limits recorded as K-60/K-43 |
 | 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens, `/api/v1` (47 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview; tested in `ApiV1Test` (13 tests/150 assertions) and `TwoFactorAuthenticationTest` |
 | 40 | Email notifications | **Verified** | School-scoped email templates, `EmailNotifier`, queued `SendEmailJob` with 3 attempts, honest `EmailLog` statuses (`queued`/`sending`/`sent`/`failed`/`unconfigured`), settings test email and recent log tested; real SMTP delivery requires configured transport |
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
@@ -76,6 +76,7 @@ Status legend:
 | 55 | Audit CSV export row cap and cursor paging (pass 30, K-57 partial) | **Verified** | `config/audit.php` `export_max_rows` from `AUDIT_EXPORT_MAX_ROWS` (default 10000, floor 1); `GET /audit/export` validates `limit` (`1..cap`) and `after_id` (>=0), fixes the snapshot upper bound before writing `audit.exported`, streams matching rows ordered by id up to `limit`, returns `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id` (when truncated) and records `limit`/`after_id`/`truncated`/`next_after_id` in the audit row; audit screen displays the configured cap; tested in `AuditLogExportAndRetentionTest` (8 tests / 117 assertions); no routes/permissions/roles/schema changes |
 | 56 | ZIP/Office archive entry scanning (pass 31, K-58 narrowed) | **Verified** | `UploadScanner` detects ZIP/Office Open XML magic, opens archives fail-closed, enforces `uploads.limits.max_archive_entries` (default 1000) and `max_archive_uncompressed_kb` (default 102400) against declared and streamed sizes, rejects encrypted entries, nested ZIPs, unsafe paths and blocked script/executable entry extensions/segments, and scans each decompressed entry in 64 KB chunks for EICAR/script tags; blocked scans audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (8 tests / 121 assertions); no routes/permissions/roles/schema/views changes |
 | 57 | CSP violation report collection (pass 32, K-59 narrowed) | **Verified** | `SecurityHeaders` emits `report-uri /security/csp-report`, `report-to csp-endpoint` and `Reporting-Endpoints` on every response; `POST /security/csp-report` (`security.csp-report`, outside web/API middleware, no session/CSRF/tenant context, `throttle:csp-reports` 60/min/IP) accepts legacy `application/csp-report` and `application/reports+json` batches, ignores non-CSP report types, rejects unsupported types (415), malformed payloads (400) and bodies over 65536 bytes or batches over 20 entries (413), sanitises/caps whitelisted fields and logs `csp.violation` to the daily `csp` channel with no DB/audit writes (204); settings in `config/security.php`; tested in `SecurityHeadersTest` (11 tests / 396 assertions); 1 new route, no permissions/roles/schema/views changes |
+| 58 | Database backup off-site copies (pass 33, K-60 narrowed) | **Verified** | Shared `BackupOffsiteUploader` streams the archive and `.sha256` sidecar to `BACKUP_OFFSITE_DISK` for both backup commands; `db:backup` uploads encrypted/plain dumps under `BACKUP_OFFSITE_DATABASE_PATH` (default `backups/database`, `--no-offsite` skips) after local creation/pruning/audit, auditing `system.backup_uploaded` on success and `system.backup_offsite_failed` on failure while keeping the local backup and returning failure; `backup:files` keeps `BACKUP_OFFSITE_PATH`; tested in `DatabaseBackupTest` (12 tests / 133 assertions) and `FilesBackupTest` (3 tests / 69 assertions); no routes/permissions/roles/schema/views/dependency changes |
 
 ## 2. Detail per module
 
@@ -651,11 +652,15 @@ MySQL/MariaDB `.sql` and SQLite dumps by default into `.sql.enc`/`.sqlite.enc` w
 plaintext dumps are deleted on success/failure and a missing key fails before any artifact or
 audit row. Any tampering with ciphertext/tag/header/nonce or wrong key, reordering,
 truncation or trailing data fails authentication with no partial output. Database tests:
-`DatabaseBackupTest` (9 tests / 102 assertions: encrypted SQLite default + sidecar + audit
-payload, decrypt round-trip/integrity, overwrite guard, plain `--no-encrypt`/config off,
-missing-key cleanup, mixed-format retention pruning, tamper/wrong-key/truncation/trailing-data/
-malformed verify/decrypt failures, streaming large files/legacy `IEMSENC1` readability,
-empty-file authenticated frame, in-memory refusal, `--keep` validation); the local MariaDB
+`DatabaseBackupTest` (12 tests / 133 assertions: encrypted SQLite default + sidecar + audit
+payload including pass 33 off-site upload of dump and `.sha256` sidecar under
+`BACKUP_OFFSITE_DATABASE_PATH` with matching content/hash and `system.backup_uploaded` audit,
+`--no-offsite` skipping, missing-disk failure preserving the local backup and auditing
+`system.backup_offsite_failed`; decrypt round-trip/integrity, overwrite guard, plain
+`--no-encrypt`/config off, missing-key cleanup, mixed-format retention pruning,
+tamper/wrong-key/truncation/trailing-data/malformed verify/decrypt failures, streaming large
+files/legacy `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal,
+`--keep` validation); the local MariaDB
 `mysqldump` encrypted path was exercised manually in pass 20 against MariaDB 10.11 under
 `IEMSENC1` (254,696-byte `.sql.enc` verified by `backup:verify --checksum` and decrypted to a
 readable 254,667-byte dump); `IEMSENC2` uses the same dump/verify/decrypt flow covered by
@@ -664,10 +669,12 @@ automated tests. Files tests: `FilesBackupTest` (3 tests / 69 assertions: encryp
 retention pruning, off-site upload via `Storage::fake`, verify, restore drill with overwrite
 guard and zip-slip rejection, platform-only `backups.manage` screen list/download/audit
 including `.sql.enc`, forbidden school roles and role-without-permission). Off-site upload
-uses any configured Laravel filesystem disk (`BACKUP_OFFSITE_DISK`); a real remote bucket was
-not exercised (K-43). Legacy `IEMSENC1` archives still lack an authenticated MAC, key loss
-makes backups unrecoverable, database restore remains manual and off-site upload covers
-files only (K-60).
+uses the shared `BackupOffsiteUploader` with any configured Laravel filesystem disk
+(`BACKUP_OFFSITE_DISK`), covering both `db:backup` (`BACKUP_OFFSITE_DATABASE_PATH`, default
+`backups/database`, `--no-offsite` to skip) and `backup:files` (`BACKUP_OFFSITE_PATH`, default
+`backups/files`); a real remote bucket was not exercised (K-43). Legacy `IEMSENC1` archives
+still lack an authenticated MAC, key loss makes backups unrecoverable and database restore
+remains manual (K-60).
 
 ## 3. Blocked items (external dependencies)
 
@@ -677,7 +684,7 @@ files only (K-60).
 | Live SMS provider payload/signature formats | Awaiting official provider API documentation | Signed delivery receipt route and shared HMAC (`X-IEMS-Signature`) work and are tested locally with fixtures/commands; provider-specific adapters must override signature/parse rules when documents arrive |
 | Live Telebirr/CBE Birr/eBirr | No merchant credentials, no callback URL registration, official wire specs pending | Payments remain `pending` until a finance officer verifies; sandbox driver/initiation/callback/reconciliation simulation works locally; live `HttpPaymentGateway` is a generic contract-ready adapter |
 | Payment reconciliation against real provider | Needs live provider verify API credentials | `payments:reconcile` scheduled hourly at :15; sandbox reports `sandbox_no_ledger`; live findings are flagged in audit only and never change status |
-| Real SMTP delivery / real remote off-site storage | No SMTP credentials or storage bucket in this environment | Transport honesty, retries and `Mail::fake()` sending are tested; off-site upload tested with `Storage::fake`; configure `MAIL_*` and `BACKUP_OFFSITE_DISK` to enable live delivery/copies |
+| Real SMTP delivery / real remote off-site storage | No SMTP credentials or storage bucket in this environment | Transport honesty, retries and `Mail::fake()` sending are tested; off-site upload for both database dumps and files archives tested with `Storage::fake`; configure `MAIL_*`, `BACKUP_OFFSITE_DISK` and `BACKUP_OFFSITE_DATABASE_PATH`/`BACKUP_OFFSITE_PATH` to enable live delivery/copies |
 
 ## 4. Verification commands
 

@@ -22,7 +22,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   Pass 31 ZIP/Office archive entry scanning also adds no schema change (upload scanner and
   `config/uploads.php` limits only). Pass 32 CSP violation report collection adds no schema
   change: reports are written only to the daily `csp` log channel (`config/security.php` and
-  `config/logging.php`).
+  `config/logging.php`). Pass 33 database backup off-site copies add no schema change
+  (shared `BackupOffsiteUploader`, `config/backup.php` and `BACKUP_OFFSITE_DATABASE_PATH`
+  only).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

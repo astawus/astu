@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**243 tests / 5448 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**246 tests / 5479 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -159,7 +159,10 @@ absence SMS and email templates, the student number format and an audit row.
   unsafe paths, nested archives and encrypted entries; pass 32 adds CSP violation report
   collection (`report-uri`/`report-to`/`Reporting-Endpoints` plus the throttled, validated,
   log-only `POST /security/csp-report` endpoint writing `csp.violation` to the daily `csp`
-  log channel).
+  log channel); pass 33 extends optional off-site upload (`BACKUP_OFFSITE_DISK`) to
+  `db:backup` (`BACKUP_OFFSITE_DATABASE_PATH`, default `backups/database`, `--no-offsite`
+  skips, `system.backup_uploaded`/`system.backup_offsite_failed` audits) through the shared
+  `BackupOffsiteUploader`.
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -172,9 +175,11 @@ absence SMS and email templates, the student number format and an audit row.
   `.sql.enc`/`.sqlite.enc` (`IEMSENC2` authenticated AES-256-GCM streamed frames, key from
   `BACKUP_ENCRYPTION_KEY` or `APP_KEY`; legacy `IEMSENC1` archives remain readable;
   `--no-encrypt`/`BACKUP_DB_ENCRYPT=false` writes plain dumps) with `.sha256` sidecars,
-  retention and audit, plus encrypted, checksummed files/`.env` archives (`php artisan
+  retention and audit, optional off-site upload of the dump and `.sha256` sidecar when
+  `BACKUP_OFFSITE_DISK` is set (`BACKUP_OFFSITE_DATABASE_PATH`, `--no-offsite` skips), plus
+  encrypted, checksummed files/`.env` archives (`php artisan
   backup:files`, daily 01:45) using the same `IEMSENC2` format with retention, optional
-  off-site upload (`BACKUP_OFFSITE_DISK`), `backup:verify` (decrypts and authenticates
+  off-site upload (`BACKUP_OFFSITE_DISK`, `BACKUP_OFFSITE_PATH`), `backup:verify` (decrypts and authenticates
   `.sql.enc`/`.sqlite.enc` and rejects tampering/truncation/trailing data),
   `backup:decrypt FILE --output=FILE [--force]` (audited recovery helper),
   `backup:restore-files` (overwrite guard, zip-slip rejection) and a platform-only Backups
@@ -216,8 +221,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`) on commit
+  `45e8445`, pass 33; previous pass 32 run
   `50603673797` passed all three jobs (`tests` 243/5448, `lint`, `static`) on commit
-  `cad488c`, pass 32; previous pass 31 run
+  `cad488c`; previous pass 31 run
   `50601597981` passed all three jobs (`tests` 239/5381, `lint`, `static`) on commit
   `8538545` (feature commit `0692b35`); previous pass 30 run `50599589835` with
   `tests` 237/5347, commit `e6ec4bb`; previous pass 29 run `50597947869` with `tests`
@@ -233,7 +240,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **243 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **246 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement and violation report collection, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
@@ -276,8 +283,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 243/5448, `lint`, `static`;
-  pass 32 latest verified run `50603673797`, commit `cad488c`, tests 243/5448; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 246/5479, `lint`, `static`;
+  pass 33 latest verified run `50648276792`, commit `45e8445`, tests 246/5479; previous
+  pass 32 run `50603673797`, commit `cad488c`, tests 243/5448; previous
   pass 31 run `50601597981`, commit `8538545`, tests 239/5381; previous
   pass 30 run `50599589835`, commit `e6ec4bb`, tests 237/5347; previous
   pass 29 run `50597947869`, commit `b17801a`, tests 235/5291; previous

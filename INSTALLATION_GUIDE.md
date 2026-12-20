@@ -107,7 +107,7 @@ C:\xampp\php\php.exe artisan storage:link
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
   pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23,
-  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31 and pass 32 made no
+  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32 and pass 33 made no
   permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
@@ -278,11 +278,14 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl sta
 `routes/console.php` schedules `php artisan db:backup` daily at 01:30 (database dump,
 encrypted by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2`
 AES-256-GCM frames and `.sha256` sidecars; legacy `IEMSENC1` archives remain readable;
-`--no-encrypt` or `BACKUP_DB_ENCRYPT=false` opts out),
+`--no-encrypt` or `BACKUP_DB_ENCRYPT=false` opts out; when `BACKUP_OFFSITE_DISK` is set the
+dump and sidecar are also uploaded under `BACKUP_OFFSITE_DATABASE_PATH` unless
+`--no-offsite` is passed),
 `php artisan payments:reconcile` hourly at minute 15 (flag-only reconciliation of stale
 pending online payments; never changes payment status), `php artisan backup:files` daily at
 01:45 (encrypted/checksummed archive of `storage/app/private`, `storage/app/public` and
-`.env`, using `IEMSENC2`, with retention and optional off-site upload), `php artisan audit:prune` daily at
+`.env`, using `IEMSENC2`, with retention and optional off-site upload under
+`BACKUP_OFFSITE_PATH`), `php artisan audit:prune` daily at
 02:15 (removes audit entries older than `AUDIT_RETENTION_DAYS` in chunks and records
 `system.audit_pruned`) and `php artisan sms:dispatch-scheduled` every minute (queues due
 scheduled SMS campaigns subject to per-school limits; temporary blockers are deferred to the
@@ -327,7 +330,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 243 passed / 5448 assertions (45 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 246 passed / 5479 assertions (45 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 330 routes (280 web + 47 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -339,8 +342,9 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50603673797` (commit `cad488c`, pass 32) passed all three jobs
-(`tests` 243/5448, `lint`, `static`); pass 31 run `50601597981` (commit `8538545`, feature
+`50648276792` (commit `45e8445`, pass 33) passed all three jobs
+(`tests` 246/5479, `lint`, `static`); pass 32 run `50603673797` (commit `cad488c`) passed
+all three jobs (`tests` 243/5448, `lint`, `static`); pass 31 run `50601597981` (commit `8538545`, feature
 commit `0692b35`) passed all three jobs (`tests` 239/5381, `lint`, `static`); pass 30 run
 `50599589835` (commit `e6ec4bb`) passed
 all three jobs (`tests` 237/5347, `lint`, `static`); pass 29 run `50597947869` (commit `b17801a`) passed all three
