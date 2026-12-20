@@ -17,6 +17,7 @@ return [
     'csp' => [
         'report_path' => '/security/csp-report',
         'report_group' => 'csp-endpoint',
+        'report_only' => filter_var(env('CSP_REPORT_ONLY', false), FILTER_VALIDATE_BOOL),
         'reports_per_minute' => 60,
         'max_body_bytes' => 65536,
         'max_reports_per_payload' => 20,

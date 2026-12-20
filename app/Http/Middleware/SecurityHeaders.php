@@ -35,7 +35,12 @@ class SecurityHeaders
         $nonce ??= self::currentNonce();
         $reportUri = self::reportUrl();
 
-        $response->headers->set('Content-Security-Policy', self::policy($nonce, $reportUri));
+        $response->headers->remove('Content-Security-Policy');
+        $response->headers->remove('Content-Security-Policy-Report-Only');
+        $response->headers->set(
+            self::reportOnly() ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy',
+            self::policy($nonce, $reportUri),
+        );
         $response->headers->set('Reporting-Endpoints', self::reportGroup().'="'.$reportUri.'"');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
@@ -100,5 +105,10 @@ class SecurityHeaders
     public static function reportGroup(): string
     {
         return (string) config('security.csp.report_group', 'csp-endpoint');
+    }
+
+    public static function reportOnly(): bool
+    {
+        return filter_var(config('security.csp.report_only', false), FILTER_VALIDATE_BOOL);
     }
 }

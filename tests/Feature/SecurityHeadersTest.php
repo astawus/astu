@@ -194,6 +194,54 @@ class SecurityHeadersTest extends TestCase
             ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
 
+    public function test_trusted_proxy_https_forwarding_enables_hsts_and_untrusted_forwarding_is_ignored(): void
+    {
+        config()->set('trustedproxy.proxies', '203.0.113.10');
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->withHeader('X-Forwarded-Proto', 'https')
+            ->get('http://localhost/login')
+            ->assertOk()
+            ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->withHeader('X-Forwarded-Proto', 'https')
+            ->get('http://localhost/login')
+            ->assertOk()
+            ->assertHeaderMissing('Strict-Transport-Security');
+
+        config()->set('trustedproxy.proxies', null);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->withHeader('X-Forwarded-Proto', 'https')
+            ->get('http://localhost/login')
+            ->assertOk()
+            ->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_csp_report_only_mode_uses_report_only_header_for_app_and_error_responses(): void
+    {
+        config()->set('security.csp.report_only', true);
+
+        $login = $this->get(route('login'))->assertOk();
+
+        $this->assertBaselineHeaders($login);
+        $login->assertHeaderMissing('Content-Security-Policy');
+
+        $policy = (string) $login->headers->get('Content-Security-Policy-Report-Only');
+        $this->assertStringContainsString("default-src 'self'", $policy);
+        $this->assertStringContainsString("style-src 'self'", $policy);
+        $this->assertStringContainsString('report-uri '.url('/security/csp-report'), $policy);
+        $this->assertNotSame('', $this->nonceFromCsp($policy));
+
+        $missing = $this->get('/definitely-not-a-real-route')->assertNotFound();
+        $missing->assertHeaderMissing('Content-Security-Policy');
+        $this->assertStringContainsString(
+            "frame-ancestors 'none'",
+            (string) $missing->headers->get('Content-Security-Policy-Report-Only'),
+        );
+    }
+
     public function test_legacy_csp_report_is_sanitized_and_logged(): void
     {
         $raw = json_encode([

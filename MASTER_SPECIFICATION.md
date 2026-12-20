@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 33 - database backup off-site copies)
+Last updated: 2026-12-20 (hardening pass 34 - CSP report-only mode and trusted proxy HTTPS detection)
 
 ## 1. Vision
 
@@ -292,7 +292,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   archive entries are now decompressed and scanned with configured entry-count and expansion
   limits; configure an external scanner for stronger detection.
 
-### 3.15 Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
+### 3.15 Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22; report-only/proxy pass 34)
 
 - `App\Http\Middleware\SecurityHeaders` is registered as a global middleware in
   `bootstrap/app.php` and is also applied to exception-rendered responses, so every
@@ -325,13 +325,22 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   accepts legacy `application/csp-report` bodies and Reporting API batches, sanitises and
   caps the whitelisted fields, logs `csp.violation` to the dedicated daily `csp` channel and
   returns 204 without database or audit writes (settings in `config/security.php`).
-- No new permissions, roles, migration or table. `SecurityHeadersTest` (11 tests / 396
+- Pass 34 adds a `CSP_REPORT_ONLY` rollout switch (`security.csp.report_only`, default
+  false): when enabled, responses carry the full policy in
+  `Content-Security-Policy-Report-Only` instead of `Content-Security-Policy` (including
+  exception responses) while keeping `Reporting-Endpoints` and the report endpoint. New
+  `config/trustedproxy.php` reads `TRUSTED_PROXIES` (comma-separated proxy IPs; empty means
+  none) into Laravel's global `TrustProxies` middleware, so forwarded HTTPS headers from
+  configured proxies enable HSTS while spoofed headers from untrusted peers are ignored.
+- No new permissions, roles, migration or table. `SecurityHeadersTest` (13 tests / 427
   assertions) verifies the policy, rendered pages and all CSP-covered Blade templates plus
-  the report directives/header, sanitised legacy logging, Reporting API batch filtering,
-  malformed/oversized/excessive rejection and per-IP throttling. Limitations recorded as
-  K-59: there is no CSP report-only rollout, HSTS depends on the app seeing HTTPS behind TLS
-  termination, and JS-dependent confirm/print/auto-submit controls are progressive
-  enhancement over normal form submission.
+  the report directives/header, report-only mode on app and error responses, sanitised
+  legacy logging, Reporting API batch filtering, malformed/oversized/excessive rejection,
+  per-IP throttling and trusted/untrusted proxy HSTS detection. Limitations recorded as
+  K-59: HSTS depends on `TRUSTED_PROXIES`/forwarded headers being correctly configured at
+  the TLS terminator, JS-dependent confirm/print/auto-submit controls are progressive
+  enhancement over normal form submission, CSP does not replace output escaping, and the
+  log-only report collector is unauthenticated (mitigated by validation/throttling).
 
 ### 3.16 Role-aware dashboard routing (2026-12-19 fix)
 
@@ -620,11 +629,31 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   coverage to both backup commands; remaining limits are manual database restore, legacy
   `IEMSENC1` authentication, key loss and verifying a real remote bucket (K-43).
 
+### 3.27 CSP report-only rollout and trusted proxy HTTPS detection (pass 34, K-59 narrowed)
+
+- `config/security.php` adds `csp.report_only` from `CSP_REPORT_ONLY` (default false).
+  `SecurityHeaders::apply()` clears any previous CSP header and emits either
+  `Content-Security-Policy` (enforce) or `Content-Security-Policy-Report-Only` (rollout)
+  with the same policy, nonce and `report-uri`/`report-to`; `Reporting-Endpoints` is still
+  sent. Exception-handler error responses follow the same setting.
+- `config/trustedproxy.php` reads `TRUSTED_PROXIES` (comma-separated proxy IPs; empty means
+  none) into Laravel's global `TrustProxies` middleware. A configured proxy forwarding
+  `X-Forwarded-Proto: https` makes `$request->isSecure()` true so HSTS is emitted; spoofed
+  forwarded headers from untrusted peers are ignored.
+- `SecurityHeadersTest` expanded from 11/396 to **13 tests / 427 assertions**, adding
+  report-only mode assertions for app and error responses and trusted/untrusted proxy HSTS
+  detection. Full suite **248 tests / 5510 assertions** across 45 classes; no routes,
+  permissions, roles, migrations, tables, views or dependencies changed (330 routes: 280
+  web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions; 17 roles; 22 migrations:
+  19 application + 3 framework; 91 tables). K-59 narrows to correct proxy configuration,
+  JS progressive enhancement, output escaping and the unauthenticated throttled log-only
+  report collector.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
@@ -700,7 +729,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     from `public/assets/app.css` and delegated behavior from `public/assets/app.js`, and
     contain no inline event-handler attributes or inline style attributes/blocks. CSP
     violation reports are accepted at `POST /security/csp-report` (throttled, sanitised and
-    log-only).
+    log-only). CSP is enforced by default; `CSP_REPORT_ONLY=true` switches responses to
+    `Content-Security-Policy-Report-Only`, and `TRUSTED_PROXIES` configures reverse proxies
+    whose forwarded HTTPS scheme enables HSTS.
 16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
     their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
     `student.dashboard` or `parent.dashboard`) and each target renders for its role.
