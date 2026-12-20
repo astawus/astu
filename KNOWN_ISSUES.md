@@ -30,7 +30,7 @@ The High items below are blocked external integrations, not regressions.
 | K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
 | K-55 | Low | Physical library is web-only with no renewal/lost-copy workflow or PDF label-sheet export | Catalogue/circulation/labels (Code 128B + QR SVG in printable HTML) and late fines computed on return work; there are no `/api/v1` library endpoints; copy statuses `lost`/`damaged`/`withdrawn` exist in schema/views but have no dedicated status-transition UI; fines are not renewed/accrued daily while overdue | Add API resources, label PDF sheets, renewal/status transition actions and daily accrual if required |
 | K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; enabling 2FA leaves existing API tokens intact but subsequent API calls must supply TOTP; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions, and admin 2FA reset revokes sessions, remember token and API tokens; pass 29 adds self-service recovery-code regeneration on `/profile/two-factor` requiring the current password plus valid TOTP or remaining recovery code (5 failed attempts/60 s per user+IP), invalidating old codes, preserving the TOTP secret, flashing the new 8 codes once and auditing success/failure; non-privileged 2FA is optional | Add WebAuthn/push factors; extend token-revocation policy only if required |
-| K-57 | Low | Audit export streams all matching rows and retention pruning is destructive | CSV export has no row cap beyond the `exports` limiter (10/min), only prefixes risky spreadsheet cells with `'` instead of stripping content, and excludes its own `audit.exported` row; `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups); formula neutralisation is a mitigation, not a guarantee for every client | Add row/chunk caps and a cursor parameter if exports become large; keep database backups before shortening retention; treat exported CSVs as sensitive PII |
+| K-57 | Low | Audit export formula neutralisation is prefix-based and retention pruning is destructive | Pass 30 caps each export at `AUDIT_EXPORT_MAX_ROWS` (default 10000, floored at 1), accepts validated optional `limit` (`1..cap`) and `after_id` cursor pagination, adds `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id` headers, bounds the snapshot before writing `audit.exported` and records `limit`/`after_id`/`truncated`/`next_after_id` in the audit row; formula-prefixed text cells are still only prefixed with `'` rather than stripped, `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups), and exported CSVs contain sensitive PII; formula neutralisation is a mitigation, not a guarantee for every client | Keep database backups before shortening retention; treat exported CSVs as sensitive PII |
 | K-58 | Low | Upload scanning is signature/heuristic-based with no bundled antivirus engine | Built-in checks validate extension/content signatures, blocked filename segments, PDF/image/Office/ZIP/MP4 structure, NUL-free UTF-8 CSV, EICAR pattern and embedded `<?php`/`<?=` tags, and audit scanner blocks; ZIP/Office entries are not decompressed/scanned, legacy `doc`/`ppt`/`xls` share the OLE header, client MIME is ignored in favour of extension + content, and public school logos remain publicly served by design. External scanning runs only when `UPLOAD_SCANNER_COMMAND` is configured and fails closed | Configure an external scanner such as ClamAV/recommended engine via `UPLOAD_SCANNER_COMMAND` (with `{file}`) and `UPLOAD_SCANNER_TIMEOUT` in production; add archive-entry scanning if ZIP uploads become untrusted external content |
 | K-59 | Low | Content Security Policy has no report collection endpoint and depends on app-visible HTTPS for HSTS | `script-src` uses a per-request nonce with no `unsafe-inline`/`unsafe-eval`, inline Blade handlers were replaced by `data-*` attributes handled by `public/assets/app.js`, and pass 22 moved all inline style attributes and `<style>` blocks in CSP-covered Blade views into `public/assets/app.css` with `style-src 'self'` (no `'unsafe-inline'`); dynamic progress bars use 5% width classes. Email/dompdf-only templates keep inline styles because they are not served as CSP-governed HTML. Remaining gaps: no CSP report-only/`report-uri` collection, HSTS is emitted only when the request reaches Laravel as HTTPS (TLS-terminating proxies must forward the scheme correctly), and confirm prompts/print/auto-submit UI behavior needs `app.js` (forms remain server-authorised without it). CSP does not replace output escaping (`{{ }}`) | Add a report-only rollout/report endpoint if desired, ensure trusted proxies/`APP_URL` make HTTPS requests appear secure, and keep CSP/header tests updated when adding inline scripts (use `nonce="@cspNonce"`) or styles (use classes in `public/assets/app.css`) |
 
@@ -113,7 +113,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 22 migrations (19 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (235 tests / 5291 assertions / 45 test classes at last verification).
+  should match it (237 tests / 5347 assertions / 45 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -232,7 +232,9 @@ The High items below are blocked external integrations, not regressions.
   migrations and 91 tables unchanged. New `AuditLogExportAndRetentionTest` (6 tests / 61
   assertions); suite 178 tests / 3182 assertions across 38 classes. Limitations recorded as
   K-57. Pushed to `astawus/astu` (`main`, commit `4db29cb`); GitHub Actions CI run
-  `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`).
+  `50224255588` passed all three jobs (`tests` 178/3182, `lint`, `static`). Pass 30 later
+  added row-capped/cursor-paged exports (`AUDIT_EXPORT_MAX_ROWS`, `limit`, `after_id`,
+  `X-IEMS-Export-*` headers), narrowing K-57.
 - Pass 18 implemented F-38 (file upload scanning and type allow-lists): `config/uploads.php`
   defines per-surface profiles (`student_photo`, `school_logo`, `library_material`,
   `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`) with
@@ -424,6 +426,19 @@ The High items below are blocked external integrations, not regressions.
   factors and optional 2FA for non-privileged users. Pushed to `astawus/astu` (`main`, commit
   `b17801a`); GitHub Actions CI run `50597947869` passed all three jobs (`tests`
   235/5291, `lint`, `static`).
+- Pass 30 narrowed K-57 with audit CSV export row caps and cursor paging:
+  `config('audit.export_max_rows')` from `AUDIT_EXPORT_MAX_ROWS` (default 10000, floor 1);
+  `GET /audit/export` validates optional `limit` (`1..cap`) and `after_id` (>=0), fixes the
+  snapshot upper bound before writing `audit.exported`, streams rows ordered by id up to
+  `limit`, returns `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id`
+  headers and records `limit`/`after_id`/`truncated`/`next_after_id` in the audit row; the
+  audit screen displays the configured cap. `AuditLogExportAndRetentionTest` expanded from
+  6/61 to 8 tests / 117 assertions. Suite **237 tests / 5347 assertions** across 45 classes;
+  no routes, permissions, roles, migrations, tables or dependencies changed (329 routes:
+  280 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22 migrations: 19 application
+  + 3 framework; 91 tables). Pushed to `astawus/astu` (`main`, commit `e6ec4bb`);
+  GitHub Actions CI run `50599589835` passed all three jobs (`tests` 237/5347, `lint`,
+  `static`).
 
 ## 8. How to report a new issue
 

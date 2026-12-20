@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**235 tests / 5291 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**237 tests / 5347 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -146,11 +146,15 @@ absence SMS and email templates, the student number format and an audit row.
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
-  users can log out.
+  users can log out. Pass 29 adds self-service two-factor recovery-code regeneration; pass 30
+  caps audit CSV exports with cursor paging (`AUDIT_EXPORT_MAX_ROWS`, `limit`, `after_id`,
+  `X-IEMS-Export-*` headers).
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
-  neutralisation and `audit.exported` audit) and scheduled retention pruning
+  neutralisation and `audit.exported` audit; pass 30 adds `AUDIT_EXPORT_MAX_ROWS` default
+  10000, optional `limit` and `after_id` cursor paging, `X-IEMS-Export-Limit`/`-Truncated`/
+  `-Next-After-Id` headers and exported audit values) and scheduled retention pruning
   (`php artisan audit:prune` daily 02:15, `AUDIT_RETENTION_DAYS` default 365 days, minimum
   30 unless `--force`, records `system.audit_pruned`); scheduled database backups
   (`php artisan db:backup`, daily 01:30) that encrypt dumps by default into
@@ -200,9 +204,10 @@ absence SMS and email templates, the student number format and an audit row.
   controls, chart `role="img"` names with data tables/disclosures; remaining manual WCAG
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50597947869`
-  passed all three jobs (`tests` 235/5291, `lint`, `static`) on commit `b17801a`, pass 29;
-  previous pass 28 run `50528731122` with `tests` 230/5224, commit `2e67039`; previous pass 27 run
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50599589835` passed all three jobs (`tests` 237/5347, `lint`, `static`) on commit
+  `e6ec4bb`, pass 30; previous pass 29 run `50597947869` with `tests` 235/5291,
+  commit `b17801a`; previous pass 28 run `50528731122` with `tests` 230/5224, commit `2e67039`; previous pass 27 run
   `50525991296` with `tests` 221/5157, commit `465c687`; previous pass
   26 run `50514210327` with `tests` 220/5139, commit `eaae8c4`; previous pass
   25 run `50504858075` with `tests` 213/5089, commit `516507f`; previous pass
@@ -213,7 +218,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **235 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **237 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
@@ -224,7 +229,7 @@ absence SMS and email templates, the student number format and an audit row.
   admin/settings/audit, student number format, email channel, throttling,
   analytics/reports, database and files backups, promotion, regression, public pages,
   REST API v1, SMS sandbox/callbacks, payment sandbox/callbacks/reconciliation,
-  administration surfaces, audit log export/retention pruning, the in-app notification
+  administration surfaces, audit log export/retention pruning and cursor paging, the in-app notification
   inbox (absences, announcements, payment verify/reject, unread/read/ownership rules),
   query-count stability for analytics risk, promotion review, guardian loading and streamed
   report exports, schema index coverage, and accessibility document structure, labels,
@@ -256,8 +261,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 235/5291, `lint`, `static`;
-  pass 29 latest verified run `50597947869`, commit `b17801a`, tests 235/5291; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 237/5347, `lint`, `static`;
+  pass 30 latest verified run `50599589835`, commit `e6ec4bb`, tests 237/5347; previous
+  pass 29 run `50597947869`, commit `b17801a`, tests 235/5291; previous
   pass 28 run `50528731122`, commit `2e67039`, tests 230/5224; previous
   pass 27 run `50525991296`, commit `465c687`, tests 221/5157; previous
   pass 26 run `50514210327`, commit `eaae8c4`, tests 220/5139; previous

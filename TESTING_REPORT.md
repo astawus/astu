@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-20 (hardening pass 29 - two-factor recovery-code regeneration)
+Last run: 2026-12-20 (hardening pass 30 - audit CSV export row cap and cursor paging)
 Command: `php artisan test --compact`
-Result: **235 passed, 5291 assertions, 0 failures** (45 classes, ~190 s, in-memory SQLite)
+Result: **237 passed, 5347 assertions, 0 failures** (45 classes, ~190 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -73,7 +73,7 @@ Result: **235 passed, 5291 assertions, 0 failures** (45 classes, ~190 s, in-memo
 | `TimetableSubstitutionsAndInvigilationTest` | 2 | 137 | Substitutions: permission boundaries, academic-year/weekday/date and session-without-teacher validation, inactive/cross-school/absent/busy substitute rejection, pending and direct-assigned creation, duplicate guard, assign/replace conflict checks including overlapping substitutions, index filtering and invalid-date fallback, tenant 404s, delete permission and audits; invigilation: permission boundaries, active same-school teacher/classroom validation, duplicate teacher and single-lead rules, role validation, wrong-exam/tenant 404s, same-date cross-exam warning, roster/read-only rendering, remove permissions and audits |
 | `LibraryCatalogueAndLendingTest` | 3 | 169 | Catalogue permissions/role grants, guest redirect, tenant-scoped catalogue/cross-school 404s, title validation/audit, copy barcode normalization/duplicate/malformed rejection, auto-generated `LIB-{CODE}-00001` barcode, deletion guards and audits, label page with Code 128B barcode and QR (`IEMS:CP:{id}`) SVG; circulation invalid copy/cross-school/inactive student rejection, lowercase barcode issue, locked copy/duplicate active title rejection, student loan view, overdue display/fine preview, cross-tenant return 404, return with 3-day late fine (`7.50`) creating unpaid `library_fine` invoice (`LIB-` prefix, fields, audit), idempotent duplicate return, on-time reissue/return with no invoice, finance `library_fine` filter/create/show support; dependency-free barcode/QR SVG output and matrix finder/timing/alignment checks |
 | `TwoFactorAuthenticationTest` | 19 | 326 | Pure-PHP TOTP/secret/provisioning URI; privileged-role mandatory enrolment redirects and profile/password/logout exemptions; setup requiring current password with QR/secret display; confirm and one-time recovery-code flashing; TOTP replay rejection and recovery-code consumption/normalization; sign-in challenge issue/verify, 5-attempt throttle, inactive/suspended guards and forced-password-change redirect; disabling (blocked for privileged), admin reset tenant/self/platform-admin guards and audits; API privileged 403, missing/invalid `two_factor_code` 422s, recovery-code login and API 2FA rate limiting; pass 29 service regeneration, profile recovery-code regeneration requiring current password plus TOTP or remaining recovery code, disabled-2FA and guest guards, five-failure throttle, old-code invalidation, secret preservation and audits |
-| `AuditLogExportAndRetentionTest` | 6 | 61 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
+| `AuditLogExportAndRetentionTest` | 8 | 117 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `AUDIT_EXPORT_MAX_ROWS`/`limit` row cap with `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id` headers, three-page `after_id` cursor export with no duplicates or omissions and audit values (`limit`, `after_id`, `truncated`, `next_after_id`), `limit` override/validation (0 and above-cap refused), configured floor of 1, audit screen cap note, `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
 | `FileUploadSafetyTest` | 6 | 87 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection |
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `SecurityHeadersTest` | 7 | 329 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, and a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded) |
@@ -81,7 +81,7 @@ Result: **235 passed, 5291 assertions, 0 failures** (45 classes, ~190 s, in-memo
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| **Total** | **235** | **5291** | 45 classes |
+| **Total** | **237** | **5347** | 45 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -171,7 +171,12 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   administrators export all schools), neutralises spreadsheet
   formula prefixes and records `audit.exported`; `audit:prune` defaults to configured
   retention (365 days, minimum 30 without `--force`), deletes only entries older than the
-  cutoff and records `system.audit_pruned` afterwards.
+  cutoff and records `system.audit_pruned` afterwards. Pass 30 caps each export at
+  `AUDIT_EXPORT_MAX_ROWS` (default 10000, floored at 1), supports optional `limit` and an
+  `after_id` cursor, returns `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated` and (when
+  truncated) `X-IEMS-Export-Next-After-Id`, keeps the snapshot upper bound fixed before its
+  own audit row, and records `limit`/`after_id`/`truncated`/`next_after_id` in
+  `audit.exported`; following the cursor retrieves every matching row exactly once.
 - **Lifecycle integrity**: marks hidden until approved/published and immutable afterwards;
   locked attendance registers reject re-submission; timetable clashes are rejected; promotion
   refuses invalid target years; regression refuses thin or singular data.
@@ -381,6 +386,8 @@ vendor\bin\phpunit --filter=PromotionTest
   2026-12-19. Pass 28 run `50528731122` on commit `2e67039` passed all three jobs (`tests`
   230 passed / 5224 assertions, `lint`, `static`) on 2026-12-19. Pass 29 run `50597947869`
   on commit `b17801a` passed all three jobs (`tests` 235 passed / 5291 assertions,
+  `lint`, `static`) on 2026-12-20. Pass 30 run `50599589835`
+  on commit `e6ec4bb` passed all three jobs (`tests` 237 passed / 5347 assertions,
   `lint`, `static`) on 2026-12-20.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty

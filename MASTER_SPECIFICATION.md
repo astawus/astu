@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 29 - two-factor recovery-code regeneration)
+Last updated: 2026-12-20 (hardening pass 30 - audit CSV export row cap and cursor paging)
 
 ## 1. Vision
 
@@ -227,7 +227,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (K-56); enabling 2FA leaves existing API tokens intact (subsequent API calls enforce
   TOTP), while disabling it or an admin reset revokes them as above.
 
-### 3.13 Audit log export and retention (F-36, pass 17)
+### 3.13 Audit log export and retention (F-36, pass 17; row cap/cursor pass 30)
 
 - The audit screen (`/audit`, `audit.view`) allows explicit-role holders with
   `audit.export` (`multi_school_admin`, `principal`, `ict_admin`, plus wildcards) to export
@@ -239,15 +239,23 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   schools. The snapshot excludes its own export audit
   row; exports are audited as `audit.exported`. Text cells starting with `=`, `+`, `-`, `@`,
   tab or carriage return are prefixed with `'` to neutralise spreadsheet formula injection.
+- Pass 30 caps each export at `config('audit.export_max_rows')` from
+  `AUDIT_EXPORT_MAX_ROWS` (default 10000, floored at 1) and supports cursor paging:
+  optional `limit` (`1..cap`) and `after_id` (matching row id lower bound) are validated;
+  rows are streamed in ascending id order up to `limit`. Responses carry
+  `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` (`true`/`false`) and, only when more
+  rows remain, `X-IEMS-Export-Next-After-Id`; the snapshot upper bound is computed before
+  the export itself is audited, and `audit.exported` records `limit`, `after_id`,
+  `truncated` and `next_after_id` alongside the filters.
 - `config/audit.php` sets `retention_days` from `AUDIT_RETENTION_DAYS` (default 365) and a
   fixed minimum of 30 days. `php artisan audit:prune` runs daily at 02:15, deletes entries
   older than the cutoff in 1,000-row chunks, supports `--dry-run`, `--days=` and `--force`
   (required to go below the minimum), and records `system.audit_pruned` with the cutoff,
   retention days and deleted count. Pruning is destructive and relies on database backups
   for forensic recovery.
-- Limitations recorded as K-57: exports have no row cap beyond rate limiting, formula
-  neutralisation prefixes rather than strips, and pruning only runs while the Laravel
-  scheduler runs.
+- Limitations recorded as K-57: formula neutralisation prefixes rather than strips, pruning
+  only runs while the Laravel scheduler runs and is recoverable only from backups, and
+  exported CSVs contain sensitive PII.
 
 ### 3.14 File upload safety and scanning (F-38, pass 18)
 
@@ -354,8 +362,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 235
-  tests / 5291 assertions across 45 classes (pass 29). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 237
+  tests / 5347 assertions across 45 classes (pass 30). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -498,13 +506,36 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   migrations: 19 application + 3 framework; 91 tables). K-56 narrowed to web-only
   enrolment, no WebAuthn/push factor and optional 2FA for non-privileged users.
 
+### 3.23 Audit CSV export row cap and cursor paging (pass 30)
+
+- `config/audit.php` adds `export_max_rows` from `AUDIT_EXPORT_MAX_ROWS` (default 10000,
+  floored at 1) and `.env.example` documents the variable. `GET /audit/export` validates
+  optional `limit` (`1..cap`) and `after_id` (integer >= 0) alongside the existing filters,
+  bounds the export snapshot to the highest matching id computed before the
+  `audit.exported` row is written, and streams at most `limit` matching rows in ascending
+  id order.
+- Responses include `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` (`true`/`false`) and,
+  only when truncated, `X-IEMS-Export-Next-After-Id` for the next `after_id` request. The
+  export audit values record `limit`, `after_id`, `truncated` and `next_after_id`; the audit
+  screen note displays the configured cap and paging hint. Invalid `limit` values fail
+  validation without exporting.
+- `AuditLogExportAndRetentionTest` expanded from 6/61 to **8 tests / 117 assertions**
+  covering the row cap, truncation headers, a three-page cursor export with no duplicates
+  or omissions, audit values, limit override/validation, the configuration floor and the
+  screen note. Full suite **237 tests / 5347 assertions** across 45 classes; no routes,
+  permissions, roles, migrations, tables or dependencies changed (329 routes: 280 web + 47
+  API v1 + 2 callbacks; 86 permissions; 17 roles; 22 migrations: 19 application + 3
+  framework; 91 tables). K-57 narrowed: exports are row-capped with cursor paging; remaining
+  limits are prefix-based formula neutralisation, destructive/scheduler-dependent pruning
+  and backup-dependent recovery.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
-| Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
+| Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume `EXPLAIN`/workload tuning, caching and queue monitoring remain F-41/F-44/F-45 |
@@ -557,9 +588,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     protected web/API routes; TOTP/recovery verification is throttled and replay-protected,
     and administrators can reset another user's 2FA with tenant/platform guards and audit.
 13. Audit logs can be filtered and exported as CSV only by users with `audit.export` within
-    their tenant scope, with formula-injection prefixes neutralised and the export audited;
-    scheduled pruning enforces the configured retention window, refuses windows below the
-    minimum unless `--force` is given, and records its own `system.audit_pruned` entry.
+    their tenant scope, with formula-injection prefixes neutralised, row-capped/cursor-paged
+    exports (`limit`, `after_id`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`)
+    and the export audited; scheduled pruning enforces the configured retention window,
+    refuses windows below the minimum unless `--force` is given, and records its own
+    `system.audit_pruned` entry.
 14. Every upload surface (student photo, school logo, LMS library material, lesson file,
     assignment attachment/submission and student CSV) enforces a named allow-list profile on
     extension, size, filename and actual content signature; scanner-blocked uploads (built-in

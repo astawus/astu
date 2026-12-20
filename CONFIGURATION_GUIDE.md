@@ -38,6 +38,7 @@ Configuration is split into three layers:
 | `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies |
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
+| `AUDIT_EXPORT_MAX_ROWS` | no | `10000` | Maximum matching rows per audit CSV export (`GET /audit/export`); requests may lower it with `limit` and page with `after_id` (response headers `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`); values below 1 are treated as 1 |
 | `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
 | `UPLOAD_SCANNER_TIMEOUT` | no | `30` | Seconds allowed for the external scanner process before the upload is rejected |
 
@@ -437,11 +438,20 @@ and `q` filters apply, and each export is audited as `audit.exported` (without i
 own audit row). Exported text cells beginning with `=`, `+`, `-`, `@`, tab or carriage return
 are prefixed with `'` to neutralise spreadsheet formula injection.
 
+Each export returns at most `config('audit.export_max_rows')` matching rows (default 10000,
+floored at 1). Callers can pass `limit` (`1..cap`) to reduce a page and `after_id` (an
+integer row id) to fetch the next page; responses carry `X-IEMS-Export-Limit`,
+`X-IEMS-Export-Truncated` (`true`/`false`) and, only when truncated,
+`X-IEMS-Export-Next-After-Id`. The `audit.exported` audit row records the filters plus
+`limit`, `after_id`, `truncated` and `next_after_id`. The snapshot upper bound is captured
+before the export row is written, so paging never returns the export's own audit entry.
+
 Retention lives in `config/audit.php`:
 
 - `retention_days` — from `AUDIT_RETENTION_DAYS` (default `365`).
 - `minimum_retention_days` — fixed at `30`; `audit:prune` refuses a shorter window unless
   `--force` is supplied.
+- `export_max_rows` — from `AUDIT_EXPORT_MAX_ROWS` (default `10000`, floored at `1`).
 
 `php artisan audit:prune` is scheduled daily at 02:15 in `routes/console.php`. It deletes
 entries older than the window in 1,000-row chunks and then records `system.audit_pruned` with
@@ -571,7 +581,7 @@ notes:
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
-| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
+| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP; audit CSV exports also cap rows via `AUDIT_EXPORT_MAX_ROWS` with `limit`/`after_id` cursor paging |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
 

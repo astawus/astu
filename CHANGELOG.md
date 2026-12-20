@@ -3,6 +3,35 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 30 (2026-12-20)
+
+### Changed
+
+- **Audit CSV export row cap and cursor paging (K-57 partial)**:
+  - `config/audit.php` adds `export_max_rows` from `AUDIT_EXPORT_MAX_ROWS` (default
+    10000, floored at 1) and `.env.example` documents it. `GET /audit/export` accepts
+    optional `limit` (`1..cap`, validated) and `after_id` (integer >= 0) alongside the
+    existing filters, bounds the snapshot to the highest matching id computed before
+    writing `audit.exported`, streams at most `limit` rows ordered by id, and returns
+    `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` and (only when truncated)
+    `X-IEMS-Export-Next-After-Id`. The `audit.exported` audit values now record `limit`,
+    `after_id`, `truncated` and `next_after_id`.
+  - The audit screen note displays the configured per-file row cap and explains narrowing
+    filters or following `X-IEMS-Export-Next-After-Id` with `after_id`.
+  - Expanded `AuditLogExportAndRetentionTest` from 6 tests / 61 assertions to
+    **8 tests / 117 assertions** (row cap, truncation headers, three-page cursor export
+    without duplicates/omissions, audit values, `limit` override/validation, configuration
+    floor and screen cap note). Full suite **237 tests / 5347 assertions** across 45
+    classes; no routes, permissions, roles, migrations, tables or dependencies
+    changed (329 routes: 280 web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22
+    migrations: 19 application + 3 framework; 91 tables). K-57 narrowed: exports are now
+    row-capped with cursor paging; remaining limits are prefix-based formula neutralisation,
+    destructive/scheduler-dependent pruning and backup-dependent recovery.
+
+- CI / repository: pass 30 commit `e6ec4bb` pushed to `astawus/astu` (`main`);
+  GitHub Actions CI run `50599589835` passed all three jobs (`tests` 237/5347, `lint`,
+  `static`).
+
 ## [Unreleased] - hardening pass 29 (2026-12-20)
 
 ### Changed

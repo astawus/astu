@@ -352,28 +352,33 @@ flowchart TD
     S -- yes --> U[Consume recovery code or advance timestep + audit two_factor_passed + issue token]
 ```
 
-## 14. Audit CSV export and retention pruning (F-36)
+## 14. Audit CSV export and retention pruning (F-36, pass 17; capped/cursor pass 30)
 
 ```mermaid
 flowchart TD
-    A[GET /audit/export with optional action/user_id/from/to/q filters] --> B{User has audit.export and within exports 10/min?}
+    A[GET /audit/export with filters plus optional limit and after_id] --> B{User has audit.export and within exports 10/min?}
     B -- no --> C[403 or 429]
     B -- yes --> D[Scope query: tenant school, or all schools for platform administrators]
-    D --> E[Capture max id snapshot bound and audit audit.exported with filter values]
-    E --> F[Stream UTF-8 CSV header and rows in id order]
-    F --> G{Text cell starts with = + - @ tab or CR?}
-    G -- yes --> H[Prefix cell with apostrophe]
-    G -- no --> I[Write cell via fputcsv]
-    H --> I
-    I --> J[Close response stream]
+    D --> D1{limit within 1..audit.export_max_rows and after_id valid integer >= 0?}
+    D1 -- no --> D2[Validation error; nothing exported]
+    D1 -- yes --> E[Capture max id snapshot bound and apply after_id lower bound]
+    E --> F[Order by id; determine row limit and whether more rows remain]
+    F --> G[Audit audit.exported with filters, limit, after_id, truncated and next_after_id]
+    G --> H[Set X-IEMS-Export-Limit, -Truncated and optional -Next-After-Id headers]
+    H --> I[Stream UTF-8 CSV header and at most limit rows in id order]
+    I --> J{Text cell starts with = + - @ tab or CR?}
+    J -- yes --> K[Prefix cell with apostrophe]
+    J -- no --> L[Write cell via fputcsv]
+    K --> L
+    L --> M[Close response stream]
 
-    K[Scheduled audit:prune daily 02:15] --> L{Window below 1 day or below minimum 30 without --force?}
-    L -- yes --> M[Fail without deleting]
-    L -- no --> N[Compute cutoff startOfDay and count older rows]
-    N --> O{--dry-run?}
-    O -- yes --> P[Report count and exit]
-    O -- no --> Q[Delete older rows in 1,000-row chunks]
-    Q --> R[Audit system.audit_pruned with cutoff, retention_days and deleted count]
+    N[Scheduled audit:prune daily 02:15] --> O{Window below 1 day or below minimum 30 without --force?}
+    O -- yes --> P[Fail without deleting]
+    O -- no --> Q[Compute cutoff startOfDay and count older rows]
+    Q --> R{--dry-run?}
+    R -- yes --> S[Report count and exit]
+    R -- no --> T[Delete older rows in 1,000-row chunks]
+    T --> U[Audit system.audit_pruned with cutoff, retention_days and deleted count]
 ```
 
 ## 15. File upload validation and scanning (F-38)
@@ -516,4 +521,24 @@ flowchart TD
     H -- no --> I[Audit auth.two_factor_recovery_codes_regenerate_failed; hit limiter]
     H -- yes --> J[TwoFactorService::regenerateRecoveryCodes: new 8 codes, bcrypt hashes replace old, TOTP secret unchanged]
     J --> K[Clear throttle; flash success + recovery_codes once; audit auth.two_factor_recovery_codes_regenerated]
+```
+
+## 22. Audit CSV export cursor paging (pass 30)
+
+```mermaid
+flowchart TD
+    A[GET /audit/export with filters, optional limit and after_id] --> B[maxRows = max 1, config audit.export_max_rows]
+    B --> C[Validate limit nullable integer 1..maxRows and after_id nullable integer >= 0]
+    C --> D[Scope query by tenant/platform and action/user/from/to/q filters]
+    D --> E[maxId = query.max id before writing audit.exported; query id <= maxId]
+    E --> F{after_id supplied?}
+    F -- yes --> G[query id > after_id]
+    F -- no --> H[No lower bound]
+    G --> I[lastReturnedId = query orderBy id skip limit-1 value id]
+    H --> I
+    I --> J{lastReturnedId exists and a matching row has id > lastReturnedId?}
+    J -- yes --> K[truncated=true; nextAfterId=lastReturnedId; send X-IEMS-Export-Next-After-Id]
+    J -- no --> L[truncated=false; no next header]
+    K --> M[Audit audit.exported with limit, after_id, truncated, next_after_id then stream limit rows]
+    L --> M
 ```

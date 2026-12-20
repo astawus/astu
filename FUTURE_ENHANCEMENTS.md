@@ -342,6 +342,22 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `astawus/astu` (`main`, commit `b17801a`); GitHub Actions CI run `50597947869`
 > passed all three jobs (`tests` 235/5291, `lint`, `static`).
 >
+> Pass 30 added audit CSV export row caps and cursor paging (K-57 partial):
+> `config('audit.export_max_rows')` from `AUDIT_EXPORT_MAX_ROWS` (default 10000, floor 1);
+> `GET /audit/export` validates optional `limit` (`1..cap`) and `after_id` (>=0), fixes the
+> snapshot upper bound before writing `audit.exported`, streams rows ordered by id up to
+> `limit`, returns `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id`
+> headers (next header only when truncated) and records `limit`/`after_id`/`truncated`/
+> `next_after_id` in the audit row; the audit screen displays the configured cap.
+> `AuditLogExportAndRetentionTest` expanded from 6/61 to 8 tests / 117 assertions; suite
+> **237 tests / 5347 assertions** across 45 classes; no routes, permissions, roles,
+> migrations, tables or dependencies changed (329 routes: 280 web + 47 API v1 + 2 callbacks;
+> 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91 tables). K-57
+> narrowed to prefix-based formula neutralisation, scheduler-dependent destructive pruning
+> and backup-dependent recovery. Pushed to `astawus/astu` (`main`, commit
+> `e6ec4bb`); GitHub Actions CI run `50599589835` passed all three jobs
+> (`tests` 237/5347, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -378,7 +394,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
-> revocation; pass 29 added recovery-code regeneration); remaining items are integration completion (credentials
+> revocation; pass 29 added recovery-code regeneration and pass 30 added audit export row
+> caps/cursor paging); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

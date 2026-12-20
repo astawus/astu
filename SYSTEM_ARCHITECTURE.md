@@ -36,7 +36,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
 | `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
-| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and CSV export |
+| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download and platform settings (`system_settings`) |
@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (235 tests) |
+| `tests/Feature` | 45 feature test classes (237 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50597947869`, pass 29, tests 235/5291, commit
+  (`astawus/astu`; latest verified run `50599589835`, pass 30, tests 237/5347, commit
+  `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
   `b17801a`; previous pass 28 run `50528731122`, tests 230/5224, commit
   `2e67039`; previous pass 27 run `50525991296`, tests 221/5157, commit `465c687`; previous
   pass 26 run `50514210327`, tests 220/5139, commit `eaae8c4`; previous pass 25 run
@@ -337,7 +338,11 @@ queue:work → SendEmailJob::handle(EmailManager)
   `config('audit.retention_days')` (`AUDIT_RETENTION_DAYS`, default 365; minimum 30 unless
   `--force`) in 1,000-row chunks and writes a `system.audit_pruned` audit row; the audit
   screen also supports filtered CSV export under `audit.export`/`throttle:exports` with
-  formula neutralisation and an `audit.exported` audit row.
+  formula neutralisation and an `audit.exported` audit row. Pass 30 caps each export at
+  `AUDIT_EXPORT_MAX_ROWS` (default 10000, floor 1), accepts validated `limit` (`1..cap`)
+  and `after_id` cursor parameters, fixes the snapshot upper bound before writing the audit
+  row, returns `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id`
+  headers, and records `limit`/`after_id`/`truncated`/`next_after_id` in `audit.exported`.
 - `payments:reconcile` (hourly at :15, `withoutOverlapping()`) inspects stale pending
   online payments and only writes `finance.reconciliation_flagged` audit findings; it never
   changes payment status.
@@ -445,8 +450,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest verified run `50597947869` passed all
-  three jobs (pass 29, tests 235/5291, commit `b17801a`; previous pass 28 run
+  on GitHub for the `astawus/astu` repository; latest verified run `50599589835` passed all
+  three jobs (pass 30, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
+  `50597947869`, tests 235/5291, commit `b17801a`; previous pass 28 run
   `50528731122`, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
   tests 221/5157, commit `465c687`; previous pass 26 run `50514210327`, tests 220/5139;
   previous pass 19 run `50386256365` passed all three jobs with tests 189/3356, commit
@@ -511,7 +517,15 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   + 47 API v1 + 2 callbacks); no permission/role/schema/dependency changes; K-56 narrowed to
   WebAuthn/push factors and optional 2FA for non-privileged users. Commit `b17801a`;
   GitHub Actions CI run `50597947869` passed all three jobs (`tests` 235/5291, `lint`,
-  `static`).
+  `static`). Pass 30 added audit CSV export row caps and cursor paging (`config/audit.php`
+  `export_max_rows` from `AUDIT_EXPORT_MAX_ROWS` default 10000/floor 1; validated `limit`
+  and `after_id`; `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id`
+  headers; audit values `limit`/`after_id`/`truncated`/`next_after_id`; audit screen cap
+  note); `AuditLogExportAndRetentionTest` expanded from 6/61 to 8/117; suite 237/5347 across
+  45 classes; no route/permission/role/schema/dependency changes; K-57 narrowed to
+  prefix-based formula neutralisation, scheduler-dependent destructive pruning and
+  backup-dependent recovery. Commit `e6ec4bb`; GitHub Actions CI run
+  `50599589835` passed all three jobs (`tests` 237/5347, `lint`, `static`).
 
 ## 12. Extension points
 

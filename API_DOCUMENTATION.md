@@ -61,7 +61,11 @@ permissions or API contract changes (the existing token list/revoke endpoints re
 clients manage tokens). Pass 29 adds the authenticated web-only profile route
 `POST /profile/two-factor/recovery-codes` (password plus TOTP or remaining recovery code,
 5 failed attempts/60 s per user+IP under `two-factor-regenerate:`) to replace the 8
-recovery codes; it adds no API routes, permissions or JSON changes.
+recovery codes; it adds no API routes, permissions or JSON changes. Pass 30 adds optional
+`limit`/`after_id` cursor paging and a configurable row cap (`AUDIT_EXPORT_MAX_ROWS`) to the
+existing web-only `GET /audit/export` CSV route, with `X-IEMS-Export-Limit`,
+`X-IEMS-Export-Truncated` and `X-IEMS-Export-Next-After-Id` response headers; it adds no
+routes, permissions or API v1/JSON contract changes.
 
 ## 2. Authentication model
 
@@ -553,7 +557,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | POST | `/settings/email-test` | `settings.email.test` | settings.manage (queues a test email via `EmailNotifier`/`SendEmailJob`, logs as `queued` → `unconfigured`/`sent`/`failed`) |
 | POST | `/settings/integration` | `settings.integration.update` | integrations.manage |
 | GET | `/audit` | `audit.index` | audit.view |
-| GET | `/audit/export` | `audit.export` | audit.export, throttled `exports` 10/min; streams a filtered UTF-8 CSV (columns `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) using the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`; tenant-scoped (platform administrators export all schools), formula-prefixed cells neutralised, audited `audit.exported` |
+| GET | `/audit/export` | `audit.export` | audit.export, throttled `exports` 10/min; streams a filtered UTF-8 CSV (columns `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) using the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`, plus optional `limit` (`1..AUDIT_EXPORT_MAX_ROWS`, default cap 10000) and `after_id` cursor; tenant-scoped (platform administrators export all schools), formula-prefixed cells neutralised, snapshot bounded before writing `audit.exported`, which records filters plus `limit`, `after_id`, `truncated` and `next_after_id`; responses include `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` and (when truncated) `X-IEMS-Export-Next-After-Id`; invalid `limit`/`after_id` fail validation |
 | GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use |
 | GET | `/messages/oversight` | `messages.oversight` | messages.oversight (school-scoped list of every conversation with creator, participants, message count and latest message; `q` searches subject, message body or creator name; registered before `{thread}`) |
 | GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; replies still require participation) |
