@@ -3,6 +3,35 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 34 (2026-12-20)
+
+### Changed
+
+- **CSP report-only rollout and trusted proxy HTTPS detection (K-59 narrowed)**:
+  - `config/security.php` adds `csp.report_only` from `CSP_REPORT_ONLY` (default false).
+    `SecurityHeaders::apply()` clears any previous CSP header and emits
+    `Content-Security-Policy-Report-Only` with the same policy, nonce and
+    `report-uri`/`report-to` directives when report-only is enabled, otherwise
+    `Content-Security-Policy`; `Reporting-Endpoints` is still sent and exception-rendered
+    responses follow the same setting. Added `SecurityHeaders::reportOnly()`.
+  - New `config/trustedproxy.php` reads `TRUSTED_PROXIES` (comma-separated proxy IPs;
+    empty means none) into Laravel's global `TrustProxies` middleware. A configured proxy
+    forwarding `X-Forwarded-Proto: https` makes the request HTTPS so HSTS is emitted;
+    spoofed forwarded headers from untrusted peers are ignored. `.env.example` documents
+    both optional variables as comments.
+  - Expanded `SecurityHeadersTest` from 11 tests / 396 assertions to
+    **13 tests / 427 assertions** (report-only header with full policy/no enforcing header
+    on normal and 404 error responses; trusted-proxy HTTPS HSTS vs untrusted spoofed and
+    unconfigured proxy). Full suite **248 tests / 5510 assertions** across 45 classes; no
+    routes, permissions, roles, migrations, tables, views or dependencies changed (330
+    routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions; 17 roles; 22
+    migrations: 19 application + 3 framework; 91 tables). K-59 narrowed to reverse-proxy
+    configuration, JS progressive enhancement, output escaping and the unauthenticated
+    throttled log-only collector.
+
+- CI / repository: pass 34 code commit `f881fd9` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 33 (2026-12-20)
 
 ### Changed

@@ -61,7 +61,8 @@ one school.
   roles and adds one unauthenticated, throttled, log-only public route
   (`POST /security/csp-report`), so no seeder re-run is required. Pass 33 (database backup
   off-site copies) changes no permissions, roles, grants or routes, so no seeder re-run is
-  required.
+  required. Pass 34 (CSP report-only mode and trusted proxy HTTPS detection) changes no
+  permissions, roles, grants or routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

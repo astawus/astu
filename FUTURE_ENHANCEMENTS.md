@@ -404,6 +404,19 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > tables). Pushed to `astawus/astu` (`main`, commit `45e8445`); GitHub Actions CI run
 > `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
 >
+> Pass 34 added CSP report-only rollout and trusted-proxy HTTPS detection (K-59 narrowed):
+> `security.csp.report_only` from `CSP_REPORT_ONLY` (default false) makes `SecurityHeaders`
+> emit `Content-Security-Policy-Report-Only` with the full policy (including exception
+> responses) while keeping reporting directives, and `config/trustedproxy.php` reads
+> `TRUSTED_PROXIES` for Laravel's global `TrustProxies` middleware so configured proxies
+> forwarding `X-Forwarded-Proto: https` enable HSTS while untrusted spoofed headers are
+> ignored. `SecurityHeadersTest` expanded from 11/396 to 13 tests / 427 assertions; suite
+> **248 tests / 5510 assertions** across 45 classes; no routes, permissions, roles,
+> migrations, tables, views or dependencies changed (330 routes: 280 web + 47 API v1 + 2
+> callbacks + 1 CSP report; 86 permissions, 17 roles, 22 migrations: 19 application + 3
+> framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `f881fd9`); GitHub Actions
+> CI run `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -442,7 +455,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
 > revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
 > caps/cursor paging, pass 31 added ZIP/Office archive entry scanning, pass 32 added CSP
-> violation report collection and pass 33 extended off-site upload to database dumps);
+> violation report collection, pass 33 extended off-site upload to database dumps, and
+> pass 34 added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
+> (`TRUSTED_PROXIES`));
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.

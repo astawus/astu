@@ -628,6 +628,24 @@ roles, 22 migrations: 19 application + 3 framework, 91 tables). K-60 narrowed to
 (K-43). Pushed to `astawus/astu` (`main`, commit `45e8445`); GitHub Actions CI run
 `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
 
+Hardening pass 34 (2026-12-20) added CSP report-only rollout and trusted-proxy HTTPS
+detection (K-59 narrowed): `config/security.php` reads `CSP_REPORT_ONLY` (default false)
+into `csp.report_only`, `SecurityHeaders` clears any prior CSP header and emits
+`Content-Security-Policy-Report-Only` with the full policy/nonce/reporting directives when
+enabled (otherwise `Content-Security-Policy`), including exception responses, while still
+sending `Reporting-Endpoints`; new `config/trustedproxy.php` reads `TRUSTED_PROXIES`
+(comma-separated proxy IPs; empty means none) for Laravel's global `TrustProxies`
+middleware, so a configured proxy forwarding `X-Forwarded-Proto: https` enables HSTS while
+spoofed headers from untrusted peers are ignored. `SecurityHeadersTest` expanded from
+11/396 to 13 tests / 427 assertions; suite **248 tests / 5510 assertions** across 45
+classes; no routes, permissions, roles, migrations, tables, views or dependencies changed
+(330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions, 17 roles, 22
+migrations: 19 application + 3 framework, 91 tables). K-59 narrowed to correct proxy
+configuration, JS progressive enhancement, output escaping and the unauthenticated
+throttled log-only report collector. Pushed to `astawus/astu` (`main`, commit `f881fd9`);
+GitHub Actions CI run `50650219102` passed all three jobs (`tests` 248/5510, `lint`,
+`static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -653,7 +671,8 @@ Priority order for remaining work:
    added audit CSV export row caps and cursor paging with no route or schema changes; pass 31
    added ZIP/Office archive entry scanning with no route or schema changes; pass 32 added a
    CSP report endpoint with no schema changes; pass 33 added database backup off-site
-   uploads with no route or schema changes.
+   uploads with no route or schema changes; pass 34 added CSP report-only rollout and
+   trusted-proxy HTTPS detection with no route or schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -678,7 +697,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to report-only/HSTS/proxy and escaping gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

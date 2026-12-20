@@ -33,8 +33,11 @@ web upload forms. Pass 19 (F-39) added no routes or permissions; every response 
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
 nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
 `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`,
-`X-Permitted-Cross-Domain-Policies: none` and (HTTPS only) HSTS. The CSP is aimed at the
-Blade web UI; it does not alter the JSON contract. Pass 20 (F-40) added no routes,
+`X-Permitted-Cross-Domain-Policies: none` and (HTTPS or trusted configured proxy HTTPS) HSTS. The CSP is aimed at the
+Blade web UI; it does not alter the JSON contract. Pass 34 adds optional CSP report-only mode
+(`CSP_REPORT_ONLY` sends `Content-Security-Policy-Report-Only` instead of the enforcing
+header) and `TRUSTED_PROXIES` (`config/trustedproxy.php`) for proxy-aware HTTPS/HSTS
+detection; no route or JSON contract changes. Pass 20 (F-40) added no routes,
 permissions or API changes; database backup encryption/decryption is CLI-only
 (`db:backup`, `backup:verify`, `backup:decrypt`) and the platform Backups screen is
 web-only. Pass 21 switched new backup encryption to authenticated `IEMSENC2`
@@ -79,7 +82,9 @@ validating/sanitising and logging `csp.violation` to the daily `csp` channel (41
 unsupported/malformed/oversized or excessive payloads); it adds no API v1 `/api/v1` routes,
 permissions or JSON contract changes. Pass 33 adds optional off-site upload of `db:backup`
 dumps and sidecars with `--no-offsite` and success/failure audit rows; it adds no web or API
-v1 routes, permissions or JSON contract changes.
+v1 routes, permissions or JSON contract changes. Pass 34 adds optional CSP report-only mode
+(`CSP_REPORT_ONLY`) and `TRUSTED_PROXIES` proxy-aware HTTPS/HSTS detection; it adds no web
+or API v1 routes, permissions or JSON contract changes.
 
 ## 2. Authentication model
 
@@ -805,7 +810,9 @@ signature using the school's encrypted integration config before any state chang
   limiter at 60 reports/min/IP.
 - Advertised on every response through CSP `report-uri /security/csp-report` /
   `report-to csp-endpoint` and `Reporting-Endpoints: csp-endpoint="/security/csp-report"`.
-  Settings live in `config/security.php` (path, group, limits and `csp` log channel).
+  `Content-Security-Policy-Report-Only` when `security.csp.report_only` /
+  `CSP_REPORT_ONLY` is enabled, otherwise `Content-Security-Policy`; settings live in
+  `config/security.php` (path, group, limits, channel, `report_only`).
 - Accepts `Content-Type: application/csp-report` (legacy single object) and
   `Content-Type: application/reports+json` (Reporting API array/batch; non-CSP report types
   are ignored). Unsupported content types return `415`; malformed JSON/shape returns `400`;

@@ -42,6 +42,8 @@ Configuration is split into three layers:
 | `AUDIT_EXPORT_MAX_ROWS` | no | `10000` | Maximum matching rows per audit CSV export (`GET /audit/export`); requests may lower it with `limit` and page with `after_id` (response headers `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`); values below 1 are treated as 1 |
 | `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script/archive-entry checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
 | `UPLOAD_SCANNER_TIMEOUT` | no | `30` | Seconds allowed for the external scanner process before the upload is rejected |
+| `CSP_REPORT_ONLY` | no | `false` | When `true`, responses carry the full policy as `Content-Security-Policy-Report-Only` instead of the enforcing `Content-Security-Policy` (including error responses); keep `false` in production once rollout is complete |
+| `TRUSTED_PROXIES` | no | empty (none) | Comma-separated reverse-proxy IP addresses (`config/trustedproxy.php`) whose `X-Forwarded-*` headers Laravel trusts; configured proxies forwarding `X-Forwarded-Proto: https` enable HSTS, untrusted forwarded headers are ignored |
 
 Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
 they are entered per school under Settings → Integrations and encrypted at rest
@@ -520,13 +522,15 @@ Validation and storage enforce the same policy:
   and nested archives are rejected rather than recursively inspected; public logos remain
   public by design. Configure an external scanner such as ClamAV for stronger detection.
 
-### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; report collection pass 32; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
+### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; report collection pass 32; report-only/trusted-proxy pass 34; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
 
 These headers are emitted automatically by `App\Http\Middleware\SecurityHeaders` on every
-response (web, `/api/v1`, provider callbacks and error pages) and are not configured through
-`.env`:
+response (web, `/api/v1`, provider callbacks and error pages). Enforcement is the default;
+optional `.env` settings are commented in `.env.example`:
 
-- `Content-Security-Policy`: `default-src 'self'`; `script-src 'self' 'nonce-{per-request}'`
+- `Content-Security-Policy` (or `Content-Security-Policy-Report-Only` when
+  `CSP_REPORT_ONLY=true`, `security.csp.report_only`): `default-src 'self'`;
+  `script-src 'self' 'nonce-{per-request}'`
   (no `unsafe-inline`/`unsafe-eval` for scripts); `style-src 'self'` (no inline styles in
   CSP-covered pages; styles live in `public/assets/app.css`);
   `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`; `media-src 'self'`;
@@ -539,8 +543,10 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   same-origin`, `X-Permitted-Cross-Domain-Policies: none`,
   `Reporting-Endpoints: csp-endpoint="/security/csp-report"`.
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains` is added only when Laravel
-  treats the request as HTTPS; configure trusted proxies / HTTPS forwarding at the TLS
-  terminator so HSTS is sent in production.
+  treats the request as HTTPS (direct TLS or a trusted proxy forwarding HTTPS). Set
+  `TRUSTED_PROXIES` to a comma-separated list of reverse-proxy IPs (`config/trustedproxy.php`
+  supplies Laravel's global `TrustProxies`); untrusted forwarded headers are ignored. Leave
+  it empty when traffic reaches the app directly.
 - Blade inline scripts must carry `nonce="@cspNonce"` (directive registered in
   `AppServiceProvider`); event handlers belong in `public/assets/app.js` via `data-confirm`,
   `data-auto-submit`, `data-print`, `data-mark-all`, `data-sidebar-toggle`,
@@ -552,15 +558,17 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
 - CSP violation reports are posted to `POST /security/csp-report` (outside web/API
   middleware: no session, CSRF or tenant context; throttled at 60 reports/min/IP). Settings
   live in `config/security.php`: `report_path` (`/security/csp-report`), `report_group`
-  (`csp-endpoint`), `reports_per_minute` (60), `max_body_bytes` (65536),
-  `max_reports_per_payload` (20) and `log_channel` (`csp`). The endpoint accepts legacy
+  (`csp-endpoint`), `report_only` (`CSP_REPORT_ONLY`, default false), `reports_per_minute`
+  (60), `max_body_bytes` (65536), `max_reports_per_payload` (20) and `log_channel` (`csp`).
+  The endpoint accepts legacy
   `application/csp-report` objects and `application/reports+json` batches, ignores non-CSP
   report types, rejects unsupported/malformed/oversized/excessive payloads, sanitises and
   caps whitelisted fields, and writes `csp.violation` to the daily `csp` channel
   (`storage/logs/csp-YYYY-MM-DD.log`, warning level, 14 files) without database or audit
   writes.
-- Limitations (K-59): there is no CSP report-only rollout mode; HSTS depends on
-  Laravel seeing HTTPS; confirm/print/auto-submit controls rely on `assets/app.js`
+- Limitations (K-59): when `CSP_REPORT_ONLY=true` the policy is report-only until switched
+  back to enforced; HSTS depends on Laravel seeing HTTPS directly or through correctly
+  configured `TRUSTED_PROXIES`; confirm/print/auto-submit controls rely on `assets/app.js`
   (normal form submission and server authorization are unchanged); CSP does not replace
   output escaping; the report collector is unauthenticated but validated, throttled and
   log-only.
@@ -607,9 +615,9 @@ notes:
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
 | Session invalidation | `SESSION_DRIVER=database`; pass 28 revokes stored database sessions, remember tokens and Sanctum tokens on admin password/2FA resets and suspension, and on profile password changes (other sessions/tokens); suspension also logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
-| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
+| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); pass 34 optional `CSP_REPORT_ONLY` report-only header rollout and `TRUSTED_PROXIES` (`config/trustedproxy.php`) proxy-aware HTTPS/HSTS detection (HSTS on HTTPS only); limitations K-59 |
 | Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
-| HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
+| HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; for a TLS-terminating reverse proxy list its IPs in `TRUSTED_PROXIES` (comma-separated, `config/trustedproxy.php`) so forwarded HTTPS enables HSTS; untrusted forwarded headers are ignored |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |

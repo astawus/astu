@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-20 (hardening pass 33 - database backup off-site copies)
+Last run: 2026-12-20 (hardening pass 34 - CSP report-only mode and trusted proxy HTTPS detection)
 Command: `php artisan test --compact`
-Result: **246 passed, 5479 assertions, 0 failures** (45 classes, ~230 s, in-memory SQLite)
+Result: **248 passed, 5510 assertions, 0 failures** (45 classes, ~230 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -76,12 +76,12 @@ Result: **246 passed, 5479 assertions, 0 failures** (45 classes, ~230 s, in-memo
 | `AuditLogExportAndRetentionTest` | 8 | 117 | `audit.export` permission boundaries and grants (`multi_school_admin`, `principal`, `ict_admin`, wildcards; teacher denied), CSV export headers/content, school-scoped rows vs platform-wide export (even with a selected school context), action/q filters, export audited as `audit.exported` and excluded from its own snapshot, spreadsheet formula neutralisation (`=`, `+`), `AUDIT_EXPORT_MAX_ROWS`/`limit` row cap with `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id` headers, three-page `after_id` cursor export with no duplicates or omissions and audit values (`limit`, `after_id`, `truncated`, `next_after_id`), `limit` override/validation (0 and above-cap refused), configured floor of 1, audit screen cap note, `audit:prune --dry-run`, minimum-window refusal without `--force`, chunked deletion of old entries with `system.audit_pruned` audit (cutoff/days/deleted), `--force` shorter window, configured retention window and `15 2 * * *` schedule |
 | `FileUploadSafetyTest` | 8 | 121 | Student photo and school logo real-image validation, randomized UUID storage, PHP payload/polyglot rejection, `security.upload_blocked` audit and old-image preservation; LMS library/assignment/submission PDF acceptance, mismatched type, double/executable extension, EICAR rejection/audit and unchanged rows on failure; CSV validation rejecting script content, binary NUL, double extension and empty files; fail-closed external scanner behavior (unavailable/mocked verdicts); ZIP container validation and spoofed DOCX rejection; lesson profile validation, script payload audit, cross-tenant lesson 404 and oversized CSV rejection; pass 31 compressed ZIP/Office entry scanning after decompression (script tags/EICAR in deflated entries, blocked entry extensions, traversal paths, nested archive rejection, clean ZIP/DOCX acceptance, infected DOCX rejection, `max_archive_entries` and `max_archive_uncompressed_kb` expansion limits and audit reasons) |
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
-| `SecurityHeadersTest` | 11 | 396 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded); pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` emission, sanitised legacy `application/csp-report` logging, Reporting API batch filtering, malformed/unsupported/oversized/excessive rejection and per-IP throttling |
+| `SecurityHeadersTest` | 13 | 427 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded); pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` emission, sanitised legacy `application/csp-report` logging, Reporting API batch filtering, malformed/unsupported/oversized/excessive rejection and per-IP throttling; pass 34 adds `Content-Security-Policy-Report-Only` in report-only mode on app and error responses and trusted-proxy versus untrusted-spoofed `X-Forwarded-Proto` HSTS detection |
 | `AccessibilityTest` | 12 | 1346 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), and analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure |
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| **Total** | **246** | **5479** | 45 classes |
+| **Total** | **248** | **5510** | 45 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -96,11 +96,15 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   baseline headers; rendered pages have no inline event handlers, no inline `style`
   attributes or `<style>` blocks (styles live in `public/assets/app.css`; email/PDF templates
   excluded), inline scripts match the request nonce, error/API responses are covered, and
-  HSTS is only sent on HTTPS. Pass 32 adds CSP violation reporting: every response advertises
+  HSTS is only sent on HTTPS or via a configured trusted proxy forwarding HTTPS. Pass 32 adds
+  CSP violation reporting: every response advertises
   `report-uri`/`report-to`/`Reporting-Endpoints`, and `POST /security/csp-report` accepts
   sanitised legacy and Reporting API payloads, logs them to the dedicated `csp` channel and
   returns 204 while rejecting malformed, unsupported, oversized or excessive payloads and
-  throttling per IP.
+  throttling per IP. Pass 34 adds the `CSP_REPORT_ONLY` switch (emitting the full policy as
+  `Content-Security-Policy-Report-Only` on app and error responses) and `TRUSTED_PROXIES`
+  (`config/trustedproxy.php`) so trusted `X-Forwarded-Proto: https` enables HSTS while
+  spoofed headers from untrusted peers are ignored.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -408,7 +412,9 @@ vendor\bin\phpunit --filter=PromotionTest
   assertions, `lint`, `static`) on 2026-12-20. Pass 32 commit `cad488c` run `50603673797`
   passed all three jobs (`tests` 243 passed / 5448 assertions, `lint`, `static`) on
   2026-12-20. Pass 33 commit `45e8445` run `50648276792` passed all three jobs (`tests` 246
-  passed / 5479 assertions, `lint`, `static`) on 2026-12-20.
+  passed / 5479 assertions, `lint`, `static`) on 2026-12-20. Pass 34 commit `f881fd9` run
+  `50650219102` passed all three jobs (`tests` 248 passed / 5510 assertions, `lint`,
+  `static`) on 2026-12-20.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

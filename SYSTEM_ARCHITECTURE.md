@@ -61,11 +61,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (246 tests) |
+| `tests/Feature` | 45 feature test classes (248 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50648276792`, pass 33, tests 246/5479, commit
-  `45e8445`; previous pass 32 run `50603673797`, tests 243/5448, commit `cad488c`;
+  (`astawus/astu`; latest verified run `50650219102`, pass 34, tests 248/5510, commit
+  `f881fd9`; previous pass 33 run `50648276792`, tests 246/5479, commit `45e8445`;
+  previous pass 32 run `50603673797`, tests 243/5448, commit `cad488c`;
   previous pass 31 run `50601597981`, tests 239/5381, commit `8538545`;
   previous pass 30 run `50599589835`, tests 237/5347, commit
   `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
@@ -84,11 +85,13 @@ Blade forms. There is no SPA or mobile app in this repository.
 ## 3. Request lifecycle
 
 1. `public/index.php` boots Laravel.
-2. Global middleware runs first: `SecurityHeaders` generates a per-request CSP nonce
-   (shared with views / `@cspNonce`), then appends the CSP, `X-Content-Type-Options`,
+2. Global middleware runs first: framework `TrustProxies` applies `config/trustedproxy.php`
+   (`TRUSTED_PROXIES`) and `SecurityHeaders` generates a per-request CSP nonce
+   (shared with views / `@cspNonce`), then appends the CSP (or
+   `Content-Security-Policy-Report-Only` when `CSP_REPORT_ONLY=true`), `X-Content-Type-Options`,
    `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
-   `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies` and (HTTPS only) HSTS
-   headers to every response, including API, callbacks and exception-rendered errors.
+   `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies` and (HTTPS or trusted
+   proxy HTTPS) HSTS headers to every response, including API, callbacks and exception-rendered errors.
    Global web middleware then runs, including the appended `ResolveTenant` and
    `EnsurePasswordIsCurrent`. `bootstrap/app.php` prepends `ResolveTenant` before
    `SubstituteBindings` in the middleware priority list, so tenant context is resolved
@@ -459,8 +462,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50648276792` passed all
-  three jobs (pass 33, tests 246/5479, commit `45e8445`; previous pass 32 run `50603673797`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50650219102` passed all
+  three jobs (pass 34, tests 248/5510, commit `f881fd9`; previous pass 33 run `50648276792`,
+  tests 246/5479, commit `45e8445`; previous pass 32 run `50603673797`,
   tests 243/5448, commit `cad488c`; previous pass 31 run `50601597981`,
   tests 239/5381, commit `8538545`; feature commit `0692b35`; previous pass 30 run
   `50599589835`, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
@@ -565,6 +569,14 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   12/133, `FilesBackupTest` 3/69; suite 246/5479 across 45 classes; no
   route/permission/role/migration/table/view/dependency changes. Commit `45e8445`; GitHub
   Actions CI run `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`).
+  Pass 34 added `security.csp.report_only` (`CSP_REPORT_ONLY`, emitting
+  `Content-Security-Policy-Report-Only` on app and error responses while keeping
+  `Reporting-Endpoints`) and `config/trustedproxy.php` (`TRUSTED_PROXIES`) so Laravel's
+  global `TrustProxies` trusts forwarded HTTPS only from configured proxies (emitting HSTS)
+  and ignores untrusted spoofing; `SecurityHeadersTest` expanded from 11/396 to
+  13/427; suite 248/5510 across 45 classes; no route/permission/role/migration/table/view/
+  dependency changes. Commit `f881fd9`; GitHub Actions CI run `50650219102` passed all
+  three jobs (`tests` 248/5510, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -583,7 +595,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments; archive limits `max_archive_entries`/`max_archive_uncompressed_kb` in `limits`); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
-| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder; `report-uri`/`report-to` directives and `Reporting-Endpoints` header), `config/security.php` (report path/group/limits/channel), `CspReportController` + `CspReportService` (`POST /security/csp-report`, throttled by the `csp-reports` limiter, sanitised log-only `csp` daily channel), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
+| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder; `report-uri`/`report-to` directives, `Reporting-Endpoints` header and `CSP_REPORT_ONLY` report-only switch), `config/security.php` (report path/group/limits/channel and `report_only`), `config/trustedproxy.php` (`TRUSTED_PROXIES` for framework `TrustProxies` / proxy-aware HTTPS and HSTS), `CspReportController` + `CspReportService` (`POST /security/csp-report`, throttled by the `csp-reports` limiter, sanitised log-only `csp` daily channel), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
 | Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
 
 ## 13. Security posture summary
@@ -608,7 +620,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   baseline browser hardening headers; Blade views have no inline event-handler attributes
   and styles live in `public/assets/app.css` while behavior uses `public/assets/app.js`.
   Pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, validated,
-  sanitised, log-only `POST /security/csp-report` collector on the daily `csp` channel
-  (K-59 notes no report-only rollout, HTTPS-dependent HSTS and JS-enhanced confirmation/print
-  controls).
+  sanitised, log-only `POST /security/csp-report` collector on the daily `csp` channel.
+  Pass 34 adds `CSP_REPORT_ONLY` (emits `Content-Security-Policy-Report-Only` when enabled)
+  and `TRUSTED_PROXIES` so proxy-forwarded HTTPS enables HSTS while untrusted spoofing is
+  ignored (K-59 narrowed to correct proxy configuration, JS-enhanced confirmation/print
+  controls, output escaping and the unauthenticated log-only collector).
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.

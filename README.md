@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**246 tests / 5479 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**248 tests / 5510 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -162,7 +162,10 @@ absence SMS and email templates, the student number format and an audit row.
   log channel); pass 33 extends optional off-site upload (`BACKUP_OFFSITE_DISK`) to
   `db:backup` (`BACKUP_OFFSITE_DATABASE_PATH`, default `backups/database`, `--no-offsite`
   skips, `system.backup_uploaded`/`system.backup_offsite_failed` audits) through the shared
-  `BackupOffsiteUploader`.
+  `BackupOffsiteUploader`; pass 34 adds a `CSP_REPORT_ONLY` report-only CSP rollout switch
+  (`Content-Security-Policy-Report-Only`) and `TRUSTED_PROXIES` (`config/trustedproxy.php`)
+  so configured reverse proxies forwarding HTTPS enable HSTS while untrusted spoofed
+  headers are ignored.
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -221,8 +224,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`) on commit
+  `f881fd9`, pass 34; previous pass 33 run
   `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`) on commit
-  `45e8445`, pass 33; previous pass 32 run
+  `45e8445`; previous pass 32 run
   `50603673797` passed all three jobs (`tests` 243/5448, `lint`, `static`) on commit
   `cad488c`; previous pass 31 run
   `50601597981` passed all three jobs (`tests` 239/5381, `lint`, `static`) on commit
@@ -240,9 +245,9 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **246 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **248 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
-  archive entry scanning, browser security headers, CSP enforcement and violation report collection, role-aware dashboard routing,
+  archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -283,8 +288,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 246/5479, `lint`, `static`;
-  pass 33 latest verified run `50648276792`, commit `45e8445`, tests 246/5479; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 248/5510, `lint`, `static`;
+  pass 34 latest verified run `50650219102`, commit `f881fd9`, tests 248/5510; previous
+  pass 33 run `50648276792`, commit `45e8445`, tests 246/5479; previous
   pass 32 run `50603673797`, commit `cad488c`, tests 243/5448; previous
   pass 31 run `50601597981`, commit `8538545`, tests 239/5381; previous
   pass 30 run `50599589835`, commit `e6ec4bb`, tests 237/5347; previous

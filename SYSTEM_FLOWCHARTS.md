@@ -410,16 +410,17 @@ logos remain publicly served by design. Archive entries are decompressed and sca
 entry-count/expansion limits, with encrypted entries and nested archives rejected. Configure
 an external scanner for stronger detection.
 
-## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22; report collection pass 32)
+## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22; report collection pass 32; report-only/proxy pass 34)
 
 ```mermaid
 flowchart TD
-    A[Incoming HTTP request: web, API v1, callback, CSP report or error] --> B[SecurityHeaders middleware generates per-request nonce]
+    A[Incoming HTTP request: web, API v1, callback, CSP report or error] --> A1[TrustProxies applies TRUSTED_PROXIES from config/trustedproxy.php]
+    A1 --> B[SecurityHeaders middleware generates per-request nonce]
     B --> C[Share nonce with views and @cspNonce directive]
     C --> D[Run downstream middleware, router and controller / exception handler]
-    D --> E[Attach CSP default-src 'self', script-src 'self' nonce, style-src 'self', report-uri /security/csp-report, report-to csp-endpoint; object-src none; frame-ancestors none; base-uri/form-action self]
+    D --> E[Attach CSP policy or Content-Security-Policy-Report-Only when CSP_REPORT_ONLY is true, with nonce, report-uri /security/csp-report and report-to csp-endpoint; object-src none; frame-ancestors none; base-uri/form-action self]
     E --> F[Attach X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, COOP, X-Permitted-Cross-Domain-Policies and Reporting-Endpoints csp-endpoint]
-    F --> G{Request HTTPS?}
+    F --> G{Request HTTPS from direct TLS or configured trusted proxy?}
     G -- yes --> H[Add Strict-Transport-Security max-age 31536000 includeSubDomains]
     G -- no --> I[No HSTS header]
     H --> J[Blade renders data-confirm/data-auto-submit/data-print/data-mark-all/data-sidebar/data-refund/data-verify attributes and classes from public/assets/app.css; no inline style attributes/blocks]
@@ -428,10 +429,12 @@ flowchart TD
     L[Inline script blocks] --> M[Carry nonce matching request CSP header]
 ```
 
-Limitations K-59: there is no CSP report-only rollout; HSTS relies on Laravel
-seeing HTTPS; confirm/print/auto-submit controls are JS-enhanced (`app.js`) while server-side
-authorization and forms remain authoritative; CSP does not replace output escaping. Email and
-dompdf-only PDF templates keep inline styles because they are not served as CSP-governed HTML.
+Limitations K-59: HSTS relies on `TRUSTED_PROXIES`/HTTPS forwarding being correctly
+configured at the TLS terminator (untrusted forwarded headers are ignored); confirm/print/
+auto-submit controls are JS-enhanced (`app.js`) while server-side authorization and forms
+remain authoritative; CSP does not replace output escaping; the report collector is
+unauthenticated but validated, throttled and log-only. Email and dompdf-only PDF templates
+keep inline styles because they are not served as CSP-governed HTML.
 
 ## 17. Accessibility and keyboard navigation (F-46, passes 23–25)
 
