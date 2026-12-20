@@ -3,6 +3,38 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 32 (2026-12-20)
+
+### Changed
+
+- **CSP violation report collection (K-59 narrowed)**:
+  - `App\Http\Middleware\SecurityHeaders` now appends `report-uri /security/csp-report` and
+    `report-to csp-endpoint` to the Content Security Policy and sends
+    `Reporting-Endpoints: csp-endpoint="/security/csp-report"` on every response, including
+    exception responses. New `config/security.php` holds the path, group, per-IP report limit
+    (60/min), body cap (65536 bytes), batch cap (20 entries) and log channel (`csp`).
+  - Added `POST /security/csp-report` (named `security.csp-report`) in `bootstrap/app.php`
+    outside the web and API groups, so it has no session, CSRF or tenant context, throttled
+    by the named `csp-reports` limiter. `CspReportService` accepts legacy
+    `application/csp-report` objects and `application/reports+json` batches, ignores non-CSP
+    report types, rejects unsupported content types (415), malformed payloads (400) and
+    bodies over the cap or batches over 20 entries (413), control-character-strips and
+    length-caps whitelisted fields, logs `csp.violation` to the dedicated daily `csp` channel
+    (`storage/logs/csp-YYYY-MM-DD.log`, warning level, 14 files) and writes no database rows
+    or audits (204).
+  - Expanded `SecurityHeadersTest` from 7 tests / 329 assertions to
+    **11 tests / 396 assertions** (report directives/header, sanitised legacy logging,
+    Reporting API batch filtering, malformed/oversized/excessive rejection and per-IP
+    throttling). Full suite **243 tests / 5448 assertions** across 45 classes; 1 new route
+    (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report); no permissions, roles,
+    migrations, tables, views or dependencies changed (86 permissions; 17 roles; 22
+    migrations: 19 application + 3 framework; 91 tables). K-59 narrowed: there is no
+    report-only rollout, HSTS still depends on app-visible HTTPS, CSP does not replace output
+    escaping and the unauthenticated collector is throttled/validated/log-only.
+
+- CI / repository: pass 32 code commit `cad488c` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50603673797` passed all three jobs (`tests` 243/5448, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 31 (2026-12-20)
 
 ### Changed

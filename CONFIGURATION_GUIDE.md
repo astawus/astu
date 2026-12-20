@@ -512,7 +512,7 @@ Validation and storage enforce the same policy:
   and nested archives are rejected rather than recursively inspected; public logos remain
   public by design. Configure an external scanner such as ClamAV for stronger detection.
 
-### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
+### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; report collection pass 32; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
 
 These headers are emitted automatically by `App\Http\Middleware\SecurityHeaders` on every
 response (web, `/api/v1`, provider callbacks and error pages) and are not configured through
@@ -523,11 +523,13 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   CSP-covered pages; styles live in `public/assets/app.css`);
   `img-src 'self' data:`; `font-src 'self'`; `connect-src 'self'`; `media-src 'self'`;
   `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`;
-  `worker-src 'self'`; `manifest-src 'self'`.
+  `worker-src 'self'`; `manifest-src 'self'`; `report-uri /security/csp-report`;
+  `report-to csp-endpoint`.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera,
   microphone, geolocation, payment and usb disabled), `Cross-Origin-Opener-Policy:
-  same-origin`, `X-Permitted-Cross-Domain-Policies: none`.
+  same-origin`, `X-Permitted-Cross-Domain-Policies: none`,
+  `Reporting-Endpoints: csp-endpoint="/security/csp-report"`.
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains` is added only when Laravel
   treats the request as HTTPS; configure trusted proxies / HTTPS forwarding at the TLS
   terminator so HSTS is sent in production.
@@ -539,9 +541,21 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
 - Style rules for CSP-covered Blade views belong in `public/assets/app.css` (use the existing
   `iems-*` utility classes or add one); do not add `style="..."` attributes or `<style>`
   blocks. Email and dompdf-only PDF templates are not CSP-governed HTML and are excluded.
-- Limitations (K-59): there is no CSP report-only/report-uri collector; HSTS depends on
-  Laravel seeing HTTPS; and confirm/print/auto-submit controls rely on `assets/app.js`
-  (normal form submission and server authorization are unchanged).
+- CSP violation reports are posted to `POST /security/csp-report` (outside web/API
+  middleware: no session, CSRF or tenant context; throttled at 60 reports/min/IP). Settings
+  live in `config/security.php`: `report_path` (`/security/csp-report`), `report_group`
+  (`csp-endpoint`), `reports_per_minute` (60), `max_body_bytes` (65536),
+  `max_reports_per_payload` (20) and `log_channel` (`csp`). The endpoint accepts legacy
+  `application/csp-report` objects and `application/reports+json` batches, ignores non-CSP
+  report types, rejects unsupported/malformed/oversized/excessive payloads, sanitises and
+  caps whitelisted fields, and writes `csp.violation` to the daily `csp` channel
+  (`storage/logs/csp-YYYY-MM-DD.log`, warning level, 14 files) without database or audit
+  writes.
+- Limitations (K-59): there is no CSP report-only rollout mode; HSTS depends on
+  Laravel seeing HTTPS; confirm/print/auto-submit controls rely on `assets/app.js`
+  (normal form submission and server authorization are unchanged); CSP does not replace
+  output escaping; the report collector is unauthenticated but validated, throttled and
+  log-only.
 - Accessibility (pass 23 baseline and pass 24–25 follow-ups, F-46; no `.env` options): all
   HTML layouts include a skip-to-content link and focusable `<main id="main-content" tabindex="-1">`;
   app/public navigation landmarks are labelled; active sidebar links carry
@@ -585,15 +599,15 @@ notes:
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
 | Session invalidation | `SESSION_DRIVER=database`; pass 28 revokes stored database sessions, remember tokens and Sanctum tokens on admin password/2FA resets and suspension, and on profile password changes (other sessions/tokens); suspension also logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
-| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
+| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); no `.env` option; HSTS on HTTPS requests only; limitations K-59 |
 | Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
-| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP; audit CSV exports also cap rows via `AUDIT_EXPORT_MAX_ROWS` with `limit`/`after_id` cursor paging |
+| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP; audit CSV exports also cap rows via `AUDIT_EXPORT_MAX_ROWS` with `limit`/`after_id` cursor paging; CSP violation reports use `csp-reports` 60/min/IP |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured |
-| Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
+| Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design. The CSP report route `/security/csp-report` likewise bypasses web/API middleware and relies on throttling, content-type/body validation and log-only handling rather than authentication |
 
 Rotating `APP_KEY` without re-encrypting integration configs makes stored credentials
 unreadable; it also renders stored 2FA secrets/recovery codes unreadable (affected users

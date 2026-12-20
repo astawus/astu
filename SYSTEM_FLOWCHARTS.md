@@ -410,15 +410,15 @@ logos remain publicly served by design. Archive entries are decompressed and sca
 entry-count/expansion limits, with encrypted entries and nested archives rejected. Configure
 an external scanner for stronger detection.
 
-## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
+## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22; report collection pass 32)
 
 ```mermaid
 flowchart TD
-    A[Incoming HTTP request: web, API v1, callback or error] --> B[SecurityHeaders middleware generates per-request nonce]
+    A[Incoming HTTP request: web, API v1, callback, CSP report or error] --> B[SecurityHeaders middleware generates per-request nonce]
     B --> C[Share nonce with views and @cspNonce directive]
     C --> D[Run downstream middleware, router and controller / exception handler]
-    D --> E[Attach CSP default-src 'self', script-src 'self' nonce, style-src 'self'; object-src none; frame-ancestors none; base-uri/form-action self]
-    E --> F[Attach X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, COOP and X-Permitted-Cross-Domain-Policies]
+    D --> E[Attach CSP default-src 'self', script-src 'self' nonce, style-src 'self', report-uri /security/csp-report, report-to csp-endpoint; object-src none; frame-ancestors none; base-uri/form-action self]
+    E --> F[Attach X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, COOP, X-Permitted-Cross-Domain-Policies and Reporting-Endpoints csp-endpoint]
     F --> G{Request HTTPS?}
     G -- yes --> H[Add Strict-Transport-Security max-age 31536000 includeSubDomains]
     G -- no --> I[No HSTS header]
@@ -428,10 +428,10 @@ flowchart TD
     L[Inline script blocks] --> M[Carry nonce matching request CSP header]
 ```
 
-Limitations K-59: there is no CSP report-only/report-uri endpoint; HSTS relies on Laravel
+Limitations K-59: there is no CSP report-only rollout; HSTS relies on Laravel
 seeing HTTPS; confirm/print/auto-submit controls are JS-enhanced (`app.js`) while server-side
-authorization and forms remain authoritative. Email and dompdf-only PDF templates keep inline
-styles because they are not served as CSP-governed HTML.
+authorization and forms remain authoritative; CSP does not replace output escaping. Email and
+dompdf-only PDF templates keep inline styles because they are not served as CSP-governed HTML.
 
 ## 17. Accessibility and keyboard navigation (F-46, passes 23–25)
 
@@ -566,4 +566,21 @@ flowchart TD
     G -- clean --> I{More entries?}
     I -- yes --> E
     I -- no --> H
+```
+
+## 24. CSP violation report collection (pass 32)
+
+```mermaid
+flowchart TD
+    A[Browser blocks resource under CSP] --> B[POST /security/csp-report: no session/CSRF/tenant context; csp-reports limiter 60/min/IP]
+    B --> C{Content type application/csp-report or application/reports+json?}
+    C -- no --> X[415 response]
+    C -- yes --> D{Body <= 65536 bytes and payload valid?}
+    D -- no --> Y[413 or 400 response]
+    D -- yes --> E[Extract CSP reports; ignore non-CSP report types; cap 20 entries]
+    E --> F{Exceeds caps?}
+    F -- yes --> Z[413 response]
+    F -- no --> G[Control-character-strip and length-cap whitelisted fields]
+    G --> H[Log csp.violation to daily csp channel; no DB/audit writes]
+    H --> I[204 response]
 ```

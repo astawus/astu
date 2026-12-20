@@ -11,7 +11,7 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (280) ── routes/api.php (47) ── callback routes (2) = 329 routes
+Laravel 13 ── routes/web.php (280) ── routes/api.php (47) ── callbacks (2) + CSP report (1) = 330 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
@@ -33,7 +33,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | --- | --- |
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
-| `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the two callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`) outside web/api middleware |
+| `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
 | `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
@@ -45,7 +45,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`) and circulation/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
-| `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
+| `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
 | `app/Services` | Domain services (admission, student CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
@@ -61,11 +61,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (239 tests) |
+| `tests/Feature` | 45 feature test classes (243 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50601597981`, pass 31, tests 239/5381, commit
-  `8538545`; previous pass 30 run `50599589835`, tests 237/5347, commit
+  (`astawus/astu`; latest verified run `50603673797`, pass 32, tests 243/5448, commit
+  `cad488c`; previous pass 31 run `50601597981`, tests 239/5381, commit `8538545`;
+  previous pass 30 run `50599589835`, tests 237/5347, commit
   `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
   `b17801a`; previous pass 28 run `50528731122`, tests 230/5224, commit
   `2e67039`; previous pass 27 run `50525991296`, tests 221/5157, commit `465c687`; previous
@@ -451,9 +452,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50601597981` passed all
-  three jobs (pass 31, tests 239/5381, commit `8538545`; feature commit `0692b35`; previous
-  pass 30 run `50599589835`, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
+  on GitHub for the `astawus/astu` repository; latest verified run `50603673797` passed all
+  three jobs (pass 32, tests 243/5448, commit `cad488c`; previous pass 31 run `50601597981`,
+  tests 239/5381, commit `8538545`; feature commit `0692b35`; previous pass 30 run
+  `50599589835`, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
   `50597947869`, tests 235/5291, commit `b17801a`; previous pass 28 run
   `50528731122`, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
   tests 221/5157, commit `465c687`; previous pass 26 run `50514210327`, tests 220/5139;
@@ -538,7 +540,17 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   bundled antivirus engine, heuristic detection, legacy OLE-sharing formats, public logos
   and optional external scanning. Feature commit `0692b35`, compressed-entry test commit
   `8538545`; GitHub Actions CI run `50601597981` passed all three jobs (`tests` 239/5381,
-  `lint`, `static`).
+  `lint`, `static`). Pass 32 added CSP violation report collection (`SecurityHeaders` emits
+  `report-uri`/`report-to` and `Reporting-Endpoints`; unauthenticated but throttled
+  `POST /security/csp-report` outside web/API middleware, 60 reports/min/IP, accepts legacy
+  and Reporting API payloads, rejects unsupported/malformed/oversized/excessive bodies,
+  sanitises fields and logs `csp.violation` to the daily `csp` channel with no DB/audit
+  writes; settings in `config/security.php`); `SecurityHeadersTest` expanded from 7/329 to
+  11/396; suite 243/5448 across 45 classes; 1 new route (330 routes: 280 web + 47 API v1 + 2
+  callbacks + 1 CSP report); no permission/role/migration/table/view/dependency changes;
+  K-59 narrowed to no report-only rollout, HTTPS-dependent HSTS and CSP not replacing output
+  escaping. Commit `cad488c`; GitHub Actions CI run `50603673797` passed all three jobs
+  (`tests` 243/5448, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -557,7 +569,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments; archive limits `max_archive_entries`/`max_archive_uncompressed_kb` in `limits`); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
-| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
+| Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder; `report-uri`/`report-to` directives and `Reporting-Endpoints` header), `config/security.php` (report path/group/limits/channel), `CspReportController` + `CspReportService` (`POST /security/csp-report`, throttled by the `csp-reports` limiter, sanitised log-only `csp` daily channel), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
 | Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
 
 ## 13. Security posture summary
@@ -580,7 +592,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Every response carries a per-request nonce CSP (nonce-based `script-src`, no script
   `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no style `unsafe-inline`) and
   baseline browser hardening headers; Blade views have no inline event-handler attributes
-  and styles live in `public/assets/app.css` while behavior uses `public/assets/app.js`
-  (K-59 notes no CSP report endpoint, HTTPS-dependent HSTS and JS-enhanced
-  confirmation/print controls).
+  and styles live in `public/assets/app.css` while behavior uses `public/assets/app.js`.
+  Pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, validated,
+  sanitised, log-only `POST /security/csp-report` collector on the daily `csp` channel
+  (K-59 notes no report-only rollout, HTTPS-dependent HSTS and JS-enhanced confirmation/print
+  controls).
 - Remaining risks and hardening steps are listed in `KNOWN_ISSUES.md`.

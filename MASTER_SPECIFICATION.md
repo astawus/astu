@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 31 - ZIP/Office archive entry scanning)
+Last updated: 2026-12-20 (hardening pass 32 - CSP violation report collection)
 
 ## 1. Vision
 
@@ -319,11 +319,19 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   width classes (`iems-w-pct-0` … `iems-w-pct-100`) with `role="progressbar"`/
   `aria-valuenow`; the layout no longer exposes `@stack('styles')`. Email and dompdf-only
   PDF templates keep inline styles because they are not served as CSP-governed HTML.
-- No new routes, permissions, roles, migration or table. `SecurityHeadersTest` (7 tests /
-  329 assertions) verifies the policy, rendered pages and all CSP-covered Blade templates.
-  Limitations recorded as K-59: no CSP report-only/report-uri endpoint, HSTS depends on the
-  app seeing HTTPS behind TLS termination, and JS-dependent confirm/print/auto-submit
-  controls are progressive enhancement over normal form submission.
+- Pass 32 adds CSP violation report collection: `report-uri /security/csp-report` and
+  `report-to csp-endpoint` are emitted in the policy together with a `Reporting-Endpoints`
+  header, and `POST /security/csp-report` (unauthenticated, throttled at 60 reports/min/IP)
+  accepts legacy `application/csp-report` bodies and Reporting API batches, sanitises and
+  caps the whitelisted fields, logs `csp.violation` to the dedicated daily `csp` channel and
+  returns 204 without database or audit writes (settings in `config/security.php`).
+- No new permissions, roles, migration or table. `SecurityHeadersTest` (11 tests / 396
+  assertions) verifies the policy, rendered pages and all CSP-covered Blade templates plus
+  the report directives/header, sanitised legacy logging, Reporting API batch filtering,
+  malformed/oversized/excessive rejection and per-IP throttling. Limitations recorded as
+  K-59: there is no CSP report-only rollout, HSTS depends on the app seeing HTTPS behind TLS
+  termination, and JS-dependent confirm/print/auto-submit controls are progressive
+  enhancement over normal form submission.
 
 ### 3.16 Role-aware dashboard routing (2026-12-19 fix)
 
@@ -365,8 +373,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 239
-  tests / 5381 assertions across 45 classes (pass 31). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 243
+  tests / 5448 assertions across 45 classes (pass 32). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -558,6 +566,31 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   absence of a bundled antivirus engine, heuristic/signature detection, legacy Office
   OLE-sharing formats, public logos and optional external scanning.
 
+### 3.25 CSP violation report collection (pass 32, K-59 narrowed)
+
+- `App\Http\Middleware\SecurityHeaders` now appends `report-uri /security/csp-report` and
+  `report-to csp-endpoint` to the policy and sends `Reporting-Endpoints:
+  csp-endpoint="/security/csp-report"` on every response, including exception responses.
+  The path, group and limits live in `config/security.php`.
+- `POST /security/csp-report` (named `security.csp-report`) is registered outside the web and
+  API groups, so it has no session, CSRF or tenant context, and is limited by the named
+  `csp-reports` limiter at 60 reports/min/IP. `CspReportService` accepts only legacy
+  `application/csp-report` objects and `application/reports+json` batches, ignores non-CSP
+  report types, rejects unsupported content types (415), malformed payloads (400) and bodies
+  over 65536 bytes or batches over 20 entries (413), then control-character-strips and
+  length-caps the whitelisted fields.
+- Accepted violations are logged as `csp.violation` on the dedicated daily `csp` channel
+  (`storage/logs/csp-YYYY-MM-DD.log`, warning level, 14 files); the endpoint writes no
+  database rows or audits and returns 204.
+- `SecurityHeadersTest` expanded from 7/329 to **11 tests / 396 assertions**, adding the
+  report directives/header, sanitised legacy logging, Reporting API batch filtering,
+  malformed/oversized/excessive rejection and per-IP throttling. Full suite **243 tests /
+  5448 assertions** across 45 classes; 1 new route (330 routes: 280 web + 47 API v1 + 2
+  callbacks + 1 CSP report); no permissions, roles, migrations, tables, views or dependencies
+  changed (86 permissions; 17 roles; 22 migrations: 19 application + 3 framework; 91 tables).
+  K-59 narrows to no report-only rollout, HTTPS-dependent HSTS and CSP not replacing output
+  escaping; the collector is unauthenticated but throttled, validated and log-only.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -636,7 +669,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
     `X-Permitted-Cross-Domain-Policies`, and HSTS only on HTTPS; rendered pages load styles
     from `public/assets/app.css` and delegated behavior from `public/assets/app.js`, and
-    contain no inline event-handler attributes or inline style attributes/blocks.
+    contain no inline event-handler attributes or inline style attributes/blocks. CSP
+    violation reports are accepted at `POST /security/csp-report` (throttled, sanitised and
+    log-only).
 16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
     their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
     `student.dashboard` or `parent.dashboard`) and each target renders for its role.

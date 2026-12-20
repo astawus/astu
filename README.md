@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**239 tests / 5381 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**243 tests / 5448 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` and app assets in `public/assets` (`app.css`, delegated `app.js`); no npm build required. Every response carries a per-request nonce CSP and browser security headers |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` and app assets in `public/assets` (`app.css`, delegated `app.js`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -156,7 +156,10 @@ absence SMS and email templates, the student number format and an audit row.
   caps audit CSV exports with cursor paging (`AUDIT_EXPORT_MAX_ROWS`, `limit`, `after_id`,
   `X-IEMS-Export-*` headers); pass 31 scans decompressed ZIP/Office archive entries with
   entry-count/expansion limits, rejecting EICAR/script payloads, blocked entry extensions,
-  unsafe paths, nested archives and encrypted entries.
+  unsafe paths, nested archives and encrypted entries; pass 32 adds CSP violation report
+  collection (`report-uri`/`report-to`/`Reporting-Endpoints` plus the throttled, validated,
+  log-only `POST /security/csp-report` endpoint writing `csp.violation` to the daily `csp`
+  log channel).
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -213,8 +216,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50603673797` passed all three jobs (`tests` 243/5448, `lint`, `static`) on commit
+  `cad488c`, pass 32; previous pass 31 run
   `50601597981` passed all three jobs (`tests` 239/5381, `lint`, `static`) on commit
-  `8538545`, pass 31 (feature commit `0692b35`); previous pass 30 run `50599589835` with
+  `8538545` (feature commit `0692b35`); previous pass 30 run `50599589835` with
   `tests` 237/5347, commit `e6ec4bb`; previous pass 29 run `50597947869` with `tests`
   235/5291, commit `b17801a`; previous pass 28 run `50528731122` with `tests` 230/5224,
   commit `2e67039`; previous pass 27 run
@@ -228,9 +233,9 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **239 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **243 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
-  archive entry scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
+  archive entry scanning, browser security headers, CSP enforcement and violation report collection, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -271,8 +276,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 239/5381, `lint`, `static`;
-  pass 31 latest verified run `50601597981`, commit `8538545`, tests 239/5381; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 243/5448, `lint`, `static`;
+  pass 32 latest verified run `50603673797`, commit `cad488c`, tests 243/5448; previous
+  pass 31 run `50601597981`, commit `8538545`, tests 239/5381; previous
   pass 30 run `50599589835`, commit `e6ec4bb`, tests 237/5347; previous
   pass 29 run `50597947869`, commit `b17801a`, tests 235/5291; previous
   pass 28 run `50528731122`, commit `2e67039`, tests 230/5224; previous

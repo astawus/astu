@@ -12,8 +12,10 @@ IEMS exposes two HTTP interfaces:
    middleware and named rate limiters. There is no generated OpenAPI specification file;
    this document plus `php artisan route:list` are authoritative.
 
-Two server-to-server provider callback routes are registered outside the web and API
-groups (Section 9): `POST /sms/callback/{provider}` and `POST /payments/callback/{provider}`.
+Three routes are registered outside the web and API groups (Section 9): two
+server-to-server provider callbacks (`POST /sms/callback/{provider}` and
+`POST /payments/callback/{provider}`) and the CSP violation report collector
+(`POST /security/csp-report`).
 
 You can always obtain the authoritative current list with:
 
@@ -25,8 +27,8 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **329 routes** (280 web + 47 API v1 + 2 provider
-callbacks). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
+Authoritative non-vendor route totals: **330 routes** (280 web + 47 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
 nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
@@ -69,7 +71,13 @@ routes, permissions or API v1/JSON contract changes. Pass 31 adds ZIP/Office arc
 scanning to the existing upload validation/web upload surfaces (decompressed EICAR/script
 checks, blocked entry extensions, unsafe paths, nested/encrypted entry rejection and
 `uploads.limits` entry-count/expansion limits); it adds no API routes, permissions or
-API v1/JSON contract changes.
+API v1/JSON contract changes. Pass 32 adds CSP violation report collection: every response
+now advertises `report-uri`/`report-to` and `Reporting-Endpoints`, and the unauthenticated,
+throttled (60 reports/min/IP), log-only `POST /security/csp-report` endpoint accepts legacy
+`application/csp-report` and `application/reports+json` payloads, returning 204 after
+validating/sanitising and logging `csp.violation` to the daily `csp` channel (415/400/413 on
+unsupported/malformed/oversized or excessive payloads); it adds no API v1 `/api/v1` routes,
+permissions or JSON contract changes.
 
 ## 2. Authentication model
 
@@ -787,6 +795,23 @@ signature using the school's encrypted integration config before any state chang
   `sandbox_no_ledger` in sandbox mode. Findings only write audit
   `finance.reconciliation_flagged`; payment status is **never** changed. Scheduled hourly
   at minute 15 with `withoutOverlapping()`.
+
+### 9.3 CSP violation reports — `POST /security/csp-report`
+
+- Registered outside `web` and `api` middleware (no session, CSRF token, bearer token or
+  tenant context) and named `security.csp-report`. Throttled by the named `csp-reports`
+  limiter at 60 reports/min/IP.
+- Advertised on every response through CSP `report-uri /security/csp-report` /
+  `report-to csp-endpoint` and `Reporting-Endpoints: csp-endpoint="/security/csp-report"`.
+  Settings live in `config/security.php` (path, group, limits and `csp` log channel).
+- Accepts `Content-Type: application/csp-report` (legacy single object) and
+  `Content-Type: application/reports+json` (Reporting API array/batch; non-CSP report types
+  are ignored). Unsupported content types return `415`; malformed JSON/shape returns `400`;
+  bodies over 65536 bytes or batches over 20 CSP entries return `413`.
+- Whitelisted fields are control-character-stripped and length-capped, and accepted
+  violations are logged as `csp.violation` to the dedicated daily `csp` channel
+  (`storage/logs/csp-YYYY-MM-DD.log`, warning level, 14 files). No database rows or audits
+  are written; accepted reports return `204`.
 
 See `PAYMENT_INTEGRATION_GUIDE.md` and `SMS_INTEGRATION_GUIDE.md` for driver details,
 fixtures (`database/fixtures/*.json`) and the credentials checklist.

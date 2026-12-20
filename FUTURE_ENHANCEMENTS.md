@@ -375,6 +375,22 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > GitHub Actions CI run `50601597981` passed all three jobs (`tests` 239/5381, `lint`,
 > `static`).
 >
+> Pass 32 added CSP violation report collection (K-59 narrowed): `SecurityHeaders` emits
+> `report-uri`/`report-to` and `Reporting-Endpoints`, and the unauthenticated
+> `POST /security/csp-report` endpoint (outside web/API middleware, throttled at
+> 60 reports/min/IP) accepts legacy `application/csp-report` and `application/reports+json`
+> payloads, ignores non-CSP report types, rejects unsupported/malformed/oversized/excessive
+> bodies (415/400/413), sanitises and caps whitelisted fields, logs `csp.violation` to the
+> daily `csp` channel with no DB/audit writes and returns 204 (settings in
+> `config/security.php`). `SecurityHeadersTest` expanded from 7/329 to 11 tests / 396
+> assertions; suite **243 tests / 5448 assertions** across 45 classes; 1 new route (330
+> routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report); no permissions, roles,
+> migrations, tables, views or dependencies changed (86 permissions, 17 roles, 22
+> migrations: 19 application + 3 framework, 91 tables). K-59 narrowed to no report-only
+> rollout, HTTPS-dependent HSTS and CSP not replacing output escaping. Pushed to
+> `astawus/astu` (`main`, commit `cad488c`); GitHub Actions CI run `50603673797` passed all
+> three jobs (`tests` 243/5448, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -412,7 +428,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
 > revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
-> caps/cursor paging and pass 31 added ZIP/Office archive entry scanning); remaining items are integration completion (credentials
+> caps/cursor paging, pass 31 added ZIP/Office archive entry scanning and pass 32 added CSP
+> violation report collection); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 
