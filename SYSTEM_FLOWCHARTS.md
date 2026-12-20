@@ -381,7 +381,7 @@ flowchart TD
     T --> U[Audit system.audit_pruned with cutoff, retention_days and deleted count]
 ```
 
-## 15. File upload validation and scanning (F-38)
+## 15. File upload validation and scanning (F-38, pass 18; archive entry scanning pass 31)
 
 ```mermaid
 flowchart TD
@@ -392,7 +392,11 @@ flowchart TD
     E -- no --> D
     E -- yes --> F[Built-in scan in chunks: EICAR signature or server script tags]
     F -- found --> G[Reject + audit security.upload_blocked]
-    F -- clean --> H{UPLOAD_SCANNER_COMMAND configured?}
+    F -- clean --> F2{ZIP magic header?}
+    F2 -- no --> H{UPLOAD_SCANNER_COMMAND configured?}
+    F2 -- yes --> F3[Open archive fail-closed; check entry count and size limits; reject encrypted, nested, unsafe-path or blocked-extension entries; stream and scan decompressed entries for EICAR/script tags]
+    F3 -- rejected --> G
+    F3 -- clean --> H
     H -- no --> J[Store under UUID filename with verified extension on profile disk]
     H -- yes --> I[Run external scanner with timeout]
     I -- non-zero exit, timeout or error --> G
@@ -400,9 +404,11 @@ flowchart TD
     J --> K[Save canonical MIME and original name; delete replaced old file after store]
 ```
 
-Limitation K-58: no bundled antivirus engine; archive entries are not decompressed/scanned and
-legacy Office formats share the OLE container signature. Configure an external scanner for
-stronger detection.
+Limitation K-58 (narrowed in pass 31): no bundled antivirus engine and detection is
+signature/heuristic-based; legacy Office formats share the OLE container signature and public
+logos remain publicly served by design. Archive entries are decompressed and scanned with
+entry-count/expansion limits, with encrypted entries and nested archives rejected. Configure
+an external scanner for stronger detection.
 
 ## 16. Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
 
@@ -541,4 +547,23 @@ flowchart TD
     J -- no --> L[truncated=false; no next header]
     K --> M[Audit audit.exported with limit, after_id, truncated, next_after_id then stream limit rows]
     L --> M
+```
+
+## 23. ZIP/Office archive entry scanning (pass 31)
+
+```mermaid
+flowchart TD
+    A[Raw chunked scan clean] --> B{First 4 bytes ZIP magic?}
+    B -- no --> H[Continue to optional external scanner]
+    B -- yes --> C[Open with ZipArchive; unreadable -> reject]
+    C --> D{numFiles <= max_archive_entries default 1000?}
+    D -- no --> R[Reject + audit security.upload_blocked]
+    D -- yes --> E[For each entry: validate path segments, reject blocked extension, skip directories]
+    E --> F{Encrypted entry, declared size over cap or total over max_archive_uncompressed_kb?}
+    F -- yes --> R
+    F -- no --> G[Stream decompressed entry in 64 KB chunks; track actual bytes against cap; reject nested ZIP magic; scan EICAR and script tags across chunks]
+    G -- threat/limit --> R
+    G -- clean --> I{More entries?}
+    I -- yes --> E
+    I -- no --> H
 ```

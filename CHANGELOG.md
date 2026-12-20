@@ -3,6 +3,40 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 31 (2026-12-20)
+
+### Changed
+
+- **ZIP/Office archive entry scanning (K-58 narrowed)**:
+  - `App\Services\UploadScanner` now detects ZIP containers (including `docx`/`pptx`/`xlsx`
+    Office Open XML uploads) by magic bytes, opens them with `ZipArchive` and fails closed
+    if an archive cannot be inspected. Entry counts and total uncompressed size are bounded
+    by new `config/uploads.php` limits `max_archive_entries` (default 1000) and
+    `max_archive_uncompressed_kb` (default 102400, 100 MiB), checked against both declared
+    entry sizes and actual streamed decompressed bytes.
+  - Encrypted entries, nested ZIP archives, unsafe entry paths (absolute/drive paths,
+    `.`/`..`/empty segments, backslashes, control characters) and blocked
+    script/executable entry extensions/segments are rejected. Every decompressed entry is
+    streamed in 64 KB chunks and scanned for the EICAR test signature and `<?php`/`<?=`
+    script tags; scanner blocks are audited as `security.upload_blocked` with the specific
+    reason. The optional external scanner (`UPLOAD_SCANNER_COMMAND`) still runs afterwards
+    and fails closed.
+  - Expanded `FileUploadSafetyTest` from 6 tests / 87 assertions to
+    **8 tests / 121 assertions** (compressed archive script/EICAR detection after
+    decompression, blocked entry extensions, traversal paths, nested archives, clean
+    ZIP/Word acceptance, infected Word rejection, entry-count/expansion limits and audit
+    reasons). Full suite **239 tests / 5381 assertions** across 45 classes; no routes,
+    permissions, roles, migrations, tables, views or dependencies changed (329 routes: 280
+    web + 47 API v1 + 2 callbacks; 86 permissions; 17 roles; 22 migrations: 19 application
+    + 3 framework; 91 tables). K-58 narrowed: archive entries are decompressed/scanned with
+    limits and nested/encrypted entries rejected; remaining limits are no bundled antivirus
+    engine, heuristic/signature detection, legacy Office OLE-sharing formats, public logos
+    and optional external scanning.
+
+- CI / repository: pass 31 code commits `0692b35` (feature) and `8538545` (compressed-entry
+  tests) pushed to `astawus/astu` (`main`); GitHub Actions CI run `50601597981` passed all
+  three jobs (`tests` 239/5381, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 30 (2026-12-20)
 
 ### Changed

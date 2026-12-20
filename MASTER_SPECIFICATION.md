@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 30 - audit CSV export row cap and cursor paging)
+Last updated: 2026-12-20 (hardening pass 31 - ZIP/Office archive entry scanning)
 
 ## 1. Vision
 
@@ -257,7 +257,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   only runs while the Laravel scheduler runs and is recoverable only from backups, and
   exported CSVs contain sensitive PII.
 
-### 3.14 File upload safety and scanning (F-38, pass 18)
+### 3.14 File upload safety and scanning (F-38, pass 18; archive entry scanning pass 31)
 
 - `config/uploads.php` defines named profiles (`student_photo`, `school_logo`,
   `library_material`, `lesson_material`, `assignment_attachment`,
@@ -276,18 +276,21 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   readable ZIP for `zip`, `ftyp` box for MP4, and NUL-free UTF-8 text for CSV/TXT.
 - `App\Services\UploadScanner` reads in chunks and rejects the EICAR test signature and
   embedded `<?php`/`<?=` script tags; blocked scans are audited as
-  `security.upload_blocked`. Optional `UPLOAD_SCANNER_COMMAND` (with `{file}` placeholder)
+  `security.upload_blocked`. Pass 31 also inspects ZIP and Office Open XML archive entries
+  after decompression (see 3.24). Optional `UPLOAD_SCANNER_COMMAND` (with `{file}` placeholder)
   and `UPLOAD_SCANNER_TIMEOUT` run an external engine after built-in checks and fail closed
   on non-zero exit, timeout or execution error.
 - Accepted files are stored under UUID filenames with their verified extension via
   `UploadService::store`; LMS material metadata stores the sanitized original name and
   canonical MIME type, and file replacement deletes the previous stored file only after the
   replacement validates and stores.
-- No new routes, permissions or migration (catalogue remains 86 permissions / 17 roles, 328
-  routes, 21 migrations, 91 tables). Tests: `FileUploadSafetyTest` (6 tests / 87 assertions).
-  Limitations recorded as K-58: no bundled antivirus engine, archive entries are not
-  decompressed/scanned, legacy Office extensions share the OLE signature and public logos
-  remain publicly served by design; configure an external scanner for stronger detection.
+- No new routes, permissions or migration in pass 18 (catalogue remains 86 permissions / 17
+  roles, 328 routes, 21 migrations, 91 tables). Tests: `FileUploadSafetyTest` (6 tests / 87
+  assertions in pass 18; expanded to 8 tests / 121 assertions in pass 31). Limitations
+  recorded as K-58 (narrowed in pass 31): no bundled antivirus engine, legacy Office
+  extensions share the OLE signature and public logos remain publicly served by design;
+  archive entries are now decompressed and scanned with configured entry-count and expansion
+  limits; configure an external scanner for stronger detection.
 
 ### 3.15 Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22)
 
@@ -362,8 +365,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 237
-  tests / 5347 assertions across 45 classes (pass 30). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 239
+  tests / 5381 assertions across 45 classes (pass 31). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -529,6 +532,32 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   limits are prefix-based formula neutralisation, destructive/scheduler-dependent pruning
   and backup-dependent recovery.
 
+### 3.24 ZIP/Office archive entry scanning (pass 31, K-58 narrowed)
+
+- `App\Services\UploadScanner` detects ZIP containers (including `docx`/`pptx`/`xlsx`
+  Office Open XML uploads) by their ZIP magic bytes, opens them with `ZipArchive`, and
+  rejects archives that cannot be inspected. Entry counts and total uncompressed size are
+  bounded by `config('uploads.limits.max_archive_entries')` (default 1000) and
+  `config('uploads.limits.max_archive_uncompressed_kb')` (default 102400, 100 MiB) against
+  both declared entry sizes and actual streamed decompressed bytes so spoofed headers cannot
+  bypass expansion limits.
+- Encrypted entries, nested ZIP archives (entry header ZIP magic), unsafe entry paths
+  (absolute or drive paths, `.`/`..`/empty segments, backslashes, control characters) and
+  blocked script/executable extensions/segments inside entry names are rejected. Every
+  decompressed entry is streamed in 64 KB chunks and scanned for the EICAR signature and
+  `<?php`/`<?=` tags; rejections are audited through `security.upload_blocked` with the
+  specific reason. Optional external scanner execution still runs after built-in checks and
+  fails closed.
+- `FileUploadSafetyTest` expanded from 6/87 to **8 tests / 121 assertions**, adding tests for
+  compressed archive script/EICAR detection after decompression, blocked entry extensions,
+  traversal paths, nested archives, clean ZIP/Word acceptance, infected Word rejection,
+  entry-count and expansion limits and audit reasons. Full suite **239 tests / 5381
+  assertions** across 45 classes; no routes, permissions, roles, migrations, tables, views or
+  dependencies changed (329 routes: 280 web + 47 API v1 + 2 callbacks; 86 permissions; 17
+  roles; 22 migrations: 19 application + 3 framework; 91 tables). K-58 remains for the
+  absence of a bundled antivirus engine, heuristic/signature detection, legacy Office
+  OLE-sharing formats, public logos and optional external scanning.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -596,9 +625,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 14. Every upload surface (student photo, school logo, LMS library material, lesson file,
     assignment attachment/submission and student CSV) enforces a named allow-list profile on
     extension, size, filename and actual content signature; scanner-blocked uploads (built-in
-    EICAR/script-tag checks or optional external scanner, failing closed) are rejected before
-    storage and audited as `security.upload_blocked`, and accepted files are stored under
-    randomized names with canonical MIME types.
+    EICAR/script-tag checks, decompressed ZIP/Office entry checks with entry-count/expansion
+    limits, unsafe-path/extension/nested/encrypted entry rejection, or optional external
+    scanner, failing closed) are rejected before storage and audited as
+    `security.upload_blocked`, and accepted files are stored under randomized names with
+    canonical MIME types.
 15. Every application response sends a nonce-based Content Security Policy (no inline script
     without the request nonce, no `unsafe-inline`/`unsafe-eval` in `script-src`, `style-src
     'self'` with no inline styles in CSP-covered pages) plus `X-Content-Type-Options`,

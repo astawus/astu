@@ -65,7 +65,11 @@ recovery codes; it adds no API routes, permissions or JSON changes. Pass 30 adds
 `limit`/`after_id` cursor paging and a configurable row cap (`AUDIT_EXPORT_MAX_ROWS`) to the
 existing web-only `GET /audit/export` CSV route, with `X-IEMS-Export-Limit`,
 `X-IEMS-Export-Truncated` and `X-IEMS-Export-Next-After-Id` response headers; it adds no
-routes, permissions or API v1/JSON contract changes.
+routes, permissions or API v1/JSON contract changes. Pass 31 adds ZIP/Office archive entry
+scanning to the existing upload validation/web upload surfaces (decompressed EICAR/script
+checks, blocked entry extensions, unsafe paths, nested/encrypted entry rejection and
+`uploads.limits` entry-count/expansion limits); it adds no API routes, permissions or
+API v1/JSON contract changes.
 
 ## 2. Authentication model
 

@@ -358,6 +358,23 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `e6ec4bb`); GitHub Actions CI run `50599589835` passed all three jobs
 > (`tests` 237/5347, `lint`, `static`).
 >
+> Pass 31 added ZIP/Office archive entry scanning (K-58 narrowed): `UploadScanner` detects
+> ZIP/Office Open XML magic, opens archives fail-closed, enforces
+> `uploads.limits.max_archive_entries` (default 1000) and `max_archive_uncompressed_kb`
+> (default 102400) against declared and streamed sizes, rejects encrypted entries, nested
+> archives, unsafe entry paths and blocked script/executable entry extensions/segments, and
+> streams decompressed entries in 64 KB chunks for EICAR/script-tag detection; blocked scans
+> audit `security.upload_blocked` with the specific reason. `FileUploadSafetyTest` expanded
+> from 6/87 to 8 tests / 121 assertions (including deflated compressed entries); suite
+> **239 tests / 5381 assertions** across 45 classes; no routes, permissions, roles,
+> migrations, tables, views or dependencies changed (329 routes: 280 web + 47 API v1 + 2
+> callbacks; 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91
+> tables). K-58 narrowed to no bundled antivirus engine, heuristic/signature detection,
+> legacy OLE-sharing formats, public logos and optional external scanning. Pushed to
+> `astawus/astu` (`main`, feature commit `0692b35`, compressed-entry test commit `8538545`);
+> GitHub Actions CI run `50601597981` passed all three jobs (`tests` 239/5381, `lint`,
+> `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -394,8 +411,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
-> revocation; pass 29 added recovery-code regeneration and pass 30 added audit export row
-> caps/cursor paging); remaining items are integration completion (credentials
+> revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
+> caps/cursor paging and pass 31 added ZIP/Office archive entry scanning); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

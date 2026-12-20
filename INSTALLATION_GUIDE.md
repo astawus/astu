@@ -107,8 +107,8 @@ C:\xampp\php\php.exe artisan storage:link
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
   pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23,
-  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29 and pass 30 made no permission or
-  role changes).
+  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30 and pass 31 made no
+  permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce and `style-src 'self'`, `X-Content-Type-Options`,
@@ -123,7 +123,9 @@ C:\xampp\php\php.exe artisan storage:link
   encrypted `two_factor_recovery_codes` column with no new env variable; failed codes are
   throttled at 5 attempts/60 s per user+IP. Pass 30 audit export caps/paging uses the optional
   `AUDIT_EXPORT_MAX_ROWS` variable (default 10000, floor 1) and adds `limit`/`after_id`
-  query parameters; no other env variable is required. Behind a TLS-terminating proxy set
+  query parameters; no other env variable is required. Pass 31 archive entry scanning uses
+  `config/uploads.php` limits `max_archive_entries` (default 1000) and
+  `max_archive_uncompressed_kb` (default 102400) with no new env variable. Behind a TLS-terminating proxy set
   trusted proxies / HTTPS scheme forwarding so Laravel sees the request as HTTPS and sends
   HSTS. Keep `public/assets/app.js` deployed — confirmation prompts, print buttons and
   auto-submit selects depend on it (forms and authorization remain server-side).
@@ -320,7 +322,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 237 passed / 5347 assertions (45 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 239 passed / 5381 assertions (45 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 329 routes (280 web + 47 API v1 + 2 callbacks)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
 C:\xampp\php\php.exe artisan view:cache
@@ -332,8 +334,9 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50599589835` (commit `e6ec4bb`, pass 30) passed all three jobs (`tests`
-237/5347, `lint`, `static`); pass 29 run `50597947869` (commit `b17801a`) passed all three
+`50601597981` (commit `8538545`, feature commit `0692b35`, pass 31) passed all three jobs
+(`tests` 239/5381, `lint`, `static`); pass 30 run `50599589835` (commit `e6ec4bb`) passed
+all three jobs (`tests` 237/5347, `lint`, `static`); pass 29 run `50597947869` (commit `b17801a`) passed all three
 jobs (`tests` 235/5291, `lint`, `static`); pass 28 run `50528731122` (commit `2e67039`) passed all three
 jobs (`tests` 230/5224, `lint`, `static`); pass 27 run `50525991296` (commit `465c687`) passed all three jobs (`tests`
 221/5157, `lint`, `static`); pass 26 run `50514210327` (commit `eaae8c4`) passed all three jobs (`tests`

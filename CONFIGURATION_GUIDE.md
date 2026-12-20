@@ -39,7 +39,7 @@ Configuration is split into three layers:
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site archives and `.sha256` sidecars |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
 | `AUDIT_EXPORT_MAX_ROWS` | no | `10000` | Maximum matching rows per audit CSV export (`GET /audit/export`); requests may lower it with `limit` and page with `after_id` (response headers `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`); values below 1 are treated as 1 |
-| `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
+| `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script/archive-entry checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
 | `UPLOAD_SCANNER_TIMEOUT` | no | `30` | Seconds allowed for the external scanner process before the upload is rejected |
 
 Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
@@ -461,7 +461,7 @@ shorter-than-minimum window. Pruning is destructive: keep database backups if pr
 may be needed for forensic recovery. Exported CSVs contain PII and should be stored/transferred
 as sensitively as the audit database itself.
 
-### 7.4 Upload safety profiles and scanning (F-38, pass 18)
+### 7.4 Upload safety profiles and scanning (F-38, pass 18; archive entry scanning pass 31)
 
 `config/uploads.php` defines the central allow-list used by validation (`App\Rules\ValidUpload`)
 and storage (`App\Services\UploadService`). Every extension maps to a content kind and canonical
@@ -491,16 +491,26 @@ Validation and storage enforce the same policy:
   embedded server script tags (`<?php`, `<?=`), regardless of extension. Scanner-blocked
   uploads are rejected before storage and audited as `security.upload_blocked` with the
   original name, extension and reason.
+- Pass 31 adds ZIP/Office Open XML archive entry scanning after the raw scan. Archives are
+  opened with `ZipArchive` and fail closed if unreadable; entry counts and total uncompressed
+  size are bounded by `config('uploads.limits.max_archive_entries')` (default `1000`) and
+  `config('uploads.limits.max_archive_uncompressed_kb')` (default `102400`, 100 MiB), checked
+  against both declared entry sizes and actual streamed decompressed bytes. Encrypted entries,
+  nested ZIP archives, unsafe entry paths (absolute/drive paths, empty/`.`/`..` segments,
+  backslashes, control characters) and blocked script/executable entry extensions/segments
+  are rejected. Each decompressed entry is streamed in 64 KB chunks and scanned for EICAR and
+  `<?php`/`<?=` tags. These limits are configuration only (no `.env` variable required).
 - When `UPLOAD_SCANNER_COMMAND` is set, the file is also passed to the external scanner after
-  built-in checks; a non-zero exit, timeout or missing/non-runnable command rejects the upload
-  (fail closed) and audits `security.upload_blocked`.
+  built-in checks (including archive-entry inspection); a non-zero exit, timeout or
+  missing/non-runnable command rejects the upload (fail closed) and audits
+  `security.upload_blocked`.
 - Stored files use randomized UUID names with the verified extension (`UploadService::store`);
   controller metadata stores the sanitized original name and canonical MIME type. Replacing a
   file deletes the old stored file only after the replacement validates and stores.
-- Limitations (K-58): no antivirus engine is bundled, ZIP/Office archives are validated as
-  containers but their compressed entries are not inspected, legacy Office types share the
-  OLE signature, and uploads remain served from private storage (logos are public by design).
-  Configure an external scanner such as ClamAV for stronger detection.
+- Limitations (K-58, narrowed by pass 31): no antivirus engine is bundled and detection is
+  signature/heuristic-based; legacy Office types share the OLE signature; encrypted entries
+  and nested archives are rejected rather than recursively inspected; public logos remain
+  public by design. Configure an external scanner such as ClamAV for stronger detection.
 
 ### 7.5 Browser security headers, CSP and accessibility (F-39, pass 19; style-src hardened in pass 22; accessibility baseline pass 23, follow-up pass 24, non-GET labels pass 25)
 

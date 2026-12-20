@@ -55,7 +55,9 @@ one school.
   required. Pass 29 (profile recovery-code regeneration) changes no permissions or roles
   and adds one authenticated profile route (`profile.two-factor.recovery-codes`), so no
   seeder re-run is required. Pass 30 (audit CSV export row caps and cursor paging) changes
-  no permissions or roles and adds no routes, so no seeder re-run is required.
+  no permissions or roles and adds no routes, so no seeder re-run is required. Pass 31
+  (ZIP/Office archive entry scanning) changes no permissions, roles or routes, so no seeder
+  re-run is required.
 
 ## 2. Role catalogue
 

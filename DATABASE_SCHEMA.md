@@ -19,6 +19,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   while keeping `two_factor_secret` and `two_factor_confirmed_at` unchanged. Pass 30 audit
   CSV export row caps/cursor paging adds no schema change (configuration and controller
   behaviour only; the existing `audit_logs.new_values` JSON stores the new export fields).
+  Pass 31 ZIP/Office archive entry scanning also adds no schema change (upload scanner and
+  `config/uploads.php` limits only).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

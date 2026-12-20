@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (237 tests) |
+| `tests/Feature` | 45 feature test classes (239 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50599589835`, pass 30, tests 237/5347, commit
+  (`astawus/astu`; latest verified run `50601597981`, pass 31, tests 239/5381, commit
+  `8538545`; previous pass 30 run `50599589835`, tests 237/5347, commit
   `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
   `b17801a`; previous pass 28 run `50528731122`, tests 230/5224, commit
   `2e67039`; previous pass 27 run `50525991296`, tests 221/5157, commit `465c687`; previous
@@ -217,7 +218,7 @@ account can reach platform routes or platform-wide data.
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
 | `BackupFileService` | Database dump and files archive authenticated encryption (`IEMSENC2` magic + random 12-byte base nonce + streamed AES-256-GCM frames with per-frame nonce/AAD), decryption including legacy `IEMSENC1` AES-256-CBC, SHA-256 sidecars, ZIP access |
 | `Audit` (support) | Central audit-log writer with school/user/request context |
-| `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning and optional fail-closed external scanner |
+| `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning, pass 31 decompressed ZIP/Office entry scanning with entry-count/expansion limits and optional fail-closed external scanner |
 
 Services are resolved from the container; there are no facades wrapping domain logic.
 
@@ -448,10 +449,11 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - `QUEUE_CONNECTION=database` is required for queued SMS and email jobs;
   `SESSION_DRIVER=database` is configured locally. Tests use sync queue and array session.
 - Logging uses the stack/single channel by default.
-- CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
-  (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest verified run `50599589835` passed all
-  three jobs (pass 30, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
+- CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
+  (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
+  on GitHub for the `astawus/astu` repository; latest verified run `50601597981` passed all
+  three jobs (pass 31, tests 239/5381, commit `8538545`; feature commit `0692b35`; previous
+  pass 30 run `50599589835`, tests 237/5347, commit `e6ec4bb`; previous pass 29 run
   `50597947869`, tests 235/5291, commit `b17801a`; previous pass 28 run
   `50528731122`, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
   tests 221/5157, commit `465c687`; previous pass 26 run `50514210327`, tests 220/5139;
@@ -525,7 +527,18 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   45 classes; no route/permission/role/schema/dependency changes; K-57 narrowed to
   prefix-based formula neutralisation, scheduler-dependent destructive pruning and
   backup-dependent recovery. Commit `e6ec4bb`; GitHub Actions CI run
-  `50599589835` passed all three jobs (`tests` 237/5347, `lint`, `static`).
+  `50599589835` passed all three jobs (`tests` 237/5347, `lint`, `static`). Pass 31 added
+  ZIP/Office archive entry scanning (`UploadScanner` detects ZIP magic, opens containers
+  fail-closed, enforces `uploads.limits.max_archive_entries` default 1000 and
+  `max_archive_uncompressed_kb` default 102400 against declared and streamed sizes, rejects
+  encrypted/nested entries, unsafe paths and blocked script/executable entry names, and
+  scans decompressed entries in 64 KB chunks for EICAR/script tags); `FileUploadSafetyTest`
+  expanded from 6/87 to 8/121 with deflated compressed-entry tests; suite 239/5381 across 45
+  classes; no route/permission/role/schema/view/dependency changes; K-58 narrowed to no
+  bundled antivirus engine, heuristic detection, legacy OLE-sharing formats, public logos
+  and optional external scanning. Feature commit `0692b35`, compressed-entry test commit
+  `8538545`; GitHub Actions CI run `50601597981` passed all three jobs (`tests` 239/5381,
+  `lint`, `static`).
 
 ## 12. Extension points
 
@@ -543,7 +556,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService`, `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/`, routes `library.*` |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
-| File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
+| File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments; archive limits `max_archive_entries`/`max_archive_uncompressed_kb` in `limits`); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 | Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
 | Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
 
@@ -560,8 +573,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - App keys and integration configs live in `.env`/encrypted casts.
 - Audit trail for sensitive operations.
 - Uploads enforce named extension/size/filename/content-signature profiles, are stored under
-  UUID filenames with canonical MIME types, and pass built-in EICAR/script-tag scanning plus
-  optional fail-closed external scanning; scanner blocks are audited (K-58 limitations).
+  UUID filenames with canonical MIME types, pass built-in EICAR/script-tag scanning,
+  pass 31 decompressed ZIP/Office entry scanning (blocked entry names/paths, no
+  nested/encrypted entries, bounded expansion, EICAR/script detection) plus optional
+  fail-closed external scanning; scanner blocks are audited (K-58 narrowed).
 - Every response carries a per-request nonce CSP (nonce-based `script-src`, no script
   `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no style `unsafe-inline`) and
   baseline browser hardening headers; Blade views have no inline event-handler attributes
