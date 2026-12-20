@@ -541,7 +541,9 @@ response (web, `/api/v1`, provider callbacks and error pages) and are not config
   migration `2026_12_19_184145_add_query_path_indexes.php` (no new configuration keys);
   real-volume `EXPLAIN`/workload tuning remains F-44. Pass 28 adds no configuration keys:
   session/token revocation uses the configured database session driver and existing Sanctum
-  tables; `APP_KEY` rotation still invalidates encrypted 2FA secrets and integrations.
+  tables; `APP_KEY` rotation still invalidates encrypted 2FA secrets and integrations. Pass
+  29 adds no configuration keys: recovery-code regeneration uses the existing
+  `two_factor_recovery_codes` column and the `two-factor-regenerate:` in-memory limiter.
 
 ## 8. PDF configuration
 
@@ -568,8 +570,8 @@ notes:
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; forward the HTTPS scheme so HSTS is emitted |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
-| Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor`, admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
-| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
+| Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
+| Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design |
 

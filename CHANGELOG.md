@@ -3,6 +3,36 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 29 (2026-12-20)
+
+### Changed
+
+- **Two-factor recovery-code regeneration (K-56 narrowed)**:
+  - Added `TwoFactorService::regenerateRecoveryCodes(User $user)` to replace the account's
+    8 bcrypt-hashed recovery codes in the encrypted `users.two_factor_recovery_codes` column
+    and return the one-time plaintext set; previous recovery codes stop working immediately
+    and the TOTP secret is unchanged.
+  - Added authenticated profile route `POST /profile/two-factor/recovery-codes`
+    (`profile.two-factor.recovery-codes`) requiring the current password plus a valid TOTP
+    or remaining recovery code, throttled at 5 failed attempts/60 s per user+IP
+    (`two-factor-regenerate:`), refusing accounts without enabled 2FA, flashing the new
+    codes once, and auditing `auth.two_factor_recovery_codes_regenerated` /
+    `auth.two_factor_recovery_codes_regenerate_failed`.
+  - `/profile/two-factor` now shows the regeneration form for enabled accounts (including
+    privileged accounts; disabling remains blocked for privileged roles).
+  - Expanded `TwoFactorAuthenticationTest` from 14 tests / 261 assertions to
+    **19 tests / 326 assertions** (service regeneration, password/code validation, disabled
+    2FA guard, guest rejection, five-failure throttling, TOTP regeneration and recovery-code
+    regeneration). Full suite **235 tests / 5291 assertions** across 45 classes; 1 new web
+    route (329 routes: 280 web + 47 API v1 + 2 callbacks); no permissions, roles, migrations,
+    tables or dependencies changed (86 permissions; 17 roles; 22 migrations: 19 application +
+    3 framework; 91 tables). K-56 narrowed to web-only enrolment, no WebAuthn/push factor
+    and optional 2FA for non-privileged users.
+
+- CI / repository: pass 29 commit `b17801a` pushed to `astawus/astu` (`main`);
+  GitHub Actions CI run `50597947869` passed all three jobs (`tests` 235/5291, `lint`,
+  `static`).
+
 ## [Unreleased] - hardening pass 28 (2026-12-19)
 
 ### Changed

@@ -130,7 +130,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `50222004195` passed all three jobs (`tests` 172/3121, `lint`, `static`). Pass 28 later
 > added API-token revocation when non-privileged users disable own 2FA and full
 > session/token/remember-token revocation on admin 2FA resets, admin password resets,
-> suspension and profile password changes.
+> suspension and profile password changes. Pass 29 later added self-service recovery-code
+> regeneration on `/profile/two-factor`.
 >
 > Pass 17 implemented F-36 (audit log export and retention): `GET /audit/export` (`audit.export`,
 > `throttle:exports` 10/min) streams filtered UTF-8 CSV (`action`, `user_id`, `from`, `to`, `q`
@@ -325,6 +326,22 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `astawus/astu` (`main`, commit `2e67039`); GitHub Actions CI run `50528731122` passed all
 > three jobs (`tests` 230/5224, `lint`, `static`).
 >
+> Pass 29 added self-service two-factor recovery-code regeneration (K-56 narrowed):
+> `TwoFactorService::regenerateRecoveryCodes()` replaces the 8 bcrypt-hashed recovery codes
+> while preserving the TOTP secret; `POST /profile/two-factor/recovery-codes` requires
+> `current_password` plus a valid TOTP or remaining recovery code (throttled at 5 failed
+> attempts/60 s per user+IP under `two-factor-regenerate:`), refuses accounts without enabled
+> 2FA, invalidates old codes immediately, flashes the new codes once and audits success/failure
+> (`auth.two_factor_recovery_codes_regenerated`/`auth.two_factor_recovery_codes_regenerate_failed`);
+> `/profile/two-factor` exposes the form for enabled accounts including privileged accounts.
+> `TwoFactorAuthenticationTest` expanded from 14/261 to 19/326; suite **235 tests / 5291
+> assertions** across 45 classes; 1 new web route (329 routes: 280 web + 47 API v1 + 2
+> callbacks); no permissions, roles, migrations, tables or dependencies changed (86
+> permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91 tables). K-56
+> narrowed to WebAuthn/push factors and optional 2FA for non-privileged users. Pushed to
+> `astawus/astu` (`main`, commit `b17801a`); GitHub Actions CI run `50597947869`
+> passed all three jobs (`tests` 235/5291, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -361,7 +378,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
-> revocation); remaining items are integration completion (credentials
+> revocation; pass 29 added recovery-code regeneration); remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
 

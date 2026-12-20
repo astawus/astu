@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-19 (hardening pass 28 - credential/session lifecycle revocation) - Test suite: `php artisan test --compact` → **230 passed, 5224 assertions** across 45 classes; 328 routes (279 web + 47 REST API v1 + 2 provider callbacks); 22 migrations (19 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-20 (hardening pass 29 - two-factor recovery-code regeneration) - Test suite: `php artisan test --compact` → **235 passed, 5291 assertions** across 45 classes; 329 routes (280 web + 47 REST API v1 + 2 provider callbacks); 22 migrations (19 application + 3 framework); 91 tables; 86 permissions; 17 roles
 
 Status legend:
 
@@ -18,7 +18,7 @@ Status legend:
 | --- | --- | --- | --- |
 | 1 | Platform / school registration | **Verified** | Provisioning, defaults, duplicate code, authorization tested |
 | 2 | Multi-tenancy | **Verified** | List scoping, cross-school 404, platform context, invoice isolation, route-binding isolation tested |
-| 3 | Authentication / forced password change / profile / 2FA | **Verified** | Username login, suspended user, forced change, throttling, profile update (name/email/phone + audit) tested; pass 16 adds two-factor authentication: RFC 6238 TOTP, QR provisioning, 8 bcrypt-hashed single-use recovery codes, mandatory enrolment for privileged roles/platform roles (`EnsureTwoFactorEnrollment`), throttled 2FA login challenge, profile setup/confirm/disable, admin reset (`users.manage`, tenant/self/platform guards), API `two_factor_code` with 403/422/throttle and audits (`TwoFactorAuthenticationTest` 14/261); pass 28 adds credential/session revocation (`CredentialRevocationService`) on admin password/2FA resets, suspension and profile password changes, own-2FA-disable token revocation, forced-password logout exemption and counts/audits (`CredentialRevocationTest` 9/67) |
+| 3 | Authentication / forced password change / profile / 2FA | **Verified** | Username login, suspended user, forced change, throttling, profile update (name/email/phone + audit) tested; pass 16 adds two-factor authentication: RFC 6238 TOTP, QR provisioning, 8 bcrypt-hashed single-use recovery codes, mandatory enrolment for privileged roles/platform roles (`EnsureTwoFactorEnrollment`), throttled 2FA login challenge, profile setup/confirm/disable, admin reset (`users.manage`, tenant/self/platform guards), API `two_factor_code` with 403/422/throttle and audits (`TwoFactorAuthenticationTest` 19/326); pass 28 adds credential/session revocation (`CredentialRevocationService`) on admin password/2FA resets, suspension and profile password changes, own-2FA-disable token revocation, forced-password logout exemption and counts/audits (`CredentialRevocationTest` 9/67); pass 29 adds password-plus-code throttled profile recovery-code regeneration (`POST /profile/two-factor/recovery-codes`), invalidating old codes and auditing success/failure |
 | 4 | RBAC | **Verified** | School roles hold no `platform.*`; finance/teacher/user/staff-viewer boundaries tested; role deletion guard rails tested |
 | 5 | Academic structure (7–12) | **Verified** | Years, terms, grades, sections, subjects, classrooms CRUD, validation, audit, delete guards and cross-school 404 tested; grade level validation hard-limited to 7–12 |
 | 6 | Admissions / student numbers / duplicates | **Verified** | Admission, duplicate confirmation, guardian, portal accounts tested |
@@ -63,7 +63,7 @@ Status legend:
 | 42 | In-app notifications / inbox (F-26) | **Verified** | Framework `notifications` database inbox (K-09 closed): `AbsenceRecordedNotification`, `AnnouncementPublishedNotification`, `PaymentVerifiedNotification`, `PaymentRejectedNotification` + `NotificationService` triggers on register absence save (respects school switch, linked active same-school student/guardian users, dedupe per session/student), published announcements (audience scoping, author excluded, no edit duplicates) and finance verify/reject (linked portal accounts, pending payments silent, dedupe per payment/status); `/notifications` inbox for any authenticated user with unread badge, filter, mark read/read-all, ownership 404s and safe internal deep links tested (`NotificationInboxTest` 4/81). Local in-app only; no external delivery claim and no new permission |
 | 43 | Student CSV import wizard (F-28) | **Verified** | `StudentImportController` + `StudentImportService` behind `students.import` (no new permission/migration): `GET /students/import` upload + academic-year selector, `GET /students/import/template` CSV template, `POST /students/import/analyze` private school/user token storage + BOM stripping + header alias auto-mapping, mapping validation (duplicate/missing required fields), `POST /students/import/preview` dry-run with row validation, capacity check and 25-row sample, `POST /students/import/confirm` preview-gated transactional import of valid rows with guardian linking (unverified primary), confirm-time capacity re-check, temp-state deletion and `student.imported` audit, `GET /students/import/{token}/errors` CSV error report; token ownership/school 404s and legacy `POST /students/import` delegation tested (`StudentImportWizardTest` 4/91) |
 | 44 | Physical library catalogue / lending (F-30) | **Verified** | `LibraryTitle`, `LibraryCopy`, `LibraryLoan` and `library_titles`/`library_copies`/`library_loans` tables; catalogue browse/search/filter (any `lms.view`), staff management (`library.catalogue.manage`: title/copy CRUD, school-unique uppercase or auto-generated barcodes, deletion guards, tenant 404s, audits), dependency-free pure-PHP Code 128B barcode + QR (`IEMS:CP:{copyId}`) SVG labels; circulation (`library.loans.manage`: barcode/QR issue to active same-school students, one active loan per title per student, transactional copy locking, overdue display, idempotent return, late fine `days_late * fine_per_day` creating an unpaid `library_fine` invoice via `FinanceService::nextInvoiceNumber` awaiting manual finance verification); finance invoice filter/create/show support for `library_fine`; tested in `LibraryCatalogueAndLendingTest` (3 tests / 169 assertions) |
-| 45 | Two-factor authentication (F-34, pass 16) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `ApiV1Test`; pass 28 revokes API tokens when non-privileged users disable own 2FA (keeping browser session) and revokes sessions/remember token/API tokens on admin 2FA reset (`CredentialRevocationTest` 9/67) |
+| 45 | Two-factor authentication (F-34, pass 16, recovery-code regeneration pass 29) | **Verified** | Pure-PHP `Totp` (RFC 6238 SHA-1, 6 digits, 30 s, ±1 step) + `TwoFactorService` (encrypted secret/recovery codes, 8 one-time bcrypt-hashed recovery codes, replay protection, recovery-code regeneration); `users` 2FA migration; privileged roles/platform roles must enrol via web (`EnsureTwoFactorEnrollment`); `/two-factor/challenge` sign-in step; `/profile/two-factor` setup/confirm/disable/regenerate recovery codes; admin reset; API 403/422/enforcement; audits; tested in `TwoFactorAuthenticationTest` (19 tests / 326 assertions) and `ApiV1Test`; pass 28 revokes API tokens when non-privileged users disable own 2FA (keeping browser session) and revokes sessions/remember token/API tokens on admin 2FA reset (`CredentialRevocationTest` 9/67) |
 | 46 | Audit log export and retention (F-36, pass 17) | **Verified** | `GET /audit/export` (`audit.export`, `throttle:exports` 10/min) streams filtered CSV with tenant scoping, formula-injection neutralisation and `audit.exported` audit; `audit:prune` deletes entries older than `AUDIT_RETENTION_DAYS` (default 365, min 30 unless `--force`), supports `--dry-run`/`--days`, audits `system.audit_pruned`, scheduled daily 02:15; Export CSV button on audit screen; tested in `AuditLogExportAndRetentionTest` (6 tests / 61 assertions) |
 | 47 | File upload safety and scanning (F-38, pass 18) | **Verified** | `config/uploads.php` profiles (`student_photo`, `school_logo`, `library_material`, `lesson_material`, `assignment_attachment`, `assignment_submission`, `student_csv`), `UploadService` + `ValidUpload` rule enforce extension/size/filename/content signatures and UUID storage with canonical MIME; `UploadScanner` built-in EICAR/script-tag checks plus fail-closed optional external scanner; applied to student photo/CSV import, CSV wizard analyze, school logo, LMS library/lesson/assignment/submission uploads; scanner blocks audited `security.upload_blocked`; tested in `FileUploadSafetyTest` (6 tests / 87 assertions) |
 | 48 | Browser security headers and CSP (F-39, pass 19; `style-src 'self'` pass 22) | **Verified** | Global `SecurityHeaders` middleware (plus exception-rendered responses) sends a per-request nonce CSP (`script-src 'self' 'nonce-...'` with no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` with no `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `img-src 'self' data:`, self fonts/connect/media/worker/manifest), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-Permitted-Cross-Domain-Policies`, and HTTPS-only HSTS; all inline Blade handlers replaced by `data-*` attributes handled by `public/assets/app.js`; inline scripts use `nonce="@cspNonce"`; pass 22 moved all inline styles in CSP-covered views to `public/assets/app.css` classes; tested in `SecurityHeadersTest` (7 tests / 329 assertions) |
@@ -72,6 +72,7 @@ Status legend:
 | 51 | Query efficiency and streamed report exports (F-44 partial, pass 26) | **Verified (batch/streaming baseline)** | `ResultService::averagesForStudents()`/`attendanceRatesForStudents()` grouped SQL aggregates preserve year/term filters and `TenantContext` exam/session scoping; `AnalyticsController` risk scoring and `PromotionController` review/bulk approval use batched aggregates, eager-loaded sections, preloaded promotion records and grade-level map; `Student::primaryGuardian()` reuses eager-loaded guardians; `ReportController` streams all four school CSV exports with `lazy(500)`/`lazyByIdDesc(500)` and eager-loaded relations; tested in `QueryEfficiencyTest` (4 tests / 25 assertions), `ExamResultsTest` (4/41) and `PromotionTest` (4/28); remaining real-volume index tuning/caching/queue monitoring tracked as F-41/F-44/F-45 |
 | 52 | Query-path composite indexes (F-44 partial, pass 27) | **Verified** | Migration `2026_12_19_184145_add_query_path_indexes.php` adds nine composite B-tree indexes for enrolment/exam/result, attendance, invoice, payment and audit filters; removes redundant MariaDB FK-leading single-column indexes where composites exist and recreates a supporting FK index before rollback; tested in `QueryIndexCoverageTest` (1 test / 18 assertions); remaining real-volume EXPLAIN/workload tuning, caching and queue monitoring tracked as F-41/F-44/F-45 |
 | 53 | Credential and session lifecycle revocation (pass 28) | **Verified** | `CredentialRevocationService` deletes stored database sessions (optionally keeping the current id), rotates `remember_token` and revokes Sanctum tokens inside a transaction; wired into admin password reset, admin 2FA reset, suspension (status toggle or update-to-suspended) and profile password change (regenerates current session, revokes other sessions/tokens), own-2FA-disable (tokens only, keeps browser session); `EnsurePasswordIsCurrent` allows logout while password change is pending; audits/flash report revoked counts; tested in `CredentialRevocationTest` (9 tests / 67 assertions); no routes, permissions, roles, schema or views changed |
+| 54 | Two-factor recovery-code regeneration (pass 29) | **Verified** | `TwoFactorService::regenerateRecoveryCodes()` replaces 8 bcrypt-hashed recovery codes while preserving the TOTP secret; `POST /profile/two-factor/recovery-codes` requires `current_password` plus valid TOTP or remaining recovery code (replay/consumption semantics via `TwoFactorService::verify()`), throttles failed codes at 5 attempts/60 s per user+IP (`two-factor-regenerate:`), refuses accounts without enabled 2FA, flashes new codes once and audits success/failure; `/profile/two-factor` exposes the form including for privileged accounts; tested in `TwoFactorAuthenticationTest` (19 tests / 326 assertions); 1 new web route (329 total), no permissions/roles/schema changes |
 
 ## 2. Detail per module
 
@@ -102,7 +103,8 @@ revocation via `CredentialRevocationService` (see credential/session section bel
 admin password/2FA resets and suspension revoke target sessions, remember token and API
 tokens; profile password change regenerates the current session and revokes other
 sessions/tokens; own non-privileged 2FA disable revokes API tokens; forced-password users
-can log out (`CredentialRevocationTest`).
+can log out (`CredentialRevocationTest`). Pass 29 adds password-plus-code throttled
+recovery-code regeneration (`TwoFactorAuthenticationTest`).
 
 ### Two-factor authentication — Verified (pass 16, F-34)
 `App\Support\Totp`, `App\Services\TwoFactorService`,
@@ -136,14 +138,43 @@ views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, migration
 - Audit actions: `auth.two_factor_challenge_issued`, `auth.two_factor_failed`,
   `auth.two_factor_passed`, `auth.two_factor_setup_started`,
   `auth.two_factor_confirm_failed`, `auth.two_factor_enabled`,
-  `auth.two_factor_disabled`, `auth.api_two_factor_failed`, `user.two_factor_reset`.
-- Limitations: web-only enrolment; no WebAuthn/push; no recovery-code regeneration screen;
-  optional for non-privileged users. Pass 28 closes the old token-revocation gap: disabling
-  own non-privileged 2FA revokes all API tokens while keeping browser sessions, and admin
-  2FA reset revokes sessions, remember token and API tokens; enabling 2FA leaves existing
-  API tokens intact but they must supply TOTP on subsequent API calls. Tests:
-  `TwoFactorAuthenticationTest` (14 tests / 261 assertions) and `CredentialRevocationTest`
+  `auth.two_factor_disabled`, `auth.two_factor_recovery_codes_regenerated`,
+  `auth.two_factor_recovery_codes_regenerate_failed`, `auth.api_two_factor_failed`,
+  `user.two_factor_reset`.
+- Pass 29 adds recovery-code regeneration: enabled accounts (privileged or not) can submit
+  the current password plus a valid TOTP or remaining recovery code at
+  `POST /profile/two-factor/recovery-codes`; failures are throttled at 5 attempts/60 s per
+  user+IP (`two-factor-regenerate:`), previous codes stop working immediately, the TOTP
+  secret is unchanged, the 8 new codes are flashed once, and success/failure is audited.
+- Limitations: web-only enrolment; no WebAuthn/push factor; optional 2FA for non-privileged
+  users. Pass 28 closes the old token-revocation gap: disabling own non-privileged 2FA
+  revokes all API tokens while keeping browser sessions, and admin 2FA reset revokes
+  sessions, remember token and API tokens; enabling 2FA leaves existing API tokens intact
+  but they must supply TOTP on subsequent API calls. Tests:
+  `TwoFactorAuthenticationTest` (19 tests / 326 assertions) and `CredentialRevocationTest`
   (9 tests / 67 assertions).
+
+### Two-factor recovery-code regeneration - Verified (pass 29)
+
+`TwoFactorService::regenerateRecoveryCodes(User $user)` + `ProfileTwoFactorController::regenerateRecoveryCodes`
++ `POST /profile/two-factor/recovery-codes` (`profile.two-factor.recovery-codes`) + form in
+`resources/views/profile/two-factor.blade.php`.
+
+- Requires an authenticated session, `current_password` and a valid `code` verified through
+  `TwoFactorService::verify()` (TOTP with replay protection, or a remaining recovery code
+  consumed on use); accounts without enabled 2FA are refused with a flash error.
+- Failed code attempts (valid password) are throttled at 5 attempts/60 s per user+IP under
+  `two-factor-regenerate:` and audited `auth.two_factor_recovery_codes_regenerate_failed`.
+- Success generates 8 new codes, stores bcrypt hashes in the encrypted
+  `two_factor_recovery_codes` column, overwrites the old set, keeps the TOTP secret, flashes
+  the new codes once with a success message and audits
+  `auth.two_factor_recovery_codes_regenerated`.
+- The form is shown on `/profile/two-factor` for enabled accounts, including privileged
+  accounts (disabling remains blocked for privileged roles). Regeneration does not revoke
+  sessions or API tokens. Tests: `TwoFactorAuthenticationTest` (19 tests / 326 assertions,
+  including service old-code invalidation, password/code validation, disabled-2FA and guest
+  guards, five-failure throttling, TOTP and recovery-code regeneration, secret preservation
+  and audits).
 
 ### Credential and session lifecycle - Verified (pass 28)
 
@@ -625,7 +656,7 @@ files only (K-60).
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 328 routes: 279 web + 47 API v1 + 2 callbacks
+php artisan route:list --except-vendor          # 329 routes: 280 web + 47 API v1 + 2 callbacks
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute
 php artisan sandbox:configure --help

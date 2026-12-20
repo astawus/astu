@@ -52,7 +52,9 @@ one school.
   routes, so no seeder re-run is required. Pass 27 (composite query-path indexes) changes no
   permissions, roles or routes, so no seeder re-run is required. Pass 28 (credential/session
   lifecycle revocation) changes no permissions, roles or routes, so no seeder re-run is
-  required.
+  required. Pass 29 (profile recovery-code regeneration) changes no permissions or roles
+  and adds one authenticated profile route (`profile.two-factor.recovery-codes`), so no
+  seeder re-run is required.
 
 ## 2. Role catalogue
 
@@ -302,7 +304,8 @@ never grants more than the user's roles. Token routes (`login`, `logout`, `logou
 
 API rate limits: `api` 60 requests/minute per user/IP on all API routes; login additionally
 uses `api-auth` 5 attempts/minute per `login|ip`, and 2FA verification failures are throttled
-at 5 attempts/60 s per user+IP (`api-two-factor:`; the web challenge uses `two-factor:`).
+at 5 attempts/60 s per user+IP (`api-two-factor:`; the web challenge uses `two-factor:`;
+profile recovery-code regeneration uses `two-factor-regenerate:`).
 Platform administrators have no implicit
 school context on the API and must send `X-School-Id`; school-linked users resolve their
 own school. Callback routes (`/sms/callback/{provider}`, `/payments/callback/{provider}`)

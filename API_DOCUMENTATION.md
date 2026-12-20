@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (279 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (280 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -25,7 +25,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **328 routes** (279 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **329 routes** (280 web + 47 API v1 + 2 provider
 callbacks). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
@@ -58,7 +58,10 @@ database sessions, remember tokens and Sanctum API tokens on admin password/2FA 
 suspension, and revokes other sessions/tokens on profile password changes; disabling own
 non-privileged 2FA revokes API tokens while keeping browser sessions. It added no routes,
 permissions or API contract changes (the existing token list/revoke endpoints remain the way
-clients manage tokens).
+clients manage tokens). Pass 29 adds the authenticated web-only profile route
+`POST /profile/two-factor/recovery-codes` (password plus TOTP or remaining recovery code,
+5 failed attempts/60 s per user+IP under `two-factor-regenerate:`) to replace the 8
+recovery codes; it adds no API routes, permissions or JSON changes.
 
 ## 2. Authentication model
 
@@ -81,7 +84,11 @@ clients manage tokens).
   API tokens; disabling own non-privileged 2FA revokes API tokens but keeps browser sessions.
   Admin password resets, admin 2FA resets and suspension revoke the target user's database
   sessions, remember token and API tokens. `POST /logout` remains available while a forced
-  password change is pending.
+  password change is pending. Pass 29 adds self-service recovery-code regeneration at
+  `POST /profile/two-factor/recovery-codes`: enabled accounts confirm `current_password`
+  plus a valid TOTP or remaining recovery code, the 8 old codes stop working immediately,
+  the TOTP secret is unchanged, the new codes are flashed once, and a failed code is
+  throttled at 5 attempts/60 s per user+IP (`two-factor-regenerate:`).
 - Sign-out: `POST /logout`.
 - Unauthenticated browser requests redirect to `/login`; JSON requests receive 401/419 as
   appropriate.
@@ -130,7 +137,7 @@ clients manage tokens).
 | API content type | `application/json` (send `Accept: application/json`) |
 | API success | JSON body (`data`, or `data` + `links`/`meta` for paginated collections); create returns `201` |
 | API validation failure | `422` with `message` and `errors` object |
-| API rate limits | `api`: 60 requests/minute per user/IP; login also `api-auth`: 5/minute keyed by login + IP; 2FA verification failures throttled 5/60 s per user+IP (`api-two-factor:` API, `two-factor:` web challenge); `429` when exceeded |
+| API rate limits | `api`: 60 requests/minute per user/IP; login also `api-auth`: 5/minute keyed by login + IP; 2FA verification failures throttled 5/60 s per user+IP (`api-two-factor:` API, `two-factor:` web challenge, `two-factor-regenerate:` profile recovery-code regeneration); `429` when exceeded |
 | Authorization failure | 403 (HTML error page or JSON) |
 | Missing or cross-tenant record | 404 |
 | Locked register | 423 |
@@ -166,6 +173,7 @@ clients manage tokens).
 | POST | `/profile/two-factor/setup` | `profile.two-factor.setup` | `current_password`; generates a new pending secret (requires password confirmation), audits `auth.two_factor_setup_started` |
 | POST | `/profile/two-factor/confirm` | `profile.two-factor.confirm` | `code` (6-digit TOTP); confirms pending secret, enables 2FA, flashes 8 one-time recovery codes, audits `auth.two_factor_enabled` (failures audited `auth.two_factor_confirm_failed`) |
 | DELETE | `/profile/two-factor` | `profile.two-factor.disable` | `current_password`; disables 2FA for non-privileged accounts only (privileged accounts are refused), audits `auth.two_factor_disabled` |
+| POST | `/profile/two-factor/recovery-codes` | `profile.two-factor.recovery-codes` | Enabled accounts only; `current_password` plus `code` (valid TOTP or remaining recovery code; recovery codes are consumed, TOTP replay-protected); replaces all 8 recovery codes, invalidates old codes, keeps the TOTP secret, flashes new codes once; failed codes throttled at 5 attempts/60 s per user+IP (`two-factor-regenerate:`); audits `auth.two_factor_recovery_codes_regenerated` / `auth.two_factor_recovery_codes_regenerate_failed` |
 | GET | `/student/dashboard` | `student.dashboard` | Student landing page |
 | GET | `/parent/dashboard` | `parent.dashboard` | Parent landing page |
 | GET | `/dashboard` | `dashboard` | Redirects by role/context |
@@ -173,8 +181,10 @@ clients manage tokens).
 Name/email/phone can be edited via `PUT /profile` (`profile.update`); the password is changed
 separately via `profile.password.update` (clears `must_change_password` and writes an audit
 row). Two-factor setup and disable both require `current_password`; recovery codes are
-bcrypt-hashed in an encrypted column and shown once after confirmation. Privileged accounts
-cannot disable 2FA in the profile.
+bcrypt-hashed in an encrypted column and shown once after confirmation; pass 29 adds
+`POST /profile/two-factor/recovery-codes` to regenerate them after password plus TOTP or
+remaining recovery-code confirmation (available to privileged enabled accounts too).
+Privileged accounts cannot disable 2FA in the profile.
 
 ## 6. Platform administration
 

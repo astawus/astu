@@ -24,7 +24,8 @@ test.
   platform permissions.
 - Username/email login, forced password change, suspension handling, and TOTP two-factor
   authentication (mandatory web enrolment for privileged/platform roles, throttled web/API
-  2FA challenge, recovery codes, admin reset — pass 16, F-34).
+  2FA challenge, recovery codes, admin reset - pass 16, F-34; self-service recovery-code
+  regeneration with current password plus TOTP/recovery code - pass 29).
 - Tests: `SchoolRegistrationTest`, `TenantIsolationTest`, `AccessControlTest`,
   `TwoFactorAuthenticationTest`.
 
@@ -544,6 +545,25 @@ across 45 classes; no routes, permissions, roles, migrations, tables or views ch
 tables). K-56 updated. Pushed to `astawus/astu` (`main`, commit `2e67039`); GitHub Actions
 CI run `50528731122` passed all three jobs (`tests` 230/5224, `lint`, `static`).
 
+Hardening pass 29 (2026-12-20) added self-service two-factor recovery-code regeneration
+(K-56 narrowed): `TwoFactorService::regenerateRecoveryCodes()` replaces the 8 bcrypt-hashed
+recovery codes while preserving the TOTP secret and returns the new plaintext set once.
+`POST /profile/two-factor/recovery-codes` (`profile.two-factor.recovery-codes`, authenticated
+profile) requires `current_password` plus a valid TOTP or remaining recovery code through
+`TwoFactorService::verify()`, refuses accounts without enabled 2FA, throttles failed codes
+at 5 attempts/60 s per user+IP (`two-factor-regenerate:`), flashes the new codes once and
+audits `auth.two_factor_recovery_codes_regenerated` /
+`auth.two_factor_recovery_codes_regenerate_failed`; old codes stop working immediately.
+`/profile/two-factor` shows the form for enabled accounts including privileged accounts
+(disabling remains blocked for privileged roles). `TwoFactorAuthenticationTest` expanded
+from 14/261 to 19 tests / 326 assertions. Suite **235 tests / 5291 assertions** across 45
+classes; 1 new web route (329 routes: 280 web + 47 API v1 + 2 callbacks); no permissions,
+roles, migrations, tables or dependencies changed (86 permissions, 17 roles, 22 migrations:
+19 application + 3 framework, 91 tables). K-56 narrowed to WebAuthn/push factors and
+optional 2FA for non-privileged users. Pushed to `astawus/astu` (`main`, commit
+`b17801a`); GitHub Actions CI run `50597947869` passed all three jobs (`tests`
+235/5291, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -564,7 +584,8 @@ Priority order for remaining work:
    and 500-row lazy/streamed report CSV exports with query-budget tests; pass 27 added nine
    composite query-path indexes with schema coverage tests. Remaining work is real-volume
    `EXPLAIN`/workload tuning, analytics caching and queue monitoring (F-41/F-44/F-45).
-   Pass 28 added credential/session revocation with no route or schema changes.
+   Pass 28 added credential/session revocation with no route or schema changes; pass 29
+   added recovery-code regeneration with one new web route and no schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -589,7 +610,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23–25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23–25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented; K-59 narrowed to report/HSTS/proxy gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

@@ -14,7 +14,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
 - `user_id` references are nullable where a user account is optional.
 - Pass 28 credential/session revocation adds no schema change: it deletes stored framework
   `sessions` rows, deletes Sanctum `personal_access_tokens` rows and rotates the existing
-  `users.remember_token` column.
+  `users.remember_token` column. Pass 29 recovery-code regeneration also adds no schema
+  change: it rewrites the existing encrypted `two_factor_recovery_codes` array on `users`
+  while keeping `two_factor_secret` and `two_factor_confirmed_at` unchanged.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -514,5 +516,5 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Library barcode uniqueness and deletion guards | Unique `(school_id, barcode)`; application blocks deleting copies that have loan history and titles that have copies; cross-school mutations return 404 |
 | Library circulation integrity | `LibraryService` locks the copy transactionally, requires an `available` copy and active same-school student, and rejects a second active loan of the same title for the same student |
 | Library fine honesty | Late returns compute `fine_per_day * days_late` and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and returning the book does not settle the fine |
-| Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
+| Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; profile regeneration requires the current password plus a valid TOTP/remaining recovery code (5 attempts/60 s per user+IP), replaces all 8 hashes while preserving the TOTP secret, and audits success/failure; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |

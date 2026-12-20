@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**230 tests / 5224 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**235 tests / 5291 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -179,7 +179,10 @@ absence SMS and email templates, the student number format and an audit row.
   non-privileged users may opt in; admins with `users.manage` can reset another user's 2FA.
   Pass 28 revokes sessions/remember tokens and API tokens on admin password/2FA resets,
   suspension and profile password changes; disabling own 2FA revokes API tokens while keeping
-  the browser session.
+  the browser session. Pass 29 adds self-service recovery-code regeneration on
+  `/profile/two-factor` requiring the current password plus a valid TOTP or remaining
+  recovery code (throttled at 5 failures/60 s per user+IP), invalidating previous codes and
+  flashing the new set once with audit records.
 - Sandbox/local integration readiness for SMS and payments: per-school integration modes
   `test|sandbox|live`, sandbox driver outcomes (`sandbox_accepted` / `sandbox_initiated`,
   no network calls), signed HMAC callback endpoints for SMS delivery receipts and payment
@@ -197,9 +200,10 @@ absence SMS and email templates, the student number format and an audit row.
   controls, chart `role="img"` names with data tables/disclosures; remaining manual WCAG
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50528731122`
-  passed all three jobs (`tests` 230/5224, `lint`, `static`) on commit `2e67039`, pass 28;
-  previous pass 27 run `50525991296` with `tests` 221/5157, commit `465c687`; previous pass
+  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run `50597947869`
+  passed all three jobs (`tests` 235/5291, `lint`, `static`) on commit `b17801a`, pass 29;
+  previous pass 28 run `50528731122` with `tests` 230/5224, commit `2e67039`; previous pass 27 run
+  `50525991296` with `tests` 221/5157, commit `465c687`; previous pass
   26 run `50514210327` with `tests` 220/5139, commit `eaae8c4`; previous pass
   25 run `50504858075` with `tests` 213/5089, commit `516507f`; previous pass
   24 run `50502133691` with `tests` 211/4246, commit `18ee075`; previous pass
@@ -209,8 +213,8 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **230 tests** across 45 classes covering tenancy, RBAC, two-factor
-  authentication, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
+  **235 tests** across 45 classes covering tenancy, RBAC, two-factor
+  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   scanning, browser security headers and CSP enforcement, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
@@ -252,8 +256,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 230/5224, `lint`, `static`;
-  pass 28 latest verified run `50528731122`, commit `2e67039`, tests 230/5224; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 235/5291, `lint`, `static`;
+  pass 29 latest verified run `50597947869`, commit `b17801a`, tests 235/5291; previous
+  pass 28 run `50528731122`, commit `2e67039`, tests 230/5224; previous
   pass 27 run `50525991296`, commit `465c687`, tests 221/5157; previous
   pass 26 run `50514210327`, commit `eaae8c4`, tests 220/5139; previous
   pass 25 run `50504858075` passed with `tests` 213/5089, commit `516507f`; previous

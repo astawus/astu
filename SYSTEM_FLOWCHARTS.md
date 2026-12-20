@@ -333,6 +333,11 @@ flowchart TD
     G -- yes --> H[Disable blocked; admin reset only]
     G -- no --> I[DELETE /profile/two-factor with current password]
     I --> I1[Disable 2FA + revoke all API tokens, keep browser sessions + audit]
+    F --> R1[POST /profile/two-factor/recovery-codes: current_password + TOTP or remaining recovery code]
+    R1 -- wrong password --> R2[422 current_password; no change]
+    R1 -- valid password, already at 5 failures in 60s --> R5[422 Too many authentication attempts; no audit or limiter hit]
+    R1 -- valid password, invalid/replayed/consumed code --> R3[422 code + audit auth.two_factor_recovery_codes_regenerate_failed + hit 5/60s per user+IP limiter]
+    R1 -- valid --> R4[Replace 8 recovery codes; old codes fail; TOTP secret unchanged; flash new codes once; audit regenerated; clear throttle]
 
     J[Admin with users.manage] --> K[POST /users/user/reset-two-factor]
     K -- self or cross-school or non-platform admin targeting platform admin --> L[Refuse: error/403/404]
@@ -495,4 +500,20 @@ flowchart TD
     H1 --> A
     I[Disable own non-privileged 2FA] --> J[revokeTokens only: API tokens revoked, browser sessions kept]
     K[EnsurePasswordIsCurrent] --> K1[Allows logout while must_change_password is pending]
+```
+
+## 21. Two-factor recovery-code regeneration (pass 29)
+
+```mermaid
+flowchart TD
+    A[POST /profile/two-factor/recovery-codes: current_password + code] --> B{Authenticated and 2FA enabled?}
+    B -- no --> C[Redirect login or flash error: 2FA not enabled]
+    B -- yes --> D{current_password correct?}
+    D -- no --> E[422 current_password error; no audit]
+    D -- yes --> F{Throttle two-factor-regenerate: user+IP below 5 failures?}
+    F -- no --> G[422 Too many authentication attempts for 60s window; no audit]
+    F -- yes --> H{code valid via TwoFactorService::verify?}
+    H -- no --> I[Audit auth.two_factor_recovery_codes_regenerate_failed; hit limiter]
+    H -- yes --> J[TwoFactorService::regenerateRecoveryCodes: new 8 codes, bcrypt hashes replace old, TOTP secret unchanged]
+    J --> K[Clear throttle; flash success + recovery_codes once; audit auth.two_factor_recovery_codes_regenerated]
 ```

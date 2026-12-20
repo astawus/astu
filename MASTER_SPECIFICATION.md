@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-19 (hardening pass 28 - credential/session lifecycle revocation)
+Last updated: 2026-12-20 (hardening pass 29 - two-factor recovery-code regeneration)
 
 ## 1. Vision
 
@@ -217,10 +217,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   remember token and revoke all API tokens; disabling own non-privileged 2FA revokes API
   tokens while keeping the browser session; `EnsurePasswordIsCurrent` permits logout while a
   password change is pending.
-- No new permissions or roles. Limitations: web-only enrolment, no WebAuthn/push factor, no
-  recovery-code regeneration screen (K-56); enabling 2FA leaves existing API tokens intact
-  (subsequent API calls enforce TOTP), while disabling it or an admin reset revokes them as
-  above.
+- Pass 29 recovery-code regeneration: an enabled account can replace its 8 recovery codes
+  via `POST /profile/two-factor/recovery-codes` after confirming the current password plus
+  a valid TOTP or remaining recovery code; failures are throttled at 5 attempts/60 s per
+  user+IP (`two-factor-regenerate:`). Previous codes stop working immediately, the TOTP
+  secret is unchanged, the new codes are flashed once, and success/failure is audited
+  (`auth.two_factor_recovery_codes_regenerated`/`auth.two_factor_recovery_codes_regenerate_failed`).
+- No new permissions or roles. Limitations: web-only enrolment, no WebAuthn/push factor
+  (K-56); enabling 2FA leaves existing API tokens intact (subsequent API calls enforce
+  TOTP), while disabling it or an admin reset revokes them as above.
 
 ### 3.13 Audit log export and retention (F-36, pass 17)
 
@@ -349,8 +354,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 230
-  tests / 5224 assertions across 45 classes (pass 28). K-60 records the remaining limits: legacy
+  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 235
+  tests / 5291 assertions across 45 classes (pass 29). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
   unrecoverable, database restore remains manual, and off-site upload still applies to
   `backup:files` only (K-43).
@@ -467,11 +472,37 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   5224 assertions across 45 classes**, 328 routes (279 web + 47 API v1 + 2 callbacks), 86
   permissions, 17 roles, 22 migrations (19 application + 3 framework) and 91 tables.
 
+### 3.22 Two-factor recovery-code regeneration (pass 29)
+
+- `TwoFactorService::regenerateRecoveryCodes(User $user)` generates a fresh set of 8
+  recovery codes, stores bcrypt hashes in the encrypted `users.two_factor_recovery_codes`
+  column and returns the plaintext codes once; previous codes are invalidated immediately
+  and the TOTP secret is unchanged.
+- `POST /profile/two-factor/recovery-codes` (`profile.two-factor.recovery-codes`) requires
+  an authenticated session and validates `current_password` plus `code` (a valid TOTP or a
+  remaining recovery code through `TwoFactorService::verify()`, which preserves replay
+  protection/consumption). Accounts without enabled 2FA are refused with a flash error;
+  failed codes are throttled at 5 attempts/60 s per user+IP (`two-factor-regenerate:`) and
+  audited as `auth.two_factor_recovery_codes_regenerate_failed`; success clears the
+  throttle, flashes the new codes once, and audits
+  `auth.two_factor_recovery_codes_regenerated`.
+- `/profile/two-factor` exposes the regeneration form to enabled accounts, including
+  privileged accounts (disabling remains blocked for privileged roles). Regeneration does
+  not revoke browser sessions or API tokens and does not rotate the TOTP secret.
+- `TwoFactorAuthenticationTest` expanded from 14/261 to **19 tests / 326 assertions**
+  covering service old-code invalidation, password/code validation, disabled-2FA and guest
+  guards, five-failure throttling, TOTP regeneration and recovery-code regeneration with
+  secret preservation and audits. Full suite **235 tests / 5291 assertions** across 45
+  classes; 1 new web route (329 routes: 280 web + 47 API v1 + 2 callbacks); no permissions,
+  roles, migrations, tables or dependencies changed (86 permissions; 17 roles; 22
+  migrations: 19 application + 3 framework; 91 tables). K-56 narrowed to web-only
+  enrolment, no WebAuthn/push factor and optional 2FA for non-privileged users.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP and baseline browser security headers on every response |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |

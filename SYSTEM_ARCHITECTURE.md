@@ -11,7 +11,7 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (279) ── routes/api.php (47) ── callback routes (2) = 328 routes
+Laravel 13 ── routes/web.php (280) ── routes/api.php (47) ── callback routes (2) = 329 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (230 tests) |
+| `tests/Feature` | 45 feature test classes (235 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50528731122`, pass 28, tests 230/5224, commit
+  (`astawus/astu`; latest verified run `50597947869`, pass 29, tests 235/5291, commit
+  `b17801a`; previous pass 28 run `50528731122`, tests 230/5224, commit
   `2e67039`; previous pass 27 run `50525991296`, tests 221/5157, commit `465c687`; previous
   pass 26 run `50514210327`, tests 220/5139, commit `eaae8c4`; previous pass 25 run
   `50504858075`, tests 213/5089, commit `516507f`; previous pass 24 run `50502133691`, tests
@@ -168,7 +169,13 @@ account can reach platform routes or platform-wide data.
   privileged accounts cannot disable 2FA; admins with `users.manage` can reset another
   user's 2FA within tenant/platform-admin guards. API login requires `two_factor_code` for
   enabled accounts, refuses unenrolled privileged accounts (403) and throttles failures
-  (422, `api-two-factor:` 5/60 s per user+IP).
+  (422, `api-two-factor:` 5/60 s per user+IP). Pass 29 adds profile recovery-code
+  regeneration: `POST /profile/two-factor/recovery-codes` requires the current password
+  plus a valid TOTP or remaining recovery code through `TwoFactorService::verify()`,
+  throttles failed codes at 5 attempts/60 s per user+IP (`two-factor-regenerate:`),
+  replaces all 8 codes (old codes fail immediately, TOTP secret unchanged), flashes the new
+  codes once and audits success/failure; the form is available on `/profile/two-factor`
+  for enabled accounts including privileged accounts.
 - Credential/session lifecycle (pass 28): `CredentialRevocationService::revokeAll()` deletes
   stored database sessions (optionally keeping the current id), revokes Sanctum tokens and
   rotates `remember_token` in one transaction; admin password reset, admin 2FA reset and
@@ -202,7 +209,7 @@ account can reach platform routes or platform-wide data.
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
 | `LibraryService` | Transactional physical library issue/return, barcode generation, single active title loan guard and overdue fine invoicing |
-| `TwoFactorService` | TOTP setup/confirm/disable, recovery-code hashing/consumption, replay-checked verification and session pending/enrollment keys |
+| `TwoFactorService` | TOTP setup/confirm/disable, recovery-code generation/regeneration/hashing/consumption, replay-checked verification and session pending/enrollment keys |
 | `CredentialRevocationService` | Transactional session/token/remember-token revocation (`revokeAll`, `revokeTokens`) used by admin resets, suspension and profile credential changes |
 | `RegressionService` | Dataset construction, OLS fit, metrics, persisted predictions |
 | `SmsManager` + adapters | Provider resolution from `integrations`, live/test decisions |
@@ -438,8 +445,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs — tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) —
-  on GitHub for the `astawus/astu` repository; latest verified run `50528731122` passed all
-  three jobs (pass 28, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50597947869` passed all
+  three jobs (pass 29, tests 235/5291, commit `b17801a`; previous pass 28 run
+  `50528731122`, tests 230/5224, commit `2e67039`; previous pass 27 run `50525991296`,
   tests 221/5157, commit `465c687`; previous pass 26 run `50514210327`, tests 220/5139;
   previous pass 19 run `50386256365` passed all three jobs with tests 189/3356, commit
   `e628589`; previous pass 18 run `50372023461` and docs run `50372463780` passed with tests
@@ -494,7 +502,16 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   self-suspension via update refused; forced-password logout allowed); `CredentialRevocationTest`
   9/67; suite 230/5224 across 45 classes; no route/permission/role/schema/view changes;
   K-56 updated. Commit `2e67039`; GitHub Actions CI run `50528731122` passed all three jobs
-  (`tests` 230/5224, `lint`, `static`).
+  (`tests` 230/5224, `lint`, `static`). Pass 29 added two-factor recovery-code regeneration
+  (`TwoFactorService::regenerateRecoveryCodes()`; `POST /profile/two-factor/recovery-codes`
+  requiring current password plus valid TOTP/remaining recovery code, 5 failed attempts/60 s
+  per user+IP throttle, old-code invalidation, new-codes flash, TOTP secret preserved and
+  audit actions; profile form available to privileged enabled accounts); `TwoFactorAuthenticationTest`
+  expanded to 19/326; suite 235/5291 across 45 classes; 1 new web route (329 routes: 280 web
+  + 47 API v1 + 2 callbacks); no permission/role/schema/dependency changes; K-56 narrowed to
+  WebAuthn/push factors and optional 2FA for non-privileged users. Commit `b17801a`;
+  GitHub Actions CI run `50597947869` passed all three jobs (`tests` 235/5291, `lint`,
+  `static`).
 
 ## 12. Extension points
 
@@ -523,8 +540,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Passwords hashed; forced rotation; database sessions, remember token and Sanctum API
   tokens revoked on admin password/2FA resets, suspension and profile password changes, and
   API tokens revoked when a non-privileged user disables own 2FA; optional TOTP 2FA with
-  encrypted secrets/recovery codes, replay protection and throttled challenge/API
-  verification (mandatory enrolment for privileged roles, admin reset audited).
+  encrypted secrets/recovery codes, replay protection, password-plus-code throttled
+  recovery-code regeneration and throttled challenge/API verification (mandatory enrolment
+  for privileged roles, admin reset audited).
 - App keys and integration configs live in `.env`/encrypted casts.
 - Audit trail for sensitive operations.
 - Uploads enforce named extension/size/filename/content-signature profiles, are stored under
