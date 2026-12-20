@@ -33,8 +33,10 @@ class SecurityHeaders
     public static function apply(Response $response, ?string $nonce = null): Response
     {
         $nonce ??= self::currentNonce();
+        $reportUri = self::reportUrl();
 
-        $response->headers->set('Content-Security-Policy', self::policy($nonce));
+        $response->headers->set('Content-Security-Policy', self::policy($nonce, $reportUri));
+        $response->headers->set('Reporting-Endpoints', self::reportGroup().'="'.$reportUri.'"');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -59,8 +61,11 @@ class SecurityHeaders
         return (string) (request()->attributes->get('csp_nonce') ?: self::newNonce());
     }
 
-    public static function policy(string $nonce): string
+    public static function policy(string $nonce, ?string $reportUri = null): string
     {
+        $reportUri ??= self::reportUrl();
+        $reportGroup = self::reportGroup();
+
         return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'nonce-{$nonce}'",
@@ -77,6 +82,23 @@ class SecurityHeaders
             "frame-ancestors 'none'",
             "worker-src 'self'",
             "manifest-src 'self'",
+            "report-uri {$reportUri}",
+            "report-to {$reportGroup}",
         ]);
+    }
+
+    public static function reportPath(): string
+    {
+        return (string) config('security.csp.report_path', '/security/csp-report');
+    }
+
+    public static function reportUrl(): string
+    {
+        return url(self::reportPath());
+    }
+
+    public static function reportGroup(): string
+    {
+        return (string) config('security.csp.report_group', 'csp-endpoint');
     }
 }

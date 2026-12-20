@@ -55,5 +55,10 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($login.'|'.$request->ip());
         });
+
+        RateLimiter::for('csp-reports', function (Request $request) {
+            return Limit::perMinute(max(1, (int) config('security.csp.reports_per_minute', 60)))
+                ->by('csp-report|'.$request->ip());
+        });
     }
 }

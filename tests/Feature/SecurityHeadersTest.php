@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\School;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
@@ -29,12 +30,42 @@ class SecurityHeadersTest extends TestCase
 
     protected function assertBaselineHeaders($response): void
     {
+        $reportUrl = url('/security/csp-report');
+
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
         $response->assertHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        $response->assertHeader('Reporting-Endpoints', 'csp-endpoint="'.$reportUrl.'"');
         $response->assertHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    }
+
+    /**
+     * Run a callback with CSP reports written to a temporary log channel and
+     * return the log contents.
+     */
+    protected function captureCspLog(callable $callback): string
+    {
+        $path = storage_path('logs/csp-test-'.bin2hex(random_bytes(6)).'.log');
+
+        config()->set('logging.channels.csp_test', [
+            'driver' => 'single',
+            'path' => $path,
+            'level' => 'warning',
+            'replace_placeholders' => true,
+        ]);
+        config()->set('security.csp.log_channel', 'csp_test');
+        Log::forgetChannel('csp_test');
+
+        try {
+            $callback();
+
+            return is_file($path) ? (string) file_get_contents($path) : '';
+        } finally {
+            Log::forgetChannel('csp_test');
+            @unlink($path);
+        }
     }
 
     public function test_public_pages_send_baseline_headers_and_nonce_csp(): void
@@ -56,6 +87,8 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringNotContainsString("style-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringNotContainsString('unsafe-eval', $policy);
+        $this->assertStringContainsString('report-uri '.url('/security/csp-report'), $policy);
+        $this->assertStringContainsString('report-to csp-endpoint', $policy);
 
         $nonce = $this->nonceFromCsp($policy);
         $this->assertNotSame('', $nonce);
@@ -159,5 +192,169 @@ class SecurityHeadersTest extends TestCase
         $this->get('https://localhost/login')
             ->assertOk()
             ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    public function test_legacy_csp_report_is_sanitized_and_logged(): void
+    {
+        $raw = json_encode([
+            'csp-report' => [
+                'document-uri' => 'https://localhost/settings?tab=security',
+                'referrer' => 'https://localhost/',
+                'violated-directive' => 'script-src-elem',
+                'blocked-uri' => 'inline',
+                'source-file' => 'https://localhost/assets/app.js',
+                'line-number' => 12,
+                'column-number' => 34,
+                'status-code' => 200,
+                'script-sample' => "alert(1)\nsecond line",
+                'original-policy' => "default-src 'self'; script-src 'self'",
+                'disposition' => 'enforce',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $log = $this->captureCspLog(function () use ($raw): void {
+            $response = $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/csp-report',
+            ], $raw);
+
+            $response->assertNoContent();
+            $this->assertBaselineHeaders($response);
+        });
+
+        $this->assertStringContainsString('csp.violation', $log);
+        $this->assertStringContainsString('"effective_directive":"script-src-elem"', $log);
+        $this->assertStringContainsString('"blocked_uri":"inline"', $log);
+        $this->assertStringContainsString('"document_uri":"https://localhost/settings?tab=security"', $log);
+        $this->assertStringContainsString('"line_number":12', $log);
+        $this->assertStringContainsString('"status_code":200', $log);
+        $this->assertStringContainsString('alert(1) second line', $log);
+        $this->assertStringNotContainsString("alert(1)\nsecond line", $log);
+        $this->assertSame(1, substr_count($log, 'csp.violation'));
+    }
+
+    public function test_reporting_api_batch_logs_only_csp_violations_with_camel_case_fields(): void
+    {
+        $raw = json_encode([
+            [
+                'type' => 'csp-violation',
+                'age' => 10,
+                'url' => 'https://localhost/settings',
+                'body' => [
+                    'documentURL' => 'https://localhost/settings',
+                    'blockedURL' => 'https://evil.example/x.js',
+                    'effectiveDirective' => 'script-src-elem',
+                    'sourceFile' => 'https://localhost/settings',
+                    'lineNumber' => 5,
+                    'columnNumber' => 9,
+                    'statusCode' => 200,
+                    'sample' => 'bad()',
+                    'originalPolicy' => "script-src 'self'",
+                    'disposition' => 'enforce',
+                ],
+            ],
+            [
+                'type' => 'deprecation',
+                'body' => ['id' => 'ignored-report'],
+            ],
+            [
+                'type' => 'csp-violation',
+                'body' => [
+                    'documentURL' => 'https://localhost/settings',
+                    'blockedURL' => 'inline',
+                    'effectiveDirective' => 'style-src-elem',
+                    'lineNumber' => 2,
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $log = $this->captureCspLog(function () use ($raw): void {
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/reports+json; charset=utf-8',
+            ], $raw)->assertNoContent();
+        });
+
+        $this->assertStringContainsString('"count":2', $log);
+        $this->assertStringContainsString('"blocked_uri":"https://evil.example/x.js"', $log);
+        $this->assertStringContainsString('"effective_directive":"script-src-elem"', $log);
+        $this->assertStringContainsString('"effective_directive":"style-src-elem"', $log);
+        $this->assertStringContainsString('"line_number":5', $log);
+        $this->assertStringNotContainsString('ignored-report', $log);
+        $this->assertSame(1, substr_count($log, 'csp.violation'));
+    }
+
+    public function test_csp_report_endpoint_rejects_unsupported_malformed_oversized_and_excessive_payloads(): void
+    {
+        $log = $this->captureCspLog(function (): void {
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'text/plain',
+            ], 'report')->assertStatus(415)->assertJson(['message' => 'Unsupported CSP report content type.']);
+
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/csp-report',
+            ], '{not-json')->assertStatus(400)->assertJson(['message' => 'Invalid CSP report payload.']);
+
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/csp-report',
+            ], json_encode(['csp-report' => []], JSON_THROW_ON_ERROR))
+                ->assertStatus(400)
+                ->assertJson(['message' => 'Invalid CSP report payload.']);
+
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/reports+json',
+            ], json_encode(['not-a-list' => true], JSON_THROW_ON_ERROR))
+                ->assertStatus(400)
+                ->assertJson(['message' => 'Invalid CSP report payload.']);
+
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/reports+json',
+            ], json_encode([['type' => 'csp-violation', 'body' => 'wrong']], JSON_THROW_ON_ERROR))
+                ->assertStatus(400)
+                ->assertJson(['message' => 'Invalid CSP report payload.']);
+
+            config()->set('security.csp.max_body_bytes', 64);
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/csp-report',
+            ], str_repeat('x', 65))->assertStatus(413)->assertJson(['message' => 'CSP report payload is too large.']);
+
+            config()->set('security.csp.max_body_bytes', 65536);
+            config()->set('security.csp.max_reports_per_payload', 1);
+            $payload = json_encode([
+                ['type' => 'csp-violation', 'body' => ['effectiveDirective' => 'script-src-elem']],
+                ['type' => 'csp-violation', 'body' => ['effectiveDirective' => 'style-src-elem']],
+            ], JSON_THROW_ON_ERROR);
+            $this->call('POST', route('security.csp-report'), [], [], [], [
+                'CONTENT_TYPE' => 'application/reports+json',
+            ], $payload)
+                ->assertStatus(413)
+                ->assertJson(['message' => 'CSP report payload contains too many entries.']);
+        });
+
+        $this->assertSame('', $log);
+    }
+
+    public function test_csp_report_endpoint_is_rate_limited_per_ip(): void
+    {
+        config()->set('security.csp.reports_per_minute', 2);
+
+        $raw = json_encode([
+            'csp-report' => [
+                'effective-directive' => 'script-src-elem',
+                'blocked-uri' => 'inline',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $log = $this->captureCspLog(function () use ($raw): void {
+            $send = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->call('POST', route('security.csp-report'), [], [], [], [
+                    'CONTENT_TYPE' => 'application/csp-report',
+                ], $raw);
+
+            $send('198.51.100.10')->assertNoContent();
+            $send('198.51.100.10')->assertNoContent();
+            $send('198.51.100.10')->assertStatus(429);
+            $send('198.51.100.11')->assertNoContent();
+        });
+
+        $this->assertSame(3, substr_count($log, 'csp.violation'));
     }
 }

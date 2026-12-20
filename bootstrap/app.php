@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\WebhookController;
+use App\Http\Controllers\CspReportController;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsureTwoFactorEnrollment;
 use App\Http\Middleware\ResolveTenant;
@@ -23,6 +24,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // Provider callbacks are server-to-server: no session, no CSRF and no tenant context.
             Route::post('/sms/callback/{provider}', [WebhookController::class, 'sms'])->name('sms.callback');
             Route::post('/payments/callback/{provider}', [WebhookController::class, 'payment'])->name('payments.callback');
+
+            // Browser CSP reports carry no session or CSRF token; the payload is
+            // validated, capped and rate limited before sanitized logging.
+            Route::post(SecurityHeaders::reportPath(), [CspReportController::class, 'store'])
+                ->middleware('throttle:csp-reports')
+                ->name('security.csp-report');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
