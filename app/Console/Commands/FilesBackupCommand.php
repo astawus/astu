@@ -3,11 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupFileService;
+use App\Services\Backup\BackupOffsiteUploader;
 use App\Support\Audit;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -25,7 +25,7 @@ class FilesBackupCommand extends Command
 
     protected $description = 'Archive uploads and .env into an encrypted, checksummed backup and optionally copy it off-site';
 
-    public function handle(BackupFileService $service): int
+    public function handle(BackupFileService $service, BackupOffsiteUploader $offsite): int
     {
         $directory = $this->option('path') ?: config('backup.files.path', storage_path('app/backups/files'));
         $keep = $this->option('keep') !== null
@@ -133,28 +133,11 @@ class FilesBackupCommand extends Command
             $this->line("Pruned {$pruned} old file archive(s), keeping {$keep}.");
         }
 
-        $disk = trim((string) config('backup.offsite.disk', ''));
+        $disk = $offsite->configuredDisk();
 
         if ($disk !== '' && ! $this->option('no-offsite')) {
-            $prefix = trim((string) config('backup.offsite.path', 'backups/files'), '/');
-            $remoteArchive = ($prefix !== '' ? $prefix.'/' : '').basename($destination);
-
             try {
-                $stream = fopen($destination, 'rb');
-
-                if ($stream === false) {
-                    throw new RuntimeException('Unable to open the local archive for upload.');
-                }
-
-                try {
-                    Storage::disk($disk)->put($remoteArchive, $stream);
-                } finally {
-                    if (is_resource($stream)) {
-                        fclose($stream);
-                    }
-                }
-
-                Storage::disk($disk)->put($remoteArchive.'.sha256', (string) file_get_contents($destination.'.sha256'));
+                $remoteArchive = $offsite->upload($destination, (string) config('backup.offsite.path', 'backups/files'));
             } catch (Throwable $exception) {
                 Audit::log(
                     'system.backup_offsite_failed',

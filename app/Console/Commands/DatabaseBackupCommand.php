@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Backup\BackupFileService;
+use App\Services\Backup\BackupOffsiteUploader;
 use App\Support\Audit;
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
@@ -17,11 +18,12 @@ class DatabaseBackupCommand extends Command
         {--connection= : Database connection name (defaults to the default connection)}
         {--path= : Directory to write backups into (defaults to backup.path)}
         {--keep= : Number of backup files to retain (defaults to backup.keep)}
-        {--no-encrypt : Store an unencrypted .sql/.sqlite dump even when database backup encryption is enabled}';
+        {--no-encrypt : Store an unencrypted .sql/.sqlite dump even when database backup encryption is enabled}
+        {--no-offsite : Skip uploading the backup to the configured off-site disk}';
 
-    protected $description = 'Create an encrypted, checksummed database backup and prune backups beyond the retention limit';
+    protected $description = 'Create an encrypted, checksummed database backup, optionally copy it off-site, and prune backups beyond the retention limit';
 
-    public function handle(BackupFileService $service): int
+    public function handle(BackupFileService $service, BackupOffsiteUploader $offsite): int
     {
         $connectionName = $this->option('connection') ?: config('database.default');
         $connection = DB::connection($connectionName);
@@ -116,6 +118,34 @@ class DatabaseBackupCommand extends Command
 
         if ($pruned > 0) {
             $this->line("Pruned {$pruned} old backup(s), keeping {$keep}.");
+        }
+
+        $disk = $offsite->configuredDisk();
+
+        if ($disk !== '' && ! $this->option('no-offsite')) {
+            try {
+                $remoteArchive = $offsite->upload($destination, (string) config('backup.offsite.database_path', 'backups/database'));
+            } catch (\Throwable $exception) {
+                Audit::log(
+                    'system.backup_offsite_failed',
+                    null,
+                    "Off-site upload to disk {$disk} failed",
+                    new: ['file' => basename($destination), 'error' => $exception->getMessage()],
+                );
+
+                $this->error("Off-site upload failed: {$exception->getMessage()}");
+
+                return self::FAILURE;
+            }
+
+            Audit::log(
+                'system.backup_uploaded',
+                null,
+                "Database backup uploaded to off-site disk {$disk}",
+                new: ['file' => basename($destination), 'disk' => $disk, 'remote' => $remoteArchive],
+            );
+
+            $this->info("Uploaded to disk {$disk}: {$remoteArchive}");
         }
 
         return self::SUCCESS;

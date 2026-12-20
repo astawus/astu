@@ -7,6 +7,7 @@ use App\Services\Backup\BackupFileService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use PDO;
 use Tests\TestCase;
 
@@ -448,6 +449,113 @@ class DatabaseBackupTest extends TestCase
         } finally {
             @unlink($emptyTemp);
         }
+    }
+
+    public function test_database_backup_uploads_encrypted_dump_and_checksum_sidecar_offsite(): void
+    {
+        $source = $this->tempDirectory.DIRECTORY_SEPARATOR.'source.sqlite';
+        $this->makeSqliteConnection($source);
+
+        $backupDirectory = $this->tempDirectory.DIRECTORY_SEPARATOR.'backups';
+
+        config([
+            'backup.offsite.disk' => 'offsite',
+            'backup.offsite.database_path' => 'backups/database',
+        ]);
+        Storage::fake('offsite');
+
+        $this->artisan('db:backup', [
+            '--connection' => 'backup_sqlite',
+            '--path' => $backupDirectory,
+            '--keep' => 2,
+        ])
+            ->expectsOutputToContain('Backup created:')
+            ->expectsOutputToContain('Uploaded to disk offsite: backups/database/')
+            ->assertSuccessful();
+
+        $files = glob($backupDirectory.DIRECTORY_SEPARATOR.'iems-*.sqlite.enc') ?: [];
+        $this->assertCount(1, $files);
+        $backup = $files[0];
+        $remote = 'backups/database/'.basename($backup);
+
+        Storage::disk('offsite')->assertExists($remote);
+        Storage::disk('offsite')->assertExists($remote.'.sha256');
+        $this->assertSame(hash_file('sha256', $backup), hash('sha256', (string) Storage::disk('offsite')->get($remote)));
+        $this->assertSame((string) file_get_contents($backup.'.sha256'), Storage::disk('offsite')->get($remote.'.sha256'));
+
+        $created = AuditLog::query()->where('action', 'system.backup_created')->latest('id')->first();
+        $this->assertNotNull($created);
+
+        $uploaded = AuditLog::query()->where('action', 'system.backup_uploaded')->latest('id')->first();
+        $this->assertNotNull($uploaded);
+        $this->assertSame(basename($backup), $uploaded->new_values['file']);
+        $this->assertSame('offsite', $uploaded->new_values['disk']);
+        $this->assertSame($remote, $uploaded->new_values['remote']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'system.backup_offsite_failed']);
+    }
+
+    public function test_database_backup_no_offsite_option_skips_the_remote_copy(): void
+    {
+        $source = $this->tempDirectory.DIRECTORY_SEPARATOR.'source.sqlite';
+        $this->makeSqliteConnection($source);
+
+        $backupDirectory = $this->tempDirectory.DIRECTORY_SEPARATOR.'backups';
+
+        config([
+            'backup.offsite.disk' => 'offsite',
+            'backup.offsite.database_path' => 'backups/database',
+        ]);
+        Storage::fake('offsite');
+
+        $this->artisan('db:backup', [
+            '--connection' => 'backup_sqlite',
+            '--path' => $backupDirectory,
+            '--keep' => 2,
+            '--no-offsite' => true,
+        ])
+            ->expectsOutputToContain('Backup created:')
+            ->assertSuccessful();
+
+        $files = glob($backupDirectory.DIRECTORY_SEPARATOR.'iems-*.sqlite.enc') ?: [];
+        $this->assertCount(1, $files);
+        $this->assertFileExists($files[0].'.sha256');
+        $this->assertSame([], Storage::disk('offsite')->allFiles());
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'system.backup_uploaded']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'system.backup_offsite_failed']);
+    }
+
+    public function test_database_backup_offsite_failure_keeps_the_local_backup_and_is_audited(): void
+    {
+        $source = $this->tempDirectory.DIRECTORY_SEPARATOR.'source.sqlite';
+        $this->makeSqliteConnection($source);
+
+        $backupDirectory = $this->tempDirectory.DIRECTORY_SEPARATOR.'backups';
+
+        config([
+            'backup.offsite.disk' => 'missing-offsite-disk',
+            'backup.offsite.database_path' => 'backups/database',
+        ]);
+
+        $this->artisan('db:backup', [
+            '--connection' => 'backup_sqlite',
+            '--path' => $backupDirectory,
+            '--keep' => 2,
+        ])
+            ->expectsOutputToContain('Backup created:')
+            ->expectsOutputToContain('Off-site upload failed:')
+            ->assertFailed();
+
+        $files = glob($backupDirectory.DIRECTORY_SEPARATOR.'iems-*.sqlite.enc') ?: [];
+        $this->assertCount(1, $files);
+        $this->assertFileExists($files[0].'.sha256');
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.backup_created']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'system.backup_uploaded']);
+
+        $failed = AuditLog::query()->where('action', 'system.backup_offsite_failed')->latest('id')->first();
+        $this->assertNotNull($failed);
+        $this->assertSame(basename($files[0]), $failed->new_values['file']);
+        $this->assertNotEmpty($failed->new_values['error']);
     }
 
     public function test_in_memory_sqlite_database_cannot_be_backed_up(): void

@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 32 - CSP violation report collection)
+Last updated: 2026-12-20 (hardening pass 33 - database backup off-site copies)
 
 ## 1. Vision
 
@@ -346,7 +346,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Regression coverage: `DashboardRoutingTest` (5 tests / 55 assertions) follows the
   redirect for every role family and asserts the target dashboard renders.
 
-### 3.17 Encrypted database backups at rest (F-40, pass 20; authenticated `IEMSENC2` in pass 21)
+### 3.17 Encrypted database backups at rest (F-40, pass 20; authenticated `IEMSENC2` in pass 21; off-site copies pass 33)
 
 - `php artisan db:backup` encrypts MySQL/MariaDB `.sql` and SQLite `.sqlite` dumps by
   default into `iems-YYYYMMDD_HHMMSS.sql.enc` / `.sqlite.enc` using
@@ -363,6 +363,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   newest `BACKUP_KEEP`/`--keep` database backups across `.sql`, `.sqlite`, `.sql.enc` and
   `.sqlite.enc`, deleting sidecars with pruned files. `system.backup_created` records
   `file`, `size`, `sha256` and `encrypted`.
+- Pass 33 extends optional off-site copies (`BACKUP_OFFSITE_DISK`) to `db:backup`: after the
+  local backup succeeds, `App\Services\Backup\BackupOffsiteUploader` streams the archive and
+  its `.sha256` sidecar to the configured disk under `BACKUP_OFFSITE_DATABASE_PATH` (default
+  `backups/database`); `--no-offsite` skips it. Success audits `system.backup_uploaded`
+  (`file`, `disk`, `remote`); failures audit `system.backup_offsite_failed`, exit non-zero,
+  leave the local backup intact and clean up any partial remote archive/sidecar pair. The
+  same uploader handles `backup:files` under `BACKUP_OFFSITE_PATH` (default `backups/files`).
 - `php artisan backup:verify FILE [--checksum]` verifies the sidecar, decrypts and
   authenticates `.sql.enc`/`.sqlite.enc` (rejecting tampering, truncation, reordering and
   trailing data), rejects empty plaintext and requires a `SQLite format 3` header for
@@ -373,11 +380,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Platform → Backups shows database and files encryption state/key status and lists encrypted
   database dumps with the encrypted badge, checksum sidecar preview, safe download and audit.
 - No new routes, permissions, roles, migration or tables. Tests: `DatabaseBackupTest`
-  (9 tests / 102 assertions) and `FilesBackupTest` (3 tests / 69 assertions); full suite 243
-  tests / 5448 assertions across 45 classes (pass 32). K-60 records the remaining limits: legacy
+  (12 tests / 133 assertions, including encrypted off-site upload, `--no-offsite` and upload
+  failure auditing) and `FilesBackupTest` (3 tests / 69 assertions); full suite 246 tests /
+  5479 assertions across 45 classes (pass 33). K-60 records the remaining limits: legacy
   read-only `IEMSENC1` archives lack an authenticated MAC, key loss makes backups
-  unrecoverable, database restore remains manual, and off-site upload still applies to
-  `backup:files` only (K-43).
+  unrecoverable, database restore remains manual, and a real remote off-site bucket is still
+  unverified (K-43).
 
 ### 3.18 Accessibility and keyboard navigation (F-46, passes 23–25)
 
@@ -591,6 +599,27 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   K-59 narrows to no report-only rollout, HTTPS-dependent HSTS and CSP not replacing output
   escaping; the collector is unauthenticated but throttled, validated and log-only.
 
+### 3.26 Database backup off-site copies (pass 33, K-60 narrowed)
+
+- `App\Services\Backup\BackupOffsiteUploader` centralises optional off-site uploads for both
+  backup commands on `BACKUP_OFFSITE_DISK`: it streams the local archive and then the
+  `.sha256` sidecar to the configured disk, returning the remote archive path; if sidecar
+  upload fails it removes the partial remote pair and rethrows.
+- `db:backup` now accepts `--no-offsite` and, after local creation/pruning/audit, uploads the
+  encrypted or plain dump and sidecar under `BACKUP_OFFSITE_DATABASE_PATH` (default
+  `backups/database`). Success audits `system.backup_uploaded` with `file`, `disk` and
+  `remote`; failure audits `system.backup_offsite_failed` (with `file` and `error`), exits
+  non-zero and keeps the local backup. `backup:files` keeps using `BACKUP_OFFSITE_PATH`
+  (default `backups/files`) with `system.files_backup_uploaded`.
+- `DatabaseBackupTest` expanded from 9/102 to **12 tests / 133 assertions**, adding off-site
+  archive/sidecar equality and audit assertions, `--no-offsite` skipping and a missing-disk
+  failure that preserves the local backup. Full suite **246 tests / 5479 assertions**
+  across 45 classes; no routes, permissions, roles, migrations, tables, views or dependencies
+  changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions; 17
+  roles; 22 migrations: 19 application + 3 framework; 91 tables). K-60 narrows off-site
+  coverage to both backup commands; remaining limits are manual database restore, legacy
+  `IEMSENC1` authentication, key loss and verifying a real remote bucket (K-43).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -601,7 +630,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume `EXPLAIN`/workload tuning, caching and queue monitoring remain F-41/F-44/F-45 |
-| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers |
+| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
 
@@ -683,7 +712,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     authenticates encrypted dumps and `backup:decrypt FILE --output=FILE [--force]` performs
     an audited recovery decryption without overwriting by default; tampering, truncation,
     trailing data and wrong keys fail with no partial output; retention prunes
-    encrypted/plain dumps and sidecars together.
+    encrypted/plain dumps and sidecars together; when `BACKUP_OFFSITE_DISK` is configured the
+    dump and sidecar are uploaded off-site (`BACKUP_OFFSITE_DATABASE_PATH`, `--no-offsite`
+    skips) with success/failure audits, and `backup:files` uploads likewise under
+    `BACKUP_OFFSITE_PATH`.
 18. Every HTML layout provides a skip link to a focusable `main` landmark with a locale
     `lang` attribute; app/public navigation landmarks are labelled and active sidebar links
     carry `aria-current="page"`; the mobile sidebar toggle exposes `aria-controls`/

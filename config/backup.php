@@ -82,14 +82,17 @@ return [
     |--------------------------------------------------------------------------
     |
     | Set BACKUP_OFFSITE_DISK to any configured filesystem disk (for example
-    | "s3") to upload each files archive and its checksum sidecar after a
-    | successful local backup. Leave empty to keep backups local only.
+    | "s3") to upload each database dump and files archive plus its .sha256
+    | checksum sidecar after a successful local backup. Database dumps use
+    | BACKUP_OFFSITE_DATABASE_PATH and files archives use BACKUP_OFFSITE_PATH.
+    | Leave BACKUP_OFFSITE_DISK empty to keep backups local only.
     |
     */
 
     'offsite' => [
         'disk' => env('BACKUP_OFFSITE_DISK', ''),
         'path' => env('BACKUP_OFFSITE_PATH', 'backups/files'),
+        'database_path' => env('BACKUP_OFFSITE_DATABASE_PATH', 'backups/database'),
     ],
 
 ];
