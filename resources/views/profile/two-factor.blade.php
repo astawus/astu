@@ -65,6 +65,26 @@
                             </div>
                         </form>
                     @endif
+
+                    <hr class="my-4">
+                    <div class="small text-muted mb-2">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+                        Regenerate recovery codes if they were lost or exposed. This invalidates all existing recovery codes and shows the new set once.
+                    </div>
+                    <form method="POST" action="{{ route('profile.two-factor.recovery-codes') }}" class="row g-2 align-items-end" data-confirm="Regenerate recovery codes? All existing recovery codes will stop working immediately.">
+                        @csrf
+                        <div class="col-md-4">
+                            <label class="form-label" for="regenerate_current_password">Current password</label>
+                            <input type="password" class="form-control @error('current_password') is-invalid @enderror" id="regenerate_current_password" name="current_password" required autocomplete="current-password">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="regenerate_code">Authenticator or recovery code</label>
+                            <input type="text" class="form-control @error('code') is-invalid @enderror" id="regenerate_code" name="code" required maxlength="30" autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX">
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Regenerate codes</button>
+                        </div>
+                    </form>
                 @elseif ($secret)
                     <div class="alert alert-info small">
                         <i class="bi bi-phone me-1" aria-hidden="true"></i>

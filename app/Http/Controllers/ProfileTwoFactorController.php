@@ -8,6 +8,7 @@ use App\Support\QrCode;
 use App\Support\Totp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -112,5 +113,50 @@ class ProfileTwoFactorController extends Controller
 
         return redirect()->route('profile.two-factor.edit')
             ->with('success', 'Two-factor authentication disabled. Existing API tokens were revoked.');
+    }
+
+    public function regenerateRecoveryCodes(Request $request, TwoFactorService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'code' => ['required', 'string', 'max:30'],
+        ]);
+
+        $user = $request->user();
+
+        if (! $user->hasTwoFactorEnabled()) {
+            return back()->with('error', 'Two-factor authentication is not enabled for this account.');
+        }
+
+        $throttleKey = 'two-factor-regenerate:'.$user->id.'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            throw ValidationException::withMessages([
+                'code' => "Too many authentication attempts. Please try again in {$seconds} seconds.",
+            ]);
+        }
+
+        $result = $service->verify($user, trim($data['code']));
+
+        if (! $result['valid']) {
+            RateLimiter::hit($throttleKey, 60);
+            $this->audit('auth.two_factor_recovery_codes_regenerate_failed', $user, 'Two-factor recovery code regeneration failed');
+
+            throw ValidationException::withMessages([
+                'code' => 'The authentication code is invalid.',
+            ]);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        $codes = $service->regenerateRecoveryCodes($user);
+
+        $this->audit('auth.two_factor_recovery_codes_regenerated', $user, 'Two-factor authentication recovery codes regenerated; previous codes invalidated');
+
+        return redirect()->route('profile.two-factor.edit')
+            ->with('success', 'Recovery codes regenerated. Previous recovery codes no longer work.')
+            ->with('recovery_codes', $codes);
     }
 }

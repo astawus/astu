@@ -102,6 +102,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/two-factor/setup', [ProfileTwoFactorController::class, 'setup'])->name('profile.two-factor.setup');
     Route::post('/profile/two-factor/confirm', [ProfileTwoFactorController::class, 'confirm'])->name('profile.two-factor.confirm');
     Route::delete('/profile/two-factor', [ProfileTwoFactorController::class, 'disable'])->name('profile.two-factor.disable');
+    Route::post('/profile/two-factor/recovery-codes', [ProfileTwoFactorController::class, 'regenerateRecoveryCodes'])->name('profile.two-factor.recovery-codes');
 
     Route::get('/platform/context/{school?}', [SchoolContextController::class, 'switch'])
         ->name('platform.context');

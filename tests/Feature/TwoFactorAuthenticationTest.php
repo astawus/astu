@@ -689,4 +689,208 @@ class TwoFactorAuthenticationTest extends TestCase
 
         $this->assertSame(1, $teacher->tokens()->count());
     }
+
+    public function test_two_factor_service_regenerates_recovery_codes_and_invalidates_old_codes(): void
+    {
+        $user = User::factory()->create();
+        $service = app(TwoFactorService::class);
+        [, $oldCodes] = $this->enableTwoFactor($user);
+
+        $newCodes = $service->regenerateRecoveryCodes($user);
+        $user->refresh();
+
+        $this->assertCount(TwoFactorService::RECOVERY_CODE_COUNT, $newCodes);
+        $this->assertSame([], array_values(array_intersect($oldCodes, $newCodes)));
+        $this->assertFalse($service->verify($user, $oldCodes[0])['valid']);
+
+        $result = $service->verify($user, $newCodes[0]);
+
+        $this->assertTrue($result['valid']);
+        $this->assertSame('recovery', $result['method']);
+        $this->assertSame(TwoFactorService::RECOVERY_CODE_COUNT - 1, $result['remaining_recovery_codes']);
+    }
+
+    public function test_profile_recovery_code_regeneration_replaces_codes_and_requires_password_and_code(): void
+    {
+        $this->seedAccessControl();
+        $school = School::factory()->create();
+        $teacher = $this->userWithRole($school, 'teacher', [
+            'username' => 'regenerate.teacher',
+            'password' => 'Password@123',
+        ]);
+
+        [$secret, $oldCodes] = $this->enableTwoFactor($teacher);
+        $teacher->refresh();
+        $before = DB::table('users')->where('id', $teacher->id)->value('two_factor_recovery_codes');
+
+        $this->actingAs($teacher)
+            ->get(route('profile.two-factor.edit'))
+            ->assertOk()
+            ->assertSee('Regenerate codes');
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'wrong-password',
+                'code' => Totp::currentCode($secret),
+            ])
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertSame($before, DB::table('users')->where('id', $teacher->id)->value('two_factor_recovery_codes'));
+        $this->assertFalse(AuditLog::query()
+            ->whereIn('action', ['auth.two_factor_recovery_codes_regenerated', 'auth.two_factor_recovery_codes_regenerate_failed'])
+            ->exists());
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'Password@123',
+                'code' => 'not-a-code',
+            ])
+            ->assertSessionHasErrors('code');
+
+        $this->assertSame($before, DB::table('users')->where('id', $teacher->id)->value('two_factor_recovery_codes'));
+        $this->assertTrue(AuditLog::query()
+            ->where('action', 'auth.two_factor_recovery_codes_regenerate_failed')
+            ->where('model_id', $teacher->id)
+            ->exists());
+
+        $newCodes = null;
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'Password@123',
+                'code' => Totp::currentCode($secret),
+            ])
+            ->assertRedirect(route('profile.two-factor.edit'))
+            ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Recovery codes regenerated'))
+            ->assertSessionHas('recovery_codes', function ($codes) use ($oldCodes, &$newCodes) {
+                $newCodes = $codes;
+
+                return is_array($codes)
+                    && count($codes) === TwoFactorService::RECOVERY_CODE_COUNT
+                    && array_intersect($codes, $oldCodes) === [];
+            });
+
+        $teacher->refresh();
+        $this->assertSame($secret, $teacher->two_factor_secret);
+        $this->assertIsArray($newCodes);
+
+        $service = app(TwoFactorService::class);
+        $this->assertFalse($service->verify($teacher->fresh(), $oldCodes[0])['valid']);
+
+        $result = $service->verify($teacher->fresh(), (string) $newCodes[0]);
+
+        $this->assertTrue($result['valid']);
+        $this->assertSame('recovery', $result['method']);
+        $this->assertSame(TwoFactorService::RECOVERY_CODE_COUNT - 1, $result['remaining_recovery_codes']);
+        $this->assertTrue(AuditLog::query()
+            ->where('action', 'auth.two_factor_recovery_codes_regenerated')
+            ->where('model_id', $teacher->id)
+            ->exists());
+    }
+
+    public function test_profile_recovery_code_regeneration_rejected_when_two_factor_is_not_enabled(): void
+    {
+        $this->seedAccessControl();
+        $school = School::factory()->create();
+        $teacher = $this->userWithRole($school, 'teacher', [
+            'username' => 'regenerate.disabled',
+            'password' => 'Password@123',
+        ]);
+
+        $this->post(route('profile.two-factor.recovery-codes'), [
+            'current_password' => 'Password@123',
+            'code' => '123456',
+        ])->assertRedirect(route('login'));
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'Password@123',
+                'code' => '123456',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Two-factor authentication is not enabled for this account.');
+
+        $this->assertFalse(AuditLog::query()
+            ->whereIn('action', ['auth.two_factor_recovery_codes_regenerated', 'auth.two_factor_recovery_codes_regenerate_failed'])
+            ->exists());
+    }
+
+    public function test_profile_recovery_code_regeneration_is_throttled_after_five_failed_codes(): void
+    {
+        $this->seedAccessControl();
+        $school = School::factory()->create();
+        $teacher = $this->userWithRole($school, 'teacher', [
+            'username' => 'regenerate.throttle',
+            'password' => 'Password@123',
+        ]);
+
+        [$secret] = $this->enableTwoFactor($teacher);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->actingAs($teacher)
+                ->post(route('profile.two-factor.recovery-codes'), [
+                    'current_password' => 'Password@123',
+                    'code' => 'not-a-code',
+                ])
+                ->assertSessionHasErrors('code');
+        }
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'Password@123',
+                'code' => Totp::currentCode($secret),
+            ])
+            ->assertSessionHasErrors('code');
+
+        $this->assertStringContainsString('Too many authentication attempts', session('errors')->first('code'));
+        $this->assertCount(TwoFactorService::RECOVERY_CODE_COUNT, $teacher->fresh()->two_factor_recovery_codes);
+        $this->assertSame(5, AuditLog::query()
+            ->where('action', 'auth.two_factor_recovery_codes_regenerate_failed')
+            ->where('model_id', $teacher->id)
+            ->count());
+        $this->assertFalse(AuditLog::query()
+            ->where('action', 'auth.two_factor_recovery_codes_regenerated')
+            ->exists());
+    }
+
+    public function test_profile_recovery_code_regeneration_accepts_a_recovery_code_and_invalidates_it(): void
+    {
+        $this->seedAccessControl();
+        $school = School::factory()->create();
+        $teacher = $this->userWithRole($school, 'teacher', [
+            'username' => 'regenerate.recovery',
+            'password' => 'Password@123',
+        ]);
+
+        [$secret, $oldCodes] = $this->enableTwoFactor($teacher);
+        $teacher->refresh();
+        $newCodes = null;
+
+        $this->actingAs($teacher)
+            ->post(route('profile.two-factor.recovery-codes'), [
+                'current_password' => 'Password@123',
+                'code' => strtolower(str_replace('-', ' ', $oldCodes[0])),
+            ])
+            ->assertRedirect(route('profile.two-factor.edit'))
+            ->assertSessionHas('recovery_codes', function ($codes) use ($oldCodes, &$newCodes) {
+                $newCodes = $codes;
+
+                return is_array($codes)
+                    && count($codes) === TwoFactorService::RECOVERY_CODE_COUNT
+                    && array_intersect($codes, $oldCodes) === [];
+            });
+
+        $teacher->refresh();
+        $this->assertSame($secret, $teacher->two_factor_secret);
+        $this->assertIsArray($newCodes);
+
+        $service = app(TwoFactorService::class);
+        $this->assertFalse($service->verify($teacher->fresh(), $oldCodes[0])['valid']);
+        $this->assertFalse($service->verify($teacher->fresh(), $oldCodes[1])['valid']);
+        $this->assertTrue($service->verify($teacher->fresh(), (string) $newCodes[0])['valid']);
+        $this->assertTrue(AuditLog::query()
+            ->where('action', 'auth.two_factor_recovery_codes_regenerated')
+            ->where('model_id', $teacher->id)
+            ->exists());
+    }
 }

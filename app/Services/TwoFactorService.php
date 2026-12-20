@@ -55,12 +55,25 @@ class TwoFactorService
         $codes = $this->generateRecoveryCodes();
 
         $user->forceFill([
-            'two_factor_recovery_codes' => array_map(
-                fn (string $recoveryCode): string => Hash::make($this->normalizeRecoveryCode($recoveryCode)),
-                $codes,
-            ),
+            'two_factor_recovery_codes' => $this->hashRecoveryCodes($codes),
             'two_factor_confirmed_at' => now(),
             'two_factor_last_timestep' => null,
+        ])->save();
+
+        return $codes;
+    }
+
+    /**
+     * Replace the account's recovery codes and invalidate every previous code.
+     *
+     * @return array<int, string>
+     */
+    public function regenerateRecoveryCodes(User $user): array
+    {
+        $codes = $this->generateRecoveryCodes();
+
+        $user->forceFill([
+            'two_factor_recovery_codes' => $this->hashRecoveryCodes($codes),
         ])->save();
 
         return $codes;
@@ -160,6 +173,18 @@ class TwoFactorService
     public function normalizeRecoveryCode(string $code): string
     {
         return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '');
+    }
+
+    /**
+     * @param  array<int, string>  $codes
+     * @return array<int, string>
+     */
+    private function hashRecoveryCodes(array $codes): array
+    {
+        return array_map(
+            fn (string $recoveryCode): string => Hash::make($this->normalizeRecoveryCode($recoveryCode)),
+            $codes,
+        );
     }
 
     /**
