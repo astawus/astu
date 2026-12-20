@@ -174,13 +174,13 @@ class ApiV1Test extends TestCase
         $adminA = $this->userWithRole($schoolA, 'school_admin');
         $teacherA = $this->userWithRole($schoolA, 'teacher');
 
-        Sanctum::actingAs($teacherA);
+        Sanctum::actingAs($teacherA, ['api']);
 
         $this->getJson('/api/v1/students')->assertOk();
         $this->getJson('/api/v1/finance/invoices')->assertForbidden();
         $this->getJson('/api/v1/academic/years')->assertForbidden();
 
-        Sanctum::actingAs($adminA);
+        Sanctum::actingAs($adminA, ['api']);
 
         $this->getJson('/api/v1/students')
             ->assertOk()
@@ -207,7 +207,7 @@ class ApiV1Test extends TestCase
         $studentB = Student::factory()->forSchool($schoolB)->create();
 
         $platform = $this->platformAdmin();
-        Sanctum::actingAs($platform);
+        Sanctum::actingAs($platform, ['api']);
 
         $this->getJson('/api/v1/school')->assertForbidden();
 
@@ -269,7 +269,7 @@ class ApiV1Test extends TestCase
             'config' => [],
         ]);
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($admin, ['api']);
 
         $this->getJson('/api/v1/academic/years')
             ->assertOk()
@@ -340,13 +340,13 @@ class ApiV1Test extends TestCase
         $officer = $this->userWithRole($school, 'finance_officer');
         $teacher = $this->userWithRole($school, 'teacher');
 
-        Sanctum::actingAs($teacher);
+        Sanctum::actingAs($teacher, ['api']);
         $this->postJson('/api/v1/finance/invoices/'.$invoice->id.'/payments', [
             'amount' => 500,
             'method' => 'cash',
         ])->assertForbidden();
 
-        Sanctum::actingAs($officer);
+        Sanctum::actingAs($officer, ['api']);
 
         $this->postJson('/api/v1/finance/invoices/'.$invoice->id.'/payments', [
             'amount' => 1500,
@@ -450,7 +450,7 @@ class ApiV1Test extends TestCase
             'status' => 'unpaid',
         ]);
 
-        Sanctum::actingAs($studentUser);
+        Sanctum::actingAs($studentUser, ['api']);
 
         $this->getJson('/api/v1/portal/student/profile')
             ->assertOk()
@@ -483,7 +483,7 @@ class ApiV1Test extends TestCase
             'method' => 'bank_transfer',
         ])->assertForbidden();
 
-        Sanctum::actingAs($parentUser);
+        Sanctum::actingAs($parentUser, ['api']);
 
         $this->getJson('/api/v1/portal/parent/children')
             ->assertOk()
@@ -522,7 +522,7 @@ class ApiV1Test extends TestCase
         $parent = $this->userWithRole($school, 'parent');
         $student = Student::factory()->forSchool($school)->create();
 
-        Sanctum::actingAs($parent);
+        Sanctum::actingAs($parent, ['api']);
 
         $this->getJson('/api/v1/students/'.$student->id)->assertForbidden();
         $this->getJson('/api/v1/portal/student/profile')->assertForbidden();
@@ -538,7 +538,7 @@ class ApiV1Test extends TestCase
         $student = $this->enrolledStudent($school, $setup['year'], $setup['grade'], $setup['section']);
         $learner = $this->studentUser($school, $student);
 
-        Sanctum::actingAs($learner);
+        Sanctum::actingAs($learner, ['api']);
 
         $this->getJson('/api/v1/students')->assertForbidden();
         $this->getJson('/api/v1/teachers')->assertForbidden();
@@ -549,7 +549,7 @@ class ApiV1Test extends TestCase
         $this->getJson('/api/v1/portal/student/profile')->assertOk();
     }
 
-    public function test_api_token_abilities_are_not_required_to_exceed_user_role_and_unknown_token_fails(): void
+    public function test_api_token_ability_does_not_exceed_user_role_and_unknown_token_fails(): void
     {
         $this->seedAccessControl();
 
@@ -567,6 +567,80 @@ class ApiV1Test extends TestCase
         $this->withHeaders(['Authorization' => 'Bearer invalid-token'])
             ->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
+    }
+
+    public function test_api_tokens_require_api_ability_and_reject_other_abilities(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        $wrongAbility = $admin->createToken('read-only', ['read'])->plainTextToken;
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$wrongAbility])
+            ->getJson('/api/v1/auth/me')
+            ->assertForbidden();
+
+        Auth::forgetGuards();
+
+        $apiToken = $admin->createToken('api-client', ['api'])->plainTextToken;
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$apiToken])
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+    }
+
+    public function test_expired_api_tokens_are_rejected_and_pruned(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $admin = $this->userWithRole($school, 'school_admin');
+
+        $expired = $admin->createToken('expired', ['api'], now()->subHours(48));
+        $active = $admin->createToken('active', ['api'], now()->addDay());
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$expired->plainTextToken])
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        Auth::forgetGuards();
+
+        $this->artisan('sanctum:prune-expired', ['--hours' => 24])->assertSuccessful();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $expired->accessToken->id]);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $active->accessToken->id]);
+    }
+
+    public function test_api_login_issues_an_expiring_token_and_reports_expiry(): void
+    {
+        config(['sanctum.expiration' => 60]);
+
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $teacher = $this->userWithRole($school, 'teacher', [
+            'username' => 'expiringteacher',
+            'email' => 'expiring@example.test',
+            'password' => 'Password@123',
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'login' => 'expiringteacher',
+            'password' => 'Password@123',
+            'device_name' => 'expiry-test',
+        ])->assertCreated();
+
+        $this->assertNotNull($response->json('expires_at'));
+
+        $token = $teacher->tokens()->latest('id')->firstOrFail();
+        $this->assertNotNull($token->expires_at);
+        $this->assertTrue($token->expires_at->between(now()->addMinutes(59), now()->addMinutes(61)));
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$response->json('token')])
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
     }
 
     public function test_api_school_endpoint_requires_a_linked_school_for_non_portal_users(): void

@@ -25,7 +25,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware(['throttle:api-auth', 'throttle:api'])
         ->name('auth.login');
 
-    Route::middleware(['auth:sanctum', ResolveTenant::class, 'throttle:api'])->group(function () {
+    Route::middleware(['auth:sanctum', 'abilities:api', ResolveTenant::class, 'throttle:api'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::post('auth/logout-all', [AuthController::class, 'logoutAll'])->name('auth.logout-all');

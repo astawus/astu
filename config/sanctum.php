@@ -48,9 +48,13 @@ return [
     | considered expired. This will override any values set in the token's
     | "expires_at" attribute, but first-party sessions are not affected.
     |
+    | IEMS issues expiring API tokens by default (SANCTUM_TOKEN_EXPIRATION,
+    | 43200 minutes = 30 days). Set the environment value to 0 to disable
+    | expiry, which is not recommended for production.
+    |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION', 43200) ?: null,
 
     /*
     |--------------------------------------------------------------------------

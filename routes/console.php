@@ -18,3 +18,5 @@ Schedule::command('payments:reconcile')->hourlyAt(15)->withoutOverlapping();
 Schedule::command('audit:prune')->dailyAt('02:15')->withoutOverlapping();
 // Queue due scheduled SMS campaigns; temporary blockers (disabled switch, daily limit) defer to the next run.
 Schedule::command('sms:dispatch-scheduled')->everyMinute()->withoutOverlapping();
+// Remove API tokens that expired more than a day ago; active tokens are retained.
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:30')->withoutOverlapping();

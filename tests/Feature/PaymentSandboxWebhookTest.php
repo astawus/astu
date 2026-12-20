@@ -120,7 +120,7 @@ class PaymentSandboxWebhookTest extends TestCase
         $this->sandboxPaymentIntegration($school);
         $learner = $this->studentUser($school, $student);
 
-        Sanctum::actingAs($learner);
+        Sanctum::actingAs($learner, ['api']);
 
         $response = $this->postJson('/api/v1/portal/student/invoices/'.$invoice->id.'/payments/initiate', [
             'amount' => 500,
@@ -175,7 +175,7 @@ class PaymentSandboxWebhookTest extends TestCase
         ]);
 
         $learner = $this->studentUser($school, $student);
-        Sanctum::actingAs($learner);
+        Sanctum::actingAs($learner, ['api']);
 
         $this->postJson('/api/v1/portal/student/invoices/'.$invoice->id.'/payments/initiate', [
             'amount' => 500,
@@ -373,7 +373,7 @@ class PaymentSandboxWebhookTest extends TestCase
 
         // A finance officer verifies through the API; that is the only path to verified.
         $officer = $this->userWithRole($school, 'finance_officer');
-        Sanctum::actingAs($officer);
+        Sanctum::actingAs($officer, ['api']);
 
         $this->postJson('/api/v1/finance/payments/'.$payment->id.'/verify')
             ->assertOk()

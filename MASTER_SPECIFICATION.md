@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 34 - CSP report-only mode and trusted proxy HTTPS detection)
+Last updated: 2026-12-20 (hardening pass 35 - API token expiry, ability enforcement and pruning)
 
 ## 1. Vision
 
@@ -649,17 +649,37 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   JS progressive enhancement, output escaping and the unauthenticated throttled log-only
   report collector.
 
+### 3.28 API token expiry, ability enforcement and pruning (pass 35)
+
+- `config/sanctum.php` reads `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30
+  days; `0` disables expiry) into `sanctum.expiration`. Login tokens carry an explicit
+  `expires_at` and the `api` ability; `POST /api/v1/auth/login` returns `expires_at` and
+  the token list endpoint reports it.
+- The authenticated `/api/v1` group runs Sanctum's `CheckAbilities` middleware (alias
+  `abilities` in `bootstrap/app.php`) with `abilities:api`, so tokens must carry the `api`
+  ability in addition to satisfying the user's role permissions; a token lacking the
+  ability receives 403 and an expired token receives 401. Ability checks never replace
+  role/permission and tenant authorization.
+- `sanctum:prune-expired --hours=24` is scheduled daily at 02:30 in `routes/console.php`
+  to remove tokens expired for more than a day while retaining active tokens; pruning
+  uses the framework command and writes no audit rows.
+- `ApiV1Test` expanded from 13/150 to **16 tests / 161 assertions** (ability rejection,
+  expired-token rejection and pruning, login-issued expiry). Full suite **251 tests / 5521
+  assertions** across 45 classes; no routes, permissions, roles, migrations, tables, views
+  or dependencies changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86
+  permissions; 17 roles; 22 migrations: 19 application + 3 framework; 91 tables).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume `EXPLAIN`/workload tuning, caching and queue monitoring remain F-41/F-44/F-45 |
-| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives |
+| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, and scheduled pruning of expired API tokens |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
 
@@ -755,3 +775,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     accessible names, the public verification input is labelled, and flash/validation
     messages expose `role="status"`/`role="alert"`; rendered document structure and CSS/JS
     hooks are covered by `AccessibilityTest`.
+19. API tokens issued at `POST /api/v1/auth/login` carry the `api` ability and an explicit
+    `expires_at` derived from `SANCTUM_TOKEN_EXPIRATION` (default 30 days); authenticated
+    `/api/v1` routes require the `api` ability (403 otherwise), expired tokens are rejected
+    (401), and `sanctum:prune-expired --hours=24` runs daily to remove tokens expired for
+    more than a day.

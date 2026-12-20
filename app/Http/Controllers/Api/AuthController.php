@@ -105,7 +105,9 @@ class AuthController extends Controller
         }
 
         $deviceName = trim((string) ($data['device_name'] ?? '')) ?: 'api-client';
-        $token = $user->createToken($deviceName, ['api']);
+        $expirationMinutes = (int) config('sanctum.expiration');
+        $expiresAt = $expirationMinutes > 0 ? now()->addMinutes($expirationMinutes) : null;
+        $token = $user->createToken($deviceName, ['api'], $expiresAt);
 
         $user->forceFill(['last_login_at' => now()])->save();
 
@@ -117,6 +119,7 @@ class AuthController extends Controller
         return response()->json([
             'token_type' => 'Bearer',
             'token' => $token->plainTextToken,
+            'expires_at' => $expiresAt?->toIso8601String(),
             'user' => new UserResource($user->fresh()->load(['roles.permissions', 'school'])),
         ], 201);
     }
