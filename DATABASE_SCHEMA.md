@@ -25,7 +25,10 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `config/logging.php`). Pass 33 database backup off-site copies add no schema change
   (shared `BackupOffsiteUploader`, `config/backup.php` and `BACKUP_OFFSITE_DATABASE_PATH`
   only). Pass 34 CSP report-only rollout and trusted proxy settings add no schema change
-  (`config/security.php` `csp.report_only` and `config/trustedproxy.php` only).
+  (`config/security.php` `csp.report_only` and `config/trustedproxy.php` only). Pass 35 API
+  token expiry, ability enforcement and pruning add no schema change: it uses the existing
+  Sanctum `personal_access_tokens` columns (`abilities`, `expires_at`, `last_used_at`) and
+  only changes configuration, middleware, login response and the scheduled prune command.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

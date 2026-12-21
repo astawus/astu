@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-20 (hardening pass 34 - CSP report-only mode and trusted proxy HTTPS detection)
+Last run: 2026-12-20 (hardening pass 35 - API token expiry, ability enforcement and pruning)
 Command: `php artisan test --compact`
-Result: **248 passed, 5510 assertions, 0 failures** (45 classes, ~230 s, in-memory SQLite)
+Result: **251 passed, 5521 assertions, 0 failures** (45 classes, ~230 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -63,7 +63,7 @@ Result: **248 passed, 5510 assertions, 0 failures** (45 classes, ~230 s, in-memo
 | `SmsTestMessageTest` | 3 | 44 | Settings test SMS permission/validation, honest `pending_configuration` without provider, school-scoped live generic HTTP `accepted` with HTTP request/log assertions, `failed` on HTTP 503 without retry, recent SMS log, audit; never writes `delivered` |
 | `FeeAndCourseCrudTest` | 2 | 87 | Fee type/structure create/update/delete with validation, duplicate codes, cross-school 404, delete guards and audit; course edit form and update rules, admin-only delete with enrollment guard and file cleanup, tenant/role denials, audit |
 | `FinanceIntegrityTest` | 4 | 113 | Staff/portal duplicate provider transaction ID rejection scoped by school and method (allowed for different method/school, nullable references unaffected), database unique constraint backstop; rejected payment reference release by a verifier (permission/tenant checks, rejected-only guard, Payments UI action, audit with old/new values, reuse of the freed ID, pending-reference refusal); bulk invoice generation from active fee structures (grade-specific/school-wide matching, inactive structures/year/school isolation, existing skip, inactive/withdrawn students, re-run/no-structure warnings, permission/tenant validation, audit) |
-| `ApiV1Test` | 13 | 150 | REST API v1: health check; login/token issue/list/revoke/logout-all + revoked/unknown token 401; invalid/suspended/forced-password login rejection; login rate limit 429; 2FA-enabled school admin login with TOTP codes (including next-step code); permission middleware and cross-school isolation; platform `X-School-Id` context (unknown 404, absent 403) and orphan school context; academic/student/staff/attendance/exam/LMS/SMS/analytics JSON endpoints; finance pending payment recording, verify/reject/release-reference boundaries, duplicate provider reference 422, over-balance 422; student/parent portal ownership and staff-role restrictions |
+| `ApiV1Test` | 16 | 161 | REST API v1: health check; login/token issue/list/revoke/logout-all + revoked/unknown token 401; invalid/suspended/forced-password login rejection; login rate limit 429; 2FA-enabled school admin login with TOTP codes (including next-step code); permission middleware and cross-school isolation; platform `X-School-Id` context (unknown 404, absent 403) and orphan school context; academic/student/staff/attendance/exam/LMS/SMS/analytics JSON endpoints; finance pending payment recording, verify/reject/release-reference boundaries, duplicate provider reference 422, over-balance 422; student/parent portal ownership and staff-role restrictions; pass 35: `api` ability enforced (403 without it), expired-token rejection and `sanctum:prune-expired` pruning, login-issued token `expires_at` |
 | `SmsSandboxWebhookTest` | 9 | 88 | Settings mode validation (`test`, `sandbox`, `live` accepted; unknown mode rejected); sandbox test SMS `sandbox_accepted` with no HTTP exit; sandbox without `webhook_secret` stays `pending_configuration`; signed delivery callback `accepted`/`sandbox_accepted`→`delivered` with `delivered_at` + audit and duplicate idempotency; late/failed callback logged `ignored` without status regression; invalid signature/missing message id/unknown provider logged + rejected; live integration callback with matching secret; `sandbox:configure` + `sms:simulate-delivery` (incl. `--bad-signature` and fixture); `sms:simulate-bulk` sandbox contract + refusal when live SMS integration enabled |
 | `PaymentSandboxWebhookTest` | 12 | 218 | Portal web invoice pages show unconfigured reason vs sandbox gateway state, student and linked-guardian web initiation create pending payments (`SBX-` reference, audit, invoice unchanged, no HTTP), balance validation, cross-student/cross-child 403, test-mode gateway 422 with no payment; sandbox online initiation creates only a pending payment (no HTTP, `SBX-` reference, audit); unconfigured/test-mode initiation `422`; signed confirmed callback keeps payment pending + audits matched, duplicate idempotency, then finance API verify is the only path to `verified`; amount/currency/invoice/reference mismatch quarantine (`202`, `processed=false`, no payment change); unknown/failed/pending/unsupported/invalid-JSON callbacks quarantined without auto-reject; invalid/missing signature stored `signature_valid=false` and rejected before processing; unknown integration 404; callbacks for already-final payments ignored; missing provider reference attachment via payment reference; `sandbox:configure`/`payments:simulate-callback` + success/failed fixtures; `payments:reconcile` sandbox honesty (`sandbox_no_ledger`) and live mocked findings flag audit only without changing status, dry-run |
 | `SmsCampaignTest` | 16 | 316 | Campaign audience preview filters (grade/section/guardian scope/verified/status) with dedupe and missing/invalid phone counts, tenant exclusion, teacher/staff/student portal audiences, validation and mismatched-section rejection, RBAC (`sms.view`/`sms.campaigns`), draft save/delete, sandbox dispatch via `sendBulk` contract with no HTTP and signed-receipt `delivered` transition, no-provider `pending_configuration`, processed-campaign dispatch protection, cross-school 404 isolation, GSM-7/UCS-2 segment calculator; scheduling validation (future `scheduled_at` required), `sms.campaign_scheduled` audit, scheduler leaves future campaigns untouched and queues due campaigns through the sandbox job, early dispatch and cancellation of scheduled campaigns, school campaign switch blocks send/schedule/draft-dispatch while drafts still save, per-campaign recipient limit and UTC daily quota enforcement with per-school defaults, preview JSON limits, scheduler deferral on daily limit/disabled switch and permanent failure with audited `failure_reason` and visible UI message, Settings school form save/validation of campaign switch/limits |
@@ -81,7 +81,7 @@ Result: **248 passed, 5510 assertions, 0 failures** (45 classes, ~230 s, in-memo
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| **Total** | **248** | **5510** | 45 classes |
+| **Total** | **251** | **5521** | 45 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -105,6 +105,12 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   `Content-Security-Policy-Report-Only` on app and error responses) and `TRUSTED_PROXIES`
   (`config/trustedproxy.php`) so trusted `X-Forwarded-Proto: https` enables HSTS while
   spoofed headers from untrusted peers are ignored.
+- **API token lifecycle (pass 35)**: `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200)
+  sets token expiry; login issues `api`-ability tokens with an explicit `expires_at`
+  returned in the login response; the authenticated `/api/v1` group enforces the `api`
+  ability with Sanctum's `CheckAbilities` middleware (403 without it, 401 when expired);
+  role and tenant authorization still apply; `sanctum:prune-expired --hours=24` is
+  scheduled daily at 02:30.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -414,7 +420,8 @@ vendor\bin\phpunit --filter=PromotionTest
   2026-12-20. Pass 33 commit `45e8445` run `50648276792` passed all three jobs (`tests` 246
   passed / 5479 assertions, `lint`, `static`) on 2026-12-20. Pass 34 commit `f881fd9` run
   `50650219102` passed all three jobs (`tests` 248 passed / 5510 assertions, `lint`,
-  `static`) on 2026-12-20.
+  `static`) on 2026-12-20. Pass 35 commit `3f2fbd6` run `50658525786` passed all three jobs
+  (`tests` 251 passed / 5521 assertions, `lint`, `static`) on 2026-12-20.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

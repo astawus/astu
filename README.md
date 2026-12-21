@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**248 tests / 5510 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**251 tests / 5521 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -27,9 +27,9 @@ analytics.
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
 | UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` and app assets in `public/assets` (`app.css`, delegated `app.js`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
-| Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
+| Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute |
+| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30 |
 
 ## Quick start (XAMPP on Windows)
 
@@ -165,7 +165,10 @@ absence SMS and email templates, the student number format and an audit row.
   `BackupOffsiteUploader`; pass 34 adds a `CSP_REPORT_ONLY` report-only CSP rollout switch
   (`Content-Security-Policy-Report-Only`) and `TRUSTED_PROXIES` (`config/trustedproxy.php`)
   so configured reverse proxies forwarding HTTPS enable HSTS while untrusted spoofed
-  headers are ignored.
+  headers are ignored; pass 35 makes API tokens expire (`SANCTUM_TOKEN_EXPIRATION`, default
+  43200 minutes = 30 days; login returns `expires_at`), requires the `api` ability on
+  authenticated `/api/v1` routes (403 otherwise), rejects expired tokens (401) and prunes
+  tokens expired for more than a day daily at 02:30 (`sanctum:prune-expired`).
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -189,8 +192,9 @@ absence SMS and email templates, the student number format and an audit row.
   screen (`backups.manage`) for listing/downloading and encryption status.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
-- REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens with login/logout/
-  logout-all/token list/revoke, health check, school/academic/student/staff/attendance/
+- REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens (expiring, `api`-scoped
+  with scheduled pruning since pass 35) with login/logout/logout-all/token list/revoke,
+  health check, school/academic/student/staff/attendance/
   exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
   pending manual payment submission and pending-only online payment initiation, platform
   `X-School-Id` school context, per-endpoint permissions and tenant isolation.
@@ -224,8 +228,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`) on commit
+  `3f2fbd6`, pass 35; previous pass 34 run
   `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`) on commit
-  `f881fd9`, pass 34; previous pass 33 run
+  `f881fd9`; previous pass 33 run
   `50648276792` passed all three jobs (`tests` 246/5479, `lint`, `static`) on commit
   `45e8445`; previous pass 32 run
   `50603673797` passed all three jobs (`tests` 243/5448, `lint`, `static`) on commit
@@ -245,9 +251,9 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **248 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **251 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
-  archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, role-aware dashboard routing,
+  archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -288,8 +294,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 248/5510, `lint`, `static`;
-  pass 34 latest verified run `50650219102`, commit `f881fd9`, tests 248/5510; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 251/5521, `lint`, `static`;
+  pass 35 latest verified run `50658525786`, commit `3f2fbd6`, tests 251/5521; previous
+  pass 34 run `50650219102`, commit `f881fd9`, tests 248/5510; previous
   pass 33 run `50648276792`, commit `45e8445`, tests 246/5479; previous
   pass 32 run `50603673797`, commit `cad488c`, tests 243/5448; previous
   pass 31 run `50601597981`, commit `8538545`, tests 239/5381; previous

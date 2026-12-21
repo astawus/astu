@@ -417,6 +417,19 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `f881fd9`); GitHub Actions
 > CI run `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`).
 >
+> Pass 35 added API token expiry, `api`-ability enforcement and pruning: `config/sanctum.php`
+> reads `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; 0 disables) into
+> `sanctum.expiration`; login issues `api`-ability tokens with explicit `expires_at` returned
+> in the login JSON; Sanctum `CheckAbilities` is aliased as `abilities` and applied as
+> `abilities:api` to the authenticated `/api/v1` group (403 missing ability, 401 expired)
+> without replacing role permissions or tenant isolation; `sanctum:prune-expired --hours=24`
+> runs daily at 02:30. `ApiV1Test` expanded from 13/150 to 16 tests / 161 assertions; suite
+> **251 tests / 5521 assertions** across 45 classes; no routes, permissions, roles,
+> migrations, tables, views or dependencies changed (330 routes: 280 web + 47 API v1 + 2
+> callbacks + 1 CSP report; 86 permissions, 17 roles, 22 migrations: 19 application + 3
+> framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `3f2fbd6`); GitHub Actions
+> CI run `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -455,9 +468,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
 > revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
 > caps/cursor paging, pass 31 added ZIP/Office archive entry scanning, pass 32 added CSP
-> violation report collection, pass 33 extended off-site upload to database dumps, and
-> pass 34 added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
-> (`TRUSTED_PROXIES`));
+> violation report collection, pass 33 extended off-site upload to database dumps, pass 34
+> added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
+> (`TRUSTED_PROXIES`), and pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
+> `api`-ability enforcement and daily expired-token pruning);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -476,7 +490,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 47 routes, API Resources, per-endpoint permissions and rate limits; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 47 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |

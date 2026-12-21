@@ -346,10 +346,10 @@ flowchart TD
     N[POST /api/v1/auth/login: login + password + two_factor_code?] --> O{Privileged without 2FA?}
     O -- yes --> P[403: enrol via web first]
     O -- no --> Q{2FA enabled?}
-    Q -- no --> R[Issue Sanctum token + audit auth.api_login]
+    Q -- no --> R[Issue Sanctum token with api ability and explicit expires_at; audit auth.api_login]
     Q -- yes --> S{Code valid and not throttled?}
     S -- no --> T[422 two_factor_code + audit api_two_factor_failed + throttle]
-    S -- yes --> U[Consume recovery code or advance timestep + audit two_factor_passed + issue token]
+    S -- yes --> U[Consume recovery code or advance timestep + audit two_factor_passed + issue token with api ability and explicit expires_at]
 ```
 
 ## 14. Audit CSV export and retention pruning (F-36, pass 17; capped/cursor pass 30)
@@ -600,3 +600,27 @@ flowchart TD
     D -- failure --> F[Attempt cleanup of partial remote archive/sidecar pair; keep local backup]
     F --> G[Audit system.backup_offsite_failed and return failure]
 ```
+
+## 26. API token lifecycle (pass 35)
+
+```mermaid
+flowchart TD
+    A[POST /api/v1/auth/login with credentials and optional two_factor_code] --> B[Validate credentials, active account/school, forced password change, 2FA policy and throttles]
+    B --> C[sanctum.expiration from SANCTUM_TOKEN_EXPIRATION: 43200 minutes default, 0 disables]
+    C --> D[Issue token with api ability and explicit expires_at]
+    D --> E[Return token_type, token, expires_at and user resource; audit auth.api_login]
+    F[Authenticated /api/v1 request with Bearer token] --> G[auth:sanctum resolves tokenable user]
+    G --> H{Token expired or unknown?}
+    H -- yes --> I[401 Unauthorized]
+    H -- no --> J[abilities:api CheckAbilities middleware]
+    J --> K{Token carries api ability?}
+    K -- no --> L[403 Forbidden]
+    K -- yes --> M[ResolveTenant + throttle:api + route can: permission and tenant checks]
+    M --> N[Controller returns JSON resource]
+    O[Daily 02:30 scheduler] --> P[sanctum:prune-expired --hours=24 deletes tokens expired more than a day]
+```
+
+Ability enforcement never replaces role permissions or tenant isolation; tokens created before
+this change without an explicit `expires_at` remain subject to the configured
+`sanctum.expiration` window and are pruned once older than that window plus the retention
+hours. Set `SANCTUM_TOKEN_EXPIRATION=0` only if non-expiring tokens are explicitly required.

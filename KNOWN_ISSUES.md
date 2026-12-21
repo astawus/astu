@@ -113,7 +113,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 22 migrations (19 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (248 tests / 5510 assertions / 45 test classes at last verification).
+  should match it (251 tests / 5521 assertions / 45 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -492,6 +492,20 @@ The High items below are blocked external integrations, not regressions.
   CSP report; 86 permissions; 17 roles; 22 migrations: 19 application + 3 framework; 91
   tables). Pushed to `astawus/astu` (`main`, commit `f881fd9`); GitHub Actions CI run
   `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`).
+- Pass 35 hardened API token lifecycle: `config/sanctum.php` reads
+  `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; 0 disables) into
+  `sanctum.expiration`; `Api\AuthController::login` issues tokens with the `api` ability
+  and explicit `expires_at` (returned in login JSON); Sanctum `CheckAbilities` is aliased
+  as `abilities` in `bootstrap/app.php` and applied as `abilities:api` on the authenticated
+  `/api/v1` group so tokens missing `api` receive 403 while expired/revoked tokens receive
+  401; role permissions and tenant isolation are unchanged. `sanctum:prune-expired
+  --hours=24` is scheduled daily at 02:30 in `routes/console.php`. `ApiV1Test` expanded
+  from 13/150 to 16 tests / 161 assertions. Suite **251 tests / 5521 assertions** across 45
+  classes; no routes, permissions, roles, migrations, tables, views or dependencies changed
+  (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86 permissions; 17 roles;
+  22 migrations: 19 application + 3 framework; 91 tables). Pushed to `astawus/astu`
+  (`main`, commit `3f2fbd6`); GitHub Actions CI run `50658525786` passed all three jobs
+  (`tests` 251/5521, `lint`, `static`).
 
 ## 8. How to report a new issue
 

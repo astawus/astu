@@ -646,6 +646,21 @@ throttled log-only report collector. Pushed to `astawus/astu` (`main`, commit `f
 GitHub Actions CI run `50650219102` passed all three jobs (`tests` 248/5510, `lint`,
 `static`).
 
+Hardening pass 35 (2026-12-20) hardened API token lifecycle: `config/sanctum.php` reads
+`SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; 0 disables) into
+`sanctum.expiration`; `Api\AuthController::login` issues tokens with the `api` ability and
+explicit `expires_at` (including in the login JSON); Sanctum's `CheckAbilities` middleware
+is aliased as `abilities` in `bootstrap/app.php` and applied as `abilities:api` on the
+authenticated `/api/v1` group, so tokens missing `api` receive 403 and expired/revoked
+tokens receive 401, while role permissions and tenant isolation remain in force; and
+`sanctum:prune-expired --hours=24` runs daily at 02:30 to delete tokens expired for more
+than a day. `ApiV1Test` expanded from 13/150 to 16 tests / 161 assertions; suite **251
+tests / 5521 assertions** across 45 classes; no routes, permissions, roles, migrations,
+tables, views or dependencies changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1
+CSP report; 86 permissions, 17 roles, 22 migrations: 19 application + 3 framework, 91
+tables). Pushed to `astawus/astu` (`main`, commit `3f2fbd6`); GitHub Actions CI run
+`50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -672,13 +687,17 @@ Priority order for remaining work:
    added ZIP/Office archive entry scanning with no route or schema changes; pass 32 added a
    CSP report endpoint with no schema changes; pass 33 added database backup off-site
    uploads with no route or schema changes; pass 34 added CSP report-only rollout and
-   trusted-proxy HTTPS detection with no route or schema changes.
+   trusted-proxy HTTPS detection with no route or schema changes; pass 35 added API token
+   expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement and scheduled pruning
+   with no route or schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
 - REST/JSON API v1 with Sanctum bearer tokens, versioning, API Resources and portal
-  endpoints — **implemented and tested in pass 7** (`ApiV1Test`); future work is client
-  SDKs / OpenAPI spec and a mobile/PWA client against `/api/v1`.
+  endpoints — **implemented and tested in pass 7** (`ApiV1Test`); pass 35 added expiring
+  `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api`
+  enforcement and daily expired-token pruning; future work is client SDKs / OpenAPI spec
+  and a mobile/PWA client against `/api/v1`.
 - Optional general-ledger/invoice adjustment records for approved refunds/scholarships
   (administrative workflows already exist).
 - Multi-language UI (Amharic/Afaan Oromoo) using Laravel localization.
@@ -697,7 +716,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

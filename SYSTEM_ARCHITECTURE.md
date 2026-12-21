@@ -15,12 +15,12 @@ Laravel 13 ── routes/web.php (280) ── routes/api.php (47) ── callbac
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
-        ├── API middleware: auth:sanctum → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
+        ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 14 API controllers + 12 API Resources
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
-        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute)
+        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + sanctum:prune-expired --hours=24 (02:30)
         └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
@@ -32,9 +32,9 @@ Blade forms. There is no SPA or mobile app in this repository.
 | Path | Purpose |
 | --- | --- |
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
-| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth, permissions, throttles) |
+| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute (all `withoutOverlapping()`) |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
@@ -61,12 +61,13 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (248 tests) |
+| `tests/Feature` | 45 feature test classes (251 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50650219102`, pass 34, tests 248/5510, commit
-  `f881fd9`; previous pass 33 run `50648276792`, tests 246/5479, commit `45e8445`;
-  previous pass 32 run `50603673797`, tests 243/5448, commit `cad488c`;
+  (`astawus/astu`; latest verified run `50658525786`, pass 35, tests 251/5521, commit
+  `3f2fbd6`; previous pass 34 run `50650219102`, tests 248/5510, commit
+  `f881fd9`; previous pass 33 run `50648276792`, tests 246/5479, commit
+  `45e8445`; previous pass 32 run `50603673797`, tests 243/5448, commit `cad488c`;
   previous pass 31 run `50601597981`, tests 239/5381, commit `8538545`;
   previous pass 30 run `50599589835`, tests 237/5347, commit
   `e6ec4bb`; previous pass 29 run `50597947869`, tests 235/5291, commit
@@ -114,6 +115,9 @@ Blade forms. There is no SPA or mobile app in this repository.
    a flash message.
 
 **API request lifecycle:** `bootstrap/app.php` registers `routes/api.php` under `/api`.
+Authenticated routes run `auth:sanctum`, then `abilities:api` (Sanctum `CheckAbilities`,
+aliased as `abilities` in `bootstrap/app.php`), so tokens must carry the `api` ability and
+must not be expired (`expires_at`, default 30 days from `SANCTUM_TOKEN_EXPIRATION`).
 `ResolveTenant` detects `api/*` and works statelessly: it loads the Sanctum bearer token
 user, returns JSON errors (`401` suspended, `403` forced password change), resolves a
 school-linked user's school, or for platform admins uses `X-School-Id` (unknown ⇒ `404`;
@@ -462,8 +466,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50650219102` passed all
-  three jobs (pass 34, tests 248/5510, commit `f881fd9`; previous pass 33 run `50648276792`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50658525786` passed all
+  three jobs (pass 35, tests 251/5521, commit `3f2fbd6`; previous pass 34 run `50650219102`,
+  tests 248/5510, commit `f881fd9`; previous pass 33 run `50648276792`,
   tests 246/5479, commit `45e8445`; previous pass 32 run `50603673797`,
   tests 243/5448, commit `cad488c`; previous pass 31 run `50601597981`,
   tests 239/5381, commit `8538545`; feature commit `0692b35`; previous pass 30 run
@@ -576,7 +581,15 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   and ignores untrusted spoofing; `SecurityHeadersTest` expanded from 11/396 to
   13/427; suite 248/5510 across 45 classes; no route/permission/role/migration/table/view/
   dependency changes. Commit `f881fd9`; GitHub Actions CI run `50650219102` passed all
-  three jobs (`tests` 248/5510, `lint`, `static`).
+  three jobs (`tests` 248/5510, `lint`, `static`). Pass 35 made API tokens expire by default
+  (`SANCTUM_TOKEN_EXPIRATION`, 43200 minutes = 30 days; login issues `api`-ability tokens
+  with explicit `expires_at` returned in the login JSON), registered Sanctum
+  `CheckAbilities` as the `abilities` middleware alias and applied `abilities:api` to the
+  authenticated API group (wrong ability 403, expired token 401), and scheduled
+  `sanctum:prune-expired --hours=24` daily at 02:30; `ApiV1Test` expanded from 13/150 to
+  16/161; suite 251/5521 across 45 classes; no route/permission/role/migration/table/view/
+  dependency changes. Commit `3f2fbd6`; GitHub Actions CI run `50658525786` passed all
+  three jobs (`tests` 251/5521, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -587,7 +600,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Live payments | Extend `PaymentGateway` / subclass `HttpPaymentGateway` for provider-specific payload/signature rules; register in `PaymentManager`; configure `base_url`/paths in Settings |
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
 | New report | Controller + Blade view + optional CSV branch in `ReportController` |
-| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens, API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
+| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
 | Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
@@ -604,7 +617,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Permission checks on every mutating route; finance verification is privileged.
 - Passwords hashed; forced rotation; database sessions, remember token and Sanctum API
   tokens revoked on admin password/2FA resets, suspension and profile password changes, and
-  API tokens revoked when a non-privileged user disables own 2FA; optional TOTP 2FA with
+  API tokens revoked when a non-privileged user disables own 2FA; API tokens are `api`-scoped
+  and expire by default after 30 days (`SANCTUM_TOKEN_EXPIRATION`) with daily pruning of
+  expired tokens; optional TOTP 2FA with
   encrypted secrets/recovery codes, replay protection, password-plus-code throttled
   recovery-code regeneration and throttled challenge/API verification (mandatory enrolment
   for privileged roles, admin reset audited).

@@ -62,7 +62,10 @@ one school.
   (`POST /security/csp-report`), so no seeder re-run is required. Pass 33 (database backup
   off-site copies) changes no permissions, roles, grants or routes, so no seeder re-run is
   required. Pass 34 (CSP report-only mode and trusted proxy HTTPS detection) changes no
-  permissions, roles, grants or routes, so no seeder re-run is required.
+  permissions, roles, grants or routes, so no seeder re-run is required. Pass 35 (API token
+  expiry, `api`-ability enforcement and pruning) changes no permissions, roles, grants or
+  routes, so no seeder re-run is required; the `api` ability is a token scope checked in
+  addition to (never instead of) role permissions and tenant scope.
 
 ## 2. Role catalogue
 

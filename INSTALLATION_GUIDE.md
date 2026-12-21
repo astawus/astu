@@ -107,7 +107,7 @@ C:\xampp\php\php.exe artisan storage:link
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
   pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23,
-  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32, pass 33 and pass 34 made no
+  pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32, pass 33, pass 34 and pass 35 made no
   permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
@@ -123,7 +123,11 @@ C:\xampp\php\php.exe artisan storage:link
   during rollout) and `TRUSTED_PROXIES` (comma-separated reverse-proxy IPs read by
   `config/trustedproxy.php` so forwarded HTTPS from those proxies enables HSTS while
   untrusted forwarded headers are ignored); leave `TRUSTED_PROXIES` empty when traffic
-  reaches the app directly. Keep
+  reaches the app directly. Pass 35 adds `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 =
+  30 days; `0` disables), so login-issued tokens carry the `api` ability and an explicit
+  `expires_at` (returned in the login JSON); authenticated `/api/v1` requests require the
+  `api` ability (403 otherwise) and reject expired tokens (401), while `sanctum:prune-expired
+  --hours=24` runs daily at 02:30 to delete tokens expired for more than a day. Keep
   `public/assets/app.css` deployed (all UI styles live
   there; CSP-covered Blade views contain no inline styles). Credential/session revocation
   (pass 28) uses the configured `SESSION_DRIVER=database`; admin password/2FA resets,
@@ -335,9 +339,9 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 248 passed / 5510 assertions (45 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 251 passed / 5521 assertions (45 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 330 routes (280 web + 47 API v1 + 2 callbacks + 1 CSP report)
-C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute
+C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```
@@ -347,8 +351,9 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50650219102` (commit `f881fd9`, pass 34) passed all three jobs
-(`tests` 248/5510, `lint`, `static`); pass 33 run `50648276792` (commit `45e8445`) passed
+`50658525786` (commit `3f2fbd6`, pass 35) passed all three jobs
+(`tests` 251/5521, `lint`, `static`); pass 34 run `50650219102` (commit `f881fd9`) passed
+all three jobs (`tests` 248/5510, `lint`, `static`); pass 33 run `50648276792` (commit `45e8445`) passed
 all three jobs (`tests` 246/5479, `lint`, `static`); pass 32 run `50603673797` (commit `cad488c`) passed
 all three jobs (`tests` 243/5448, `lint`, `static`); pass 31 run `50601597981` (commit `8538545`, feature
 commit `0692b35`) passed all three jobs (`tests` 239/5381, `lint`, `static`); pass 30 run

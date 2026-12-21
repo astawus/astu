@@ -37,7 +37,11 @@ nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-or
 Blade web UI; it does not alter the JSON contract. Pass 34 adds optional CSP report-only mode
 (`CSP_REPORT_ONLY` sends `Content-Security-Policy-Report-Only` instead of the enforcing
 header) and `TRUSTED_PROXIES` (`config/trustedproxy.php`) for proxy-aware HTTPS/HSTS
-detection; no route or JSON contract changes. Pass 20 (F-40) added no routes,
+detection; no route or JSON contract changes. Pass 35 adds API token expiry
+(`SANCTUM_TOKEN_EXPIRATION`, default 43200 minutes = 30 days; `0` disables), `api`-ability
+enforcement on authenticated `/api/v1` requests (`abilities:api` after `auth:sanctum`), an
+`expires_at` field in the login response, and daily `sanctum:prune-expired --hours=24`
+pruning at 02:30; no routes or permissions changed. Pass 20 (F-40) added no routes,
 permissions or API changes; database backup encryption/decryption is CLI-only
 (`db:backup`, `backup:verify`, `backup:decrypt`) and the platform Backups screen is
 web-only. Pass 21 switched new backup encryption to authenticated `IEMSENC2`
@@ -84,7 +88,11 @@ permissions or JSON contract changes. Pass 33 adds optional off-site upload of `
 dumps and sidecars with `--no-offsite` and success/failure audit rows; it adds no web or API
 v1 routes, permissions or JSON contract changes. Pass 34 adds optional CSP report-only mode
 (`CSP_REPORT_ONLY`) and `TRUSTED_PROXIES` proxy-aware HTTPS/HSTS detection; it adds no web
-or API v1 routes, permissions or JSON contract changes.
+or API v1 routes, permissions or JSON contract changes. Pass 35 adds API token expiry
+(`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `api`-ability enforcement on authenticated
+`/api/v1` calls and scheduled expired-token pruning, plus an `expires_at` field in the login
+response; it adds no API v1 routes or permissions and role/tenant authorization is
+unchanged.
 
 ## 2. Authentication model
 
@@ -122,20 +130,27 @@ or API v1 routes, permissions or JSON contract changes.
 
 - Sign-in: `POST /api/v1/auth/login` with `login` (username or email), `password`, optional
   `device_name` and `two_factor_code` (required when the account has 2FA enabled). Returns
-  a Sanctum personal access token (`token_type: Bearer`, `token`, `user`) once. Login is
+  a Sanctum personal access token (`token_type: Bearer`, `token`, `expires_at`, `user`)
+  once; `expires_at` is an ISO-8601 timestamp derived from `SANCTUM_TOKEN_EXPIRATION`
+  (minutes, default `43200` = 30 days; `0` disables expiry and returns `null`). Login is
   limited to 5 attempts per minute per `login|ip` (`api-auth`). Privileged accounts without
   2FA receive `403` asking them to enrol through the web interface. 2FA-enabled accounts
   without a code or with an invalid code receive `422` on `two_factor_code`; failed
   verification is throttled at 5 attempts per 60 seconds per user+IP (`api-two-factor:`).
   No token is issued on failure.
 - Send `Authorization: Bearer <token>` on every other endpoint. Requests without a valid
-  token receive `401`.
+  token, with an expired token, or with a revoked token receive `401`.
 - Tokens are stored hashed in `personal_access_tokens`. `POST /api/v1/auth/logout` revokes
   the current token, `POST /api/v1/auth/logout-all` revokes every token for the user,
-  `GET /api/v1/auth/tokens` lists the user's tokens (never the plaintext), and
+  `GET /api/v1/auth/tokens` lists the user's tokens with `abilities`, `last_used_at`,
+  `expires_at` and `current` (never the plaintext), and
   `DELETE /api/v1/auth/tokens/{token}` revokes one token owned by the user.
-- Token abilities are informational (`['api']`); authorization always uses the user's
+- Login-issued tokens carry the `api` ability. Every authenticated `/api/v1` route enforces
+  `abilities:api` (Sanctum `CheckAbilities`), so a token without the `api` ability receives
+  `403`; the ability check is in addition to (never instead of) the user's
   roles/permissions and school context. A token cannot exceed its user's permissions.
+  Tokens expired for more than a day are removed daily at 02:30 by
+  `sanctum:prune-expired --hours=24`; active tokens are retained.
 - Suspended users are rejected at login (422 validation error) and on every request with
   `401`; a suspended school blocks non-platform users at login.
 - Users with `must_change_password` receive `403` at login (and on existing tokens until
@@ -649,11 +664,11 @@ another school return `404`. Validation failures return `422` JSON with `message
 | Method | URI | Name | Access / notes |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | `api.v1.health` | Public. `{status: ok, api_version: v1, database: connected}`; reports `503`/degraded if the DB check fails |
-| POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`, `two_factor_code?` (required when 2FA is enabled: 6-digit TOTP or recovery code). Returns `token_type`, `token`, `user` (`201`). Privileged accounts without 2FA → `403` (enrol via web first); missing/invalid `two_factor_code` → `422`; failures throttled at 5 attempts/60 s per user+IP (`api-two-factor:`). `user` includes `two_factor_enabled` and `two_factor_enrollment_required` |
+| POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`, `two_factor_code?` (required when 2FA is enabled: 6-digit TOTP or recovery code). Returns `token_type`, `token`, `expires_at`, `user` (`201`); the token carries the `api` ability and expires per `SANCTUM_TOKEN_EXPIRATION` (default 30 days; `0` disables). Privileged accounts without 2FA → `403` (enrol via web first); missing/invalid `two_factor_code` → `422`; failures throttled at 5 attempts/60 s per user+IP (`api-two-factor:`). `user` includes `two_factor_enabled` and `two_factor_enrollment_required` |
 | GET | `/api/v1/auth/me` | `api.v1.auth.me` | Current user with roles/permissions and school |
 | POST | `/api/v1/auth/logout` | `api.v1.auth.logout` | Revokes current token |
 | POST | `/api/v1/auth/logout-all` | `api.v1.auth.logout-all` | Revokes all of the user's tokens; returns `revoked` count |
-| GET | `/api/v1/auth/tokens` | `api.v1.auth.tokens.index` | Lists caller's tokens with `current` flag; never returns plaintext |
+| GET | `/api/v1/auth/tokens` | `api.v1.auth.tokens.index` | Lists caller's tokens with `abilities`, `last_used_at`, `expires_at` and `current` flag; never returns plaintext |
 | DELETE | `/api/v1/auth/tokens/{token}` | `api.v1.auth.tokens.destroy` | Revokes one token owned by the caller (`404` otherwise) |
 
 User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`, `status`,
@@ -851,8 +866,8 @@ php artisan route:list --except-vendor
 | Code | Typical cause | Body |
 | --- | --- | --- |
 | 400 | Webhook callback with missing/invalid signature (logged, no processing) | JSON |
-| 401 | JSON/web request without a valid session/token; suspended API user; revoked token | HTML/JSON |
-| 403 | Missing permission, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change, API login for privileged account without 2FA | HTML/JSON |
+| 401 | JSON/web request without a valid session/token; suspended API user; revoked or expired token | HTML/JSON |
+| 403 | Missing permission, missing `api` token ability, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change, API login for privileged account without 2FA | HTML/JSON |
 | 404 | Unknown route, cross-tenant implicit binding, inactive school page, unknown callback integration, unmatched SMS callback | HTML/JSON |
 | 409 | API action on already-paid invoice/conflicting state | JSON |
 | 419 | Missing/expired CSRF token | HTML error page |
@@ -878,8 +893,8 @@ php artisan route:list --except-vendor
 
 | Code | Typical cause | Body |
 | --- | --- | --- |
-| 401 | JSON request without session | JSON error |
-| 403 | Missing permission, cross-school record via explicit check, portal ownership failure | HTML/JSON |
+| 401 | JSON request without session, or API token expired/revoked | JSON error |
+| 403 | Missing permission, missing `api` token ability, cross-school record via explicit check, portal ownership failure | HTML/JSON |
 | 404 | Unknown route, cross-tenant implicit binding, inactive school page | HTML/JSON |
 | 419 | Missing/expired CSRF token | HTML error page |
 | 422 | Invalid state in a few `abort_if` paths (already-locked register, same status correction) | HTML/JSON |

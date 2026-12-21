@@ -3,6 +3,34 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 35 (2026-12-20)
+
+### Changed
+
+- **API token expiry, `api`-ability enforcement and scheduled pruning**:
+  - `config/sanctum.php` reads `SANCTUM_TOKEN_EXPIRATION` (minutes, default `43200` = 30
+    days; `0` disables) into `sanctum.expiration`. `Api\AuthController::login` computes the
+    explicit expiry, issues login tokens with the `api` ability and returns `expires_at` in
+    the login JSON; the token list already reports `expires_at`. Tokens issued before the
+    change with no `expires_at` remain subject to Sanctum's configured expiration window.
+  - `bootstrap/app.php` registers Sanctum's `CheckAbilities` middleware as the `abilities`
+    alias, and `routes/api.php` applies `abilities:api` to the authenticated `/api/v1`
+    group (after `auth:sanctum`). Tokens without the `api` ability receive `403`; expired or
+    revoked tokens receive `401`. Ability checks never replace role permissions or tenant
+    isolation; tests using `Sanctum::actingAs()` now pass `['api']`.
+  - `routes/console.php` schedules `sanctum:prune-expired --hours=24` daily at 02:30 to
+    remove tokens expired for more than a day while retaining active tokens. `.env.example`
+    documents `SANCTUM_TOKEN_EXPIRATION=43200`.
+  - Expanded `ApiV1Test` from 13 tests / 150 assertions to **16 tests / 161 assertions**
+    (ability rejection, expired-token rejection and pruning, login-issued expiry). Full
+    suite **251 tests / 5521 assertions** across 45 classes; no routes, permissions, roles,
+    migrations, tables, views or dependencies changed (330 routes: 280 web + 47 API v1 + 2
+    callbacks + 1 CSP report; 86 permissions; 17 roles; 22 migrations: 19 application + 3
+    framework; 91 tables).
+
+- CI / repository: pass 35 code commit `3f2fbd6` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 34 (2026-12-20)
 
 ### Changed
