@@ -34,6 +34,7 @@ class LibraryLoanResource extends JsonResource
             'last_renewed_at' => $this->last_renewed_at?->toIso8601String(),
             'fine_amount' => (float) $this->fine_amount,
             'fine_invoice_id' => $this->fine_invoice_id,
+            'accrued_fine_days' => (int) $this->accrued_fine_days,
             'notes' => $this->notes,
             'is_overdue' => $this->isOverdue(),
             'days_overdue' => $this->daysOverdue(),

@@ -8,12 +8,14 @@ use App\Models\Invoice;
 use App\Models\LibraryCopy;
 use App\Models\LibraryLoan;
 use App\Models\LibraryTitle;
+use App\Models\Payment;
 use App\Models\Role;
 use App\Models\School;
 use App\Models\Student;
 use App\Support\Code128Barcode;
 use App\Support\QrCode;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -1180,5 +1182,250 @@ class LibraryCatalogueAndLendingTest extends TestCase
 
         $this->assertSame('unpaid', $fineInvoice->fresh()->status);
         $this->assertSame(0, $fineInvoice->payments()->count());
+    }
+
+    public function test_library_title_management_saves_replacement_fee_and_daily_accrual(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'LIBFEES']);
+        $librarian = $this->userWithRole($school, 'librarian');
+
+        $this->actingAs($librarian)
+            ->post(route('library.titles.store'), [
+                'title' => 'Fee Config Chemistry',
+                'replacement_fee' => 42.5,
+                'accrue_fines_daily' => '1',
+            ])
+            ->assertRedirect(route('library.catalogue.index'))
+            ->assertSessionHas('success');
+
+        $title = LibraryTitle::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->where('title', 'Fee Config Chemistry')
+            ->firstOrFail();
+
+        $this->assertEquals(42.5, (float) $title->replacement_fee);
+        $this->assertTrue($title->accrue_fines_daily);
+
+        $this->actingAs($librarian)
+            ->get(route('library.catalogue.manage'))
+            ->assertOk()
+            ->assertSee('Replacement fee (ETB)')
+            ->assertSee('Accrue fines daily')
+            ->assertSee('42.50')
+            ->assertSee('Daily accrual: Enabled');
+
+        $this->actingAs($librarian)
+            ->post(route('library.titles.store'), [
+                'title' => 'Invalid Fee Title',
+                'replacement_fee' => -1,
+                'accrue_fines_daily' => 'maybe',
+            ])
+            ->assertSessionHasErrors(['replacement_fee', 'accrue_fines_daily']);
+
+        $this->assertNull(
+            LibraryTitle::withoutGlobalScopes()->where('title', 'Invalid Fee Title')->first()
+        );
+
+        Sanctum::actingAs($librarian, ['api']);
+
+        $this->getJson('/api/v1/library/titles/'.$title->id)
+            ->assertOk()
+            ->assertJsonPath('data.replacement_fee', 42.5)
+            ->assertJsonPath('data.accrue_fines_daily', true);
+    }
+
+    public function test_daily_overdue_accrual_is_idempotent_preserves_payments_and_lost_loan_adds_replacement_fee(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'LIBACCR']);
+        $structure = $this->academicSetup($school);
+        $otherSchool = School::factory()->create(['code' => 'LIBACOTH']);
+        $librarian = $this->userWithRole($school, 'librarian');
+        $finance = $this->userWithRole($school, 'finance_officer');
+        $student = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+
+        $title = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Daily Accrual Biology',
+            'loan_days' => 14,
+            'fine_per_day' => 2,
+            'replacement_fee' => 20,
+            'accrue_fines_daily' => true,
+        ]);
+        $copy = LibraryCopy::factory()->forTitle($title)->create(['barcode' => 'LIB-ACCR-0001']);
+        $disabledTitle = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Manual Fine Art',
+            'loan_days' => 14,
+            'fine_per_day' => 3,
+            'replacement_fee' => 0,
+            'accrue_fines_daily' => false,
+        ]);
+        $disabledCopy = LibraryCopy::factory()->forTitle($disabledTitle)->create(['barcode' => 'LIB-ACCR-0002']);
+
+        $otherStudent = Student::factory()->forSchool($otherSchool)->create(['status' => 'active']);
+        $otherTitle = LibraryTitle::factory()->forSchool($otherSchool)->create([
+            'title' => 'Other School Daily',
+            'fine_per_day' => 5,
+            'accrue_fines_daily' => true,
+        ]);
+        $otherCopy = LibraryCopy::factory()->forTitle($otherTitle)->create([
+            'barcode' => 'LIB-ACOTH-0001',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+        $otherLoan = LibraryLoan::factory()->create([
+            'school_id' => $otherSchool->id,
+            'library_copy_id' => $otherCopy->id,
+            'student_id' => $otherStudent->id,
+            'borrowed_at' => now()->subDays(16),
+            'due_date' => today()->subDays(2)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+        ]);
+
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy->barcode,
+            ])
+            ->assertSessionHas('success');
+
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $disabledCopy->barcode,
+            ])
+            ->assertSessionHas('success');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->where('library_copy_id', $copy->id)->firstOrFail();
+        $disabledLoan = LibraryLoan::withoutGlobalScopes()->where('library_copy_id', $disabledCopy->id)->firstOrFail();
+
+        foreach ([$loan, $disabledLoan] as $overdueLoan) {
+            $overdueLoan->update([
+                'borrowed_at' => now()->subDays(16),
+                'due_date' => today()->subDays(2)->toDateString(),
+            ]);
+        }
+
+        $this->assertSame(1, Artisan::call('library:accrue-fines', ['--school' => 'NO-SUCH']));
+        $this->assertStringContainsString('School not found', Artisan::output());
+
+        $this->assertSame(0, Artisan::call('library:accrue-fines', [
+            '--school' => $school->code,
+            '--dry-run' => true,
+        ]));
+        $dryRunOutput = Artisan::output();
+        $this->assertStringContainsString('LIB-ACCR-0001', $dryRunOutput);
+        $this->assertStringContainsString('would_create', $dryRunOutput);
+        $this->assertStringNotContainsString('LIB-ACCR-0002', $dryRunOutput);
+        $this->assertSame(0, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+        $this->assertSame(0, AuditLog::query()->where('action', 'library.fine_accrued')->count());
+        $this->assertSame(0, (int) $loan->fresh()->accrued_fine_days);
+
+        $this->assertSame(0, Artisan::call('library:accrue-fines', ['--school' => $school->code]));
+        $runOutput = Artisan::output();
+        $this->assertStringContainsString('1 overdue loan(s)', $runOutput);
+        $this->assertStringContainsString('1 new invoice(s)', $runOutput);
+
+        $loan->refresh();
+        $this->assertSame(2, $loan->accrued_fine_days);
+        $this->assertEquals(4.0, (float) $loan->fine_amount);
+        $this->assertNotNull($loan->fine_invoice_id);
+
+        $invoice = Invoice::withoutGlobalScopes()->findOrFail($loan->fine_invoice_id);
+        $this->assertSame('library_fine', $invoice->category);
+        $this->assertSame($school->id, (int) $invoice->school_id);
+        $this->assertSame($student->id, (int) $invoice->student_id);
+        $this->assertSame('unpaid', $invoice->status);
+        $this->assertEquals(4.0, (float) $invoice->amount);
+        $this->assertEquals(0.0, (float) $invoice->amount_paid);
+        $this->assertEquals(4.0, (float) $invoice->balance);
+        $this->assertStringContainsString('2 day(s) late', $invoice->description);
+        $this->assertStringContainsString('daily accrual', $invoice->description);
+        $this->assertSame(1, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'library.fine_accrued')->where('model_id', $loan->id)->count());
+
+        $disabledLoan->refresh();
+        $this->assertSame(0, $disabledLoan->accrued_fine_days);
+        $this->assertNull($disabledLoan->fine_invoice_id);
+        $this->assertEquals(0.0, (float) $disabledLoan->fine_amount);
+        $this->assertNull($otherLoan->fresh()->fine_invoice_id);
+
+        // Re-running on the same day is idempotent and does not duplicate invoices or audits.
+        $this->assertSame(0, Artisan::call('library:accrue-fines', ['--school' => $school->code]));
+        $this->assertStringContainsString('No overdue library loans require fine accrual.', Artisan::output());
+        $this->assertSame(1, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'library.fine_accrued')->where('model_id', $loan->id)->count());
+        $this->assertEquals(4.0, (float) $invoice->fresh()->amount);
+
+        // A finance officer verifies a partial payment before the next daily accrual.
+        $payment = Payment::factory()->create([
+            'invoice_id' => $invoice->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'amount' => 1.5,
+            'method' => 'manual',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('finance.payments.verify', $payment))
+            ->assertRedirect();
+
+        $payment->refresh();
+        $invoice->refresh();
+        $this->assertSame('verified', $payment->status);
+        $this->assertEquals(1.5, (float) $invoice->amount_paid);
+        $this->assertEquals(2.5, (float) $invoice->balance);
+        $this->assertSame('partial', $invoice->status);
+
+        $this->travel(1)->days();
+
+        $this->assertSame(0, Artisan::call('library:accrue-fines', ['--school' => $school->code]));
+        $updateOutput = Artisan::output();
+        $this->assertStringContainsString('1 updated invoice(s)', $updateOutput);
+
+        $invoice->refresh();
+        $loan->refresh();
+        $this->assertSame('partial', $invoice->status);
+        $this->assertEquals(6.0, (float) $invoice->amount);
+        $this->assertEquals(1.5, (float) $invoice->amount_paid);
+        $this->assertEquals(4.5, (float) $invoice->balance);
+        $this->assertStringContainsString('3 day(s) late', $invoice->description);
+        $this->assertSame(3, $loan->accrued_fine_days);
+        $this->assertEquals(6.0, (float) $loan->fine_amount);
+        $this->assertSame(1, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+        $this->assertSame(2, AuditLog::query()->where('action', 'library.fine_accrued')->where('model_id', $loan->id)->count());
+
+        // Reporting the copy lost reuses the same invoice and adds the replacement fee.
+        $this->travel(1)->days();
+
+        $this->actingAs($librarian)
+            ->from(route('library.catalogue.manage'))
+            ->post(route('library.copies.status', $copy), [
+                'status' => LibraryCopy::STATUS_LOST,
+                'note' => 'Confirmed lost by student',
+            ])
+            ->assertRedirect(route('library.catalogue.manage'))
+            ->assertSessionHas('success');
+
+        $loan->refresh();
+        $copy->refresh();
+        $invoice->refresh();
+
+        $this->assertSame(LibraryLoan::STATUS_LOST, $loan->status);
+        $this->assertSame(LibraryCopy::STATUS_LOST, $copy->status);
+        $this->assertEquals(28.0, (float) $loan->fine_amount);
+        $this->assertSame(4, $loan->accrued_fine_days);
+        $this->assertSame('partial', $invoice->status);
+        $this->assertEquals(28.0, (float) $invoice->amount);
+        $this->assertEquals(1.5, (float) $invoice->amount_paid);
+        $this->assertEquals(26.5, (float) $invoice->balance);
+        $this->assertStringContainsString('4 day(s) late', $invoice->description);
+        $this->assertStringContainsString('replacement fee 20.00 ETB', $invoice->description);
+        $this->assertStringContainsString('copy marked lost', $invoice->description);
+        $this->assertSame(1, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'library.fine_invoiced')->where('model_id', $invoice->id)->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'library.loan_marked_lost')->where('model_id', $loan->id)->exists());
     }
 }

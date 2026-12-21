@@ -28,6 +28,8 @@ class LibraryTitleResource extends JsonResource
             'loan_days' => (int) $this->loan_days,
             'max_renews' => (int) $this->max_renews,
             'fine_per_day' => (float) $this->fine_per_day,
+            'replacement_fee' => (float) $this->replacement_fee,
+            'accrue_fines_daily' => (bool) $this->accrue_fines_daily,
             'copies_count' => $this->whenCounted('copies'),
             'available_copies_count' => $this->whenCounted('available_copies'),
             'copies' => LibraryCopyResource::collection($this->whenLoaded('copies')),

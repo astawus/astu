@@ -22,6 +22,7 @@ class LibraryLoan extends Model
         'school_id', 'library_copy_id', 'student_id', 'issued_by', 'returned_by',
         'borrowed_at', 'due_date', 'returned_at', 'lost_at', 'lost_by', 'status',
         'fine_amount', 'fine_invoice_id', 'notes', 'renewal_count', 'last_renewed_at',
+        'accrued_fine_days',
     ];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class LibraryLoan extends Model
             'last_renewed_at' => 'datetime',
             'renewal_count' => 'integer',
             'fine_amount' => 'decimal:2',
+            'accrued_fine_days' => 'integer',
         ];
     }
 

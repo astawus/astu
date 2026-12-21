@@ -14,7 +14,8 @@ class LibraryTitle extends Model
 
     protected $fillable = [
         'school_id', 'title', 'author', 'publisher', 'isbn', 'category',
-        'description', 'loan_days', 'max_renews', 'fine_per_day',
+        'description', 'loan_days', 'max_renews', 'fine_per_day', 'replacement_fee',
+        'accrue_fines_daily',
     ];
 
     protected function casts(): array
@@ -23,6 +24,8 @@ class LibraryTitle extends Model
             'loan_days' => 'integer',
             'max_renews' => 'integer',
             'fine_per_day' => 'decimal:2',
+            'replacement_fee' => 'decimal:2',
+            'accrue_fines_daily' => 'boolean',
         ];
     }
 

@@ -97,6 +97,8 @@ class CatalogueController extends Controller
             'loan_days' => ['nullable', 'integer', 'min:1', 'max:120'],
             'max_renews' => ['nullable', 'integer', 'min:0', 'max:10'],
             'fine_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'replacement_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'accrue_fines_daily' => ['nullable', 'boolean'],
         ]);
 
         $title = LibraryTitle::query()->create([
@@ -110,6 +112,8 @@ class CatalogueController extends Controller
             'loan_days' => (int) ($data['loan_days'] ?? 14),
             'max_renews' => (int) ($data['max_renews'] ?? 2),
             'fine_per_day' => (float) ($data['fine_per_day'] ?? 5),
+            'replacement_fee' => (float) ($data['replacement_fee'] ?? 0),
+            'accrue_fines_daily' => $request->boolean('accrue_fines_daily'),
         ]);
 
         $this->audit('library.title_created', $title, "Library title {$title->title} added");
@@ -232,16 +236,30 @@ class CatalogueController extends Controller
             );
 
             if ($invoice) {
+                $invoiceVerb = $result['invoice_created'] ? 'created' : 'updated';
+
                 $this->audit(
                     'library.fine_invoiced',
                     $invoice,
-                    "Library fine invoice {$invoice->invoice_number} created for {$fine} ETB",
+                    "Library fine invoice {$invoice->invoice_number} {$invoiceVerb} for {$fine} ETB",
                 );
+
+                $parts = [];
+
+                if ($result['late_fine'] > 0) {
+                    $parts[] = 'late fine '.number_format($result['late_fine'], 2).' ETB';
+                }
+
+                if ($result['replacement_fee'] > 0) {
+                    $parts[] = 'replacement fee '.number_format($result['replacement_fee'], 2).' ETB';
+                }
+
+                $breakdown = $parts !== [] ? ' ('.implode(' + ', $parts).')' : '';
 
                 return back()->with(
                     'success',
-                    "Copy {$updated->barcode} marked lost and its active loan closed. A late fine of "
-                        .number_format($fine, 2)." ETB was added to invoice {$invoice->invoice_number} (pending manual payment verification).",
+                    "Copy {$updated->barcode} marked lost and its active loan closed. A fine of "
+                        .number_format($fine, 2)." ETB{$breakdown} was added to invoice {$invoice->invoice_number} (pending manual payment verification).",
                 );
             }
 

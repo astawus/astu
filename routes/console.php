@@ -20,3 +20,5 @@ Schedule::command('audit:prune')->dailyAt('02:15')->withoutOverlapping();
 Schedule::command('sms:dispatch-scheduled')->everyMinute()->withoutOverlapping();
 // Remove API tokens that expired more than a day ago; active tokens are retained.
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:30')->withoutOverlapping();
+// Accrue daily overdue library fines for enabled titles; payments stay pending manual finance verification.
+Schedule::command('library:accrue-fines')->dailyAt('02:00')->withoutOverlapping();

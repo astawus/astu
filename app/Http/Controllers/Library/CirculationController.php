@@ -140,10 +140,12 @@ class CirculationController extends Controller
         );
 
         if ($invoice) {
+            $invoiceVerb = $result['invoice_created'] ? 'created' : 'updated';
+
             $this->audit(
                 'library.fine_invoiced',
                 $invoice,
-                "Library fine invoice {$invoice->invoice_number} created for {$fine} ETB",
+                "Library fine invoice {$invoice->invoice_number} {$invoiceVerb} for {$fine} ETB",
             );
 
             return back()->with(

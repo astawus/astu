@@ -26,6 +26,8 @@ class LibraryTitleFactory extends Factory
             'loan_days' => 14,
             'max_renews' => 2,
             'fine_per_day' => 5,
+            'replacement_fee' => 0,
+            'accrue_fines_daily' => false,
         ];
     }
 

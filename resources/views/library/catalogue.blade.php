@@ -56,6 +56,16 @@
                 <label class="form-label">Fine / day (ETB)</label>
                 <input type="number" step="0.01" min="0" max="1000" name="fine_per_day" value="{{ old('fine_per_day', 5) }}" class="form-control form-control-sm" aria-label="Fine / day (ETB)">
             </div>
+            <div class="col-md-2">
+                <label class="form-label">Replacement fee (ETB)</label>
+                <input type="number" step="0.01" min="0" max="100000" name="replacement_fee" value="{{ old('replacement_fee', 0) }}" class="form-control form-control-sm" aria-label="Replacement fee (ETB)">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check mb-1">
+                    <input type="checkbox" name="accrue_fines_daily" value="1" id="accrue_fines_daily" class="form-check-input" @checked(old('accrue_fines_daily')) aria-label="Accrue overdue fines daily">
+                    <label class="form-check-label small" for="accrue_fines_daily">Accrue fines daily</label>
+                </div>
+            </div>
             <div class="col-md-2 d-grid align-self-end">
                 <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Add title</button>
             </div>
@@ -91,6 +101,8 @@
                 - Loan period: {{ $title->loan_days }} day(s)
                 - Renewals: {{ $title->max_renews }}
                 - Late fine: {{ number_format((float) $title->fine_per_day, 2) }} ETB/day
+                - Replacement fee: {{ number_format((float) $title->replacement_fee, 2) }} ETB
+                - Daily accrual: {{ $title->accrue_fines_daily ? 'Enabled' : 'Disabled' }}
             </div>
             @if ($title->description)
                 <p class="small text-muted">{{ $title->description }}</p>

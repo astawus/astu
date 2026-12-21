@@ -44,7 +44,7 @@
             </div>
             <div class="col-12">
                 <div class="alert alert-light border small mb-0">
-                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Only available copies can be issued, and a student cannot borrow two copies of the same title at once. Late returns create an <strong>unpaid library fine invoice</strong>; a finance officer must verify payment before the balance changes.
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Only available copies can be issued, and a student cannot borrow two copies of the same title at once. Late returns or lost copies create an <strong>unpaid library fine invoice</strong> (including any replacement fee); titles with daily accrual are updated by the scheduled accrual command, and a finance officer must verify payment before the balance changes.
                 </div>
             </div>
         </form>
@@ -71,6 +71,9 @@
                         <td>
                             @if ($loan->isOverdue())
                                 <span class="badge-soft red">Overdue {{ $loan->daysOverdue() }} day(s) - est. fine {{ number_format($loan->estimatedFine(), 2) }} ETB</span>
+                                @if ($loan->copy?->title?->accrue_fines_daily)
+                                    <div class="small text-muted mt-1">Daily accrual: {{ $loan->accrued_fine_days }} day(s), {{ number_format((float) $loan->fine_amount, 2) }} ETB invoiced</div>
+                                @endif
                             @else
                                 <span class="badge-soft green">On loan</span>
                             @endif
