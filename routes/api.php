@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ExamController;
 use App\Http\Controllers\Api\FinanceController;
+use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\LmsController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\SchoolController;
@@ -70,6 +71,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::middleware('can:lms.view')->group(function () {
             Route::get('lms/courses', [LmsController::class, 'courses'])->name('lms.courses.index');
             Route::get('lms/courses/{course}', [LmsController::class, 'course'])->name('lms.courses.show');
+            Route::get('library/titles', [LibraryController::class, 'titles'])->name('library.titles.index');
+            Route::get('library/titles/{title}', [LibraryController::class, 'title'])->name('library.titles.show');
+        });
+
+        Route::middleware('can:library.loans.manage')->group(function () {
+            Route::get('library/loans', [LibraryController::class, 'loans'])->name('library.loans.index');
+            Route::get('library/loans/{loan}', [LibraryController::class, 'loan'])->name('library.loans.show');
         });
 
         Route::middleware('can:finance.view')->group(function () {
@@ -103,6 +111,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('results', [PortalController::class, 'studentResults'])->name('results');
             Route::get('attendance', [PortalController::class, 'studentAttendance'])->name('attendance');
             Route::get('courses', [PortalController::class, 'studentCourses'])->name('courses');
+            Route::get('library-loans', [PortalController::class, 'studentLibraryLoans'])->name('library-loans');
             Route::get('invoices', [PortalController::class, 'studentInvoices'])->name('invoices.index');
             Route::get('invoices/{invoice}', [PortalController::class, 'studentInvoice'])->name('invoices.show');
             Route::post('invoices/{invoice}/payments', [PortalController::class, 'studentPay'])->name('invoices.pay');
@@ -113,6 +122,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('children', [PortalController::class, 'parentChildren'])->name('children');
             Route::get('children/{student}/results', [PortalController::class, 'parentResults'])->name('results');
             Route::get('children/{student}/attendance', [PortalController::class, 'parentAttendance'])->name('attendance');
+            Route::get('children/{student}/library-loans', [PortalController::class, 'parentLibraryLoans'])->name('library-loans');
             Route::get('children/{student}/invoices', [PortalController::class, 'parentInvoices'])->name('invoices.index');
             Route::post('children/{student}/invoices/{invoice}/payments', [PortalController::class, 'parentPay'])->name('invoices.pay');
             Route::post('children/{student}/invoices/{invoice}/payments/initiate', [PortalController::class, 'parentInitiatePayment'])->name('invoices.initiate');

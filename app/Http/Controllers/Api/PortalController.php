@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AttendanceRecordResource;
 use App\Http\Resources\CourseResource;
 use App\Http\Resources\InvoiceResource;
+use App\Http\Resources\LibraryLoanResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\SchoolResource;
 use App\Http\Resources\StudentResource;
@@ -15,6 +16,7 @@ use App\Models\AttendanceRecord;
 use App\Models\CourseEnrollment;
 use App\Models\Guardian;
 use App\Models\Invoice;
+use App\Models\LibraryLoan;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Rules\UniquePaymentReference;
@@ -151,6 +153,19 @@ class PortalController extends Controller
             ],
             'data' => StudentResource::collection($children),
         ]);
+    }
+
+    public function studentLibraryLoans(Request $request): JsonResponse
+    {
+        return $this->libraryLoansPayload($request, $this->student($request));
+    }
+
+    public function parentLibraryLoans(Request $request, Student $student): JsonResponse
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student);
+
+        return $this->libraryLoansPayload($request, $student);
     }
 
     public function parentResults(Request $request, Student $student, ResultService $results): JsonResponse
@@ -329,6 +344,54 @@ class PortalController extends Controller
             ],
             'percentage' => $total > 0 ? round($present / $total * 100, 1) : null,
             'data' => AttendanceRecordResource::collection($records->items()),
+            'meta' => [
+                'current_page' => $records->currentPage(),
+                'per_page' => $records->perPage(),
+                'total' => $records->total(),
+                'last_page' => $records->lastPage(),
+            ],
+        ]);
+    }
+
+    protected function libraryLoansPayload(Request $request, Student $student): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in([
+                LibraryLoan::STATUS_BORROWED,
+                LibraryLoan::STATUS_RETURNED,
+                LibraryLoan::STATUS_LOST,
+            ])],
+        ]);
+
+        $query = LibraryLoan::query()
+            ->where('student_id', $student->id)
+            ->with(['copy.title']);
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+        $records = $query->latest('id')->paginate($perPage)->withQueryString();
+
+        $activeLoans = LibraryLoan::query()
+            ->where('student_id', $student->id)
+            ->where('status', LibraryLoan::STATUS_BORROWED)
+            ->with(['copy.title'])
+            ->get();
+        $overdueLoans = $activeLoans->filter(fn (LibraryLoan $loan) => $loan->isOverdue());
+
+        return response()->json([
+            'student' => $this->studentSummary($student),
+            'summary' => [
+                'active' => $activeLoans->count(),
+                'overdue' => $overdueLoans->count(),
+                'estimated_fine_total' => round(
+                    $overdueLoans->sum(fn (LibraryLoan $loan) => $loan->estimatedFine()),
+                    2,
+                ),
+            ],
+            'data' => LibraryLoanResource::collection($records->items()),
             'meta' => [
                 'current_page' => $records->currentPage(),
                 'per_page' => $records->perPage(),

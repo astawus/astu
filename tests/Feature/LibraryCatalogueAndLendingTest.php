@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\LibraryCopy;
 use App\Models\LibraryLoan;
@@ -13,6 +14,7 @@ use App\Models\Student;
 use App\Support\Code128Barcode;
 use App\Support\QrCode;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class LibraryCatalogueAndLendingTest extends TestCase
@@ -717,5 +719,466 @@ class LibraryCatalogueAndLendingTest extends TestCase
             ->assertSee($title->title)
             ->assertSee('aria-label="Barcode LIB-QR-0001"', false)
             ->assertSee('aria-label="QR code '.$payload.'"', false);
+    }
+
+    public function test_library_api_catalogue_and_loans_enforce_permissions_filters_and_tenant_scope(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $librarian = $this->userWithRole($school, 'librarian');
+        $otherLibrarian = $this->userWithRole($otherSchool, 'librarian');
+        $teacher = $this->userWithRole($school, 'teacher');
+        $student = Student::factory()->forSchool($school)->create([
+            'status' => 'active',
+            'first_name' => 'Hana',
+            'last_name' => 'Alemu',
+        ]);
+        $studentUser = $this->studentUser($school, $student);
+
+        $physics = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Physics Grade 9',
+            'author' => 'A. Author',
+            'publisher' => 'Ethiopian Press',
+            'isbn' => '9781234567890',
+            'category' => 'Textbook',
+            'loan_days' => 10,
+            'max_renews' => 2,
+            'fine_per_day' => 2.5,
+        ]);
+        $availableCopy = LibraryCopy::factory()->forTitle($physics)->create([
+            'barcode' => 'LIB-API-0001',
+            'status' => LibraryCopy::STATUS_AVAILABLE,
+            'shelf_location' => 'A-1',
+        ]);
+        $lostCopy = LibraryCopy::factory()->forTitle($physics)->create([
+            'barcode' => 'LIB-API-0002',
+            'status' => LibraryCopy::STATUS_LOST,
+        ]);
+        $chemistry = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Chemistry Reference',
+            'category' => 'Reference',
+        ]);
+        $onLoanCopy = LibraryCopy::factory()->forTitle($chemistry)->create([
+            'barcode' => 'LIB-API-0003',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+
+        $otherTitle = LibraryTitle::factory()->forSchool($otherSchool)->create([
+            'title' => 'Other School Book',
+        ]);
+        $otherCopy = LibraryCopy::factory()->forTitle($otherTitle)->create([
+            'barcode' => 'LIB-OTHER-0001',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+
+        $activeLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $onLoanCopy->id,
+            'student_id' => $student->id,
+            'issued_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(17),
+            'due_date' => today()->subDays(3)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+        ]);
+        $returnedCopy = LibraryCopy::factory()->forTitle($chemistry)->create([
+            'barcode' => 'LIB-API-0004',
+            'status' => LibraryCopy::STATUS_WITHDRAWN,
+        ]);
+        $returnedLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $returnedCopy->id,
+            'student_id' => $student->id,
+            'issued_by' => $librarian->id,
+            'returned_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(20),
+            'due_date' => today()->subDays(6)->toDateString(),
+            'returned_at' => now()->subDays(5),
+            'status' => LibraryLoan::STATUS_RETURNED,
+        ]);
+        $otherStudent = Student::factory()->forSchool($otherSchool)->create(['status' => 'active']);
+        $otherLoan = LibraryLoan::factory()->create([
+            'school_id' => $otherSchool->id,
+            'library_copy_id' => $otherCopy->id,
+            'student_id' => $otherStudent->id,
+            'issued_by' => $otherLibrarian->id,
+            'borrowed_at' => now()->subDays(2),
+            'due_date' => today()->addDays(12)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+        ]);
+
+        $this->getJson('/api/v1/library/titles')->assertUnauthorized();
+
+        // Students with lms.view can browse the catalogue and copy availability only.
+        Sanctum::actingAs($studentUser, ['api']);
+
+        $catalogue = $this->getJson('/api/v1/library/titles')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonFragment(['id' => $physics->id, 'title' => 'Physics Grade 9'])
+            ->assertJsonFragment(['id' => $chemistry->id, 'title' => 'Chemistry Reference'])
+            ->assertJsonMissing(['title' => 'Other School Book']);
+
+        $physicsData = collect($catalogue->json('data'))->firstWhere('id', $physics->id);
+        $this->assertSame(2, $physicsData['copies_count']);
+        $this->assertSame(1, $physicsData['available_copies_count']);
+
+        $this->getJson('/api/v1/library/titles?q=Physics')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.title', 'Physics Grade 9');
+
+        $this->getJson('/api/v1/library/titles?category=Reference')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.title', 'Chemistry Reference');
+
+        $this->getJson('/api/v1/library/titles?available_only=1')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.title', 'Physics Grade 9');
+
+        $this->getJson('/api/v1/library/titles/'.$physics->id)
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Physics Grade 9')
+            ->assertJsonPath('data.copies_count', 2)
+            ->assertJsonPath('data.available_copies_count', 1)
+            ->assertJsonPath('data.loan_days', 10)
+            ->assertJsonPath('data.max_renews', 2)
+            ->assertJsonPath('data.fine_per_day', 2.5)
+            ->assertJsonFragment(['barcode' => 'LIB-API-0001', 'status' => 'available', 'shelf_location' => 'A-1'])
+            ->assertJsonFragment(['barcode' => 'LIB-API-0002', 'status' => 'lost', 'status_label' => 'Lost']);
+
+        $this->getJson('/api/v1/library/titles/'.$otherTitle->id)->assertNotFound();
+        $this->getJson('/api/v1/library/loans')->assertForbidden();
+        $this->getJson('/api/v1/library/loans/'.$activeLoan->id)->assertForbidden();
+
+        // Teachers can browse titles but cannot manage or read circulation.
+        Sanctum::actingAs($teacher, ['api']);
+
+        $this->getJson('/api/v1/library/titles')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/library/titles/'.$physics->id)->assertOk();
+        $this->getJson('/api/v1/library/loans')->assertForbidden();
+        $this->getJson('/api/v1/library/loans/'.$activeLoan->id)->assertForbidden();
+        $this->postJson('/api/v1/library/titles', ['title' => 'Blocked'])->assertStatus(405);
+
+        // Librarians can list and inspect circulation with scoped filters.
+        Sanctum::actingAs($librarian, ['api']);
+
+        $loansResponse = $this->getJson('/api/v1/library/loans')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonFragment(['id' => $activeLoan->id, 'status' => 'borrowed'])
+            ->assertJsonFragment(['id' => $returnedLoan->id, 'status' => 'returned']);
+
+        $this->assertNotContains($otherLoan->id, collect($loansResponse->json('data'))->pluck('id')->all());
+
+        $this->getJson('/api/v1/library/loans?status=borrowed')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $activeLoan->id);
+
+        $this->getJson('/api/v1/library/loans?overdue=1')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $activeLoan->id);
+
+        $this->getJson('/api/v1/library/loans?student_id='.$student->id)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->getJson('/api/v1/library/loans?student_id='.$otherStudent->id)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+
+        $chemistryLoans = $this->getJson('/api/v1/library/loans?q=Chemistry')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->assertNotContains($otherLoan->id, collect($chemistryLoans->json('data'))->pluck('id')->all());
+
+        $this->getJson('/api/v1/library/loans?q=LIB-API-0003')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $activeLoan->id);
+
+        $this->getJson('/api/v1/library/loans?q=Hana')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->getJson('/api/v1/library/loans?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1)
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson('/api/v1/library/loans/'.$activeLoan->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $activeLoan->id)
+            ->assertJsonPath('data.copy.barcode', 'LIB-API-0003')
+            ->assertJsonPath('data.copy.title.title', 'Chemistry Reference')
+            ->assertJsonPath('data.student.id', $student->id)
+            ->assertJsonPath('data.student.full_name', $student->fullName())
+            ->assertJsonPath('data.issuer.id', $librarian->id)
+            ->assertJsonPath('data.is_overdue', true)
+            ->assertJsonPath('data.days_overdue', 3)
+            ->assertJsonPath('data.estimated_fine', 15)
+            ->assertJsonPath('data.can_renew', false);
+
+        $this->getJson('/api/v1/library/loans/'.$returnedLoan->id)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'returned')
+            ->assertJsonPath('data.returner.id', $librarian->id)
+            ->assertJsonPath('data.is_overdue', false)
+            ->assertJsonPath('data.days_overdue', 0)
+            ->assertJsonPath('data.estimated_fine', 0);
+
+        $this->getJson('/api/v1/library/loans/'.$otherLoan->id)->assertNotFound();
+        $this->getJson('/api/v1/library/titles/'.$otherTitle->id)->assertNotFound();
+
+        Sanctum::actingAs($otherLibrarian, ['api']);
+        $this->getJson('/api/v1/library/titles')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/library/loans')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/library/loans/'.$activeLoan->id)->assertNotFound();
+        $this->getJson('/api/v1/library/titles/'.$physics->id)->assertNotFound();
+
+        // Platform administrators must supply a school context for tenant routes.
+        Sanctum::actingAs($this->platformAdmin(), ['api']);
+        $this->getJson('/api/v1/library/titles')->assertForbidden();
+        $this->withHeaders(['X-School-Id' => (string) $school->id])
+            ->getJson('/api/v1/library/titles')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonMissing(['title' => 'Other School Book']);
+    }
+
+    public function test_library_portal_loan_endpoints_enforce_ownership_and_report_overdue_summary(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $librarian = $this->userWithRole($school, 'librarian');
+        $student = Student::factory()->forSchool($school)->create(['status' => 'active']);
+        $otherStudent = Student::factory()->forSchool($school)->create(['status' => 'active']);
+        $otherSchoolStudent = Student::factory()->forSchool($otherSchool)->create(['status' => 'active']);
+        $studentUser = $this->studentUser($school, $student);
+        $parentUser = $this->userWithRole($school, 'parent');
+        $guardian = Guardian::factory()->verified()->create(['user_id' => $parentUser->id]);
+        $guardian->students()->attach($student->id, [
+            'relationship' => 'parent',
+            'is_primary' => true,
+            'is_emergency' => false,
+        ]);
+
+        $title = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Portal Loan Physics',
+            'loan_days' => 14,
+            'max_renews' => 2,
+            'fine_per_day' => 4,
+        ]);
+        $overdueCopy = LibraryCopy::factory()->forTitle($title)->create([
+            'barcode' => 'LIB-POR-0001',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+        $onTimeCopy = LibraryCopy::factory()->forTitle($title)->create([
+            'barcode' => 'LIB-POR-0002',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+        $returnedCopy = LibraryCopy::factory()->forTitle($title)->create([
+            'barcode' => 'LIB-POR-0003',
+            'status' => LibraryCopy::STATUS_AVAILABLE,
+        ]);
+        $otherCopy = LibraryCopy::factory()->forTitle($title)->create([
+            'barcode' => 'LIB-POR-0004',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+        $otherSchoolTitle = LibraryTitle::factory()->forSchool($otherSchool)->create(['title' => 'Other School Loan']);
+        $otherSchoolCopy = LibraryCopy::factory()->forTitle($otherSchoolTitle)->create([
+            'barcode' => 'LIB-POR-0005',
+            'status' => LibraryCopy::STATUS_ON_LOAN,
+        ]);
+
+        $overdueLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $overdueCopy->id,
+            'student_id' => $student->id,
+            'issued_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(17),
+            'due_date' => today()->subDays(3)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+            'renewal_count' => 0,
+        ]);
+        $onTimeLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $onTimeCopy->id,
+            'student_id' => $student->id,
+            'issued_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(7),
+            'due_date' => today()->addDays(7)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+            'renewal_count' => 1,
+            'last_renewed_at' => now()->subDay(),
+        ]);
+        $fineInvoice = Invoice::factory()->create([
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'category' => 'library_fine',
+            'invoice_number' => 'LIB-PORTAL-0001',
+            'description' => 'Library fine: Portal Loan Physics (3 day(s) late)',
+            'amount' => 12,
+            'amount_paid' => 0,
+            'balance' => 12,
+            'status' => 'unpaid',
+        ]);
+        $returnedLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $returnedCopy->id,
+            'student_id' => $student->id,
+            'issued_by' => $librarian->id,
+            'returned_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(20),
+            'due_date' => today()->subDays(6)->toDateString(),
+            'returned_at' => now()->subDays(3),
+            'status' => LibraryLoan::STATUS_RETURNED,
+            'fine_amount' => 12,
+            'fine_invoice_id' => $fineInvoice->id,
+        ]);
+        $otherLoan = LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $otherCopy->id,
+            'student_id' => $otherStudent->id,
+            'issued_by' => $librarian->id,
+            'borrowed_at' => now()->subDays(1),
+            'due_date' => today()->addDays(13)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+        ]);
+        $otherSchoolLoan = LibraryLoan::factory()->create([
+            'school_id' => $otherSchool->id,
+            'library_copy_id' => $otherSchoolCopy->id,
+            'student_id' => $otherSchoolStudent->id,
+            'borrowed_at' => now()->subDay(),
+            'due_date' => today()->addDays(13)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+        ]);
+
+        Sanctum::actingAs($studentUser, ['api']);
+
+        $response = $this->getJson('/api/v1/portal/student/library-loans')
+            ->assertOk()
+            ->assertJsonPath('student.id', $student->id)
+            ->assertJsonPath('summary.active', 2)
+            ->assertJsonPath('summary.overdue', 1)
+            ->assertJsonPath('summary.estimated_fine_total', 12)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonFragment(['id' => $overdueLoan->id])
+            ->assertJsonFragment(['id' => $onTimeLoan->id])
+            ->assertJsonFragment(['id' => $returnedLoan->id])
+            ->assertJsonMissing(['barcode' => 'LIB-POR-0004'])
+            ->assertJsonMissing(['barcode' => 'LIB-POR-0005']);
+
+        $studentLoanIds = collect($response->json('data'))->pluck('id')->all();
+        $this->assertNotContains($otherLoan->id, $studentLoanIds);
+        $this->assertNotContains($otherSchoolLoan->id, $studentLoanIds);
+
+        $overdueData = collect($response->json('data'))->firstWhere('id', $overdueLoan->id);
+        $this->assertTrue($overdueData['is_overdue']);
+        $this->assertSame(3, $overdueData['days_overdue']);
+        $this->assertEquals(12.0, $overdueData['estimated_fine']);
+        $this->assertFalse($overdueData['can_renew']);
+        $this->assertSame(2, $overdueData['max_renews']);
+        $this->assertSame('LIB-POR-0001', $overdueData['copy']['barcode']);
+        $this->assertSame('Portal Loan Physics', $overdueData['copy']['title']['title']);
+
+        $onTimeData = collect($response->json('data'))->firstWhere('id', $onTimeLoan->id);
+        $this->assertFalse($onTimeData['is_overdue']);
+        $this->assertSame(0, $onTimeData['days_overdue']);
+        $this->assertEquals(0.0, $onTimeData['estimated_fine']);
+        $this->assertTrue($onTimeData['can_renew']);
+        $this->assertSame(1, $onTimeData['renewal_count']);
+        $this->assertNotNull($onTimeData['last_renewed_at']);
+
+        $returnedData = collect($response->json('data'))->firstWhere('id', $returnedLoan->id);
+        $this->assertSame('returned', $returnedData['status']);
+        $this->assertEquals(12.0, $returnedData['fine_amount']);
+        $this->assertSame($fineInvoice->id, $returnedData['fine_invoice_id']);
+        $this->assertFalse($returnedData['is_overdue']);
+        $this->assertFalse($returnedData['can_renew']);
+
+        $this->getJson('/api/v1/portal/student/library-loans?status=borrowed')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->getJson('/api/v1/portal/student/library-loans?status=returned')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $returnedLoan->id);
+
+        $this->getJson('/api/v1/portal/student/library-loans?status=lost')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+
+        $this->getJson('/api/v1/portal/student/library-loans?status=bogus')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status');
+
+        $this->getJson('/api/v1/portal/student/library-loans?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson('/api/v1/portal/parent/children/'.$student->id.'/library-loans')
+            ->assertForbidden();
+        $this->getJson('/api/v1/library/titles')->assertOk();
+
+        Sanctum::actingAs($parentUser, ['api']);
+
+        $parentResponse = $this->getJson('/api/v1/portal/parent/children/'.$student->id.'/library-loans')
+            ->assertOk()
+            ->assertJsonPath('student.id', $student->id)
+            ->assertJsonPath('summary.active', 2)
+            ->assertJsonPath('summary.overdue', 1)
+            ->assertJsonPath('summary.estimated_fine_total', 12)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonFragment(['id' => $overdueLoan->id]);
+
+        $this->assertNotContains($otherLoan->id, collect($parentResponse->json('data'))->pluck('id')->all());
+
+        $parentOverdue = collect($parentResponse->json('data'))->firstWhere('id', $overdueLoan->id);
+        $this->assertSame(3, $parentOverdue['days_overdue']);
+
+        $this->getJson('/api/v1/portal/parent/children/'.$otherStudent->id.'/library-loans')
+            ->assertForbidden();
+        $this->getJson('/api/v1/portal/parent/children/'.$otherSchoolStudent->id.'/library-loans')
+            ->assertNotFound();
+        $this->getJson('/api/v1/portal/student/library-loans')->assertForbidden();
+        $this->getJson('/api/v1/library/titles')->assertForbidden();
+
+        // Staff loan detail exposes the linked fine invoice without altering payment status.
+        Sanctum::actingAs($librarian, ['api']);
+
+        $this->getJson('/api/v1/library/loans/'.$returnedLoan->id)
+            ->assertOk()
+            ->assertJsonPath('data.fine_amount', 12)
+            ->assertJsonPath('data.fine_invoice.id', $fineInvoice->id)
+            ->assertJsonPath('data.fine_invoice.invoice_number', 'LIB-PORTAL-0001')
+            ->assertJsonPath('data.fine_invoice.category', 'library_fine')
+            ->assertJsonPath('data.fine_invoice.status', 'unpaid')
+            ->assertJsonPath('data.fine_invoice.balance', 12)
+            ->assertJsonPath('data.is_overdue', false)
+            ->assertJsonPath('data.can_renew', false);
+
+        $this->getJson('/api/v1/library/loans/'.$onTimeLoan->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_renew', true)
+            ->assertJsonPath('data.max_renews', 2)
+            ->assertJsonPath('data.fine_invoice', null);
+
+        $this->assertSame('unpaid', $fineInvoice->fresh()->status);
+        $this->assertSame(0, $fineInvoice->payments()->count());
     }
 }
