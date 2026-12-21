@@ -19,6 +19,11 @@
                 <i class="bi bi-hdd" aria-hidden="true"></i> Backups
             </a>
         @endcan
+        @can('platform.queue.manage')
+            <a class="nav-link {{ request()->routeIs('platform.queue.*') ? 'active' : '' }}" @if (request()->routeIs('platform.queue.*')) aria-current="page" @endif href="{{ route('platform.queue.index') }}">
+                <i class="bi bi-cpu" aria-hidden="true"></i> Queue health
+            </a>
+        @endcan
         @can('platform.settings.manage')
             <a class="nav-link {{ request()->routeIs('platform.settings.*') ? 'active' : '' }}" @if (request()->routeIs('platform.settings.*')) aria-current="page" @endif href="{{ route('platform.settings.index') }}">
                 <i class="bi bi-sliders" aria-hidden="true"></i> Platform settings

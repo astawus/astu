@@ -20,6 +20,7 @@ class AccessControlSeeder extends Seeder
         'platform.schools.view' => ['View all schools', 'Platform'],
         'platform.schools.manage' => ['Register and manage schools', 'Platform'],
         'platform.reports.view' => ['View cross-school reports', 'Platform'],
+        'platform.queue.manage' => ['Monitor the queue and manage failed jobs', 'Platform'],
         'platform.settings.manage' => ['Manage platform settings', 'Platform'],
 
         'school.dashboard.view' => ['View school dashboard', 'School'],

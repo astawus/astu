@@ -31,6 +31,7 @@ use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Platform\BackupController;
 use App\Http\Controllers\Platform\PlatformReportController;
+use App\Http\Controllers\Platform\QueueController;
 use App\Http\Controllers\Platform\SchoolContextController;
 use App\Http\Controllers\Platform\SchoolController as PlatformSchoolController;
 use App\Http\Controllers\Platform\SettingsController as PlatformSettingsController;
@@ -121,6 +122,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports', [PlatformReportController::class, 'index'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.index');
         Route::get('/backups', [BackupController::class, 'index'])->middleware('can:backups.manage')->name('backups.index');
         Route::get('/backups/{filename}', [BackupController::class, 'download'])->middleware('can:backups.manage')->where('filename', '[A-Za-z0-9._-]+')->name('backups.download');
+        Route::get('/queue', [QueueController::class, 'index'])->middleware('can:platform.queue.manage')->name('queue.index');
+        Route::post('/queue/{uuid}/retry', [QueueController::class, 'retry'])->middleware('can:platform.queue.manage')->where('uuid', '[A-Za-z0-9-]+')->name('queue.retry');
+        Route::post('/queue/{uuid}/forget', [QueueController::class, 'forget'])->middleware('can:platform.queue.manage')->where('uuid', '[A-Za-z0-9-]+')->name('queue.forget');
         Route::get('/settings', [PlatformSettingsController::class, 'index'])->middleware('can:platform.settings.manage')->name('settings.index');
         Route::post('/settings', [PlatformSettingsController::class, 'update'])->middleware('can:platform.settings.manage')->name('settings.update');
     });
