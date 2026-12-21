@@ -65,7 +65,11 @@ one school.
   permissions, roles, grants or routes, so no seeder re-run is required. Pass 35 (API token
   expiry, `api`-ability enforcement and pruning) changes no permissions, roles, grants or
   routes, so no seeder re-run is required; the `api` ability is a token scope checked in
-  addition to (never instead of) role permissions and tenant scope.
+  addition to (never instead of) role permissions and tenant scope. Pass 36 (library
+  renewals, copy status lifecycle and PDF label sheets) changes no permissions, roles or
+  grants and reuses `library.loans.manage` (`library.loans.renew`) and
+  `library.catalogue.manage` (`library.copies.status`, `library.labels.pdf`) for 3 web
+  routes, so no seeder re-run is required.
 
 ## 2. Role catalogue
 
@@ -177,10 +181,11 @@ via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 `lms.library.manage` manages e-library materials only. Pass 15 adds
 `library.catalogue.manage` (physical library titles/copies, generated barcodes, labels and
-deletions) and `library.loans.manage` (circulation issue/return and overdue handling); both
-are granted to `librarian` and `school_admin` via wildcard. Physical catalogue browsing
-(`GET /library`) uses `lms.view`; fine invoices remain under `finance.*` and manual
-verification under `finance.verify`.
+deletions) and `library.loans.manage` (circulation issue/return and overdue handling); pass
+36 adds copy status transitions and DomPDF label sheets under `library.catalogue.manage`,
+and loan renewals under `library.loans.manage`; both are granted to `librarian` and
+`school_admin` via wildcard. Physical catalogue browsing (`GET /library`) uses `lms.view`;
+fine invoices remain under `finance.*` and manual verification under `finance.verify`.
 
 ### Finance
 `finance.view`, `finance.manage`, `finance.verify`, `finance.refund`, `finance.configure`,
@@ -248,8 +253,8 @@ conversations) and allows opening threads the moderator does not participate in.
 | Delete LMS course | `lms.courses.destroy` | lms.manage (refused when students are enrolled; removes course files) |
 | Enrol student (staff) | `lms.courses.enroll-student` | `lms.enroll` |
 | Browse/search physical library catalogue | `library.catalogue.index` | `lms.view` |
-| Manage physical library titles/copies, labels | `library.catalogue.manage`, `library.titles.store/destroy`, `library.copies.store/destroy/label` | `library.catalogue.manage` |
-| Physical library circulation | `library.circulation.index/issue`, `library.loans.return` | `library.loans.manage` |
+| Manage physical library titles/copies, labels and copy status | `library.catalogue.manage`, `library.titles.store/destroy`, `library.copies.store/destroy/label/status`, `library.labels.pdf` | `library.catalogue.manage` |
+| Physical library circulation and renewals | `library.circulation.index/issue`, `library.loans.return`, `library.loans.renew` | `library.loans.manage` |
 | Create/generate invoices | `finance.invoices.*` | `finance.manage` |
 | Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices) |
 | Verify/reject payments | `finance.payments.verify/reject` | `finance.verify` |

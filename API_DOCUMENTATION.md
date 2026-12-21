@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (280 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (283 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -27,7 +27,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **330 routes** (280 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **333 routes** (283 web + 47 API v1 + 2 provider
 callbacks + 1 CSP report endpoint). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
@@ -92,7 +92,10 @@ or API v1 routes, permissions or JSON contract changes. Pass 35 adds API token e
 (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `api`-ability enforcement on authenticated
 `/api/v1` calls and scheduled expired-token pruning, plus an `expires_at` field in the login
 response; it adds no API v1 routes or permissions and role/tenant authorization is
-unchanged.
+unchanged. Pass 36 narrows K-55 with physical-library renewals
+(`POST /library/loans/{loan}/renew`), manual copy status transitions
+(`POST /library/copies/{copy}/status`) and DomPDF label sheets (`GET /library/labels`); it
+adds no API v1 routes or permissions and the JSON contract is unchanged.
 
 ## 2. Authentication model
 
@@ -484,7 +487,7 @@ certificates are issued automatically (`CRS-` number + 10-char verification code
 student completes all lessons of a course; the show route renders the ownership-checked view
 and the public `/verify/{number}` page confirms it.
 
-### 7.6b Physical library (F-30, pass 15)
+### 7.6b Physical library (F-30, pass 15; expanded pass 36)
 
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
@@ -495,19 +498,30 @@ and the public `/verify/{number}` page confirms it.
 | POST | `/library/titles/{title}/copies` | `library.copies.store` | library.catalogue.manage (auto-generates `LIB-{SCHOOLCODE}-00001` when barcode blank) |
 | DELETE | `/library/copies/{copy}` | `library.copies.destroy` | library.catalogue.manage (blocked when loan history exists; cross-school 404) |
 | GET | `/library/copies/{copy}/label` | `library.copies.label` | library.catalogue.manage (prints Code 128B barcode and QR `IEMS:CP:{copyId}` SVGs) |
+| POST | `/library/copies/{copy}/status` | `library.copies.status` | library.catalogue.manage (`status` in `available|lost|damaged|withdrawn`; `on_loan` is circulation-managed; cross-school 404) |
+| GET | `/library/labels` | `library.labels.pdf` | library.catalogue.manage (DomPDF A4 Code 128B + QR label sheet for all copies or optional `title_id`; empty/cross-school 404) |
 | GET | `/library/circulation` | `library.circulation.index` | library.loans.manage (active loans, overdue days/fine preview, loan history) |
 | POST | `/library/circulation/issue` | `library.circulation.issue` | library.loans.manage (`student_id`, `copy_code` barcode or `IEMS:CP:{id}` payload, `notes?`) |
 | POST | `/library/loans/{loan}/return` | `library.loans.return` | library.loans.manage (returns copy, computes late fine and creates unpaid `library_fine` invoice; duplicate return rejected) |
+| POST | `/library/loans/{loan}/renew` | `library.loans.renew` | library.loans.manage (active non-overdue loan within `max_renews`; extends `due_date` by `loan_days`; cross-school 404) |
 
 Title payload: `title` (required), `author?`, `publisher?`, `isbn?`, `category?`,
-`description?`, `loan_days` (integer, default 14), `fine_per_day` (numeric >= 0, default 0).
-Copy payload: `barcode?` (uppercase-normalized, letters/numbers/hyphens, unique per school),
-`shelf_location?`. Issue accepts barcode or QR payload case-insensitively, requires an active
+`description?`, `loan_days` (integer, default 14), `max_renews` (integer 0-10, default 2),
+`fine_per_day` (numeric >= 0, default 0). Copy payload: `barcode?` (uppercase-normalized,
+letters/numbers/hyphens, unique per school), `shelf_location?`. Copy status payload:
+`status` (`available|lost|damaged|withdrawn`); direct `on_loan` is rejected, an on-loan copy
+must be returned before `damaged`/`withdrawn`, and marking an on-loan copy `lost` closes the
+active loan as `lost` (`lost_at`/`lost_by`) with an unpaid `library_fine` invoice only for
+overdue days (no replacement fee); a lost copy may be restored to `available` when no active
+loan exists. Issue accepts barcode or QR payload case-insensitively, requires an active
 same-school student and an `available` copy, and rejects a second active loan of the same
 title for the same student. Returns restore the copy to `available`; overdue returns compute
 `fine_per_day * days_late` and create an unpaid `library_fine` invoice (`LIB-` number) that
-must be verified by a finance officer like any other payment. Catalogue reads/status counts
-stay school-scoped; all mutation records are audited.
+must be verified by a finance officer like any other payment. Renewal extends `due_date` from
+the current due date by the title `loan_days`, increments `renewal_count` and rejects
+returned, lost or overdue loans and exhausted limits. Catalogue reads/status counts stay
+school-scoped; all mutation records are audited (`library.loan_renewed`,
+`library.copy_status_changed`, `library.loan_marked_lost`, `library.fine_invoiced`).
 
 ### 7.7 Finance
 

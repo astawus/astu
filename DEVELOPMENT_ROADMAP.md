@@ -58,9 +58,11 @@ test.
 - Course catalogue, modules, lessons, progress; paid/free course types.
 - Assignments with submissions and grading; quizzes with attempts and scoring; library;
   messaging; course discussions with moderation; auto-issued course-completion certificates.
-- Physical library catalogue (titles/copies, search/filter, barcode/QR labels) and lending
-  circulation (barcode/QR issue, returns, overdue tracking, late fines as unpaid `library_fine`
-  invoices) implemented in pass 15 (F-30), separate from LMS e-library materials.
+- Physical library catalogue (titles/copies, search/filter, barcode/QR labels and PDF label
+  sheets) and lending circulation (barcode/QR issue, configurable renewals, returns, manual
+  copy status lifecycle, overdue tracking, late fines as unpaid `library_fine` invoices)
+  implemented in pass 15 (F-30) and extended in pass 36, separate from LMS e-library
+  materials.
 - Fee types/structures, invoice generation, manual payments, finance verification, receipts,
   finance reports; administrative refund requests/decisions and scholarship records (no
   automatic ledger mutation; refundable balance reserved).
@@ -661,6 +663,32 @@ CSP report; 86 permissions, 17 roles, 22 migrations: 19 application + 3 framewor
 tables). Pushed to `astawus/astu` (`main`, commit `3f2fbd6`); GitHub Actions CI run
 `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`).
 
+Hardening pass 36 (2026-12-21) extended the physical library and narrowed K-55:
+migration `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables.php` adds
+`library_titles.max_renews` (default 2, validated 0-10) and `library_loans.renewal_count`,
+`last_renewed_at`, `lost_at` and `lost_by` (nullable FK to users, null on delete).
+`LibraryService::renewLoan()` renews active non-overdue loans while
+`renewal_count < max_renews`, extending `due_date` from the current due date by `loan_days`
+and auditing `library.loan_renewed`; `LibraryService::updateCopyStatus()` handles staff
+statuses `available|lost|damaged|withdrawn` (direct `on_loan` rejected; returned required
+before damaged/withdrawn) and lets an on-loan copy be marked `lost`, closing the loan as
+`lost` with `lost_at`/`lost_by` and invoicing only overdue days as an unpaid `library_fine`
+(no replacement fee), with lost copies restorable to `available`. New web routes
+`POST /library/loans/{loan}/renew` (`library.loans.renew`, `library.loans.manage`),
+`POST /library/copies/{copy}/status` (`library.copies.status`,
+`library.catalogue.manage`) and `GET /library/labels` (`library.labels.pdf`,
+`library.catalogue.manage`) returning a DomPDF A4 Code 128B + QR label sheet for all copies
+or one `title_id` (empty/cross-school 404); `library/pdf` is excluded from the CSP style
+scan and views expose renew/status controls, label-sheet links and recent lost loans.
+`LibraryCatalogueAndLendingTest` expanded from 3/169 to 6 tests / 262 assertions;
+`AccessibilityTest` 12/1352; `SecurityHeadersTest` 13/427. Suite **254 tests / 5618
+assertions** across 45 classes; 3 new web routes (333 routes: 283 web + 47 API v1 + 2
+callbacks + 1 CSP report); 1 new application migration (23 migrations: 20 application + 3
+framework, 91 tables); 86 permissions; 17 roles; no dependency changes. Migration verified
+on SQLite (`migrate:fresh`, `migrate:rollback --step=1`, `migrate`); local MariaDB was not
+running during this pass. Pushed to `astawus/astu` (`main`, commit `f059ec4`); GitHub
+Actions CI run `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -689,7 +717,8 @@ Priority order for remaining work:
    uploads with no route or schema changes; pass 34 added CSP report-only rollout and
    trusted-proxy HTTPS detection with no route or schema changes; pass 35 added API token
    expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement and scheduled pruning
-   with no route or schema changes.
+   with no route or schema changes; pass 36 added one application migration and three web
+   routes for library renewals, copy status transitions and PDF label sheets.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -716,7 +745,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to no library API, replacement-price fee or daily overdue accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

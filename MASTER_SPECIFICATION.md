@@ -677,6 +677,39 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   or dependencies changed (330 routes: 280 web + 47 API v1 + 2 callbacks + 1 CSP report; 86
   permissions; 17 roles; 22 migrations: 19 application + 3 framework; 91 tables).
 
+### 3.29 Physical library renewals, copy status lifecycle and PDF label sheets (pass 36)
+
+- Migration `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables.php` adds
+  `library_titles.max_renews` (unsigned smallint default 2; validated 0-10) and
+  `library_loans.renewal_count` (default 0), `last_renewed_at`, `lost_at`, `lost_by`
+  (nullable FK to users, null on delete), with rollback.
+- `LibraryService::renewLoan()` renews active, non-overdue loans within the title's
+  `max_renews` limit, extending `due_date` from the current due date by `loan_days` and
+  incrementing `renewal_count`/`last_renewed_at` transactionally; returned, lost or overdue
+  loans and exhausted limits are rejected. `Library\CirculationController@renewLoan`
+  (`POST /library/loans/{loan}/renew`, `library.loans.renew`, `library.loans.manage`) is
+  tenant-scoped and audits `library.loan_renewed`.
+- `LibraryService::updateCopyStatus()` transitions copies across staff-settable
+  `available|lost|damaged|withdrawn` statuses (direct `on_loan` rejected); on-loan copies
+  must be returned before damaged/withdrawn, but may be marked lost, which closes the
+  active loan as `lost` (`lost_at`/`lost_by`), invoices only overdue days as an unpaid
+  `library_fine` (no replacement fee), and allows the copy to be restored to `available`.
+  `Library\CatalogueController@updateCopyStatus`
+  (`POST /library/copies/{copy}/status`, `library.copies.status`, `library.catalogue.manage`)
+  audits `library.copy_status_changed` plus `library.loan_marked_lost`/`library.fine_invoiced`
+  when applicable.
+- `GET /library/labels` (`library.labels.pdf`, `library.catalogue.manage`) exports a DomPDF
+  A4 sheet of Code 128B + QR (`IEMS:CP:{copyId}`) labels for all school copies or one
+  `title_id` (cross-school or empty 404); `SecurityHeadersTest` excludes PDF/email views.
+  Views expose renew/status controls, label-sheet links and recent lost loans; sidebar
+  `library.labels.*` keeps the catalogue section active.
+- `LibraryCatalogueAndLendingTest` expanded from 3/169 to **6 tests / 262 assertions**;
+  `AccessibilityTest` 12/1352; `SecurityHeadersTest` 13/427. Full suite **254 tests / 5618
+  assertions** across 45 classes; **333 routes** (283 web + 47 API v1 + 2 callbacks + 1 CSP
+  report); **23 migrations** (20 application + 3 framework); 91 tables; 86 permissions; 17
+  roles; no new dependencies. K-55 narrowed to no library API, no replacement-price fee and
+  no daily overdue accrual.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |

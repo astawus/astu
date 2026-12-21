@@ -32,7 +32,7 @@ erDiagram
     LIBRARY_TITLES ||--o{ LIBRARY_COPIES : has
     LIBRARY_COPIES ||--o{ LIBRARY_LOANS : lent_as
     STUDENTS ||--o{ LIBRARY_LOANS : borrows
-    USERS ||--o{ LIBRARY_LOANS : "issues/returns"
+    USERS ||--o{ LIBRARY_LOANS : "issues/returns/records lost"
     INVOICES ||--o{ LIBRARY_LOANS : "fine invoice"
     TIMETABLE_SESSIONS ||--o{ TIMETABLE_SUBSTITUTIONS : covered_by
     TEACHERS ||--o{ TIMETABLE_SUBSTITUTIONS : "absent/substitute"
@@ -152,8 +152,8 @@ erDiagram
 | Timetable session + substitutions | 1:N | Each substitution belongs to one session/date (unique per school/session/date) with its regular teacher as absent teacher and an optional substitute status `pending|assigned` |
 | Exam + invigilations | 1:N | Unique teacher per exam; role `lead_invigilator|invigilator|reliever` with at most one lead per exam and optional same-school classroom |
 | Teacher + substitutions/invigilations | 1:N | A teacher can be the absent regular teacher, a substitute (conflict-checked), or an invigilator; same-date other-exam invigilation is warned, not blocked |
-| Library title ↔ copies ↔ loans | 1:N / 1:N | A title has copies (`(school_id, barcode)` unique); a copy can have many loans but only one active `borrowed` loan; copies with loan history cannot be deleted |
-| Student + library loans | 1:N | Only active same-school students can borrow; one active loan per title per student; overdue returns create an unpaid `library_fine` invoice linked by `fine_invoice_id` |
+| Library title ↔ copies ↔ loans | 1:N / 1:N | A title has copies (`(school_id, barcode)` unique); a copy can have many loans but only one active `borrowed` loan; copies with loan history cannot be deleted; `library_titles.max_renews` (0-10, default 2) bounds active-loan renewals (`renewal_count`, `last_renewed_at`) |
+| Student + library loans | 1:N | Only active same-school students can borrow; one active loan per title per student; overdue returns create an unpaid `library_fine` invoice linked by `fine_invoice_id`; pass 36 adds loan status `lost` with `lost_at`/`lost_by` (marking an on-loan copy lost closes the loan and invoices only overdue days, no replacement fee) |
 | User ↔ two-factor authentication | 1:0..1 | Pass 16 adds no new table: `users` carries encrypted `two_factor_secret`, encrypted JSON `two_factor_recovery_codes` (8 bcrypt hashes), `two_factor_confirmed_at` and `two_factor_last_timestep`; privileged roles require a confirmed secret |
 
 Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)

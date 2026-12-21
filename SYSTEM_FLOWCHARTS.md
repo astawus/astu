@@ -293,7 +293,7 @@ flowchart TD
     P -- no --> D
 ```
 
-## 12. Physical library catalogue, labels and lending (F-30)
+## 12. Physical library catalogue, labels and lending (F-30, pass 15; expanded pass 36)
 
 ```mermaid
 flowchart TD
@@ -303,12 +303,22 @@ flowchart TD
     C --> E[Copy available + audit library.copy_added]
     D --> E
     E --> F[Print Code 128B barcode + QR IEMS:CP:id label]
+    E --> F2[GET /library/labels: DomPDF A4 Code 128B + QR sheet for all copies or title_id]
     F --> G{Scan/paste barcode or QR at circulation}
     G --> H[Resolve copy + verify active same-school student]
     H --> I{Copy available and no active loan for same title?}
     I -- no --> J[Reject with honest error]
     I -- yes --> K[Lock copy transactionally, create borrowed loan + audit]
     K --> L[Student views own active loans/due dates]
+    K --> R{POST /library/loans/{loan}/renew}
+    R -- "active, not overdue, renewal_count < max_renews" --> R2[Extend due_date by loan_days; increment renewal_count; set last_renewed_at; audit library.loan_renewed]
+    R -- "returned/lost/overdue or limit reached" --> R3[Reject with validation error]
+    K --> S{POST /library/copies/{copy}/status}
+    S -- on_loan --> S1[Reject direct on_loan]
+    S -- "damaged or withdrawn on on-loan copy" --> S2[Require return first]
+    S -- "lost on on-loan copy" --> S3[Close loan status=lost, lost_at/lost_by; unpaid library_fine only for overdue days; audits library.loan_marked_lost/library.fine_invoiced]
+    S -- "available/lost/damaged/withdrawn" --> S4[Update copy status + audit library.copy_status_changed]
+    S3 --> S5[Lost copy may be restored to available when no active loan exists]
     K --> M{Returned by due date?}
     M -- no --> N[Show overdue days + fine preview]
     N --> O[Return: restore available, fine_per_day * days_late, unpaid library_fine invoice LIB- + audit]
@@ -316,8 +326,14 @@ flowchart TD
     O --> Q[Fine remains unpaid until finance officer verifies a payment]
 ```
 
-Copy statuses `lost`, `damaged` and `withdrawn` exist in the schema and views; no dedicated
-status-transition UI exists yet (K-55).
+Pass 36 implements the manual copy status lifecycle (`available|lost|damaged|withdrawn`;
+`on_loan` is circulation-managed; marking an on-loan copy lost closes the loan as `lost`
+and invoices only overdue days, with no replacement fee; lost copies can be restored to
+`available` when no active loan exists), loan renewals up to the title's `max_renews`
+(default 2, validated 0-10; active non-overdue loans only, extending `due_date` from the
+current due date by `loan_days`) and DomPDF label sheets (`GET /library/labels`). There are
+still no `/api/v1` library endpoints, no replacement-price charge for lost copies and no
+daily fine accrual while overdue (fines are computed on return or loss; K-55).
 
 ## 13. Two-factor authentication and API login (F-34)
 
@@ -456,9 +472,10 @@ flowchart TD
 ```
 
 Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; PDFs are not
-screen-reader audited. Automated coverage lives in `AccessibilityTest` (12 tests / 1346
+screen-reader audited. Automated coverage lives in `AccessibilityTest` (12 tests / 1352
 assertions), including static and rendered programmatic-label checks for all GET filter and
-non-GET form controls (quote/parenthesis-aware Blade tag scanner).
+non-GET form controls (quote/parenthesis-aware Blade tag scanner) and pass 36 library
+renew/status controls.
 
 ## 18. Query efficiency and streamed report exports (F-44 partial, pass 26)
 
@@ -624,3 +641,30 @@ Ability enforcement never replaces role permissions or tenant isolation; tokens 
 this change without an explicit `expires_at` remain subject to the configured
 `sanctum.expiration` window and are pruned once older than that window plus the retention
 hours. Set `SANCTUM_TOKEN_EXPIRATION=0` only if non-expiring tokens are explicitly required.
+
+## 27. Library renewal, copy status and label sheet flow (pass 36)
+
+```mermaid
+flowchart TD
+    A[POST /library/loans/{loan}/renew] --> B{Can user manage loans and loan in tenant?}
+    B -- no --> C[403 or cross-school 404]
+    B -- yes --> D{Loan status borrowed, not overdue, renewal_count < max_renews?}
+    D -- no --> E[422 loan validation error; no change]
+    D -- yes --> F[Lock loan and copy transactionally]
+    F --> G[due_date = current due_date + loan_days; renewal_count++; last_renewed_at=now]
+    G --> H[Audit library.loan_renewed]
+    I[POST /library/copies/{copy}/status] --> J{Status in available, lost, damaged, withdrawn?}
+    J -- no --> K[422 validation error including direct on_loan]
+    J -- yes --> L{Copy currently on_loan?}
+    L -- no --> M[Update status; audit library.copy_status_changed]
+    L -- yes --> N{Requested status?}
+    N -- lost --> O[Close active loan as lost with lost_at/lost_by; invoice only overdue days as unpaid library_fine if any; audits]
+    N -- "damaged or withdrawn" --> P[422: return copy first]
+    O --> Q[Copy lost; restore to available allowed when no active loan]
+    R[GET /library/labels optional title_id] --> S{Any matching school copies?}
+    S -- no --> T[404]
+    S -- yes --> U[Render DomPDF A4 Code 128B + QR IEMS:CP:id labels]
+```
+
+Lost-copy settlement never invents a replacement fee and the generated fine remains unpaid
+until a finance officer verifies payment; empty or cross-school title filters return 404.

@@ -2,9 +2,9 @@
 
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
-migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`
-and `database/migrations/2026_12_19_*.php` (22 migrations on disk: 19 application + 3
-framework; 91 tables).
+migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
+`database/migrations/2026_12_19_*.php` and `database/migrations/2026_12_21_*.php`
+(23 migrations on disk: 20 application + 3 framework; 91 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -29,6 +29,10 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   token expiry, ability enforcement and pruning add no schema change: it uses the existing
   Sanctum `personal_access_tokens` columns (`abilities`, `expires_at`, `last_used_at`) and
   only changes configuration, middleware, login response and the scheduled prune command.
+  Pass 36 adds `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables` adding
+  `library_titles.max_renews` (unsigned smallint default 2) and `library_loans.renewal_count`
+  (default 0), `last_renewed_at`, `lost_at` and `lost_by` (nullable FK to `users`, null on
+  delete); no new tables were added (still 91).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -420,11 +424,12 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 ### `messages`
 `message_thread_id`, `sender_id`, `body`, `read_at`.
 
-### `library_titles` (migration `2026_12_17_183308`)
+### `library_titles` (migration `2026_12_17_183308`; `max_renews` added in `2026_12_21_015542`)
 `school_id`, `title`, `author` (nullable), `publisher` (nullable), `isbn` (≤40, nullable),
 `category` (≤80, nullable), `description` (nullable text), `loan_days` (unsigned smallint,
-default 14), `fine_per_day` (`decimal(10,2)`, default 5); indexes `(school_id, title)` and
-`(school_id, category)`. A title cannot be deleted while it has copies.
+default 14), `max_renews` (unsigned smallint, default 2, validated 0-10), `fine_per_day`
+(`decimal(10,2)`, default 5); indexes `(school_id, title)` and `(school_id, category)`. A
+title cannot be deleted while it has copies.
 
 ### `library_copies` (migration `2026_12_17_183308`)
 `school_id`, `library_title_id` (FK → `library_titles`, cascade delete), `barcode` (≤60),
@@ -432,15 +437,18 @@ default 14), `fine_per_day` (`decimal(10,2)`, default 5); indexes `(school_id, t
 `shelf_location` (≤80, nullable). Unique `(school_id, barcode)`; indexes
 `(school_id, library_title_id, status)` and `(school_id, status)`. Barcodes are stored
 uppercase; labels encode the barcode as Code 128B and a QR payload `IEMS:CP:{copyId}`.
+Staff may set `available|lost|damaged|withdrawn`; `on_loan` is circulation-managed.
 
-### `library_loans` (migration `2026_12_17_183308`)
+### `library_loans` (migration `2026_12_17_183308`; renewal/lost columns added in `2026_12_21_015542`)
 `school_id`, `library_copy_id` (FK → `library_copies`, restrict delete), `student_id`
 (FK → `students`, cascade delete), `issued_by` (nullable FK → users, null on delete),
-`returned_by` (nullable FK → users, null on delete), `borrowed_at`, `due_date`, `returned_at`
-(nullable), `status` (`borrowed|returned`, default `borrowed`), `fine_amount`
-(`decimal(10,2)`, default 0), `fine_invoice_id` (nullable FK → `invoices`, null on delete),
-`notes` (≤500, nullable); indexes `(school_id, status, due_date)`,
-`(school_id, student_id, status)` and `(school_id, library_copy_id, status)`.
+`returned_by` (nullable FK → users, null on delete), `lost_by` (nullable FK → users, null on
+delete), `borrowed_at`, `due_date`, `returned_at` (nullable), `lost_at` (nullable),
+`last_renewed_at` (nullable), `renewal_count` (unsigned smallint, default 0), `status`
+(`borrowed|returned|lost`, default `borrowed`), `fine_amount` (`decimal(10,2)`, default 0),
+`fine_invoice_id` (nullable FK → `invoices`, null on delete), `notes` (≤500, nullable);
+indexes `(school_id, status, due_date)`, `(school_id, student_id, status)` and
+`(school_id, library_copy_id, status)`.
 
 ## 9. Finance and analytics (`000008`)
 
@@ -527,6 +535,8 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Exam invigilation roster rules | Unique `(exam_id, teacher_id)`; application enforces active same-school teachers, same-school classrooms, one `lead_invigilator` per exam, and tenant/wrong-exam 404s on removal |
 | Library barcode uniqueness and deletion guards | Unique `(school_id, barcode)`; application blocks deleting copies that have loan history and titles that have copies; cross-school mutations return 404 |
 | Library circulation integrity | `LibraryService` locks the copy transactionally, requires an `available` copy and active same-school student, and rejects a second active loan of the same title for the same student |
-| Library fine honesty | Late returns compute `fine_per_day * days_late` and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and returning the book does not settle the fine |
+| Library renewal rule | `LibraryService::renewLoan()` locks the loan transactionally, requires `status=borrowed`, not overdue, and `renewal_count < library_titles.max_renews`; extends `due_date` from the current due date by `loan_days`, increments `renewal_count` and sets `last_renewed_at`; returned/lost/overdue loans and exhausted limits are rejected |
+| Library copy status lifecycle | Staff-set statuses are `available|lost|damaged|withdrawn`; `on_loan` is circulation-managed and rejected from the status action. An on-loan copy cannot be marked damaged/withdrawn until returned; marking it lost closes the active loan as `lost` with `lost_at`/`lost_by`; lost copies can be restored to `available` when no active loan exists |
+| Library fine honesty | Late returns and lost-copy closure compute `fine_per_day * days_late` (lost closure only for overdue days; no replacement fee) and create an unpaid `library_fine` invoice with `LIB-` prefix; no payment is auto-verified and resolving the loan does not settle the fine |
 | Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; profile regeneration requires the current password plus a valid TOTP/remaining recovery code (5 attempts/60 s per user+IP), replaces all 8 hashes while preserving the TOTP secret, and audits success/failure; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |

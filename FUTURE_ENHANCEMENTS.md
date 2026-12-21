@@ -430,12 +430,33 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `3f2fbd6`); GitHub Actions
 > CI run `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`).
 >
+> Pass 36 extended F-30 with physical-library renewals, copy status lifecycle and PDF label
+> sheets (K-55 narrowed): migration
+> `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables.php` adds
+> `library_titles.max_renews` (default 2, validated 0-10) and `library_loans.renewal_count`,
+> `last_renewed_at`, `lost_at` and `lost_by`; `LibraryService::renewLoan()` renews active
+> non-overdue loans within the limit, extending `due_date` by `loan_days`;
+> `LibraryService::updateCopyStatus()` manages `available|lost|damaged|withdrawn` statuses,
+> rejects direct `on_loan`, requires returns before damaged/withdrawn and lets an on-loan
+> copy be marked lost (closing the loan as `lost` and invoicing only overdue days as an
+> unpaid `library_fine`, no replacement fee; lost copies can be restored to `available`);
+> new web routes `POST /library/loans/{loan}/renew`, `POST /library/copies/{copy}/status`
+> and `GET /library/labels` (DomPDF A4 Code 128B + QR sheet for all copies or one
+> `title_id`). `LibraryCatalogueAndLendingTest` expanded from 3/169 to 6 tests / 262
+> assertions; suite **254 tests / 5618 assertions** across 45 classes; 3 new web routes
+> (333 routes: 283 web + 47 API v1 + 2 callbacks + 1 CSP report); 1 new application
+> migration (23 migrations: 20 application + 3 framework, 91 tables); 86 permissions; 17
+> roles; no dependency changes. Migration verified on SQLite; local MariaDB was not running
+> during this pass. Pushed to `astawus/astu` (`main`, commit `f059ec4`); GitHub Actions CI
+> run `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
-> in pass 16), F-30 (physical library catalogue, barcode/QR labels,
-> lending and unpaid fine invoices in pass 15), F-29 (timetable substitutions and exam invigilation
+> in pass 16), F-30 (physical library catalogue, barcode/QR labels, lending and unpaid
+> fine invoices in pass 15, extended with renewals, copy status lifecycle and PDF label
+> sheets in pass 36), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
@@ -470,8 +491,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > caps/cursor paging, pass 31 added ZIP/Office archive entry scanning, pass 32 added CSP
 > violation report collection, pass 33 extended off-site upload to database dumps, pass 34
 > added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
-> (`TRUSTED_PROXIES`), and pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
-> `api`-ability enforcement and daily expired-token pruning);
+> (`TRUSTED_PROXIES`), pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
+> `api`-ability enforcement and daily expired-token pruning, and pass 36 extended the
+> physical library with renewals, copy status lifecycle and PDF label sheets);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.

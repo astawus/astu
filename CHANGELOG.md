@@ -3,6 +3,48 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 36 (2026-12-21)
+
+### Added
+
+- **Physical library renewals, copy status lifecycle and PDF label sheets (K-55 narrowed)**:
+  - Migration `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables.php` adds
+    `library_titles.max_renews` (unsigned smallint default 2), `library_loans.renewal_count`
+    (unsigned smallint default 0), `library_loans.last_renewed_at`, `library_loans.lost_at`
+    and `library_loans.lost_by` (nullable FK to `users`, null on delete), with full rollback.
+  - `LibraryTitle` exposes/casts `max_renews` (0-10 validated in the title form);
+    `LibraryLoan` adds `STATUS_LOST`, renewal/lost casts and the `lostReporter()` relation,
+    `statusLabel()` and `canRenew()`. `LibraryCopy::MANUAL_STATUSES` lists staff-settable
+    statuses (`available`, `lost`, `damaged`, `withdrawn`); `on_loan` stays circulation-managed.
+  - `LibraryService::renewLoan()` transactionally renews active, non-overdue loans while
+    `renewal_count < max_renews`, extending `due_date` from the current due date by the title
+    `loan_days`, incrementing `renewal_count` and setting `last_renewed_at`; overdue, returned
+    and lost loans and exhausted limits are rejected with `loan` validation errors.
+  - `LibraryService::updateCopyStatus()` transitions manual copy statuses, rejects direct
+    `on_loan`, requires a return before `damaged`/`withdrawn` on an on-loan copy, and lets an
+    on-loan copy be marked `lost`: the active loan closes as `lost` with `lost_at`/`lost_by`
+    and an unpaid `library_fine` invoice is created only for overdue days (no invented
+    replacement fee). A lost copy can be restored to `available` when no active loan exists.
+  - New web routes: `POST /library/loans/{loan}/renew` (`library.loans.renew`,
+    `library.loans.manage`), `POST /library/copies/{copy}/status` (`library.copies.status`,
+    `library.catalogue.manage`) and `GET /library/labels` (`library.labels.pdf`,
+    `library.catalogue.manage`, all copies or a `title_id` filter) returning a DomPDF A4
+    Code 128B barcode + QR label sheet. `library/pdf` is excluded from the CSP style scan
+    like other PDF/email templates. Catalogue/circulation/label views show renew and status
+    controls, label-sheet links and recent lost loans; the sidebar catalogue active state
+    covers `library.labels.*`.
+  - `LibraryCatalogueAndLendingTest` expanded from 3/169 to **6 tests / 262 assertions**
+    (renewal limits/overdue/tenant scope, copy status transitions and lost-loan fine
+    workflow, PDF label sheet/tenant 403/404); `AccessibilityTest` is 12/1352 (new labelled
+    controls); `SecurityHeadersTest` remains 13/427. Full suite **254 tests / 5618
+    assertions** across 45 classes; **333 routes** (283 web + 47 API v1 + 2 callbacks + 1 CSP
+    report); **23 migrations** (20 application + 3 framework); 91 tables; 86 permissions; 17
+    roles; no new dependencies. Migration verified on SQLite (`migrate:fresh`,
+    `migrate:rollback --step=1`, `migrate`); local MariaDB was not running during this pass.
+
+- CI / repository: pass 36 code commit `f059ec4` pushed to `astawus/astu` (`main`); GitHub
+  Actions CI run `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 35 (2026-12-20)
 
 ### Changed
