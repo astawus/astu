@@ -28,7 +28,7 @@ The High items below are blocked external integrations, not regressions.
 | K-10 | Low | `notification_outbox.status` constant `submitted` is never set | Statuses used: `queued`, `processing`, `accepted`, `sandbox_accepted`, `delivered`, `pending_configuration`, `failed`, `cancelled` | Remove constant or align with a provider flow |
 | K-52 | Medium (feature) | Live payment provider wire formats/signature schemes are generic | `HttpPaymentGateway` speaks a configurable generic contract (initiate/verify paths, bearer key, HMAC `X-IEMS-Signature` callbacks); official Telebirr/CBE Birr/eBirr payload and signature schemes are not yet known, so provider-specific adapters may be required before live use | Obtain official API documents with credentials; subclass/extend `HttpPaymentGateway` per provider; see `PAYMENT_INTEGRATION_GUIDE.md` §5.4 |
 | K-54 | Low | `payments:reconcile` live adapter `reconcile()` expects a generic verify response shape | Tested with mocked live adapter (`Http::fake`); sandbox reports `sandbox_no_ledger`; real provider verify response mapping may need provider-specific parsing with official docs | Align with provider docs when authorization arrives (K-03/K-52) |
-| K-55 | Low | Physical library is web-only and fines are computed only at return or loss | Catalogue/circulation/labels work: PDF label sheets (all copies or one title), loan renewals up to the title's configurable `max_renews` (default 2, 0-10; active non-overdue loans only), manual copy status transitions `available|lost|damaged|withdrawn` (returns required before damaged/withdrawn; an on-loan copy may be marked lost, closing the loan as `lost` and invoicing overdue days as an unpaid `library_fine`; lost copies can be restored to available), audits; there are no `/api/v1` library endpoints, no replacement-price charge for lost copies, and overdue fines are not accrued daily while overdue (computed only on return or loss) | Add API resources, optional replacement-fee configuration and daily accrual if required |
+| K-55 | Low | Physical library has no replacement fee or daily overdue accrual | Catalogue/circulation/labels and read-only APIs work: PDF label sheets (all copies or one title), loan renewals up to the title's configurable `max_renews` (default 2, 0-10; active non-overdue loans only), manual copy status transitions `available|lost|damaged|withdrawn` (returns required before damaged/withdrawn; an on-loan copy may be marked lost, closing the loan as `lost` and invoicing overdue days as an unpaid `library_fine`; lost copies can be restored to available), audits; pass 37 adds read-only `/api/v1` title/copy catalogue endpoints (`lms.view`), circulation endpoints (`library.loans.manage`) and student/linked-child portal loan listings with overdue/estimated-fine summaries; there is no replacement-price charge for lost copies, and overdue fines are not accrued daily while overdue (computed only on return or loss) | Add optional replacement-fee configuration and daily accrual if required |
 | K-56 | Low | Two-factor authentication is web-enrollment only with no WebAuthn/push factor | TOTP (RFC 6238) and 8 single-use recovery codes work for web and API login; privileged roles must enrol via the web profile; no passkey/push factor; enabling 2FA leaves existing API tokens intact but subsequent API calls must supply TOTP; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions, and admin 2FA reset revokes sessions, remember token and API tokens; pass 29 adds self-service recovery-code regeneration on `/profile/two-factor` requiring the current password plus valid TOTP or remaining recovery code (5 failed attempts/60 s per user+IP), invalidating old codes, preserving the TOTP secret, flashing the new 8 codes once and auditing success/failure; non-privileged 2FA is optional | Add WebAuthn/push factors; extend token-revocation policy only if required |
 | K-57 | Low | Audit export formula neutralisation is prefix-based and retention pruning is destructive | Pass 30 caps each export at `AUDIT_EXPORT_MAX_ROWS` (default 10000, floored at 1), accepts validated optional `limit` (`1..cap`) and `after_id` cursor pagination, adds `X-IEMS-Export-Limit`/`X-IEMS-Export-Truncated`/`X-IEMS-Export-Next-After-Id` headers, bounds the snapshot before writing `audit.exported` and records `limit`/`after_id`/`truncated`/`next_after_id` in the audit row; formula-prefixed text cells are still only prefixed with `'` rather than stripped, `audit:prune` only runs when the Laravel scheduler runs and permanently deletes entries older than the retention window (recoverable only from database backups), and exported CSVs contain sensitive PII; formula neutralisation is a mitigation, not a guarantee for every client | Keep database backups before shortening retention; treat exported CSVs as sensitive PII |
 | K-58 | Low | Upload scanning is signature/heuristic-based with no bundled antivirus engine | Built-in checks validate extension/content signatures, blocked filename segments, PDF/image/Office/ZIP/MP4 structure, NUL-free UTF-8 CSV, EICAR pattern and embedded `<?php`/`<?=` tags, and audit scanner blocks. Pass 31 decompresses and scans ZIP/Office Open XML entries in 64 KB chunks (EICAR/script tags), rejects encrypted entries, nested archives, unsafe entry paths and blocked script/executable entry extensions/segments, and enforces `uploads.limits.max_archive_entries` (default 1000) and `max_archive_uncompressed_kb` (default 102400) against declared and streamed sizes. Legacy `doc`/`ppt`/`xls` share the OLE header, client MIME is ignored in favour of extension + content, and public school logos remain publicly served by design. External scanning runs only when `UPLOAD_SCANNER_COMMAND` is configured and fails closed | Configure an external scanner such as ClamAV/recommended engine via `UPLOAD_SCANNER_COMMAND` (with `{file}`) and `UPLOAD_SCANNER_TIMEOUT` in production; adjust `config/uploads.php` archive limits if legitimate archives exceed defaults |
@@ -108,12 +108,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (333 routes: 283 web + 47 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (339 routes: 283 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 23 migrations (20 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (254 tests / 5618 assertions / 45 test classes at last verification).
+  should match it (256 tests / 5794 assertions / 45 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -523,6 +523,22 @@ The High items below are blocked external integrations, not regressions.
   3 framework; 91 tables); 86 permissions; 17 roles; no dependency changes. Pushed to
   `astawus/astu` (`main`, commit `f059ec4`); GitHub Actions CI run `50712169627` passed all
   three jobs (`tests` 254/5618, `lint`, `static`).
+- Pass 37 narrowed K-55 with read-only library API and portal loan listings:
+  `GET /api/v1/library/titles` and `/titles/{title}` (`lms.view`; `q`, `category`,
+  `available_only`, pagination, copy counts), `GET /api/v1/library/loans` and
+  `/loans/{loan}` (`library.loans.manage`; `status`, `student_id`, `overdue`, `q`,
+  computed overdue/estimated-fine/renew fields, read-only linked fine invoice) and portal
+  endpoints `GET /api/v1/portal/student/library-loans` and
+  `GET /api/v1/portal/parent/children/{student}/library-loans` (ownership/linked-child
+  enforcement, `status` filter, active/overdue/fine summary). New `LibraryTitleResource`,
+  `LibraryCopyResource` and `LibraryLoanResource`; `LibraryCatalogueAndLendingTest`
+  expanded from 6/262 to 8 tests / 438 assertions; `AccessibilityTest` 12/1352;
+  `SecurityHeadersTest` 13/427; `ApiV1Test` 16/161. Suite **256 tests / 5794 assertions**
+  across 45 classes; 6 new API v1 routes (339 routes: 283 web + 53 API v1 + 2 callbacks + 1
+  CSP report); no migration, table, permission, role, view or dependency changes (23
+  migrations: 20 application + 3 framework; 91 tables; 86 permissions; 17 roles). Pushed to
+  `astawus/astu` (`main`, commit `46cdf46`); GitHub Actions CI run `50715632889` passed all
+  three jobs (`tests` 256/5794, `lint`, `static`).
 
 ## 8. How to report a new issue
 

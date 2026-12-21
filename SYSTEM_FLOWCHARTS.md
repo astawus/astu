@@ -293,7 +293,7 @@ flowchart TD
     P -- no --> D
 ```
 
-## 12. Physical library catalogue, labels and lending (F-30, pass 15; expanded pass 36)
+## 12. Physical library catalogue, labels and lending (F-30, pass 15; expanded pass 36; read-only APIs pass 37)
 
 ```mermaid
 flowchart TD
@@ -331,9 +331,11 @@ Pass 36 implements the manual copy status lifecycle (`available|lost|damaged|wit
 and invoices only overdue days, with no replacement fee; lost copies can be restored to
 `available` when no active loan exists), loan renewals up to the title's `max_renews`
 (default 2, validated 0-10; active non-overdue loans only, extending `due_date` from the
-current due date by `loan_days`) and DomPDF label sheets (`GET /library/labels`). There are
-still no `/api/v1` library endpoints, no replacement-price charge for lost copies and no
-daily fine accrual while overdue (fines are computed on return or loss; K-55).
+current due date by `loan_days`) and DomPDF label sheets (`GET /library/labels`). Pass 37
+exposes the same data read-only through `GET /api/v1/library/titles`, `/titles/{title}`,
+`/loans`, `/loans/{loan}` and the student/linked-child portal loan endpoints; there are
+still no replacement-price charge for lost copies and no daily fine accrual while overdue
+(fines are computed on return or loss; K-55).
 
 ## 13. Two-factor authentication and API login (F-34)
 
@@ -668,3 +670,29 @@ flowchart TD
 
 Lost-copy settlement never invents a replacement fee and the generated fine remains unpaid
 until a finance officer verifies payment; empty or cross-school title filters return 404.
+
+## 28. Read-only library API and portal loan flow (pass 37)
+
+```mermaid
+flowchart TD
+    A[GET /api/v1/library/titles or /titles/{title}] --> B{lms.view + tenant context?}
+    B -- no --> B1[401/403; cross-school title 404]
+    B -- yes --> B2[Apply q/category/available_only; paginate 15 default/max 100; return copy counts]
+    C[GET /api/v1/library/loans or /loans/{loan}] --> D{library.loans.manage + tenant?}
+    D -- no --> D1[401/403; cross-school loan 404]
+    D -- yes --> D2[Apply status/student_id/overdue/q; paginate 15/100]
+    D2 --> D3[Return computed is_overdue/days_overdue/estimated_fine/can_renew and read-only fine_invoice]
+    E[GET /api/v1/portal/student/library-loans] --> F{User linked to a student?}
+    F -- no --> F1[403]
+    F -- yes --> G[Scope to own student; optional status filter; paginate 20/100]
+    H[GET /api/v1/portal/parent/children/{student}/library-loans] --> I{Guardian linked to child?}
+    I -- no --> I1[403; cross-school child 404]
+    I -- yes --> G
+    G --> J[Return loans newest first + summary active/overdue/estimated_fine_total]
+    D3 --> K[No writes: invoice/payment/loan status never mutated]
+    J --> K
+```
+
+Pass 37 endpoints are strictly read-only: they reuse existing permissions, tenant scoping
+and computed fine/renew values, never change loan/invoice/payment state, and add no
+migration, permission, role or dependency.

@@ -3,6 +3,42 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 37 (2026-12-21)
+
+### Added
+
+- **Read-only library API and portal loan listing (K-55 narrowed)**:
+  - New `Api\LibraryController` with `GET /api/v1/library/titles` and
+    `GET /api/v1/library/titles/{title}` (`lms.view`; filters `q`, `category`,
+    `available_only`; pagination default 15, max 100; copy counts), and
+    `GET /api/v1/library/loans` and `GET /api/v1/library/loans/{loan}`
+    (`library.loans.manage`; filters `status`, `student_id`, `overdue`, `q`; pagination
+    default 15, max 100). Cross-school route-bound records return `404`.
+  - New `LibraryTitleResource`, `LibraryCopyResource` and `LibraryLoanResource`; loan
+    payloads expose computed `is_overdue`, `days_overdue`, `estimated_fine` and
+    `can_renew` plus `renewal_count`/`max_renews`, copy/title and student summaries, staff
+    actors and a read-only linked `fine_invoice` (category `library_fine`, status preserved).
+  - New portal endpoints `GET /api/v1/portal/student/library-loans` and
+    `GET /api/v1/portal/parent/children/{student}/library-loans` returning the owned
+    student's loans (newest first, `per_page` default 20 max 100, optional
+    `status=borrowed|returned|lost`) with a `summary` of active/overdue counts and
+    estimated fine total. Ownership failures return `403`; cross-school child records
+    return `404`.
+  - Expanded `LibraryCatalogueAndLendingTest` from 6/262 to **8 tests / 438 assertions**
+    (role/permission and tenant isolation, filters/pagination/filtered counts, computed
+    overdue/fine/renew values, portal ownership and linked-child checks, platform-admin
+    school context, no invoice mutation). Full suite **256 tests / 5794 assertions**
+    across 45 classes; **339 routes** (283 web + 53 API v1 + 2 callbacks + 1 CSP report);
+    23 migrations (20 application + 3 framework), 91 tables, 86 permissions, 17 roles;
+    no migrations, tables, views or dependencies changed. `AccessibilityTest` 12/1352;
+    `SecurityHeadersTest` 13/427; `ApiV1Test` 16/161.
+  - K-55 narrows to no replacement-price charge for lost copies and no daily overdue fine
+    accrual while overdue.
+
+- CI / repository: pass 37 code commit `46cdf46` pushed to `astawus/astu` (`main`);
+  GitHub Actions CI run `50715632889` passed all three jobs (`tests` 256/5794, `lint`,
+  `static`).
+
 ## [Unreleased] - hardening pass 36 (2026-12-21)
 
 ### Added

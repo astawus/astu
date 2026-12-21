@@ -6,8 +6,8 @@ IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
    `routes/web.php` (283 routes). Sections 4-7 of this document are its contract.
-2. **REST/JSON API v1** — token-authenticated JSON endpoints under `/api/v1` defined in
-   `routes/api.php` (47 routes), documented in Section 8. It uses Laravel Sanctum
+2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
+   `routes/api.php` (53 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
    middleware and named rate limiters. There is no generated OpenAPI specification file;
    this document plus `php artisan route:list` are authoritative.
@@ -27,7 +27,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **333 routes** (283 web + 47 API v1 + 2 provider
+Authoritative non-vendor route totals: **339 routes** (283 web + 53 API v1 + 2 provider
 callbacks + 1 CSP report endpoint). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
@@ -95,7 +95,14 @@ response; it adds no API v1 routes or permissions and role/tenant authorization 
 unchanged. Pass 36 narrows K-55 with physical-library renewals
 (`POST /library/loans/{loan}/renew`), manual copy status transitions
 (`POST /library/copies/{copy}/status`) and DomPDF label sheets (`GET /library/labels`); it
-adds no API v1 routes or permissions and the JSON contract is unchanged.
+adds no API v1 routes or permissions and the JSON contract is unchanged. Pass 37 narrows
+K-55 by adding read-only library API endpoints and portal loan listing:
+`GET /api/v1/library/titles` and `/titles/{title}` (`lms.view`),
+`GET /api/v1/library/loans` and `/loans/{loan}` (`library.loans.manage`),
+`GET /api/v1/portal/student/library-loans` and
+`GET /api/v1/portal/parent/children/{student}/library-loans`; it adds no permissions,
+roles, migrations or tables and no mutations (replacement fee and daily overdue accrual
+remain open).
 
 ## 2. Authentication model
 
@@ -487,7 +494,7 @@ certificates are issued automatically (`CRS-` number + 10-char verification code
 student completes all lessons of a course; the show route renders the ownership-checked view
 and the public `/verify/{number}` page confirms it.
 
-### 7.6b Physical library (F-30, pass 15; expanded pass 36)
+### 7.6b Physical library (F-30, pass 15; expanded pass 36; read-only API pass 37)
 
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
@@ -714,6 +721,10 @@ User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`,
 | GET | `/api/v1/exams/{exam}` | `exams.view` | Exam with marks/analysis; same teacher restriction |
 | GET | `/api/v1/lms/courses` | `lms.view` | Paginated (`per_page` default 15, max 100); filters `category_id`, `type`, `status`, `q`; users without `lms.manage`/`lms.courses.publish` see published courses (teachers also see courses they instruct) |
 | GET | `/api/v1/lms/courses/{course}` | `lms.view` | Course detail with modules/lessons; draft/unpublished courses return `404` unless the caller has `lms.manage`, `lms.courses.publish`, created the course, or instructs it; unpublished lessons are hidden otherwise |
+| GET | `/api/v1/library/titles` | `lms.view` | Paginated physical-library catalogue (`per_page` default 15, max 100); filters `q`, `category`, `available_only=1`; includes `copies_count` and `available_copies_count`; school-scoped |
+| GET | `/api/v1/library/titles/{title}` | `lms.view` | Title detail with copy list (barcode, status, shelf location) and copy counts; cross-school `404` |
+| GET | `/api/v1/library/loans` | `library.loans.manage` | Paginated circulation list (`per_page` default 15, max 100); filters `status`, `student_id`, `overdue=1`, `q` (copy barcode, title title/author, or student name/number) |
+| GET | `/api/v1/library/loans/{loan}` | `library.loans.manage` | Loan detail with copy/title, student, issuer/returner/lost reporter, linked `fine_invoice` (read-only, unpaid status preserved) and computed `is_overdue`, `days_overdue`, `estimated_fine`, `can_renew`, `max_renews`, `renewal_count`; cross-school `404` |
 
 ### 8.4 Finance, SMS and analytics
 
@@ -745,6 +756,7 @@ failures return `403`; route-bound records outside the school return `404`.
 | GET | `/api/v1/portal/student/results` | Published results; optional `academic_year_id` |
 | GET | `/api/v1/portal/student/attendance` | Paginated attendance records + totals |
 | GET | `/api/v1/portal/student/courses` | LMS enrollments + fee status (`has_paid_lms_fee`, `lms_fee`, outstanding invoice) |
+| GET | `/api/v1/portal/student/library-loans` | Own library loans (newest first, `per_page` default 20 max 100, optional `status=borrowed|returned|lost`) with `summary` (`active`, `overdue`, `estimated_fine_total`) and computed loan fields |
 | GET | `/api/v1/portal/student/invoices` | Own invoices with payments |
 | GET | `/api/v1/portal/student/invoices/{invoice}` | Own invoice; `403` if another student's invoice |
 | POST | `/api/v1/portal/student/invoices/{invoice}/payments` | Submit a pending manual payment (same payload as staff payment endpoint, ownership enforced) |
@@ -752,6 +764,7 @@ failures return `403`; route-bound records outside the school return `404`.
 | GET | `/api/v1/portal/parent/children` | Linked children for the guardian account, with guardian summary including `phone_verified` flag |
 | GET | `/api/v1/portal/parent/children/{student}/results` | Linked child only |
 | GET | `/api/v1/portal/parent/children/{student}/attendance` | Linked child only |
+| GET | `/api/v1/portal/parent/children/{student}/library-loans` | Linked child's library loans; same payload/filters as the student endpoint |
 | GET | `/api/v1/portal/parent/children/{student}/invoices` | Linked child only |
 | POST | `/api/v1/portal/parent/children/{student}/invoices/{invoice}/payments` | Submit pending payment for linked child's invoice |
 | POST | `/api/v1/portal/parent/children/{student}/invoices/{invoice}/payments/initiate` | Initiate online payment; creates only a pending `Payment` |

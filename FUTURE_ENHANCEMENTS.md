@@ -450,13 +450,31 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > during this pass. Pushed to `astawus/astu` (`main`, commit `f059ec4`); GitHub Actions CI
 > run `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`).
 >
+> Pass 37 exposed the physical library read-only through API v1 and portal loan listings
+> (K-55 narrowed again): `Api\LibraryController` serves `GET /api/v1/library/titles` and
+> `/titles/{title}` (`lms.view`; `q`, `category`, `available_only`, counts, pagination
+> 15/100), and `GET /api/v1/library/loans` and `/loans/{loan}` (`library.loans.manage`;
+> `status`, `student_id`, `overdue`, `q`, computed overdue/estimated-fine/renew fields and
+> read-only linked fine invoice) through `LibraryTitleResource`/`LibraryCopyResource`/
+> `LibraryLoanResource`; `Api\PortalController` adds
+> `GET /api/v1/portal/student/library-loans` and
+> `GET /api/v1/portal/parent/children/{student}/library-loans` with ownership/linked-child
+> checks (`403`; cross-school `404`), validated `status` filter, pagination 20/100 and an
+> active/overdue/estimated-fine summary. `LibraryCatalogueAndLendingTest` expanded from
+> 6/262 to 8 tests / 438 assertions; suite **256 tests / 5794 assertions** across 45
+> classes; 6 new API v1 routes (339 routes: 283 web + 53 API v1 + 2 callbacks + 1 CSP
+> report); no migration, permission, role, view or dependency changes (23 migrations,
+> 91 tables, 86 permissions, 17 roles). Pushed to `astawus/astu` (`main`, commit
+> `46cdf46`); GitHub Actions CI run `50715632889` passed all three jobs (`tests` 256/5794,
+> `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels, lending and unpaid
 > fine invoices in pass 15, extended with renewals, copy status lifecycle and PDF label
-> sheets in pass 36), F-29 (timetable substitutions and exam invigilation
+> sheets in pass 36, and read-only library/portal loan APIs in pass 37), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
@@ -493,7 +511,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
 > (`TRUSTED_PROXIES`), pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
 > `api`-ability enforcement and daily expired-token pruning, and pass 36 extended the
-> physical library with renewals, copy status lifecycle and PDF label sheets);
+> physical library with renewals, copy status lifecycle and PDF label sheets, and pass 37
+> added read-only library catalogue/circulation APIs and portal loan listings);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -512,7 +531,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 47 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 53 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |

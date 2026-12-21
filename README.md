@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**254 tests / 5618 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**256 tests / 5794 assertions**, 45 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -141,7 +141,8 @@ absence SMS and email templates, the student number format and an audit row.
   limit, returns with overdue tracking and late fines issued as unpaid `library_fine`
   invoices that require manual finance verification, and a manual copy status lifecycle
   (`available|lost|damaged|withdrawn`; marking an on-loan copy lost closes the loan as
-  `lost` and invoices only overdue days, no replacement fee)
+  `lost` and invoices only overdue days, no replacement fee), plus read-only library and
+  portal loan APIs (`/api/v1/library/*`, `/api/v1/portal/*/library-loans`)
   (`library.catalogue.manage`, `library.loans.manage`).
 - Finance: fee types/structures, invoice generation, payments with finance verification,
   receipts, refunds/scholarships (records), LMS access fee gating, library fine invoices,
@@ -175,7 +176,8 @@ absence SMS and email templates, the student number format and an audit row.
   authenticated `/api/v1` routes (403 otherwise), rejects expired tokens (401) and prunes
   tokens expired for more than a day daily at 02:30 (`sanctum:prune-expired`). Pass 36
   extends the physical library with renewals, copy status transitions and DomPDF label
-  sheets (`GET /library/labels`).
+  sheets (`GET /library/labels`). Pass 37 exposes read-only library catalogue and
+  circulation API v1 endpoints plus student/parent portal library-loan listings.
 - Public site: school directory, school pages, announcements and certificate verification.
 - Audit log for privileged actions, including filtered CSV export (`GET /audit/export`,
   permission `audit.export`, throttled 10/min, tenant-scoped with spreadsheet formula
@@ -199,12 +201,14 @@ absence SMS and email templates, the student number format and an audit row.
   screen (`backups.manage`) for listing/downloading and encryption status.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
-- REST/JSON API v1 (`/api/v1`, 47 routes): Sanctum bearer tokens (expiring, `api`-scoped
+- REST/JSON API v1 (`/api/v1`, 53 routes): Sanctum bearer tokens (expiring, `api`-scoped
   with scheduled pruning since pass 35) with login/logout/logout-all/token list/revoke,
   health check, school/academic/student/staff/attendance/
   exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
-  pending manual payment submission and pending-only online payment initiation, platform
-  `X-School-Id` school context, per-endpoint permissions and tenant isolation.
+  pending manual payment submission, pending-only online payment initiation and pass 37
+  read-only physical-library catalogue/circulation endpoints plus student/linked-child
+  library-loan listings, platform `X-School-Id` school context, per-endpoint permissions and
+  tenant isolation.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -235,8 +239,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50715632889` passed all three jobs (`tests` 256/5794, `lint`, `static`) on commit
+  `46cdf46`, pass 37; previous pass 36 run
   `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`) on commit
-  `f059ec4`, pass 36; previous pass 35 run
+  `f059ec4`; previous pass 35 run
   `50658525786` passed all three jobs (`tests` 251/5521, `lint`, `static`) on commit
   `3f2fbd6`; previous pass 34 run
   `50650219102` passed all three jobs (`tests` 248/5510, `lint`, `static`) on commit
@@ -260,14 +266,14 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **254 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **256 tests** across 45 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue, renewals,
-  copy status lifecycle, PDF label sheets and lending/fines, refunds/scholarships, indicators, messaging, profile/roles,
+  copy status lifecycle, PDF label sheets, read-only library/portal APIs and lending/fines, refunds/scholarships, indicators, messaging, profile/roles,
   admin/settings/audit, student number format, email channel, throttling,
   analytics/reports, database and files backups, promotion, regression, public pages,
   REST API v1, SMS sandbox/callbacks, payment sandbox/callbacks/reconciliation,
@@ -303,8 +309,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 254/5618, `lint`, `static`;
-  pass 36 latest verified run `50712169627`, commit `f059ec4`, tests 254/5618; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 256/5794, `lint`, `static`;
+  pass 37 latest verified run `50715632889`, commit `46cdf46`, tests 256/5794; previous
+  pass 36 run `50712169627`, commit `f059ec4`, tests 254/5618; previous
   pass 35 run `50658525786`, commit `3f2fbd6`, tests 251/5521; previous
   pass 34 run `50650219102`, commit `f881fd9`, tests 248/5510; previous
   pass 33 run `50648276792`, commit `45e8445`, tests 246/5479; previous

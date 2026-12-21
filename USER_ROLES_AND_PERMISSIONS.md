@@ -69,7 +69,10 @@ one school.
   renewals, copy status lifecycle and PDF label sheets) changes no permissions, roles or
   grants and reuses `library.loans.manage` (`library.loans.renew`) and
   `library.catalogue.manage` (`library.copies.status`, `library.labels.pdf`) for 3 web
-  routes, so no seeder re-run is required.
+  routes, so no seeder re-run is required. Pass 37 (read-only library API and portal loan
+  listings) changes no permissions, roles or grants and reuses `lms.view` for the catalogue
+  API plus `library.loans.manage` for circulation APIs for 6 API v1 routes, so no seeder
+  re-run is required.
 
 ## 2. Role catalogue
 
@@ -316,7 +319,9 @@ never grants more than the user's roles. Token routes (`login`, `logout`, `logou
 | `POST /api/v1/finance/payments/{payment}/verify`, `/reject`, `/release-reference` | `finance.verify` |
 | `/api/v1/sms/outbox*`, `/sms/logs` | `sms.view` |
 | `GET /api/v1/analytics/overview` | `analytics.view` |
-| `/api/v1/portal/student/*`, `/api/v1/portal/parent/*` | Authentication + ownership checks only (no staff permission required; school context mandatory) |
+| `/api/v1/library/titles`, `/titles/{title}` | `lms.view` (read-only; school-scoped, optional `q`/`category`/`available_only`) |
+| `/api/v1/library/loans`, `/loans/{loan}` | `library.loans.manage` (read-only; school-scoped, computed overdue/fine/renew fields) |
+| `/api/v1/portal/student/*`, `/api/v1/portal/parent/*` | Authentication + ownership checks only (no staff permission required; school context mandatory; includes pass 37 student/linked-child library-loan listings) |
 
 API rate limits: `api` 60 requests/minute per user/IP on all API routes; login additionally
 uses `api-auth` 5 attempts/minute per `login|ip`, and 2FA verification failures are throttled

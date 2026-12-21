@@ -11,12 +11,12 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (283) ── routes/api.php (47) ── callbacks (2) + CSP report (1) = 333 routes
+Laravel 13 ── routes/web.php (283) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 339 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
-        ├── Controllers: web + 14 API controllers + 12 API Resources
+        ├── Controllers: web + 15 API controllers + 15 API Resources
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
@@ -32,7 +32,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | Path | Purpose |
 | --- | --- |
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
-| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 47 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
+| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 53 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
 | `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
@@ -49,7 +49,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services` | Domain services (admission, student CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
-| `app/Http/Resources` | 12 API Resources for JSON output |
+| `app/Http/Resources` | 15 API Resources for JSON output |
 | `app/Services/Email` | `EmailManager` transport diagnostics and `EmailNotifier` queueing/template rendering |
 | `app/Services/Backup` | `BackupFileService` authenticated `IEMSENC2` AES-256-GCM streamed frames (1 MiB) + legacy `IEMSENC1` decryption, checksum sidecars, encrypted/plain database dumps and ZIP access |
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
@@ -61,10 +61,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (254 tests) |
+| `tests/Feature` | 45 feature test classes (256 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50712169627`, pass 36, tests 254/5618, commit
+  (`astawus/astu`; latest verified run `50715632889`, pass 37, tests 256/5794, commit
+  `46cdf46`; previous pass 36 run `50712169627`, tests 254/5618, commit
   `f059ec4`; previous pass 35 run `50658525786`, tests 251/5521, commit
   `3f2fbd6`; previous pass 34 run `50650219102`, tests 248/5510, commit
   `f881fd9`; previous pass 33 run `50648276792`, tests 246/5479, commit
@@ -468,8 +469,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50712169627` passed all
-  three jobs (pass 36, tests 254/5618, commit `f059ec4`; previous pass 35 run `50658525786`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50715632889` passed all
+  three jobs (pass 37, tests 256/5794, commit `46cdf46`; previous pass 36 run `50712169627`,
+  tests 254/5618, commit `f059ec4`; previous pass 35 run `50658525786`,
   tests 251/5521, commit `3f2fbd6`; previous pass 34 run `50650219102`,
   tests 248/5510, commit `f881fd9`; previous pass 33 run `50648276792`,
   tests 246/5479, commit `45e8445`; previous pass 32 run `50603673797`,
@@ -608,7 +610,20 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   12/1352; suite 254/5618 across 45 classes; 3 new web routes (333 routes: 283 web + 47 API
   v1 + 2 callbacks + 1 CSP report); 23 migrations (20 application + 3 framework), 91 tables;
   86 permissions; 17 roles; no dependency changes. Commit `f059ec4`; GitHub Actions CI run
-  `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`).
+  `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`). Pass 37 added
+  read-only library API v1 endpoints (`GET /api/v1/library/titles`, `/titles/{title}` under
+  `lms.view` with `q`/`category`/`available_only`/pagination/counts; `/loans`, `/loans/{loan}`
+  under `library.loans.manage` with `status`/`student_id`/`overdue`/`q`, computed overdue/
+  estimated-fine/renew fields and a read-only linked fine invoice) using
+  `LibraryTitleResource`/`LibraryCopyResource`/`LibraryLoanResource`, plus portal
+  `GET /api/v1/portal/student/library-loans` and
+  `GET /api/v1/portal/parent/children/{student}/library-loans` (ownership/linked-child
+  checks, validated `status`, active/overdue/estimated-fine summary, pagination 20/100).
+  `LibraryCatalogueAndLendingTest` expanded from 6/262 to 8/438; suite 256/5794 across 45
+  classes; 6 new API v1 routes (339 routes: 283 web + 53 API v1 + 2 callbacks + 1 CSP
+  report); 23 migrations (20 application + 3 framework), 91 tables, 86 permissions, 17 roles;
+  no migration/table/permission/role/view/dependency changes. Commit `46cdf46`; GitHub
+  Actions CI run `50715632889` passed all three jobs (`tests` 256/5794, `lint`, `static`).
 
 ## 12. Extension points
 
@@ -623,7 +638,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |
-| Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService` (issue/return/renew/status/fine), `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, views in `resources/views/library/` (incl. `pdf/labels.blade.php`, excluded from the CSP style scan), routes `library.*` (`library.labels.pdf`, `library.copies.status`, `library.loans.renew`) |
+| Physical library | `Library\CatalogueController`/`CirculationController`, `LibraryService` (issue/return/renew/status/fine), `LibraryTitle`/`LibraryCopy`/`LibraryLoan`, `Code128Barcode`/`QrCode`, `Api\LibraryController`, `Api\PortalController` loan actions, `LibraryTitleResource`/`LibraryCopyResource`/`LibraryLoanResource`, views in `resources/views/library/` (incl. `pdf/labels.blade.php`, excluded from the CSP style scan), routes `library.*` (`library.labels.pdf`, `library.copies.status`, `library.loans.renew`) and read-only `/api/v1/library/*` + portal loan endpoints |
 | Two-factor authentication | `Totp` (RFC 6238), `TwoFactorService`, `Auth\TwoFactorChallengeController`, `ProfileTwoFactorController`, `EnsureTwoFactorEnrollment`, views `auth/two-factor.blade.php` and `profile/two-factor.blade.php`, routes `two-factor.*`/`profile.two-factor.*`, `users.reset-two-factor`, `User::PRIVILEGED_ROLE_SLUGS` |
 | Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments; archive limits `max_archive_entries`/`max_archive_uncompressed_kb` in `limits`); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |

@@ -32,7 +32,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   Pass 36 adds `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables` adding
   `library_titles.max_renews` (unsigned smallint default 2) and `library_loans.renewal_count`
   (default 0), `last_renewed_at`, `lost_at` and `lost_by` (nullable FK to `users`, null on
-  delete); no new tables were added (still 91).
+  delete); no new tables were added (still 91). Pass 37 adds read-only library/circulation
+  and portal loan API resources over the existing library tables with no schema change.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

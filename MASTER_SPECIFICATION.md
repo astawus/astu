@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-21 (hardening pass 36 - library renewals, copy status lifecycle and PDF label sheets)
+Last updated: 2026-12-21 (hardening pass 37 - read-only library API and portal loan listings)
 
 ## 1. Vision
 
@@ -134,7 +134,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
   defaults to 500 ETB and is configurable. Only **verified** payments count.
 
-### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions)
+### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions; pass 37 read-only APIs)
 
 - Catalogue of titles and physical copies (author, publisher, ISBN, category, shelf location,
   loan period, maximum renewals, daily fine), separate from LMS e-library materials.
@@ -156,6 +156,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`fine_per_day * days_late`, `LIB-` number) through finance; the fine is never auto-verified
   and is settled only by normal finance payment verification. Copies with loan history cannot
   be deleted; titles with copies cannot be deleted.
+- Pass 37 exposes read-only `/api/v1` endpoints: school-scoped catalogue titles/copies
+  (`lms.view`), circulation loans with computed overdue/estimated-fine/renew fields and
+  read-only linked fine invoices (`library.loans.manage`), and student/linked-child portal
+  loan listings with an active/overdue/fine summary and ownership checks. No mutations,
+  replacement fee or daily accrual are added; see K-55.
 
 ### 3.9 Finance
 
@@ -709,6 +714,31 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   report); **23 migrations** (20 application + 3 framework); 91 tables; 86 permissions; 17
   roles; no new dependencies. K-55 narrowed to no library API, no replacement-price fee and
   no daily overdue accrual.
+
+### 3.30 Read-only library API and portal loan listings (pass 37)
+
+- `Api\LibraryController` adds `GET /api/v1/library/titles` and
+  `/api/v1/library/titles/{title}` (`lms.view`; filters `q`, `category`,
+  `available_only`; pagination default 15/max 100; `copies_count`/`available_copies_count`;
+  title detail copies sorted by barcode; cross-school `404`) and
+  `GET /api/v1/library/loans` and `/api/v1/library/loans/{loan}`
+  (`library.loans.manage`; filters `status`, `student_id`, `overdue`, `q`; pagination
+  default 15/max 100; cross-school `404`).
+- `LibraryTitleResource`, `LibraryCopyResource` and `LibraryLoanResource` expose
+  catalogue/copy details and, for loans, computed `is_overdue`, `days_overdue`,
+  `estimated_fine`, `can_renew`, `renewal_count`, `max_renews`, staff actors and a
+  read-only linked `fine_invoice` summary (never mutating invoice/payment status).
+- `Api\PortalController` adds `GET /api/v1/portal/student/library-loans` and
+  `GET /api/v1/portal/parent/children/{student}/library-loans` (student link `403`,
+  linked-child `403`, cross-school child `404`; optional validated `status` filter;
+  `per_page` default 20/max 100; `summary` active/overdue/estimated fine total; newest
+  first).
+- `LibraryCatalogueAndLendingTest` expanded from 6/262 to **8 tests / 438 assertions**;
+  `AccessibilityTest` 12/1352; `SecurityHeadersTest` 13/427; `ApiV1Test` 16/161. Full
+  suite **256 tests / 5794 assertions** across 45 classes; **339 routes** (283 web + 53
+  API v1 + 2 callbacks + 1 CSP report); **23 migrations** (20 application + 3 framework);
+  91 tables; 86 permissions; 17 roles; no new dependencies. K-55 narrowed to no
+  replacement-price fee and no daily overdue accrual.
 
 ## 4. Non-functional requirements
 
