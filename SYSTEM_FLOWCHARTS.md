@@ -293,11 +293,12 @@ flowchart TD
     P -- no --> D
 ```
 
-## 12. Physical library catalogue, labels and lending (F-30, pass 15; expanded pass 36; read-only APIs pass 37)
+## 12. Physical library catalogue, labels and lending (F-30, pass 15; expanded passes 36-38)
 
 ```mermaid
 flowchart TD
-    A[Librarian adds title + copies] --> B{Barcode supplied?}
+    A[Librarian adds title + copies] --> A1[Configure loan_days, max_renews, fine_per_day, replacement_fee, accrue_fines_daily]
+    A1 --> B{Barcode supplied?}
     B -- yes --> C[Uppercase normalize, validate + unique per school]
     B -- no --> D[Generate LIB-SCHOOLCODE-00001]
     C --> E[Copy available + audit library.copy_added]
@@ -316,26 +317,30 @@ flowchart TD
     K --> S{POST /library/copies/{copy}/status}
     S -- on_loan --> S1[Reject direct on_loan]
     S -- "damaged or withdrawn on on-loan copy" --> S2[Require return first]
-    S -- "lost on on-loan copy" --> S3[Close loan status=lost, lost_at/lost_by; unpaid library_fine only for overdue days; audits library.loan_marked_lost/library.fine_invoiced]
+    S -- "lost on on-loan copy" --> S3[Close loan status=lost, lost_at/lost_by; sync one library_fine invoice for overdue days + replacement_fee; audits library.loan_marked_lost/library.fine_invoiced]
     S -- "available/lost/damaged/withdrawn" --> S4[Update copy status + audit library.copy_status_changed]
     S3 --> S5[Lost copy may be restored to available when no active loan exists]
     K --> M{Returned by due date?}
     M -- no --> N[Show overdue days + fine preview]
-    N --> O[Return: restore available, fine_per_day * days_late, unpaid library_fine invoice LIB- + audit]
+    N --> N2[library:accrue-fines daily 02:00 for accrue_fines_daily titles]
+    N2 --> N3[Update same unpaid/partial invoice if daysOverdue > accrued_fine_days; audit library.fine_accrued; never verify payment]
+    N3 --> O[Return: restore available, sync fine_per_day * days_late (no replacement), update accrued_fine_days, audit]
     M -- yes --> P[Return: restore available, no invoice + audit]
-    O --> Q[Fine remains unpaid until finance officer verifies a payment]
+    O --> Q[Fine remains unpaid/partial until finance officer verifies a payment]
 ```
 
 Pass 36 implements the manual copy status lifecycle (`available|lost|damaged|withdrawn`;
 `on_loan` is circulation-managed; marking an on-loan copy lost closes the loan as `lost`
-and invoices only overdue days, with no replacement fee; lost copies can be restored to
+and invoices overdue days, with no replacement fee; lost copies can be restored to
 `available` when no active loan exists), loan renewals up to the title's `max_renews`
 (default 2, validated 0-10; active non-overdue loans only, extending `due_date` from the
 current due date by `loan_days`) and DomPDF label sheets (`GET /library/labels`). Pass 37
 exposes the same data read-only through `GET /api/v1/library/titles`, `/titles/{title}`,
-`/loans`, `/loans/{loan}` and the student/linked-child portal loan endpoints; there are
-still no replacement-price charge for lost copies and no daily fine accrual while overdue
-(fines are computed on return or loss; K-55).
+`/loans`, `/loans/{loan}` and the student/linked-child portal loan endpoints. Pass 38 adds
+per-title `replacement_fee` (charged when an on-loan copy is marked lost) and
+`accrue_fines_daily` with `library:accrue-fines` (scheduled 02:00); overdue fines reuse one
+unpaid/partial `library_fine` invoice per loan and remain pending manual finance
+verification.
 
 ## 13. Two-factor authentication and API login (F-34)
 
@@ -696,3 +701,28 @@ flowchart TD
 Pass 37 endpoints are strictly read-only: they reuse existing permissions, tenant scoping
 and computed fine/renew values, never change loan/invoice/payment state, and add no
 migration, permission, role or dependency.
+
+## 29. Library replacement fee and daily overdue accrual flow (pass 38)
+
+```mermaid
+flowchart TD
+    A[Staff saves library title] --> A1[Validate replacement_fee 0-100000 and accrue_fines_daily boolean; audit library.title_created]
+    B[On-loan copy marked lost] --> B1[Close loan lost; sync one library_fine invoice: late fine + replacement_fee; reuse/update invoice in place if linked; recalculate from verified payments only]
+    B1 --> B2[Preserve verified payments; honest unpaid/partial/paid status; audit library.fine_invoiced created or updated]
+    C[library:accrue-fines --school? --dry-run?] --> D{School option valid?}
+    D -- no --> D1[Fail: School not found]
+    D -- yes --> E[Select active borrowed overdue loans for titles with accrue_fines_daily=true within school scope]
+    E --> F{daysOverdue > accrued_fine_days and late fine > 0?}
+    F -- no --> G[Skip loan]
+    F -- yes --> H{dry-run?}
+    H -- yes --> I[Report would_create/would_update; write nothing]
+    H -- no --> J[Lock loan in transaction; recheck status, title and days]
+    J --> K[Create or update same library_fine invoice; update fine_amount/fine_invoice_id/accrued_fine_days; audit library.fine_accrued]
+    K --> L[Payments remain pending manual finance verification]
+```
+
+The scheduled command runs daily at 02:00 (`withoutOverlapping()`), skips loans already
+accrued at or beyond the current overdue days, updates only one unpaid/partial `library_fine`
+invoice per loan, and never verifies payments or changes provider integrations. `--dry-run`
+is side-effect free and `--school=<id|code>` restricts processing to one school and fails
+honestly for an unknown school.

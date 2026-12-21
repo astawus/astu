@@ -3,6 +3,54 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 38 (2026-12-21)
+
+### Added
+
+- **Library replacement fees and daily overdue accrual (K-55 narrowed)**:
+  - Migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables.php`
+    adds `library_titles.replacement_fee` (`decimal(10,2)` default 0),
+    `library_titles.accrue_fines_daily` (boolean default false) and
+    `library_loans.accrued_fine_days` (unsigned smallint default 0), with rollback.
+  - `LibraryTitle` exposes/casts the new fields; `CatalogueController@storeTitle` validates
+    `replacement_fee` (0-100000) and `accrue_fines_daily`; catalogue and circulation views
+    show the settings and accrual state. `LibraryTitleResource` adds `replacement_fee`/
+    `accrue_fines_daily`; `LibraryLoanResource` adds `accrued_fine_days`.
+  - `LibraryService::syncFineInvoice()` reuses one `library_fine` invoice per loan, updating
+    amount/description in place and recalculating from verified payments only. Lost-copy
+    closure adds the title's `replacement_fee`; descriptions include overdue days,
+    replacement fee and trigger (`copy marked lost` or `daily accrual`). Existing verified
+    payments are preserved and invoices remain unpaid/partial until manual finance
+    verification.
+  - `AccrueLibraryFinesCommand` (`library:accrue-fines [--school=<id|code>] [--dry-run]`,
+    scheduled daily at 02:00 with `withoutOverlapping()`) calls
+    `LibraryService::accrueOverdueFines()` for active borrowed overdue loans of titles with
+    `accrue_fines_daily=true`, skips loans whose `accrued_fine_days` already covers the
+    current overdue days, writes nothing in dry-run, locks loans transactionally, updates
+    loan fine fields/`accrued_fine_days` and audits `library.fine_accrued`; an unknown
+    `--school` fails honestly.
+  - Expanded `LibraryCatalogueAndLendingTest` from 8/438 to **10 tests / 525 assertions**
+    (title settings, dry-run/school errors, tenant/title-flag filtering, daily invoice
+    creation/idempotency, verified-payment preservation and partial recalculation, audit,
+    lost-copy replacement fee reusing the same invoice/description). Full suite
+    **258 tests / 5883 assertions** across 45 classes; **339 routes** unchanged (283 web +
+    53 API v1 + 2 callbacks + 1 CSP report); **24 migrations** (21 application + 3
+    framework), 91 tables, 86 permissions, 17 roles; no routes, permissions, roles, tables
+    or dependencies changed. `ApiV1Test` 16/161; `AccessibilityTest` 12/1352;
+    `SecurityHeadersTest` 13/427.
+  - K-55 narrows to a mutable one-invoice-per-loan model, manual-only finance verification
+    (no payment collection/providers/callbacks) and scheduler-dependent accrual.
+  - CI / repository: pass 38 code commit `3970c8d` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `50868129766` passed all three jobs (`tests` 258/5883, `lint`,
+    `static`).
+
+### Changed
+
+- `LibraryService` constructor now receives `FinanceService`; lost-copy flashes show a
+  late-fine + replacement-fee breakdown and both controllers audit created vs updated fine
+  invoices. `LibraryTitleFactory` defaults `replacement_fee` to 0 and `accrue_fines_daily`
+  to false, preserving existing fine expectations.
+
 ## [Unreleased] - hardening pass 37 (2026-12-21)
 
 ### Added

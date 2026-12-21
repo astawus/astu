@@ -60,9 +60,10 @@ test.
   messaging; course discussions with moderation; auto-issued course-completion certificates.
 - Physical library catalogue (titles/copies, search/filter, barcode/QR labels and PDF label
   sheets) and lending circulation (barcode/QR issue, configurable renewals, returns, manual
-  copy status lifecycle, overdue tracking, late fines as unpaid `library_fine` invoices)
-  implemented in pass 15 (F-30), extended in pass 36, and exposed read-only through API v1
-  and portal loan listings in pass 37, separate from LMS e-library materials.
+  copy status lifecycle, overdue tracking, late fines as unpaid `library_fine` invoices,
+  replacement fees and daily overdue accrual) implemented in pass 15 (F-30), extended in
+  passes 36 and 38, and exposed read-only through API v1 and portal loan listings in pass
+  37, separate from LMS e-library materials.
 - Fee types/structures, invoice generation, manual payments, finance verification, receipts,
   finance reports; administrative refund requests/decisions and scholarship records (no
   automatic ledger mutation; refundable balance reserved).
@@ -708,6 +709,34 @@ framework, 91 tables; 86 permissions; 17 roles). Pushed to `astawus/astu` (`main
 `46cdf46`); GitHub Actions CI run `50715632889` passed all three jobs (`tests` 256/5794,
 `lint`, `static`).
 
+Hardening pass 38 (2026-12-21) added library replacement fees and daily overdue accrual and
+narrowed K-55: migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables.php`
+adds `library_titles.replacement_fee` (`decimal(10,2)` default 0, validated 0-100000),
+`library_titles.accrue_fines_daily` (boolean default false) and
+`library_loans.accrued_fine_days` (unsigned smallint default 0). `CatalogueController`
+validates/saves the new title settings and views expose them; `LibraryTitleResource` adds
+`replacement_fee`/`accrue_fines_daily` and `LibraryLoanResource` adds `accrued_fine_days`.
+`LibraryService::syncFineInvoice()` reuses one unpaid/partial `library_fine` invoice per
+loan (updating amount/description in place and recalculating from verified payments only),
+adds the title's `replacement_fee` when an on-loan copy is marked lost, and records the
+trigger (`copy marked lost` or `daily accrual`). New `AccrueLibraryFinesCommand`
+(`library:accrue-fines [--school=<id|code>] [--dry-run]`, scheduled daily at 02:00 with
+`withoutOverlapping()`) calls `LibraryService::accrueOverdueFines()` for active borrowed
+overdue loans of titles with `accrue_fines_daily=true`, skips loans already accrued to the
+current overdue days, writes nothing in dry-run, locks loans, updates the loan/invoice
+fields and `accrued_fine_days`, audits `library.fine_accrued`, and never verifies payments.
+`LibraryCatalogueAndLendingTest` expanded from 8/438 to 10 tests / 525 assertions;
+`AccessibilityTest` 12/1352; `SecurityHeadersTest` 13/427; `ApiV1Test` 16/161. Suite
+**258 tests / 5883 assertions** across 45 classes; **339 routes** unchanged (283 web + 53
+API v1 + 2 callbacks + 1 CSP report); 1 new application migration (24 migrations: 21
+application + 3 framework, 91 tables); 86 permissions; 17 roles; no dependency changes.
+Migration verified on SQLite (`migrate:fresh`, `migrate:rollback --step=1`, `migrate`);
+local MariaDB was not running during this pass. Pushed to `astawus/astu` (`main`, commit
+`3970c8d`); GitHub Actions CI run `50868129766` passed all three jobs (`tests` 258/5883,
+`lint`, `static`). Remaining K-55 limits: one mutable invoice per loan, scheduler-dependent
+accrual, lowering `fine_per_day` can lower an unpaid/partial balance, no automated payment
+collection/providers.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -738,7 +767,9 @@ Priority order for remaining work:
    expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement and scheduled pruning
    with no route or schema changes; pass 36 added one application migration and three web
    routes for library renewals, copy status transitions and PDF label sheets; pass 37 added
-   six read-only library API v1 routes with no schema or permission changes.
+   six read-only library API v1 routes with no schema or permission changes; pass 38 added
+   one application migration for library replacement fee/daily accrual settings and the
+   daily `library:accrue-fines` command with no route or permission changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -766,7 +797,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to no replacement-price fee or daily overdue accrual (API/portal loans now exposed read-only); K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks

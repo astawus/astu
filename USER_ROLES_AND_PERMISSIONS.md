@@ -72,7 +72,9 @@ one school.
   routes, so no seeder re-run is required. Pass 37 (read-only library API and portal loan
   listings) changes no permissions, roles or grants and reuses `lms.view` for the catalogue
   API plus `library.loans.manage` for circulation APIs for 6 API v1 routes, so no seeder
-  re-run is required.
+  re-run is required. Pass 38 (library replacement fees and daily overdue accrual) changes
+  no permissions, roles or grants and reuses the existing library catalogue/circulation
+  routes and the scheduled `library:accrue-fines` command, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

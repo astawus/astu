@@ -303,7 +303,7 @@ Default grading scale:
 | --- | --- | --- |
 | Fee types | Finance → Fees | Must be created per school; category options include `tuition`, `registration`, `examination`, `transport`, `boarding`, `uniform`, `library`, `lms`, `other` |
 | Fee structures | Finance → Fees | Amount, billing period, due date per year/grade |
-| Invoice categories | Finance → Invoices | `school_fees`, `lms`, `library_fine` (created as unpaid fines on overdue library returns or overdue days when an on-loan copy is marked lost), `other` |
+| Invoice categories | Finance → Invoices | `school_fees`, `lms`, `library_fine` (unpaid fines for overdue library returns, lost copies with optional replacement fee, or daily accrual on enabled titles), `other` |
 | LMS access fee | Settings → Operational | 500 ETB |
 | Payment methods | Fixed in `Payment::METHODS` | `manual`, `cash`, `bank_transfer`, `cbe`, `cbe_birr`, `telebirr`, `ebirr_kafi`, `ebirr_coopay`, `other` |
 | Payment instructions / finance contact | Finance → Payment instructions (`/finance/settings`, permission `finance.configure`) | Per-school `payment_instructions` (≤2000) and `payment_contact` (≤150) stored in `schools.settings`; shown on student and parent portal invoice pages above the payment forms; audited as `finance.settings_updated` |
@@ -351,12 +351,16 @@ Monitoring: `php artisan queue:failed`, `php artisan queue:retry all`, or the SM
 (`/sms` and `/sms/campaigns`), which lists statuses and per-attempt logs.
 
 Scheduled tasks in `routes/console.php`: `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily
-at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at minute 15, and
-`sms:dispatch-scheduled` every minute (all `withoutOverlapping()`). The audit prune task removes
+at 01:45, `library:accrue-fines` daily at 02:00 (daily overdue fines for titles with
+`accrue_fines_daily` enabled), `audit:prune` daily at 02:15, `payments:reconcile` hourly at minute 15,
+`sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at
+02:30 (all `withoutOverlapping()`). The audit prune task removes
 entries older than the configured retention window and records `system.audit_pruned`; the
 reconciliation task only flags pending-payment findings for manual finance review and never
 changes payment status; the SMS task queues due scheduled campaigns, deferring those blocked
-by a disabled school switch or daily limit and failing permanent blockers honestly. Run the
+by a disabled school switch or daily limit and failing permanent blockers honestly; the
+library accrual task updates unpaid/partial `library_fine` invoices for overdue daily-accrual
+titles and audits `library.fine_accrued` without verifying payments. Run the
 scheduler (`php artisan schedule:work` locally or cron `schedule:run` every minute) for these
 to fire automatically.
 
@@ -365,6 +369,19 @@ Manually running the scheduled-campaign dispatcher:
 ```powershell
 php artisan sms:dispatch-scheduled [--school=<id|code>] [--limit=50]
 ```
+
+Manually running daily library fine accrual (safe preview with `--dry-run`; payments are
+never verified automatically):
+
+```powershell
+php artisan library:accrue-fines [--school=<id|code>] [--dry-run]
+```
+
+The accrual rule is configured per title (`replacement_fee` default 0, validated 0-100000;
+`accrue_fines_daily` default false) in the staff catalogue form; late/overdue fines reuse
+one unpaid/partial `library_fine` invoice per loan and remain pending manual finance
+verification. The command updates `library_loans.accrued_fine_days` and audits
+`library.fine_accrued`; existing verified payments are preserved via invoice recalculation.
 
 ### 7.1 Database backups
 
@@ -623,7 +640,7 @@ notes:
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
 | Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP; audit CSV exports also cap rows via `AUDIT_EXPORT_MAX_ROWS` with `limit`/`after_id` cursor paging; CSP violation reports use `csp-reports` 60/min/IP |
-| API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; pass 35 sets expiry from `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; `0` disables), login issues `api`-ability tokens with explicit `expires_at` (returned in login JSON), authenticated `/api/v1` routes run `abilities:api` (`CheckAbilities` aliased as `abilities`; 403 missing ability, 401 expired), and `sanctum:prune-expired --hours=24` runs daily at 02:30; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured. Pass 36 adds library renewal/status/label-sheet routes backed by existing library settings (`loan_days`, `max_renews`, `fine_per_day`) with no new configuration keys; pass 37 adds read-only library API v1 routes and portal loan listings with no new environment variables or settings |
+| API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; pass 35 sets expiry from `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; `0` disables), login issues `api`-ability tokens with explicit `expires_at` (returned in login JSON), authenticated `/api/v1` routes run `abilities:api` (`CheckAbilities` aliased as `abilities`; 403 missing ability, 401 expired), and `sanctum:prune-expired --hours=24` runs daily at 02:30; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured. Pass 36 adds library renewal/status/label-sheet routes backed by existing library settings (`loan_days`, `max_renews`, `fine_per_day`) with no new configuration keys; pass 37 adds read-only library API v1 routes and portal loan listings with no new environment variables or settings; pass 38 adds library title settings `replacement_fee` (default 0) and `accrue_fines_daily` (default false) with the daily 02:00 `library:accrue-fines` schedule and no new environment variables |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design. The CSP report route `/security/csp-report` likewise bypasses web/API middleware and relies on throttling, content-type/body validation and log-only handling rather than authentication |
 
 Rotating `APP_KEY` without re-encrypting integration configs makes stored credentials

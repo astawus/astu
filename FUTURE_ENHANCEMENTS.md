@@ -468,13 +468,34 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `46cdf46`); GitHub Actions CI run `50715632889` passed all three jobs (`tests` 256/5794,
 > `lint`, `static`).
 >
+> Pass 38 added physical-library replacement fees and daily overdue accrual (K-55 narrowed):
+> migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables.php`
+> adds `library_titles.replacement_fee` (default 0, validated 0-100000),
+> `library_titles.accrue_fines_daily` (default false) and
+> `library_loans.accrued_fine_days` (default 0); title/loan API resources expose
+> `replacement_fee`/`accrue_fines_daily`/`accrued_fine_days`; `LibraryService::syncFineInvoice()`
+> reuses one unpaid/partial `library_fine` invoice per loan, recalculating from verified
+> payments only and adding the replacement fee when an on-loan copy is marked lost; new
+> `AccrueLibraryFinesCommand` (`library:accrue-fines [--school=] [--dry-run]`, daily 02:00)
+> accrues overdue daily fines for `accrue_fines_daily` titles into the same invoice, writes
+> nothing in dry-run, skips already-accrued days and audits `library.fine_accrued`.
+> `LibraryCatalogueAndLendingTest` expanded from 8/438 to 10 tests / 525 assertions; suite
+> **258 tests / 5883 assertions** across 45 classes; 1 new application migration (24
+> migrations: 21 application + 3 framework, 91 tables); 339 routes, 86 permissions and 17
+> roles unchanged; no dependency changes. Pushed to `astawus/astu` (`main`, commit
+> `3970c8d`); GitHub Actions CI run `50868129766` passed all three jobs (`tests` 258/5883,
+> `lint`, `static`). Remaining limits: mutable one-invoice-per-loan model,
+> scheduler-dependent accrual, lowering `fine_per_day` can lower an unpaid/partial invoice
+> balance, and manual-only finance payment verification.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
 > pass 18), F-36 (audit log export and retention in pass 17), F-34 (two-factor authentication for privileged roles
 > in pass 16), F-30 (physical library catalogue, barcode/QR labels, lending and unpaid
 > fine invoices in pass 15, extended with renewals, copy status lifecycle and PDF label
-> sheets in pass 36, and read-only library/portal loan APIs in pass 37), F-29 (timetable substitutions and exam invigilation
+> sheets in pass 36, read-only library/portal loan APIs in pass 37 and replacement
+> fees/daily overdue accrual in pass 38), F-29 (timetable substitutions and exam invigilation
 > rosters in pass 14), F-01 (driver-aware analytics SQL), F-02 (tests for
 > academic structure CRUD, teacher/staff directory CRUD, assignments, student
 > archive/import/export, announcements, plus timetable, locking, quizzes, library, messaging,
@@ -510,9 +531,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > violation report collection, pass 33 extended off-site upload to database dumps, pass 34
 > added CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection
 > (`TRUSTED_PROXIES`), pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
-> `api`-ability enforcement and daily expired-token pruning, and pass 36 extended the
-> physical library with renewals, copy status lifecycle and PDF label sheets, and pass 37
-> added read-only library catalogue/circulation APIs and portal loan listings);
+> `api`-ability enforcement and daily expired-token pruning, pass 36 extended the
+> physical library with renewals, copy status lifecycle and PDF label sheets, pass 37
+> added read-only library catalogue/circulation APIs and portal loan listings, and pass 38
+> added library replacement fees and daily overdue accrual via `library:accrue-fines`);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -531,7 +553,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 53 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 53 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |

@@ -20,7 +20,7 @@ Laravel 13 ── routes/web.php (283) ── routes/api.php (53) ── callbac
         ├── Services: domain logic incl. Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager
-        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + sanctum:prune-expired --hours=24 (02:30)
+        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + sanctum:prune-expired --hours=24 (02:30)
         └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
@@ -34,15 +34,15 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 53 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
-| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download and platform settings (`system_settings`) |
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships and per-school payment instructions |
 | `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
-| `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
+| `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
@@ -55,16 +55,17 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 23 migrations total: 20 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields) + 3 framework |
+| `database/migrations` | 24 migrations total: 21 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 45 feature test classes (256 tests) |
+| `tests/Feature` | 45 feature test classes (258 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50715632889`, pass 37, tests 256/5794, commit
+  (`astawus/astu`; latest verified run `50868129766`, pass 38, tests 258/5883, commit
+  `3970c8d`; previous pass 37 run `50715632889`, tests 256/5794, commit
   `46cdf46`; previous pass 36 run `50712169627`, tests 254/5618, commit
   `f059ec4`; previous pass 35 run `50658525786`, tests 251/5521, commit
   `3f2fbd6`; previous pass 34 run `50650219102`, tests 248/5510, commit
@@ -469,8 +470,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50715632889` passed all
-  three jobs (pass 37, tests 256/5794, commit `46cdf46`; previous pass 36 run `50712169627`,
+  on GitHub for the `astawus/astu` repository; latest verified run `50868129766` passed all
+  three jobs (pass 38, tests 258/5883, commit `3970c8d`; previous pass 37 run `50715632889`,
+  tests 256/5794, commit `46cdf46`; previous pass 36 run `50712169627`,
   tests 254/5618, commit `f059ec4`; previous pass 35 run `50658525786`,
   tests 251/5521, commit `3f2fbd6`; previous pass 34 run `50650219102`,
   tests 248/5510, commit `f881fd9`; previous pass 33 run `50648276792`,
@@ -624,6 +626,20 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   report); 23 migrations (20 application + 3 framework), 91 tables, 86 permissions, 17 roles;
   no migration/table/permission/role/view/dependency changes. Commit `46cdf46`; GitHub
   Actions CI run `50715632889` passed all three jobs (`tests` 256/5794, `lint`, `static`).
+  Pass 38 added library replacement fees and daily overdue accrual (K-55 narrowed):
+  migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables`
+  adds `library_titles.replacement_fee` (default 0), `library_titles.accrue_fines_daily`
+  (default false) and `library_loans.accrued_fine_days` (default 0), verified on SQLite
+  fresh/rollback/re-apply (local MariaDB was not running); `LibraryService::syncFineInvoice()`
+  reuses one unpaid/partial `library_fine` invoice per loan, recalculating from verified
+  payments only and adding `replacement_fee` when an on-loan copy is marked lost; new
+  `AccrueLibraryFinesCommand` (`library:accrue-fines --school= --dry-run`, scheduled daily
+  02:00) updates the same invoice and audits `library.fine_accrued`; title/loan API resources
+  expose the new fields; `LibraryCatalogueAndLendingTest` expanded from 8/438 to 10/525;
+  suite 258/5883 across 45 classes; 339 routes unchanged; 24 migrations (21 application + 3
+  framework), 91 tables, 86 permissions, 17 roles; no routes/permissions/roles/tables/view
+  changes beyond the new settings; no dependency changes. Commit `3970c8d`; GitHub Actions
+  CI run `50868129766` passed all three jobs (`tests` 258/5883, `lint`, `static`).
 
 ## 12. Extension points
 

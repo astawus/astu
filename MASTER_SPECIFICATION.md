@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-21 (hardening pass 37 - read-only library API and portal loan listings)
+Last updated: 2026-12-21 (hardening pass 38 - library replacement fee and daily overdue accrual)
 
 ## 1. Vision
 
@@ -134,10 +134,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
   defaults to 500 ETB and is configurable. Only **verified** payments count.
 
-### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions; pass 37 read-only APIs)
+### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions; pass 37 read-only APIs; pass 38 replacement fee and daily accrual)
 
 - Catalogue of titles and physical copies (author, publisher, ISBN, category, shelf location,
-  loan period, maximum renewals, daily fine), separate from LMS e-library materials.
+  loan period, maximum renewals, daily fine, optional replacement fee), separate from LMS
+  e-library materials.
 - Barcodes are unique per school and case-normalized, or generated as
   `LIB-{SCHOOLCODE}-00001`; printable Code 128B barcode and QR (`IEMS:CP:{copyId}`) labels
   are generated without external packages, individually and as PDF label sheets for all
@@ -150,17 +151,23 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   by the title loan period; returned, lost or overdue loans cannot be renewed.
 - Staff may transition copies between `available`, `lost`, `damaged` and `withdrawn`; an
   on-loan copy can only be marked lost through this action, which closes the active loan as
-  `lost` and invoices any overdue days as an unpaid `library_fine`. Lost copies can be
-  restored to `available`. No separate replacement-price charge is calculated.
-- Late returns and lost-copy closures create an unpaid `library_fine` invoice
-  (`fine_per_day * days_late`, `LIB-` number) through finance; the fine is never auto-verified
-  and is settled only by normal finance payment verification. Copies with loan history cannot
-  be deleted; titles with copies cannot be deleted.
+  `lost` and invoices overdue late fines plus the title's optional `replacement_fee`
+  (default 0) into one unpaid `library_fine` invoice. Lost copies can be restored to
+  `available`.
+- Late returns and lost-copy closures create or update one unpaid `library_fine` invoice
+  per loan (`fine_per_day * days_late` plus replacement fee where applicable, `LIB-` number)
+  through finance; the fine is never auto-verified and is settled only by normal finance
+  payment verification. Titles with `accrue_fines_daily` enabled accrue overdue fines daily
+  at 02:00 via `library:accrue-fines [--school=] [--dry-run]`; the linked invoice is updated
+  in place and recalculated from verified payments only, with `library_loans.accrued_fine_days`
+  tracking the last accrued day count. Copies with loan history cannot be deleted; titles
+  with copies cannot be deleted.
 - Pass 37 exposes read-only `/api/v1` endpoints: school-scoped catalogue titles/copies
   (`lms.view`), circulation loans with computed overdue/estimated-fine/renew fields and
   read-only linked fine invoices (`library.loans.manage`), and student/linked-child portal
-  loan listings with an active/overdue/fine summary and ownership checks. No mutations,
-  replacement fee or daily accrual are added; see K-55.
+  loan listings with an active/overdue/fine summary and ownership checks. Pass 38 adds
+  `replacement_fee`/`accrue_fines_daily` to title resources and `accrued_fine_days` to loan
+  resources. No payment collection is automated; see K-55.
 
 ### 3.9 Finance
 
@@ -739,6 +746,34 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   API v1 + 2 callbacks + 1 CSP report); **23 migrations** (20 application + 3 framework);
   91 tables; 86 permissions; 17 roles; no new dependencies. K-55 narrowed to no
   replacement-price fee and no daily overdue accrual.
+
+### 3.31 Library replacement fees and daily overdue accrual (pass 38)
+
+- Migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables.php`
+  adds `library_titles.replacement_fee` (`decimal(10,2)` default 0; validated 0-100000),
+  `library_titles.accrue_fines_daily` (boolean default false) and
+  `library_loans.accrued_fine_days` (unsigned smallint default 0), with rollback; 24
+  migrations total (21 application + 3 framework), 91 tables.
+- Staff title management accepts optional `replacement_fee` and `accrue_fines_daily`;
+  views and API resources expose the new settings, and loan resources expose
+  `accrued_fine_days`.
+- `LibraryService::syncFineInvoice()` reuses one `library_fine` invoice per loan, updating
+  its amount/description in place and recalculating from verified payments only. Marking an
+  on-loan copy lost adds the title's replacement fee to overdue late fines; descriptions
+  include overdue days, replacement fee and the trigger (`copy marked lost` or
+  `daily accrual`). Existing verified payments are preserved and the invoice remains
+  unpaid/partial until a finance officer verifies payment.
+- `LibraryService::accrueOverdueFines()` (command `library:accrue-fines [--school=<id|code>] [--dry-run]`,
+  scheduled daily at 02:00 with `withoutOverlapping()`) accrues active borrowed loans past
+  due for titles with `accrue_fines_daily` enabled, skips loans whose `accrued_fine_days`
+  covers the current overdue days, writes nothing in dry-run mode, locks loans per
+  transaction, updates `fine_amount`/`fine_invoice_id`/`accrued_fine_days` and audits
+  `library.fine_accrued`. Lost/returned loans are not accrued.
+- `LibraryCatalogueAndLendingTest` expanded from 8/438 to **10 tests / 525 assertions**;
+  full suite **258 tests / 5883 assertions** across 45 classes; **339 routes** unchanged
+  (283 web + 53 API v1 + 2 callbacks + 1 CSP report); 86 permissions; 17 roles; no new
+  dependencies. No automated payment collection or provider callbacks are added; manual
+  finance verification remains required (K-55).
 
 ## 4. Non-functional requirements
 

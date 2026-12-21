@@ -102,7 +102,12 @@ K-55 by adding read-only library API endpoints and portal loan listing:
 `GET /api/v1/portal/student/library-loans` and
 `GET /api/v1/portal/parent/children/{student}/library-loans`; it adds no permissions,
 roles, migrations or tables and no mutations (replacement fee and daily overdue accrual
-remain open).
+remain open as K-55). Pass 38 narrows K-55 with optional per-title replacement fees and
+daily overdue accrual: title resources add `replacement_fee` and `accrue_fines_daily`,
+loan resources add `accrued_fine_days`, a lost on-loan copy adds the replacement fee to its
+`library_fine` invoice, and scheduled `library:accrue-fines` updates the linked invoice in
+place; it adds no routes, permissions, roles or tables (one application migration adds the
+three library columns) and never verifies payments.
 
 ## 2. Authentication model
 
@@ -494,7 +499,7 @@ certificates are issued automatically (`CRS-` number + 10-char verification code
 student completes all lessons of a course; the show route renders the ownership-checked view
 and the public `/verify/{number}` page confirms it.
 
-### 7.6b Physical library (F-30, pass 15; expanded pass 36; read-only API pass 37)
+### 7.6b Physical library (F-30, pass 15; expanded pass 36; read-only API pass 37; replacement fee/daily accrual pass 38)
 
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
@@ -514,21 +519,29 @@ and the public `/verify/{number}` page confirms it.
 
 Title payload: `title` (required), `author?`, `publisher?`, `isbn?`, `category?`,
 `description?`, `loan_days` (integer, default 14), `max_renews` (integer 0-10, default 2),
-`fine_per_day` (numeric >= 0, default 0). Copy payload: `barcode?` (uppercase-normalized,
+`fine_per_day` (numeric >= 0, default 0), `replacement_fee` (numeric 0-100000, default 0),
+`accrue_fines_daily` (boolean, default false). Copy payload: `barcode?` (uppercase-normalized,
 letters/numbers/hyphens, unique per school), `shelf_location?`. Copy status payload:
 `status` (`available|lost|damaged|withdrawn`); direct `on_loan` is rejected, an on-loan copy
 must be returned before `damaged`/`withdrawn`, and marking an on-loan copy `lost` closes the
-active loan as `lost` (`lost_at`/`lost_by`) with an unpaid `library_fine` invoice only for
-overdue days (no replacement fee); a lost copy may be restored to `available` when no active
-loan exists. Issue accepts barcode or QR payload case-insensitively, requires an active
-same-school student and an `available` copy, and rejects a second active loan of the same
-title for the same student. Returns restore the copy to `available`; overdue returns compute
-`fine_per_day * days_late` and create an unpaid `library_fine` invoice (`LIB-` number) that
-must be verified by a finance officer like any other payment. Renewal extends `due_date` from
-the current due date by the title `loan_days`, increments `renewal_count` and rejects
-returned, lost or overdue loans and exhausted limits. Catalogue reads/status counts stay
-school-scoped; all mutation records are audited (`library.loan_renewed`,
-`library.copy_status_changed`, `library.loan_marked_lost`, `library.fine_invoiced`).
+active loan as `lost` (`lost_at`/`lost_by`) with one unpaid/partial `library_fine` invoice
+covering overdue days plus the title's `replacement_fee` (default 0); a lost copy may be
+restored to `available` when no active loan exists. Issue accepts barcode or QR payload
+case-insensitively, requires an active same-school student and an `available` copy, and
+rejects a second active loan of the same title for the same student. Returns restore the
+copy to `available`; overdue returns compute `fine_per_day * days_late` and create or update
+one unpaid/partial `library_fine` invoice (`LIB-` number) that must be verified by a finance
+officer like any other payment. Each loan reuses its linked invoice (`fine_invoice_id`),
+updating amount/description in place and recalculating from verified payments only.
+Daily accrual runs via `php artisan library:accrue-fines [--school=<id|code>] [--dry-run]`
+(scheduled daily at 02:00): active borrowed overdue loans for titles with
+`accrue_fines_daily=true` are updated when `daysOverdue > accrued_fine_days` (stored with
+`fine_amount`/`fine_invoice_id` and audited `library.fine_accrued`); `--dry-run` writes
+nothing and payments are never auto-verified. Renewal extends `due_date` from the current
+due date by the title `loan_days`, increments `renewal_count` and rejects returned, lost or
+overdue loans and exhausted limits. Catalogue reads/status counts stay school-scoped; all
+mutation records are audited (`library.loan_renewed`, `library.copy_status_changed`,
+`library.loan_marked_lost`, `library.fine_invoiced`, `library.fine_accrued`).
 
 ### 7.7 Finance
 
@@ -721,10 +734,10 @@ User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`,
 | GET | `/api/v1/exams/{exam}` | `exams.view` | Exam with marks/analysis; same teacher restriction |
 | GET | `/api/v1/lms/courses` | `lms.view` | Paginated (`per_page` default 15, max 100); filters `category_id`, `type`, `status`, `q`; users without `lms.manage`/`lms.courses.publish` see published courses (teachers also see courses they instruct) |
 | GET | `/api/v1/lms/courses/{course}` | `lms.view` | Course detail with modules/lessons; draft/unpublished courses return `404` unless the caller has `lms.manage`, `lms.courses.publish`, created the course, or instructs it; unpublished lessons are hidden otherwise |
-| GET | `/api/v1/library/titles` | `lms.view` | Paginated physical-library catalogue (`per_page` default 15, max 100); filters `q`, `category`, `available_only=1`; includes `copies_count` and `available_copies_count`; school-scoped |
-| GET | `/api/v1/library/titles/{title}` | `lms.view` | Title detail with copy list (barcode, status, shelf location) and copy counts; cross-school `404` |
+| GET | `/api/v1/library/titles` | `lms.view` | Paginated physical-library catalogue (`per_page` default 15, max 100); filters `q`, `category`, `available_only=1`; includes `copies_count` and `available_copies_count`, `replacement_fee` (float) and `accrue_fines_daily` (bool); school-scoped |
+| GET | `/api/v1/library/titles/{title}` | `lms.view` | Title detail with copy list (barcode, status, shelf location), copy counts and title settings (`replacement_fee`, `accrue_fines_daily`); cross-school `404` |
 | GET | `/api/v1/library/loans` | `library.loans.manage` | Paginated circulation list (`per_page` default 15, max 100); filters `status`, `student_id`, `overdue=1`, `q` (copy barcode, title title/author, or student name/number) |
-| GET | `/api/v1/library/loans/{loan}` | `library.loans.manage` | Loan detail with copy/title, student, issuer/returner/lost reporter, linked `fine_invoice` (read-only, unpaid status preserved) and computed `is_overdue`, `days_overdue`, `estimated_fine`, `can_renew`, `max_renews`, `renewal_count`; cross-school `404` |
+| GET | `/api/v1/library/loans/{loan}` | `library.loans.manage` | Loan detail with copy/title, student, issuer/returner/lost reporter, linked `fine_invoice` (read-only, unpaid/partial status preserved), `accrued_fine_days` and computed `is_overdue`, `days_overdue`, `estimated_fine`, `can_renew`, `max_renews`, `renewal_count`; cross-school `404` |
 
 ### 8.4 Finance, SMS and analytics
 
@@ -756,7 +769,7 @@ failures return `403`; route-bound records outside the school return `404`.
 | GET | `/api/v1/portal/student/results` | Published results; optional `academic_year_id` |
 | GET | `/api/v1/portal/student/attendance` | Paginated attendance records + totals |
 | GET | `/api/v1/portal/student/courses` | LMS enrollments + fee status (`has_paid_lms_fee`, `lms_fee`, outstanding invoice) |
-| GET | `/api/v1/portal/student/library-loans` | Own library loans (newest first, `per_page` default 20 max 100, optional `status=borrowed|returned|lost`) with `summary` (`active`, `overdue`, `estimated_fine_total`) and computed loan fields |
+| GET | `/api/v1/portal/student/library-loans` | Own library loans (newest first, `per_page` default 20 max 100, optional `status=borrowed|returned|lost`) with `summary` (`active`, `overdue`, `estimated_fine_total`), computed loan fields including `accrued_fine_days` and read-only linked `fine_invoice` |
 | GET | `/api/v1/portal/student/invoices` | Own invoices with payments |
 | GET | `/api/v1/portal/student/invoices/{invoice}` | Own invoice; `403` if another student's invoice |
 | POST | `/api/v1/portal/student/invoices/{invoice}/payments` | Submit a pending manual payment (same payload as staff payment endpoint, ownership enforced) |
