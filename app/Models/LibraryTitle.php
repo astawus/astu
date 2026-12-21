@@ -14,13 +14,14 @@ class LibraryTitle extends Model
 
     protected $fillable = [
         'school_id', 'title', 'author', 'publisher', 'isbn', 'category',
-        'description', 'loan_days', 'fine_per_day',
+        'description', 'loan_days', 'max_renews', 'fine_per_day',
     ];
 
     protected function casts(): array
     {
         return [
             'loan_days' => 'integer',
+            'max_renews' => 'integer',
             'fine_per_day' => 'decimal:2',
         ];
     }

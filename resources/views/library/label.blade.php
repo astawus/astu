@@ -6,6 +6,7 @@
 
 @section('actions')
     <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print label</button>
+    <a href="{{ route('library.labels.pdf', ['title_id' => $title->id]) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Title label sheet (PDF)</a>
     <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to catalogue</a>
 @endsection
 

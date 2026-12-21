@@ -58,6 +58,7 @@ class LibraryCatalogueAndLendingTest extends TestCase
                 'category' => 'Textbook',
                 'description' => 'Mechanics and waves.',
                 'loan_days' => 10,
+                'max_renews' => 3,
                 'fine_per_day' => 2.5,
             ])
             ->assertRedirect(route('library.catalogue.index'))
@@ -69,6 +70,7 @@ class LibraryCatalogueAndLendingTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(10, $title->loan_days);
+        $this->assertSame(3, $title->max_renews);
         $this->assertEquals(2.5, (float) $title->fine_per_day);
         $this->assertTrue(AuditLog::query()->where('action', 'library.title_created')->where('model_id', $title->id)->exists());
 
@@ -389,6 +391,285 @@ class LibraryCatalogueAndLendingTest extends TestCase
 
         $this->assertSame('library_fine', $manualInvoice->category);
         $this->assertEquals(12.5, (float) $manualInvoice->amount);
+    }
+
+    public function test_loan_renewals_respect_limits_overdue_guards_and_tenant_scope(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'RENEW1']);
+        $otherSchool = School::factory()->create(['code' => 'RENEW2']);
+        $librarian = $this->userWithRole($school, 'librarian');
+        $otherLibrarian = $this->userWithRole($otherSchool, 'librarian');
+        $student = Student::factory()->forSchool($school)->create(['status' => 'active']);
+        $title = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Renewable Algebra',
+            'loan_days' => 7,
+            'max_renews' => 2,
+        ]);
+        $copy = LibraryCopy::factory()->forTitle($title)->create(['barcode' => 'LIB-RENEW-0001']);
+
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy->barcode,
+            ])
+            ->assertRedirect(route('library.circulation.index'))
+            ->assertSessionHas('success');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->where('school_id', $school->id)->firstOrFail();
+        $this->assertSame(0, $loan->renewal_count);
+        $this->assertSame(today()->addDays(7)->toDateString(), $loan->due_date->toDateString());
+
+        $this->actingAs($librarian)
+            ->get(route('library.circulation.index'))
+            ->assertOk()
+            ->assertSee('Renewals')
+            ->assertSee('0 / 2')
+            ->assertSee('Renew');
+
+        $this->actingAs($otherLibrarian)
+            ->post(route('library.loans.renew', $loan))
+            ->assertNotFound();
+
+        $this->actingAs($librarian)
+            ->post(route('library.loans.renew', $loan))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->findOrFail($loan->id);
+        $this->assertSame(1, $loan->renewal_count);
+        $this->assertSame(today()->addDays(14)->toDateString(), $loan->due_date->toDateString());
+        $this->assertNotNull($loan->last_renewed_at);
+        $this->assertTrue(AuditLog::query()->where('action', 'library.loan_renewed')->where('model_id', $loan->id)->exists());
+
+        $this->actingAs($librarian)
+            ->post(route('library.loans.renew', $loan))
+            ->assertSessionHas('success');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->findOrFail($loan->id);
+        $this->assertSame(2, $loan->renewal_count);
+        $this->assertSame(today()->addDays(21)->toDateString(), $loan->due_date->toDateString());
+
+        // The configured renewal limit blocks a third renewal.
+        $this->actingAs($librarian)
+            ->post(route('library.loans.renew', $loan))
+            ->assertSessionHasErrors('loan');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->findOrFail($loan->id);
+        $this->assertSame(2, $loan->renewal_count);
+        $this->assertSame(today()->addDays(21)->toDateString(), $loan->due_date->toDateString());
+        $this->assertSame(2, AuditLog::query()->where('action', 'library.loan_renewed')->where('model_id', $loan->id)->count());
+
+        // Returned loans cannot be renewed.
+        $this->actingAs($librarian)
+            ->post(route('library.loans.return', $loan))
+            ->assertSessionHas('success');
+
+        $this->actingAs($librarian)
+            ->post(route('library.loans.renew', $loan))
+            ->assertSessionHasErrors('loan');
+
+        // Overdue loans must be returned before renewal.
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy->barcode,
+            ])
+            ->assertSessionHas('success');
+
+        $activeLoan = LibraryLoan::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->where('status', LibraryLoan::STATUS_BORROWED)
+            ->firstOrFail();
+        $activeLoan->update([
+            'borrowed_at' => now()->subDays(8),
+            'due_date' => today()->subDay()->toDateString(),
+        ]);
+
+        $this->actingAs($librarian)
+            ->post(route('library.loans.renew', $activeLoan))
+            ->assertSessionHasErrors('loan');
+
+        $activeLoan = LibraryLoan::withoutGlobalScopes()->findOrFail($activeLoan->id);
+        $this->assertSame(0, $activeLoan->renewal_count);
+        $this->assertSame(today()->subDay()->toDateString(), $activeLoan->due_date->toDateString());
+    }
+
+    public function test_copy_status_transitions_and_lost_loan_workflow(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'LOSTLIB']);
+        $structure = $this->academicSetup($school);
+        $otherSchool = School::factory()->create(['code' => 'LOSTOTH']);
+        $librarian = $this->userWithRole($school, 'librarian');
+        $otherLibrarian = $this->userWithRole($otherSchool, 'librarian');
+        $student = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section']);
+        $title = LibraryTitle::factory()->forSchool($school)->create([
+            'title' => 'Lost Copy Physics',
+            'loan_days' => 14,
+            'fine_per_day' => 3,
+        ]);
+        $copy = LibraryCopy::factory()->forTitle($title)->create(['barcode' => 'LIB-LOST-0001']);
+        $title2 = LibraryTitle::factory()->forSchool($school)->create(['title' => 'On Loan Damage Test']);
+        $copy2 = LibraryCopy::factory()->forTitle($title2)->create(['barcode' => 'LIB-LOST-0002']);
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_ON_LOAN])
+            ->assertSessionHasErrors('status');
+        $this->assertSame(LibraryCopy::STATUS_AVAILABLE, LibraryCopy::withoutGlobalScopes()->findOrFail($copy->id)->status);
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_DAMAGED])
+            ->assertSessionHas('success');
+        $this->assertSame(LibraryCopy::STATUS_DAMAGED, LibraryCopy::withoutGlobalScopes()->findOrFail($copy->id)->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'library.copy_status_changed')->where('model_id', $copy->id)->exists());
+
+        $this->actingAs($otherLibrarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_AVAILABLE])
+            ->assertNotFound();
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_DAMAGED])
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_AVAILABLE])
+            ->assertSessionHas('success');
+
+        // Issue a copy, try to mark it damaged while on loan, then report it lost two days overdue.
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy->barcode,
+            ])
+            ->assertSessionHas('success');
+
+        $loan = LibraryLoan::withoutGlobalScopes()->where('library_copy_id', $copy->id)->firstOrFail();
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_DAMAGED])
+            ->assertSessionHasErrors('status');
+        $this->assertSame(LibraryCopy::STATUS_ON_LOAN, LibraryCopy::withoutGlobalScopes()->findOrFail($copy->id)->status);
+
+        $loan->update(['due_date' => today()->subDays(2)->toDateString()]);
+
+        $this->actingAs($librarian)
+            ->from(route('library.catalogue.manage'))
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_LOST, 'note' => 'Not returned by student'])
+            ->assertRedirect(route('library.catalogue.manage'))
+            ->assertSessionHas('success');
+
+        $copy = LibraryCopy::withoutGlobalScopes()->findOrFail($copy->id);
+        $loan = LibraryLoan::withoutGlobalScopes()->findOrFail($loan->id);
+        $this->assertSame(LibraryCopy::STATUS_LOST, $copy->status);
+        $this->assertSame(LibraryLoan::STATUS_LOST, $loan->status);
+        $this->assertNotNull($loan->lost_at);
+        $this->assertSame($librarian->id, (int) $loan->lost_by);
+        $this->assertEquals(6.0, (float) $loan->fine_amount);
+        $this->assertNotNull($loan->fine_invoice_id);
+
+        $invoice = Invoice::withoutGlobalScopes()->findOrFail($loan->fine_invoice_id);
+        $this->assertSame('library_fine', $invoice->category);
+        $this->assertSame('unpaid', $invoice->status);
+        $this->assertEquals(6.0, (float) $invoice->amount);
+        $this->assertEquals(0.0, (float) $invoice->amount_paid);
+        $this->assertStringContainsString('2 day(s) late', $invoice->description);
+        $this->assertStringContainsString('copy marked lost', $invoice->description);
+        $this->assertSame(0, $invoice->payments()->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'library.loan_marked_lost')->where('model_id', $loan->id)->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'library.fine_invoiced')->where('model_id', $invoice->id)->exists());
+
+        $this->actingAs($librarian)
+            ->get(route('library.circulation.index'))
+            ->assertOk()
+            ->assertSee('Lost')
+            ->assertSee('Lost Copy Physics');
+
+        // A lost copy can be restored to the shelf, then lost on time without another fine.
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_AVAILABLE])
+            ->assertSessionHas('success');
+        $this->assertSame(LibraryCopy::STATUS_AVAILABLE, LibraryCopy::withoutGlobalScopes()->findOrFail($copy->id)->status);
+
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy->barcode,
+            ])
+            ->assertSessionHas('success');
+        $secondLoan = LibraryLoan::withoutGlobalScopes()
+            ->where('library_copy_id', $copy->id)
+            ->where('status', LibraryLoan::STATUS_BORROWED)
+            ->firstOrFail();
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy), ['status' => LibraryCopy::STATUS_LOST])
+            ->assertSessionHas('success');
+
+        $secondLoan = LibraryLoan::withoutGlobalScopes()->findOrFail($secondLoan->id);
+        $this->assertSame(LibraryLoan::STATUS_LOST, $secondLoan->status);
+        $this->assertEquals(0.0, (float) $secondLoan->fine_amount);
+        $this->assertNull($secondLoan->fine_invoice_id);
+        $this->assertSame(1, Invoice::withoutGlobalScopes()->where('school_id', $school->id)->where('category', 'library_fine')->count());
+
+        // Active-loan copies reject non-lost status changes from the manage screen too.
+        $this->actingAs($librarian)
+            ->post(route('library.circulation.issue'), [
+                'student_id' => $student->id,
+                'copy_code' => $copy2->barcode,
+            ])
+            ->assertSessionHas('success');
+
+        $this->actingAs($librarian)
+            ->post(route('library.copies.status', $copy2), ['status' => LibraryCopy::STATUS_DAMAGED])
+            ->assertSessionHasErrors('status');
+        $this->assertSame(LibraryCopy::STATUS_ON_LOAN, LibraryCopy::withoutGlobalScopes()->findOrFail($copy2->id)->status);
+    }
+
+    public function test_label_sheet_pdf_export_and_tenant_scope(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'LABPDF']);
+        $otherSchool = School::factory()->create(['code' => 'LABOTH']);
+        $librarian = $this->userWithRole($school, 'librarian');
+        $otherLibrarian = $this->userWithRole($otherSchool, 'librarian');
+        $student = Student::factory()->forSchool($school)->create(['status' => 'active']);
+        $studentUser = $this->studentUser($school, $student);
+        $title = LibraryTitle::factory()->forSchool($school)->create(['title' => 'Label Sheet Chemistry']);
+        LibraryCopy::factory()->forTitle($title)->create(['barcode' => 'LIB-PDF-0001']);
+        LibraryCopy::factory()->forTitle($title)->create(['barcode' => 'LIB-PDF-0002']);
+
+        $this->actingAs($studentUser)
+            ->get(route('library.labels.pdf'))
+            ->assertForbidden();
+
+        $all = $this->actingAs($librarian)->get(route('library.labels.pdf'));
+        $all->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $all->headers->get('content-type'));
+        $this->assertStringContainsString('attachment', (string) $all->headers->get('content-disposition'));
+        $this->assertStringStartsWith('%PDF-', $all->getContent());
+
+        $filtered = $this->actingAs($librarian)->get(route('library.labels.pdf', ['title_id' => $title->id]));
+        $filtered->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $filtered->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', $filtered->getContent());
+
+        $this->actingAs($librarian)
+            ->get(route('library.catalogue.manage'))
+            ->assertOk()
+            ->assertSee('All labels (PDF)')
+            ->assertSee('Title labels (PDF)');
+
+        // Cross-school title filters and empty label sheets are unreachable.
+        $this->actingAs($otherLibrarian)
+            ->get(route('library.labels.pdf', ['title_id' => $title->id]))
+            ->assertNotFound();
+        $this->actingAs($otherLibrarian)
+            ->get(route('library.labels.pdf'))
+            ->assertNotFound();
     }
 
     public function test_barcode_and_qr_labels_render_without_external_dependencies(): void

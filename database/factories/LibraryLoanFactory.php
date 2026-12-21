@@ -26,10 +26,14 @@ class LibraryLoanFactory extends Factory
             'borrowed_at' => now(),
             'due_date' => now()->addDays(14)->toDateString(),
             'returned_at' => null,
+            'lost_at' => null,
+            'lost_by' => null,
             'status' => LibraryLoan::STATUS_BORROWED,
             'fine_amount' => 0,
             'fine_invoice_id' => null,
             'notes' => null,
+            'renewal_count' => 0,
+            'last_renewed_at' => null,
         ];
     }
 

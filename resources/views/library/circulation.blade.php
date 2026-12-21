@@ -2,7 +2,7 @@
 
 @section('title', 'Library circulation')
 @section('header', 'Library circulation')
-@section('subtitle', 'Issue available copies, register returns and invoice late fines for finance verification.')
+@section('subtitle', 'Issue available copies, renew or return loans and invoice late fines for finance verification.')
 
 @section('actions')
     <a href="{{ route('library.catalogue.manage') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1" aria-hidden="true"></i>Manage catalogue</a>
@@ -58,7 +58,7 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead><tr><th scope="col">Title</th><th scope="col">Barcode</th><th scope="col">Student</th><th scope="col">Borrowed</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
+            <thead><tr><th scope="col">Title</th><th scope="col">Barcode</th><th scope="col">Student</th><th scope="col">Borrowed</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
             <tbody>
                 @forelse ($activeLoans as $loan)
                     <tr>
@@ -67,6 +67,7 @@
                         <td class="small">{{ $loan->student?->fullName() }}<div class="text-muted">{{ $loan->student?->student_number }}</div></td>
                         <td class="small">{{ $loan->borrowed_at?->format('d M Y') }}</td>
                         <td class="small">{{ $loan->due_date?->format('d M Y') }}</td>
+                        <td class="small">{{ $loan->renewal_count }} / {{ $loan->copy?->title?->max_renews ?? 0 }}</td>
                         <td>
                             @if ($loan->isOverdue())
                                 <span class="badge-soft red">Overdue {{ $loan->daysOverdue() }} day(s) - est. fine {{ number_format($loan->estimatedFine(), 2) }} ETB</span>
@@ -75,14 +76,22 @@
                             @endif
                         </td>
                         <td class="text-end">
-                            <form method="POST" action="{{ route('library.loans.return', $loan) }}" data-confirm="Register this copy as returned?">
-                                @csrf
-                                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-in-left me-1" aria-hidden="true"></i>Return</button>
-                            </form>
+                            <div class="d-flex justify-content-end gap-2">
+                                @if ($loan->canRenew())
+                                    <form method="POST" action="{{ route('library.loans.renew', $loan) }}" data-confirm="Renew this loan for {{ $loan->copy?->title?->loan_days }} more day(s)?">
+                                        @csrf
+                                        <button class="btn btn-sm btn-outline-secondary" aria-label="Renew loan for copy {{ $loan->copy?->barcode }}"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Renew</button>
+                                    </form>
+                                @endif
+                                <form method="POST" action="{{ route('library.loans.return', $loan) }}" data-confirm="Register this copy as returned?">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-primary" aria-label="Return copy {{ $loan->copy?->barcode }}"><i class="bi bi-box-arrow-in-left me-1" aria-hidden="true"></i>Return</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No active library loans.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No active library loans.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -118,12 +127,12 @@
     <div class="col-xl-7">
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Recent returns and fines</span>
+                <span><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Recent returns and lost copies</span>
                 <span class="badge-soft gray">{{ $returnedLoans->count() }} recent</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th scope="col">Title / barcode</th><th scope="col">Student</th><th scope="col">Returned</th><th scope="col" class="text-end">Fine</th><th scope="col">Invoice</th></tr></thead>
+                    <thead><tr><th scope="col">Title / barcode</th><th scope="col">Student</th><th scope="col">Outcome</th><th scope="col">Resolved</th><th scope="col" class="text-end">Fine</th><th scope="col">Invoice</th></tr></thead>
                     <tbody>
                         @forelse ($returnedLoans as $loan)
                             <tr>
@@ -132,7 +141,10 @@
                                     <div class="text-muted"><code>{{ $loan->copy?->barcode }}</code></div>
                                 </td>
                                 <td class="small">{{ $loan->student?->fullName() }}</td>
-                                <td class="small">{{ $loan->returned_at?->format('d M Y') }}</td>
+                                <td>
+                                    <span class="badge-soft {{ $loan->status === \App\Models\LibraryLoan::STATUS_LOST ? 'red' : 'green' }}">{{ $loan->statusLabel() }}</span>
+                                </td>
+                                <td class="small">{{ ($loan->returned_at ?? $loan->lost_at)?->format('d M Y') }}</td>
                                 <td class="small text-end">{{ number_format((float) $loan->fine_amount, 2) }} ETB</td>
                                 <td class="small">
                                     @if ($loan->fineInvoice)
@@ -148,7 +160,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="small text-muted">No returns recorded yet.</td></tr>
+                            <tr><td colspan="6" class="small text-muted">No returns or lost copies recorded yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

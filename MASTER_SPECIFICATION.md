@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-20 (hardening pass 35 - API token expiry, ability enforcement and pruning)
+Last updated: 2026-12-21 (hardening pass 36 - library renewals, copy status lifecycle and PDF label sheets)
 
 ## 1. Vision
 
@@ -134,20 +134,28 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
   defaults to 500 ETB and is configurable. Only **verified** payments count.
 
-### 3.8b Physical library (F-30, pass 15)
+### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions)
 
 - Catalogue of titles and physical copies (author, publisher, ISBN, category, shelf location,
-  loan period, daily fine), separate from LMS e-library materials.
+  loan period, maximum renewals, daily fine), separate from LMS e-library materials.
 - Barcodes are unique per school and case-normalized, or generated as
   `LIB-{SCHOOLCODE}-00001`; printable Code 128B barcode and QR (`IEMS:CP:{copyId}`) labels
-  are generated without external packages.
+  are generated without external packages, individually and as PDF label sheets for all
+  copies or one title.
 - Circulation issues an available copy to an active same-school student by barcode or QR
-  payload, allows one active loan per title per student, tracks borrowed/due/returned dates
-  and overdue days, and is tenant-scoped and audited.
-- Late returns create an unpaid `library_fine` invoice (`fine_per_day * days_late`, `LIB-`
-  number) through finance; the fine is never auto-verified and is settled only by normal
-  finance payment verification. Copies with loan history cannot be deleted; titles with
-  copies cannot be deleted.
+  payload, allows one active loan per title per student, tracks borrowed/due/returned/lost
+  dates and overdue days, and is tenant-scoped and audited.
+- Active loans that are not overdue may be renewed up to the title's configured maximum
+  renewals (default 2, configurable 0-10), extending the due date from the current due date
+  by the title loan period; returned, lost or overdue loans cannot be renewed.
+- Staff may transition copies between `available`, `lost`, `damaged` and `withdrawn`; an
+  on-loan copy can only be marked lost through this action, which closes the active loan as
+  `lost` and invoices any overdue days as an unpaid `library_fine`. Lost copies can be
+  restored to `available`. No separate replacement-price charge is calculated.
+- Late returns and lost-copy closures create an unpaid `library_fine` invoice
+  (`fine_per_day * days_late`, `LIB-` number) through finance; the fine is never auto-verified
+  and is settled only by normal finance payment verification. Copies with loan history cannot
+  be deleted; titles with copies cannot be deleted.
 
 ### 3.9 Finance
 
@@ -721,9 +729,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 8. Regression training refuses insufficient data and otherwise persists a labelled model.
 9. The public site lists active schools only and verifies certificates.
 10. The automated suite passes; see `TESTING_REPORT.md`.
-11. A librarian can catalogue physical copies, print barcode/QR labels, issue/return loans
-    with overdue fines invoiced as unpaid `library_fine` records; cross-school records
-    return 404 and no fine is marked paid without finance verification.
+11. A librarian can catalogue physical copies, print individual and PDF label-sheet
+    barcode/QR labels, issue/renew/return loans, mark copies lost (closing active loans) and
+    transition copy statuses, with overdue fines invoiced as unpaid `library_fine` records;
+    cross-school records return 404 and no fine is marked paid without finance verification.
 12. Privileged accounts must configure TOTP two-factor authentication before using
     protected web/API routes; TOTP/recovery verification is throttled and replay-protected,
     and administrators can reset another user's 2FA with tenant/platform guards and audit.

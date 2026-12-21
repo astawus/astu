@@ -330,7 +330,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/library/copies/{copy}/label', [LibraryCatalogueController::class, 'label'])->middleware('can:library.catalogue.manage')->name('library.copies.label');
     Route::get('/library/circulation', [LibraryCirculationController::class, 'index'])->middleware('can:library.loans.manage')->name('library.circulation.index');
     Route::post('/library/circulation/issue', [LibraryCirculationController::class, 'issue'])->middleware('can:library.loans.manage')->name('library.circulation.issue');
+    Route::post('/library/loans/{loan}/renew', [LibraryCirculationController::class, 'renewLoan'])->middleware('can:library.loans.manage')->name('library.loans.renew');
     Route::post('/library/loans/{loan}/return', [LibraryCirculationController::class, 'returnLoan'])->middleware('can:library.loans.manage')->name('library.loans.return');
+    Route::post('/library/copies/{copy}/status', [LibraryCatalogueController::class, 'updateCopyStatus'])->middleware('can:library.catalogue.manage')->name('library.copies.status');
+    Route::get('/library/labels', [LibraryCatalogueController::class, 'labelsPdf'])->middleware('can:library.catalogue.manage')->name('library.labels.pdf');
 
     Route::get('/lms/categories', [CategoryController::class, 'index'])->middleware('can:lms.manage')->name('lms.categories.index');
     Route::post('/lms/categories', [CategoryController::class, 'store'])->middleware('can:lms.manage')->name('lms.categories.store');

@@ -27,9 +27,10 @@ class CirculationController extends Controller
             ->get();
 
         $returnedLoans = LibraryLoan::query()
-            ->with(['copy.title', 'student', 'returner', 'fineInvoice'])
-            ->where('status', LibraryLoan::STATUS_RETURNED)
-            ->latest('returned_at')
+            ->with(['copy.title', 'student', 'returner', 'lostReporter', 'fineInvoice'])
+            ->whereIn('status', [LibraryLoan::STATUS_RETURNED, LibraryLoan::STATUS_LOST])
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
             ->limit(25)
             ->get();
 
@@ -86,12 +87,39 @@ class CirculationController extends Controller
             ->with('success', "Copy {$loan->copy?->barcode} issued to {$student->fullName()}. Due ".$loan->due_date->format('d M Y').'.');
     }
 
+    public function renewLoan(Request $request, LibraryLoan $loan, LibraryService $library): RedirectResponse
+    {
+        $this->ensureTenant($loan);
+
+        $oldDueDate = $loan->due_date?->toDateString();
+
+        try {
+            $renewed = $library->renewLoan($loan);
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors());
+        }
+
+        $this->audit(
+            'library.loan_renewed',
+            $renewed,
+            "Library loan for copy {$renewed->copy?->barcode} renewed to {$renewed->due_date->format('Y-m-d')} ({$renewed->renewal_count} renewal(s))",
+            ['due_date' => $oldDueDate],
+            ['due_date' => $renewed->due_date->toDateString(), 'renewal_count' => $renewed->renewal_count],
+        );
+
+        return back()->with(
+            'success',
+            "Loan renewed. New due date: {$renewed->due_date->format('d M Y')} "
+                ."({$renewed->renewal_count} of ".max(0, (int) $renewed->copy?->title?->max_renews).' renewal(s) used).',
+        );
+    }
+
     public function returnLoan(Request $request, LibraryLoan $loan, LibraryService $library): RedirectResponse
     {
         $this->ensureTenant($loan);
 
         if ($loan->status !== LibraryLoan::STATUS_BORROWED) {
-            return back()->with('error', 'This loan has already been returned.');
+            return back()->with('error', 'This loan is no longer active ('.$loan->statusLabel().').');
         }
 
         try {

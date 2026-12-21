@@ -5,6 +5,7 @@
 @section('subtitle', 'Add physical titles and copies, assign barcodes and print barcode/QR labels.')
 
 @section('actions')
+    <a href="{{ route('library.labels.pdf') }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>All labels (PDF)</a>
     <a href="{{ route('library.catalogue.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Catalogue</a>
     @can('library.loans.manage')
         <a href="{{ route('library.circulation.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Circulation</a>
@@ -35,17 +36,21 @@
                 <label class="form-label">Publisher</label>
                 <input name="publisher" value="{{ old('publisher') }}" class="form-control form-control-sm" maxlength="150" aria-label="Publisher">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">ISBN</label>
                 <input name="isbn" value="{{ old('isbn') }}" class="form-control form-control-sm" maxlength="40" aria-label="ISBN">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">Category</label>
                 <input name="category" value="{{ old('category') }}" class="form-control form-control-sm" maxlength="80" placeholder="Textbook, Reference..." aria-label="Category">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Loan days</label>
                 <input type="number" min="1" max="120" name="loan_days" value="{{ old('loan_days', 14) }}" class="form-control form-control-sm" aria-label="Loan days">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Max renewals</label>
+                <input type="number" min="0" max="10" name="max_renews" value="{{ old('max_renews', 2) }}" class="form-control form-control-sm" aria-label="Max renewals">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Fine / day (ETB)</label>
@@ -70,17 +75,21 @@
                 <span class="small text-muted ms-1">{{ $title->author ?: 'Unknown author' }}</span>
                 <span class="badge-soft gray ms-1">{{ $title->copies_count }} copy/copies</span>
             </div>
-            <form method="POST" action="{{ route('library.titles.destroy', $title) }}" data-confirm="Remove this title from the catalogue?">
-                @csrf
-                @method('DELETE')
-                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove title</button>
-            </form>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ route('library.labels.pdf', ['title_id' => $title->id]) }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Title labels (PDF)</a>
+                <form method="POST" action="{{ route('library.titles.destroy', $title) }}" data-confirm="Remove this title from the catalogue?">
+                    @csrf
+                    @method('DELETE')
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove title</button>
+                </form>
+            </div>
         </div>
         <div class="card-body">
             <div class="small text-muted mb-2">
                 ISBN: {{ $title->isbn ?: '-' }}
                 - Category: {{ $title->category ?: 'General' }}
                 - Loan period: {{ $title->loan_days }} day(s)
+                - Renewals: {{ $title->max_renews }}
                 - Late fine: {{ number_format((float) $title->fine_per_day, 2) }} ETB/day
             </div>
             @if ($title->description)
@@ -104,7 +113,7 @@
 
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th scope="col">Barcode</th><th scope="col">Shelf</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Barcode</th><th scope="col">Shelf</th><th scope="col">Status</th><th scope="col">Set status</th><th scope="col" class="text-end">Actions</th></tr></thead>
                     <tbody>
                         @forelse ($title->copies as $copy)
                             <tr>
@@ -112,6 +121,23 @@
                                 <td class="small">{{ $copy->shelf_location ?: '-' }}</td>
                                 <td>
                                     <span class="badge-soft {{ ['available' => 'green', 'on_loan' => 'amber', 'lost' => 'red', 'damaged' => 'red', 'withdrawn' => 'gray'][$copy->status] ?? 'gray' }}">{{ $copy->statusLabel() }}</span>
+                                </td>
+                                <td>
+                                    <form method="POST" action="{{ route('library.copies.status', $copy) }}" class="d-flex gap-1" data-confirm="Change the status of copy {{ $copy->barcode }}?">
+                                        @csrf
+                                        <select name="status" class="form-select form-select-sm" required aria-label="New status for copy {{ $copy->barcode }}">
+                                            @if ($copy->status === \App\Models\LibraryCopy::STATUS_ON_LOAN)
+                                                <option value="lost">Mark lost</option>
+                                            @else
+                                                @foreach (\App\Models\LibraryCopy::MANUAL_STATUSES as $status)
+                                                    @if ($status !== $copy->status)
+                                                        <option value="{{ $status }}">{{ \App\Models\LibraryCopy::STATUSES[$status] }}</option>
+                                                    @endif
+                                                @endforeach
+                                            @endif
+                                        </select>
+                                        <button class="btn btn-sm btn-outline-secondary" aria-label="Update status for copy {{ $copy->barcode }}">Set</button>
+                                    </form>
                                 </td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-2">
@@ -125,7 +151,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="text-muted small">No copies have been added yet.</td></tr>
+                            <tr><td colspan="5" class="text-muted small">No copies have been added yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

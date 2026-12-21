@@ -11,10 +11,13 @@ use App\Models\Student;
 use App\Services\LibraryService;
 use App\Support\Code128Barcode;
 use App\Support\QrCode;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CatalogueController extends Controller
@@ -92,6 +95,7 @@ class CatalogueController extends Controller
             'category' => ['nullable', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:2000'],
             'loan_days' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'max_renews' => ['nullable', 'integer', 'min:0', 'max:10'],
             'fine_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000'],
         ]);
 
@@ -104,6 +108,7 @@ class CatalogueController extends Controller
             'category' => $this->nullableTrim($data['category'] ?? null),
             'description' => $this->nullableTrim($data['description'] ?? null),
             'loan_days' => (int) ($data['loan_days'] ?? 14),
+            'max_renews' => (int) ($data['max_renews'] ?? 2),
             'fine_per_day' => (float) ($data['fine_per_day'] ?? 5),
         ]);
 
@@ -184,6 +189,105 @@ class CatalogueController extends Controller
         $this->audit('library.copy_deleted', $copy, "Library copy {$barcode} removed");
 
         return back()->with('success', 'Library copy removed.');
+    }
+
+    public function updateCopyStatus(Request $request, LibraryCopy $copy, LibraryService $library): RedirectResponse
+    {
+        $this->ensureTenant($copy);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(LibraryCopy::MANUAL_STATUSES)],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $oldStatus = $copy->status;
+        $oldLabel = $copy->statusLabel();
+
+        try {
+            $result = $library->updateCopyStatus($copy, $data['status'], $request->user());
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors());
+        }
+
+        $updated = $result['copy'];
+        $loan = $result['loan'];
+        $fine = $result['fine'];
+        $invoice = $result['invoice'];
+        $note = $this->nullableTrim($data['note'] ?? null);
+
+        $this->audit(
+            'library.copy_status_changed',
+            $updated,
+            "Library copy {$updated->barcode} changed from {$oldLabel} to {$updated->statusLabel()}"
+                .($note ? ": {$note}" : ''),
+            ['status' => $oldStatus],
+            ['status' => $updated->status],
+        );
+
+        if ($loan) {
+            $this->audit(
+                'library.loan_marked_lost',
+                $loan,
+                "Active loan for library copy {$updated->barcode} marked lost",
+            );
+
+            if ($invoice) {
+                $this->audit(
+                    'library.fine_invoiced',
+                    $invoice,
+                    "Library fine invoice {$invoice->invoice_number} created for {$fine} ETB",
+                );
+
+                return back()->with(
+                    'success',
+                    "Copy {$updated->barcode} marked lost and its active loan closed. A late fine of "
+                        .number_format($fine, 2)." ETB was added to invoice {$invoice->invoice_number} (pending manual payment verification).",
+                );
+            }
+
+            return back()->with('success', "Copy {$updated->barcode} marked lost and its active loan closed. No late fine was charged.");
+        }
+
+        return back()->with('success', "Copy {$updated->barcode} marked {$updated->statusLabel()}.");
+    }
+
+    public function labelsPdf(Request $request): Response
+    {
+        $this->schoolId();
+
+        $data = $request->validate([
+            'title_id' => ['nullable', 'integer'],
+        ]);
+
+        $title = null;
+
+        if (! empty($data['title_id'])) {
+            $title = LibraryTitle::query()->findOrFail((int) $data['title_id']);
+        }
+
+        $copies = LibraryCopy::query()
+            ->with('title')
+            ->when($title, fn ($query) => $query->where('library_title_id', $title->id))
+            ->orderBy('barcode')
+            ->get();
+
+        abort_if($copies->isEmpty(), 404, 'No library copies match this label sheet.');
+
+        $labels = $copies->map(fn (LibraryCopy $copy) => [
+            'copy' => $copy,
+            'title' => $copy->title,
+            'barcodeSvg' => new HtmlString(Code128Barcode::svg($copy->barcode, 1, 36)),
+            'qrSvg' => new HtmlString(QrCode::svg('IEMS:CP:'.$copy->id, 2)),
+        ]);
+
+        $pdf = Pdf::loadView('library.pdf.labels', [
+            'labels' => $labels,
+            'school' => $this->currentSchool(),
+            'titleFilter' => $title,
+            'generatedAt' => now(),
+        ])->setPaper('a4');
+
+        return $pdf->download('library-labels-'.now()->format('Ymd-His').'.pdf');
     }
 
     public function label(LibraryCopy $copy): View

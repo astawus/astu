@@ -31,6 +31,18 @@ class LibraryCopy extends Model
         self::STATUS_WITHDRAWN => 'Withdrawn',
     ];
 
+    /**
+     * Statuses staff may set directly on a copy (on_loan is managed by circulation).
+     *
+     * @var list<string>
+     */
+    public const MANUAL_STATUSES = [
+        self::STATUS_AVAILABLE,
+        self::STATUS_LOST,
+        self::STATUS_DAMAGED,
+        self::STATUS_WITHDRAWN,
+    ];
+
     protected $fillable = [
         'school_id', 'library_title_id', 'barcode', 'status', 'shelf_location',
     ];

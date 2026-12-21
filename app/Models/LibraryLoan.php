@@ -16,10 +16,12 @@ class LibraryLoan extends Model
 
     public const STATUS_RETURNED = 'returned';
 
+    public const STATUS_LOST = 'lost';
+
     protected $fillable = [
         'school_id', 'library_copy_id', 'student_id', 'issued_by', 'returned_by',
-        'borrowed_at', 'due_date', 'returned_at', 'status', 'fine_amount',
-        'fine_invoice_id', 'notes',
+        'borrowed_at', 'due_date', 'returned_at', 'lost_at', 'lost_by', 'status',
+        'fine_amount', 'fine_invoice_id', 'notes', 'renewal_count', 'last_renewed_at',
     ];
 
     protected function casts(): array
@@ -28,6 +30,9 @@ class LibraryLoan extends Model
             'borrowed_at' => 'datetime',
             'due_date' => 'date',
             'returned_at' => 'datetime',
+            'lost_at' => 'datetime',
+            'last_renewed_at' => 'datetime',
+            'renewal_count' => 'integer',
             'fine_amount' => 'decimal:2',
         ];
     }
@@ -50,6 +55,11 @@ class LibraryLoan extends Model
     public function returner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'returned_by');
+    }
+
+    public function lostReporter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'lost_by');
     }
 
     public function fineInvoice(): BelongsTo
@@ -89,5 +99,26 @@ class LibraryLoan extends Model
         }
 
         return round($days * (float) ($this->copy?->title?->fine_per_day ?? 0), 2);
+    }
+
+    public function canRenew(?CarbonInterface $asOf = null): bool
+    {
+        if ($this->status !== self::STATUS_BORROWED || $this->isOverdue($asOf)) {
+            return false;
+        }
+
+        $maxRenews = max(0, (int) ($this->copy?->title?->max_renews ?? 0));
+
+        return $this->renewal_count < $maxRenews;
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_BORROWED => 'Borrowed',
+            self::STATUS_RETURNED => 'Returned',
+            self::STATUS_LOST => 'Lost',
+            default => ucfirst(str_replace('_', ' ', (string) $this->status)),
+        };
     }
 }

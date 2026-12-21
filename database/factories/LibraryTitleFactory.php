@@ -24,6 +24,7 @@ class LibraryTitleFactory extends Factory
             'category' => fake()->randomElement(['Textbook', 'Reference', 'Fiction', 'Past papers']),
             'description' => fake()->sentence(10),
             'loan_days' => 14,
+            'max_renews' => 2,
             'fine_per_day' => 5,
         ];
     }

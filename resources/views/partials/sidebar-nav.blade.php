@@ -121,7 +121,7 @@
                     <i class="bi bi-book" aria-hidden="true"></i> E-library
                 </a>
             @endcan
-            <a class="nav-link {{ request()->routeIs('library.catalogue.index', 'library.catalogue.manage', 'library.titles.*', 'library.copies.*') ? 'active' : '' }}" @if (request()->routeIs('library.catalogue.index', 'library.catalogue.manage', 'library.titles.*', 'library.copies.*')) aria-current="page" @endif href="{{ route('library.catalogue.index') }}">
+            <a class="nav-link {{ request()->routeIs('library.catalogue.index', 'library.catalogue.manage', 'library.titles.*', 'library.copies.*', 'library.labels.*') ? 'active' : '' }}" @if (request()->routeIs('library.catalogue.index', 'library.catalogue.manage', 'library.titles.*', 'library.copies.*', 'library.labels.*')) aria-current="page" @endif href="{{ route('library.catalogue.index') }}">
                 <i class="bi bi-journal-bookmark" aria-hidden="true"></i> Library catalogue
             </a>
             @can('library.loans.manage')
