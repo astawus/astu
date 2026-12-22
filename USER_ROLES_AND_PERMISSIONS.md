@@ -78,11 +78,12 @@ one school.
   Pass 39 (platform queue health monitoring and failed-job controls) adds the single
   permission `platform.queue.manage` granted to `super_admin` (wildcard) and
   `multi_school_admin` (`platform.*`) only, so re-run `AccessControlSeeder` on existing
-  databases; school roles remain excluded. Passes 40-41 (analytics dashboard aggregate
-  caching and event-driven invalidation) change no permissions, roles or grants and add no
-  routes; they reuse `analytics.view` for the web `/analytics` dashboard including the
-  **Refresh now** link (`?refresh=1`), while `analytics.predict` remains train-only. No
-  seeder re-run is required.
+  databases; school roles remain excluded. Passes 40-42 (analytics dashboard and API
+  overview aggregate caching with event-driven invalidation) change no permissions, roles
+  or grants and add no routes; they reuse `analytics.view` for the web `/analytics`
+  dashboard including the **Refresh now** link (`?refresh=1`) and for
+  `GET /api/v1/analytics/overview` (including its optional `?refresh=1`), while
+  `analytics.predict` remains train-only. No seeder re-run is required.
 
 ## 2. Role catalogue
 
@@ -220,10 +221,11 @@ on the Settings screen.
 since pass 40 also the web `/analytics` **Refresh now** link (`?refresh=1`) that recomputes
 and re-caches the dashboard summary (`ANALYTICS_CACHE_TTL` default 300 s; `0` disables);
 since pass 41 normal Eloquent writes automatically invalidate the school's cached summary
-via `AnalyticsCacheInvalidator` (no route or extra permission). `indicators.manage` is
-required to create/update/delete educational indicators. Cached dashboard aggregates use
-the same `analytics.view` grant; no new permission was added and `analytics.predict`
-remains required only for regression training.
+via `AnalyticsCacheInvalidator`, and pass 42 caches the `GET /api/v1/analytics/overview`
+payload under the same `ANALYTICS_CACHE_TTL` (optional `?refresh=1`; no route or extra
+permission). `indicators.manage` is required to create/update/delete educational indicators.
+Cached dashboard/API overview aggregates use the same `analytics.view` grant; no new
+permission was added and `analytics.predict` remains required only for regression training.
 
 ### Administration
 `users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,

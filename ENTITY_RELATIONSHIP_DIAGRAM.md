@@ -181,14 +181,16 @@ reset to 0, expired `retryUntil` cleared) and deletes the failed row only on suc
 deletes only the failed record. Both are platform-only (`platform.queue.manage`) and audited
 as `system.queue_job_retried`/`system.queue_job_forgotten`.
 
-Analytics dashboard caching and invalidation (passes 40-41) add no entity, relationship or
-schema change: the `AnalyticsSummaryService` summary and the per-school generation marker
-(`analytics.summary.version.school.{schoolId}`, bumped by `AnalyticsCacheInvalidator` on
-`saved`/`deleted` events) are derived, ephemeral cache entries (in the configured cache
-store, e.g. framework `cache` table). Summaries are keyed per school, academic year and
-generation (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
-or `.year.none.version.{generation}`) with a `computed_at` timestamp; no table or column is
-added and source records remain the only source of truth.
+Analytics dashboard and API overview caching and invalidation (passes 40-42) add no entity,
+relationship or schema change: the `AnalyticsSummaryService` summary/overview payloads and
+the per-school generation marker (`analytics.summary.version.school.{schoolId}`, bumped by
+`AnalyticsCacheInvalidator` on `saved`/`deleted` events for 18 models including `Course`)
+are derived, ephemeral cache entries (in the configured cache store, e.g. framework `cache`
+table). Summaries are keyed per school, academic year and generation
+(`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+or `.year.none.version.{generation}`; API overview uses the same pattern with
+`analytics.overview.v1`) with a `computed_at` timestamp; no table or column is added and
+source records remain the only source of truth.
 
 ## Identity rule
 

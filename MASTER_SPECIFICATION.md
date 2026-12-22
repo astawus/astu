@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 41 - event-driven analytics dashboard cache invalidation)
+Last updated: 2026-12-22 (hardening pass 42 - cached API analytics overview and cache failure-path coverage)
 
 ## 1. Vision
 
@@ -187,10 +187,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - School dashboard: enrolment, attendance rate, finance position, LMS activity, exam
   publication state, recent audit activity.
 - Analytics: enrolment by grade/gender, attendance by month, published subject
-  performance, finance by category, LMS engagement. Dashboard aggregates are cached per
-  school and academic year (`ANALYTICS_CACHE_TTL`, default 300 s; `0` disables) with a
-  displayed computed time, a manual Refresh (`?refresh=1`) and a visible live-compute
-  fallback when the cache store fails (pass 40; F-41 partial, K-63).
+  performance, finance by category, LMS engagement. Dashboard and API overview aggregates
+  are cached per school and academic year (`ANALYTICS_CACHE_TTL`, default 300 s; `0`
+  disables) with a displayed computed time, a manual Refresh (`?refresh=1`) on both
+  surfaces, event-driven invalidation on normal Eloquent writes and a visible live-compute
+  fallback when the cache store fails (passes 40-42; F-41 partial, K-63).
 - OLS regression: predicts student average from attendance rate, prior average, grade level
   and LMS enrolments. Requires at least 8 students with published marks and attendance.
   Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
@@ -810,7 +811,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (worker supervision/alerting, non-database queue dashboards, real-volume tuning/scaling;
   F-41/F-44/F-45 partial).
 
-### 3.33 Analytics dashboard aggregate caching and invalidation (F-41 partial, passes 40-41)
+### 3.33 Analytics dashboard and API overview aggregate caching and invalidation (F-41 partial, passes 40-42)
 
 - New `App\Services\Analytics\AnalyticsSummaryService` moves the Monitoring & Evaluation
   dashboard aggregates out of `AnalyticsController` and caches them per school and academic
@@ -826,17 +827,28 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   writes and always computes live). `.env.example` adds a commented optional
   `ANALYTICS_CACHE_TTL=300` entry with a note about Refresh and disabling.
 - Pass 41 adds `App\Services\Analytics\AnalyticsCacheInvalidator` (registered in
-  `AppServiceProvider::boot()`), which listens to `saved`/`deleted` events on the 17
+  `AppServiceProvider::boot()`), which listens to `saved`/`deleted` events on the
   analytics-relevant models (academic years, assignment submissions, attendance
-  records/sessions, course enrolments, exams, exam marks, grade levels, invoices, lesson
-  progress, payments, quiz attempts, sections, students, student enrolments, subjects and
-  teachers) and calls `AnalyticsSummaryService::invalidateSchool()`, writing a fresh UUID
-  generation to `analytics.summary.version.school.{schoolId}` (`VERSION_KEY`) with
-  `Cache::forever` when caching is enabled. Normal Eloquent writes therefore make the next
-  dashboard request recompute live while other schools keep their cached summaries;
-  old-generation entries become unreachable and expire by TTL; invalidation is skipped when
+  records/sessions, course enrolments, courses, exams, exam marks, grade levels, invoices,
+  lesson progress, payments, quiz attempts, sections, students, student enrolments,
+  subjects and teachers; pass 42 adds `Course`, now 18 models) and calls
+  `AnalyticsSummaryService::invalidateSchool()`, writing a fresh UUID generation to
+  `analytics.summary.version.school.{schoolId}` (`VERSION_KEY`) with `Cache::forever` when
+  caching is enabled. Normal Eloquent writes therefore make the next dashboard/API request
+  recompute live while other schools keep their cached summaries; old-generation entries
+  become unreachable and expire by TTL; invalidation is skipped when
   `ANALYTICS_CACHE_TTL=0`, and cache-store `get`/`put`/`forget`/`forever` exceptions fall
   back to live computation/TTL expiry.
+- Pass 42 adds `OVERVIEW_CACHE_VERSION = 'v1'` and `overview()` to
+  `AnalyticsSummaryService`, caching the `GET /api/v1/analytics/overview` payload per school
+  and academic year with key
+  `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+  (or `.year.none.version.{generation}`) under the same `ANALYTICS_CACHE_TTL` and per-school
+  generation, with shared `cached()`/`live()` helpers and extracted `computeOverview()`.
+  `Api\AnalyticsController@overview` delegates to the service, accepts optional
+  `?refresh=1`, keeps existing payload keys and adds `data.cached` (`data.generated_at` is
+  the payload `computed_at`). TTL `0` computes live without cache reads/writes and
+  cache-store exceptions fall back to live computation.
 - `AnalyticsController@index` consumes the service and passes `computedAt`,
   `computedAtDisplay`, `cached`, `cacheTtl` and `cacheFailed` to the view. The web-only
   `/analytics` dashboard shows the computed time and a freshness line: cached results warn
@@ -849,20 +861,23 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Cache key isolation is per school, academic year, year version and per-school generation.
   Raw SQL or query-builder bulk writes bypass Eloquent events and can still lag by up to
   `ANALYTICS_CACHE_TTL` seconds unless Refresh is used. Cache-store `get`/`put`/`forget`
-  exceptions fall back to live computation without failing the request; cache-store and
-  invalidation failure paths have no dedicated automated tests. `/api/v1/analytics/overview`
-  and report surfaces remain live/uncached; API/report caching, failure-path tests and
-  real-volume tuning remain F-41/F-44 (K-63).
-- `AnalyticsCachingTest` expanded from 4/37 to **5 tests / 54 assertions** (cache hit and
-  Refresh recomputation, write-triggered recomputation, cross-school invalidation isolation,
-  TTL `0` disabling, per-school/per-year key isolation and permission denial not populating
-  the cache); `QueryEfficiencyTest` (4/25) requests `refresh=1` so its steady-state query
-  counts run on a live compute. Full suite **268 tests / 6039 assertions** across 48
-  classes; **342 routes** unchanged; 24 migrations (21 application + 3 framework), 91
-  tables, **87 permissions** and 17 roles unchanged; no dependencies added; no new
-  config/env keys in pass 41 (reuses `ANALYTICS_CACHE_TTL`). Pass 41 code pushed to
-  `astawus/astu` (`main`, commit `6c08d9e`); GitHub Actions CI run `51000417134` passed all
-  three jobs (`tests` 268/6039, `lint`, `static`).
+  exceptions fall back to live computation without failing the request; report surfaces
+  remain live/uncached; report caching and real-volume tuning remain F-41/F-44 (K-63).
+- `AnalyticsCachingTest` expanded from 5/54 to **8 tests / 106 assertions** (API overview
+  cache hit, `?refresh=1`, `cached`/`generated_at`, cross-write invalidation, `Course`
+  invalidation and forced cache-store `get`/`put`/`forget`/`forever` failure fallbacks via a
+  shared failing-cache helper: web live fallback with notice, ignored invalidation write
+  failure with the model write succeeding, and API overview live fallback); earlier cases
+  cover web cache hit/Refresh recomputation, write-triggered recomputation, cross-school
+  isolation, TTL `0` disabling, per-school/per-year key isolation and permission denial not
+  populating the cache; `QueryEfficiencyTest` (4/25) requests `refresh=1` so its
+  steady-state query counts run on a live compute. Full suite **271 tests / 6091
+  assertions** across 48 classes; **342 routes** unchanged; 24 migrations (21 application +
+  3 framework), 91 tables, **87 permissions** and 17 roles unchanged; no dependencies added;
+  no new config/env keys in passes 41-42 (reuses `ANALYTICS_CACHE_TTL`). Pass 42 code pushed
+  to `astawus/astu` (`main`, commit `88ea23a`); GitHub Actions CI run `51006331792` passed
+  all three jobs (`tests` 271/6091, `lint`, `static`); pass 41 run `51000417134` on commit
+  `6c08d9e` passed (`tests` 268/6039, `lint`, `static`).
 
 ## 4. Non-functional requirements
 
@@ -873,7 +888,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key), while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, API/report caching, cache-failure failure-path tests, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, report caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |

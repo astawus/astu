@@ -3,6 +3,37 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 42 (2026-12-22)
+
+### Added
+
+- **Cached API analytics overview and analytics cache failure-path coverage (F-41 partial, K-63 narrowed)**:
+  - `AnalyticsSummaryService` now also caches `GET /api/v1/analytics/overview`
+    per school and academic year with `OVERVIEW_CACHE_VERSION = 'v1'` key
+    `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+    (or `.year.none.version.{generation}`), sharing `ANALYTICS_CACHE_TTL` and the
+    per-school generation with the web dashboard. `AnalyticsController@overview`
+    delegates to the service, accepts optional `?refresh=1`, keeps existing payload
+    keys and adds `data.cached` (`data.generated_at` is the payload `computed_at`).
+    `ANALYTICS_CACHE_TTL=0` computes live without cache reads/writes; cache-store
+    exceptions fall back to live computation.
+  - `AnalyticsCacheInvalidator` adds `Course` to its `saved`/`deleted` listeners
+    (now 18 models) because the overview counts published courses.
+  - `AnalyticsCachingTest` expanded from 5/54 to **8 tests / 106 assertions**
+    (adds API overview cache hit, `?refresh=1`, cross-write invalidation, `Course`
+    invalidation and cache-store failure fallback; the shared failing-cache test
+    helper covers web cache-store failure fallback, invalidation write failure
+    ignored, and API fallback).
+  - Full suite **271 tests / 6091 assertions** across 48 classes; 342 routes, 24
+    migrations (21 application + 3 framework), 91 tables, 87 permissions, 17 roles
+    and dependencies unchanged; no new config/env keys.
+  - F-41/K-63 remaining limits: raw SQL/query-builder bulk writes bypass Eloquent
+    events and can lag until TTL expiry or Refresh; report surfaces remain
+    live/uncached; real-volume tuning and worker supervision remain open.
+  - CI / repository: pass 42 code commit `88ea23a` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `51006331792` passed all three jobs (`tests` 271/6091,
+    `lint`, `static`).
+
 ## [Unreleased] - hardening pass 41 (2026-12-22)
 
 ### Added

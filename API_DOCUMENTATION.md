@@ -115,8 +115,13 @@ aggregate caching and event-driven invalidation with computed-at freshness and a
 **Refresh now** link (`GET /analytics?refresh=1`, permission `analytics.view`,
 `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, live-compute fallback on cache-store
 failure; `AnalyticsCacheInvalidator` bumps a per-school cache generation on Eloquent
-writes); they add no API v1 routes, permissions, JSON contract, migration or table changes,
-and `GET /api/v1/analytics/overview` remains live/uncached (K-63).
+writes); pass 42 caches `GET /api/v1/analytics/overview` under the same
+`ANALYTICS_CACHE_TTL` and per-school generation (key `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+or `.year.none.version.{generation}`), accepts optional `?refresh=1`, keeps existing
+payload keys and adds `data.cached` (with `data.generated_at` equal to the payload
+`computed_at`), and extends `AnalyticsCacheInvalidator` to 18 models (including
+`Course`). No API v1 routes, permissions, migration or table changes; report surfaces
+remain live/uncached (K-63 narrowed).
 
 ## 2. Authentication model
 
@@ -765,7 +770,7 @@ User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`,
 | GET | `/api/v1/sms/outbox` | `sms.view` | Paginated outbox; filters `status`, `event`, `q`, `per_page` (default 25, max 100) |
 | GET | `/api/v1/sms/outbox/{outbox}` | `sms.view` | Outbox message with `sms_logs` |
 | GET | `/api/v1/sms/logs` | `sms.view` | Paginated SMS logs (outbound attempts + inbound callbacks); filters `provider`, `status`, `direction`, `per_page` |
-| GET | `/api/v1/analytics/overview` | `analytics.view` | School indicators/overview for the current school |
+| GET | `/api/v1/analytics/overview` | `analytics.view` | School indicators/overview for the current school; cached per school/academic year under `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables) with `data.cached` and `data.generated_at` (= cache `computed_at`), optional `?refresh=1` to recompute and re-cache; live fallback if the cache store fails |
 
 ### 8.5 Student and parent portals
 

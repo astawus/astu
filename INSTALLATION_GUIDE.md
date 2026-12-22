@@ -91,7 +91,7 @@ inline (acceptable for development, not for production).
 `.env.example` now ships with the IEMS defaults shown above (MariaDB database `iems`,
 `APP_URL=http://localhost/iems/public`, database sessions/cache/queue) plus optional operations
 keys such as `AUDIT_RETENTION_DAYS` (default `365`; minimum `30` unless `--force`) and a
-commented optional `ANALYTICS_CACHE_TTL` (analytics dashboard cache seconds, default `300`;
+commented optional `ANALYTICS_CACHE_TTL` (analytics dashboard/API overview cache seconds, default `300`;
 `0` disables caching; normal Eloquent writes invalidate the school's cached summary).
 Copy it to `.env`, run `php artisan key:generate`, and adjust
 credentials for your environment.
@@ -361,7 +361,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 268 passed / 6039 assertions (48 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 271 passed / 6091 assertions (48 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan view:cache
@@ -373,7 +373,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51000417134` (commit `6c08d9e`, pass 41) passed all three jobs
+`51006331792` (commit `88ea23a`, pass 42) passed all three jobs
+(`tests` 271/6091, `lint`, `static`); pass 41 run `51000417134` (commit `6c08d9e`) passed all three jobs
 (`tests` 268/6039, `lint`, `static`); pass 40 run `50970079785` (commit `2fb729f`) passed all three jobs
 (`tests` 267/6022, `lint`, `static`); pass 39 run `50873345536` (commit `419b686`) passed all three jobs
 (`tests` 263/5985, `lint`, `static`); pass 38 run `50868129766` (commit `3970c8d`) passed all three jobs

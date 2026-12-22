@@ -41,11 +41,12 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   platform queue health monitoring and failed-job retry/forget controls add no schema
   change: they read the existing framework `jobs` and `failed_jobs` tables and manage failed
   rows in place (requeue stored payload via the queue, or delete the failed row). Passes
-  40-41 analytics dashboard aggregate caching and event-driven invalidation add no schema
-  change: summaries and per-school cache generation markers are derived, ephemeral values
-  in the configured cache store (the existing framework `cache` table under
-  `CACHE_STORE=database`), keyed per school/academic year/generation and never a source of
-  record; still 24 migrations (21 application + 3 framework) and 91 tables.
+  40-42 analytics dashboard/API overview aggregate caching and event-driven invalidation
+  (18 models including `Course`) add no schema change: summaries and per-school cache
+  generation markers are derived, ephemeral values in the configured cache store (the
+  existing framework `cache` table under `CACHE_STORE=database`), keyed per
+  school/academic year/generation and never a source of record; still 24 migrations (21
+  application + 3 framework) and 91 tables.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

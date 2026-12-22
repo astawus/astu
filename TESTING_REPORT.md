@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-22 (hardening pass 41 - event-driven analytics cache invalidation)
+Last run: 2026-12-22 (hardening pass 42 - cached API analytics overview and cache failure-path coverage)
 Command: `php artisan test --compact`
-Result: **268 passed, 6039 assertions, 0 failures** (48 classes, ~146 s, in-memory SQLite)
+Result: **271 passed, 6091 assertions, 0 failures** (48 classes, ~157 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -48,7 +48,7 @@ Result: **268 passed, 6039 assertions, 0 failures** (48 classes, ~146 s, in-memo
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
 | `AnalyticsAndReportsTest` | 3 | 29 | Analytics dashboard aggregates on SQLite, reports index + CSV exports (students/attendance/finance/results), permissions/404 |
-| `AnalyticsCachingTest` | 5 | 54 | Pass 40/41 analytics dashboard cache hit, write-triggered recomputation via model events, `?refresh=1` recomputation, `ANALYTICS_CACHE_TTL=0` disabling caching, per-school/per-year cache key isolation, school-scoped invalidation (writes in another school leave its cache intact), permission denial not populating the cache |
+| `AnalyticsCachingTest` | 8 | 106 | Pass 40-42 analytics dashboard and API overview cache hit, write-triggered recomputation via model events, `?refresh=1` recomputation (web and API), `ANALYTICS_CACHE_TTL=0` disabling caching, per-school/per-year cache key isolation, school-scoped invalidation (writes in another school leave its cache intact), `Course` write invalidation, permission denial not populating the cache, API `cached`/`generated_at` freshness, shared failing-cache helper forcing cache-store `get`/`put`/`forget`/`forever` exceptions: web live fallback with notice, invalidation write failure ignored with writes succeeding, and API overview live fallback |
 | `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
@@ -83,7 +83,7 @@ Result: **268 passed, 6039 assertions, 0 failures** (48 classes, ~146 s, in-memo
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 5 | 97 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting timestamp, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits |
-| **Total** | **268** | **6039** | 48 classes |
+| **Total** | **271** | **6091** | 48 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -359,16 +359,21 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   safe rejection paths (invalid JSON, unknown connection, `sync` connection and push
   failures leave the failed row intact), unknown UUID 404s, forget deletion only, and
   `system.queue_job_retried`/`system.queue_job_forgotten` audit contents.
-- **Analytics dashboard caching and invalidation**: pass 40/41 `AnalyticsCachingTest`
-  verifies a first request computes live and caches the summary, an enrolment write bumps
-  the school's cache generation so the next request recomputes live (instead of waiting
-  for the TTL), a subsequent request without writes serves cached data including the
-  original computed time, `?refresh=1` forgets the current key and recomputes,
-  `ANALYTICS_CACHE_TTL=0` disables cache reads/writes and always computes live, cache keys
-  differ per school and academic year, writes in one school do not invalidate another
-  school's cached summary, and a permission-denied request does not populate the cache.
-  The cache-store `get`/`put`/`forget` exception fallback and invalidation write failures
-  are implemented in `AnalyticsSummaryService` but have no dedicated automated test (K-63).
+- **Analytics dashboard and API overview caching and invalidation**: pass 40-42
+  `AnalyticsCachingTest` verifies a first request computes live and caches the summary, an
+  enrolment write bumps the school's cache generation so the next request recomputes live
+  (instead of waiting for the TTL), a subsequent request without writes serves cached data
+  including the original computed time, `?refresh=1` forgets the current key and recomputes
+  on both the web dashboard and `GET /api/v1/analytics/overview`, the API overview returns
+  `cached` and `generated_at` (= `computed_at`) while cache hits reuse the original
+  computed time, `ANALYTICS_CACHE_TTL=0` disables cache reads/writes and always computes
+  live, cache keys differ per school and academic year, writes in one school do not
+  invalidate another school's cached summary, `Course` writes invalidate the overview
+  generation, and a permission-denied request does not populate the cache. The shared
+  failing-cache helper forces cache-store `get`/`put`/`forget`/`forever` exceptions and
+  verifies the web dashboard falls back to live computation with the "Analytics cache
+  unavailable" notice, invalidation write failures are ignored while the model write
+  succeeds, and the API overview falls back to live computation with `cached` false.
 
 ## 5. What is not covered by automated tests
 
@@ -380,7 +385,6 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
 | Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
 | Live queue worker execution and queue scaling | Tests assert the `jobs`/`failed_jobs` database state, retry payload, audits and 404s with the `sync` queue; no long-running worker daemon, Redis/SQS/Horizon queue or sustained workload is exercised in tests | Run `php artisan queue:work` against the configured database queue, dispatch a job, watch Platform → Queue health counts change, fail/retry a job and confirm execution; scale/tuning remains F-41/F-44/F-45 |
-| Analytics cache-store failure fallback | `AnalyticsCachingTest` covers normal caching, write-triggered invalidation, refresh, TTL 0, key isolation and school-scoped invalidation using the array cache; cache `get`/`put`/`forget`/`forever` exceptions are caught in `AnalyticsSummaryService` but not forced in a test (K-63) | Temporarily point `CACHE_STORE` at an unavailable/failing store and load `/analytics`; confirm the page still renders with live aggregates and the `Analytics cache unavailable` notice, and that Eloquent writes still succeed when the invalidation `forever` write fails |
 
 These gaps are reflected in `MODULE_IMPLEMENTATION_STATUS.md`; modules without tests are
 marked **Implemented**, not **Verified**.
@@ -469,7 +473,8 @@ vendor\bin\phpunit --filter=PromotionTest
   2026-12-21. Pass 40 commit `2fb729f` run `50970079785` passed all three jobs
   (`tests` 267 passed / 6022 assertions, `lint`, `static`) on 2026-12-22. Pass 41 commit
   `6c08d9e` run `51000417134` passed all three jobs (`tests` 268 passed / 6039 assertions,
-  `lint`, `static`) on 2026-12-22.
+  `lint`, `static`) on 2026-12-22. Pass 42 commit `88ea23a` run `51006331792` passed all
+  three jobs (`tests` 271 passed / 6091 assertions, `lint`, `static`) on 2026-12-22.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
