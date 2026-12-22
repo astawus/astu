@@ -83,7 +83,14 @@
 <div class="card mb-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Marks entry</span>
-        <span class="small text-muted">{{ $roster->count() }} active student(s) · {{ $marks->count() }} mark record(s)</span>
+        <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted">{{ $roster->count() }} active student(s) · {{ $marks->count() }} mark record(s)</span>
+            @if ($canEditMarks)
+                @can('exams.marks')
+                    <a href="{{ route('exams.marks.import.form', $exam) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Import CSV</a>
+                @endcan
+            @endif
+        </div>
     </div>
     <form method="POST" action="{{ route('exams.marks.store', $exam) }}">
         @csrf

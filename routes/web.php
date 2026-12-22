@@ -11,6 +11,7 @@ use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamInvigilationController;
+use App\Http\Controllers\ExamMarkImportController;
 use App\Http\Controllers\Finance\FeeController;
 use App\Http\Controllers\Finance\InvoiceController;
 use App\Http\Controllers\Finance\PaymentController;
@@ -255,6 +256,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/exams', [ExamController::class, 'store'])->middleware('can:exams.create')->name('exams.store');
     Route::get('/exams/{exam}', [ExamController::class, 'show'])->middleware('can:exams.view')->name('exams.show');
     Route::post('/exams/{exam}/marks', [ExamController::class, 'storeMarks'])->middleware('can:exams.marks')->name('exams.marks.store');
+    Route::middleware('can:exams.marks')->group(function () {
+        Route::get('/exams/{exam}/marks/import', [ExamMarkImportController::class, 'create'])->name('exams.marks.import.form');
+        Route::get('/exams/{exam}/marks/import/template', [ExamMarkImportController::class, 'template'])->name('exams.marks.import.template');
+        Route::post('/exams/{exam}/marks/import/analyze', [ExamMarkImportController::class, 'analyze'])->name('exams.marks.import.analyze');
+        Route::post('/exams/{exam}/marks/import/preview', [ExamMarkImportController::class, 'preview'])->name('exams.marks.import.preview');
+        Route::post('/exams/{exam}/marks/import/confirm', [ExamMarkImportController::class, 'confirm'])->name('exams.marks.import.confirm');
+        Route::get('/exams/{exam}/marks/import/{token}/errors', [ExamMarkImportController::class, 'errors'])->name('exams.marks.import.errors');
+    });
     Route::post('/exams/{exam}/submit', [ExamController::class, 'submit'])->middleware('can:exams.marks')->name('exams.submit');
     Route::post('/exams/{exam}/approve', [ExamController::class, 'approve'])->middleware('can:exams.approve')->name('exams.approve');
     Route::post('/exams/{exam}/publish', [ExamController::class, 'publish'])->middleware('can:exams.publish')->name('exams.publish');
