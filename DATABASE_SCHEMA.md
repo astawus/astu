@@ -50,8 +50,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   it reads the existing framework `jobs`/`failed_jobs` tables without creating, modifying or
   deleting rows. Pass 44 reports index summary caching is likewise ephemeral in the
   configured cache store (`reports.summary.v1...` keys under the existing per-school
-  generation) with no schema change; still 24 migrations (21 application + 3 framework) and
-  91 tables.
+  generation) with no schema change; pass 45 (CSS contrast palette and tests) also makes
+  no schema change; still 24 migrations (21 application + 3 framework) and 91 tables.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

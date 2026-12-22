@@ -64,11 +64,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 48 feature test classes (278 tests) |
+| `tests/Feature` | 48 feature test classes (280 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51099384695`, pass 44, tests 278/6179, commit
-  `62d32b9`; previous pass 43 run `51047911646`, tests 275/6132, commit `f31c325`;
+  (`astawus/astu`; latest verified run `51105047369`, pass 45, tests 280/6322, commit
+  `11f369d`; previous pass 44 run `51099384695`, tests 278/6179, commit `62d32b9`;
+  previous pass 43 run `51047911646`, tests 275/6132, commit `f31c325`;
   previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
   pass 41 run `51000417134`, tests 268/6039, commit `6c08d9e`; previous
   pass 40 run `50970079785`, tests 267/6022, commit `2fb729f`;
@@ -495,7 +496,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   accessible names; public verification input, all 87 GET filter/search controls and all 439
   non-GET form controls are labelled; analytics/attendance canvases expose `role="img"`,
   names and `aria-describedby` data tables; focus-visible/skip-link/reduced-motion styles live
-  in `app.css`. Remaining WCAG/contrast/manual-screen-reader/PDF limits are recorded as K-61.
+  in `app.css`. Pass 45 darkens low-contrast custom CSS colors (`--iems-accent` `#2563d9`,
+  `--iems-muted` `#566375`, `.nav-section` `#8fa5ba`, `.stat-icon.green` `#117a46`,
+  `.stat-icon.amber`/`.badge-soft.amber` `#8a5708`, `.form-control`/`.form-select` border
+  `#7f8da0`) to WCAG AA thresholds with automated contrast regression tests. Remaining
+  manual WCAG/contrast/colour-blind/screen-reader audit, Bootstrap component states outside
+  `app.css` and PDF limits are recorded as K-61.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
   certificates, receipts).
 
@@ -510,8 +516,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `51099384695` passed all
-  three jobs (pass 44, tests 278/6179, commit `62d32b9`; previous pass 43 run
+  on GitHub for the `astawus/astu` repository; latest verified run `51105047369` passed all
+  three jobs (pass 45, tests 280/6322, commit `11f369d`; previous pass 44 run
+  `51099384695`, tests 278/6179, commit `62d32b9`; previous pass 43 run
   `51047911646`, tests 275/6132, commit `f31c325`; previous pass 42 run
   `51006331792`, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
   tests 268/6039, commit `6c08d9e`; previous pass 40 run
@@ -785,6 +792,20 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `ANALYTICS_CACHE_TTL`; comments mention reports caching). Commit `62d32b9`; GitHub Actions
   CI run `51099384695` passed all three jobs (`tests` 278/6179, `lint`, `static`).
 
+  Pass 45 darkened low-contrast custom CSS colors and added WCAG AA contrast regression
+  tests (K-61 narrowed): `public/assets/app.css` updates `--iems-accent`
+  `#2f6fed` → `#2563d9` (matching `--iems-accent-soft` rgba), `--iems-muted` `#64748b` →
+  `#566375`, `.nav-section` `#7f95ab` → `#8fa5ba`, `.stat-icon.green` `#178a52` →
+  `#117a46`, `.stat-icon.amber` `#b57312` → `#8a5708`, `.badge-soft.amber` `#a86a0c` →
+  `#8a5708`, and `.form-control`/`.form-select` border `#d8e0ea` → `#7f8da0`.
+  `AccessibilityTest` expanded from 12/1357 to **14 tests / 1500 assertions** with two
+  tests parsing `app.css` variables/rules and computing relative-luminance ratios for text,
+  sidebar, badges, stat icons (≥4.5:1) and form-control borders (≥3:1 on white/page
+  background); suite **280/6322** across 48 classes; 342 routes, 24 migrations (21
+  application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no
+  dependency, config/env or Blade view changes. Commit `11f369d`; GitHub Actions CI run
+  `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`).
+
 ## 12. Extension points
 
 | Need | Where to extend |
@@ -803,7 +824,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Credential/session revocation | `CredentialRevocationService` (`revokeAll`, `revokeTokens`), `UserManagementController` reset/suspension paths, `ProfileController::passwordUpdate`, `ProfileTwoFactorController::disable`, `EnsurePasswordIsCurrent` logout exemption, `CredentialRevocationTest` |
 | File uploads | Add/modify named profiles in `config/uploads.php` (extensions, max KB, disk, canonical MIME, blocked segments; archive limits `max_archive_entries`/`max_archive_uncompressed_kb` in `limits`); `UploadService`, `UploadScanner`, `ValidUpload` rule; optional external scanner via `UPLOAD_SCANNER_COMMAND`/`UPLOAD_SCANNER_TIMEOUT` |
 | Browser security headers / CSP | `SecurityHeaders` middleware (global + exception responder; `report-uri`/`report-to` directives, `Reporting-Endpoints` header and `CSP_REPORT_ONLY` report-only switch), `config/security.php` (report path/group/limits/channel and `report_only`), `config/trustedproxy.php` (`TRUSTED_PROXIES` for framework `TrustProxies` / proxy-aware HTTPS and HSTS), `CspReportController` + `CspReportService` (`POST /security/csp-report`, throttled by the `csp-reports` limiter, sanitised log-only `csp` daily channel), `@cspNonce` directive in `AppServiceProvider`, inline scripts must use `nonce="@cspNonce"`; UI handlers belong in `public/assets/app.js` via `data-*` attributes rather than inline `on*` attributes; all styles belong in `public/assets/app.css` (CSP emits `style-src 'self'`; no inline `style` attributes or `<style>` blocks; email/PDF templates excluded); update `SecurityHeadersTest` with policy changes (keep remaining K-59 notes in mind) |
-| Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` (remaining K-61 limits documented) |
+| Accessibility | Add skip-link/main target and labelled landmarks to new layouts; use `aria-current="page"` on active nav, `aria-hidden="true"` on decorative icons, `scope="col"` on table headers, accessible names on icon-only controls/labels on inputs, explicit labels on GET filter and non-GET form controls, `role="status"`/`role="alert"` on live messages and `role="img"`/names/data tables for canvases; keep styles in `public/assets/app.css` (maintain the pass 45 WCAG AA custom contrast palette/form-border ratios) and state changes (sidebar dialog/focus trap) in `public/assets/app.js`; update `AccessibilityTest` including the CSS contrast tests (remaining K-61 limits documented) |
 
 ## 13. Security posture summary
 

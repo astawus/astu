@@ -147,7 +147,9 @@ only: they add no schema change, and restoring an old dump that includes analyti
 rows cannot lose source records (the `/analytics` page, `/api/v1/analytics/overview` and
 reports index recompute on a miss or generation change; use **Refresh now**/`?refresh=1` or
 `php artisan cache:clear` after a restore if you want an immediate fresh summary; reports
-CSV exports always stream live). Pass 44 changes no backup/restore behaviour.
+CSV exports always stream live). Pass 44 changes no backup/restore behaviour. Pass 45
+(CSS palette contrast hardening and contrast tests) changes no backup/restore behaviour
+either.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

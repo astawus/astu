@@ -126,7 +126,9 @@ reporting with no API v1 route, payload, permission or schema changes. Pass 44 c
 web reports index summary (key `reports.summary.v1...`, same `ANALYTICS_CACHE_TTL` and
 generation, `?refresh=1` on the reports page, live fallback on cache-store failure) with no
 API v1 route, payload, permission or schema changes; CSV report exports remain streaming
-live/uncached (K-63).
+live/uncached (K-63). Pass 45 hardens the custom CSS contrast palette (`public/assets/app.css`)
+and adds WCAG AA contrast regression tests with no API v1 route, payload, permission or
+schema changes.
 
 ## 2. Authentication model
 

@@ -866,6 +866,25 @@ changes. Pushed to `astawus/astu` (`main`, commit `62d32b9`); GitHub Actions CI 
 limits: raw SQL/query-builder bulk writes bypass Eloquent events and can lag until
 TTL/Refresh; CSV exports remain live by design; real-volume tuning remains F-41/F-44.
 
+Hardening pass 45 (2026-12-22) narrowed K-61 by darkening low-contrast custom CSS colors and
+adding automated WCAG AA contrast regression tests: `public/assets/app.css` changes
+`--iems-accent` `#2f6fed` → `#2563d9` (with matching `--iems-accent-soft` rgba), `--iems-muted`
+`#64748b` → `#566375`, `.nav-section` `#7f95ab` → `#8fa5ba`, `.stat-icon.green` `#178a52` →
+`#117a46`, `.stat-icon.amber` `#b57312` → `#8a5708`, `.badge-soft.amber` `#a86a0c` →
+`#8a5708`, and `.form-control`/`.form-select` border `#d8e0ea` → `#7f8da0`.
+`AccessibilityTest` expanded from 12/1357 to **14 tests / 1500 assertions** with two tests
+that parse `app.css` custom properties/rules, compute WCAG relative-luminance ratios and
+assert body/muted/accent/navy text, primary button hover, form label, avatar, login brand,
+sidebar text on both gradient ends, six soft badges and five stat icons meet ≥4.5:1, and
+form-control borders meet ≥3:1 on white and page background. Suite **280 tests / 6322
+assertions** across 48 classes; **342 routes** unchanged; 24 migrations (21 application + 3
+framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency, config/env or
+Blade view changes. Pushed to `astawus/astu` (`main`, commit `11f369d`); GitHub Actions CI
+run `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`). Remaining K-61
+limits: automated checks cover the custom palette hooks only; full manual WCAG 2.1 AA
+contrast/colour-blind/screen-reader audit, PDF accessibility and Bootstrap component states
+outside `app.css` remain.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -878,9 +897,11 @@ Priority order for remaining work:
    database-service checks to `.github/workflows/ci.yml`.
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
    baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
-   focus trapping, and pass 25 labelled all 439 non-GET form controls including inline row
-   actions (K-61); complete the manual WCAG 2.1 AA contrast and screen-reader audit, PDF
-   accessibility, mobile table/empty states and broader focus-management checks.
+   focus trapping, pass 25 labelled all 439 non-GET form controls including inline row
+   actions, and pass 45 darkened the custom CSS palette/status/border colors to WCAG AA with
+   contrast regression tests (K-61); complete the manual WCAG 2.1 AA contrast and
+   screen-reader audit, PDF accessibility, mobile table/empty states, Bootstrap component
+   states outside `app.css` and broader focus-management checks.
 4. **Performance** - pass 26 delivered grouped result/attendance aggregates, batched
    analytics/promotion evaluation (removing per-student N+1 queries), guardian relation reuse
    and 500-row lazy/streamed report CSV exports with query-budget tests; pass 27 added nine
@@ -893,8 +914,9 @@ Priority order for remaining work:
    bulk writes can still lag); pass 43 adds scheduled read-only `queue:health` warnings for
    stale pending/reserved and failed jobs (`oldest_reserved_at`, `--fail-on-warning`);
    pass 44 caches the reports index summary with freshness/refresh while CSV exports remain
-   streaming live. Remaining work is real-volume `EXPLAIN`/workload tuning, worker
-   supervision and horizontal queue scaling (F-41/F-44/F-45).
+   streaming live; pass 45 darkens the custom CSS palette/status/border colors to WCAG AA
+   ratios with contrast regression tests. Remaining work is real-volume `EXPLAIN`/workload
+   tuning, worker supervision and horizontal queue scaling (F-41/F-44/F-45).
    Pass 28 added credential/session revocation with no route or schema changes; pass 29
    added recovery-code regeneration with one new web route and no schema changes; pass 30
    added audit CSV export row caps and cursor paging with no route or schema changes; pass 31
@@ -944,7 +966,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), WCAG AA custom CSS contrast palette and regression tests (pass 45, K-61 remaining limits), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks
@@ -953,6 +975,6 @@ Priority order for remaining work:
 | --- | --- | --- |
 | Provider credentials unavailable | SMS/payments remain manual | Honest states, adapters, clear runbooks |
 | Non-portable SQL added later | New raw queries could break SQLite tests or MariaDB | Keep driver-aware expressions / query builder; verify against MariaDB |
-| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings and pass 44 cached reports index summary with freshness/refresh exist; measure real volume and add workload tuning after measurement |
+| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh and pass 45 WCAG AA contrast palette/regression tests exist; measure real volume and add workload tuning after measurement |
 | Multi-tenant data leak | Severe | Scoped traits + tests; keep new tenant tables covered |
 | dompdf memory on large transcripts | PDF failure | Limit rows per PDF, queue generation if needed |

@@ -170,8 +170,10 @@ C:\xampp\php\php.exe artisan storage:link
   `aria-expanded` in sync, opens the sidebar as a modal dialog (`role="dialog"`/`aria-modal`)
   with a Tab/Shift+Tab focus trap and closes on Escape/toggle/overlay with focus returned to
   the toggle; all GET filter controls and all 439 non-GET form controls are labelled and
-  chart canvases have names/data tables. Remaining manual WCAG audit and PDF accessibility
-  limits are recorded as K-61.
+  chart canvases have names/data tables; pass 45 darkens low-contrast custom CSS colors in
+  `public/assets/app.css` to WCAG AA ratios with contrast regression tests. Remaining manual
+  WCAG audit, Bootstrap component states outside `app.css` and PDF accessibility limits are
+  recorded as K-61.
 
 ### 2.6 Serve the application
 
@@ -374,7 +376,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 278 passed / 6179 assertions (48 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 280 passed / 6322 assertions (48 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan queue:health --json
@@ -387,7 +389,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51099384695` (commit `62d32b9`, pass 44) passed all three jobs
+`51105047369` (commit `11f369d`, pass 45) passed all three jobs
+(`tests` 280/6322, `lint`, `static`); pass 44 run `51099384695` (commit `62d32b9`) passed all three jobs
 (`tests` 278/6179, `lint`, `static`); pass 43 run `51047911646` (commit `f31c325`) passed all three jobs
 (`tests` 275/6132, `lint`, `static`); pass 42 run `51006331792` (commit `88ea23a`) passed all three jobs
 (`tests` 271/6091, `lint`, `static`); pass 41 run `51000417134` (commit `6c08d9e`) passed all three jobs

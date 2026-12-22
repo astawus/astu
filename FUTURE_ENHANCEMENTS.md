@@ -595,6 +595,25 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > writes bypass Eloquent events and can lag until TTL/Refresh, CSV exports stay live by
 > design, and real-volume tuning remains open (K-63).
 >
+> Pass 45 narrowed K-61 by darkening low-contrast custom CSS colors and adding WCAG AA
+> contrast regression tests: `public/assets/app.css` updates `--iems-accent` `#2f6fed` →
+> `#2563d9` (matching `--iems-accent-soft` rgba), `--iems-muted` `#64748b` → `#566375`,
+> `.nav-section` `#7f95ab` → `#8fa5ba`, `.stat-icon.green` `#178a52` → `#117a46`,
+> `.stat-icon.amber` `#b57312` → `#8a5708`, `.badge-soft.amber` `#a86a0c` → `#8a5708`, and
+> `.form-control`/`.form-select` border `#d8e0ea` → `#7f8da0`. `AccessibilityTest` expanded
+> from 12/1357 to **14 tests / 1500 assertions** with two CSS contrast tests parsing
+> `app.css` variables/rules and computing relative-luminance ratios: text/body/muted/accent/
+> primary button hover/navy titles/form label/avatar/login brand ≥4.5:1, sidebar text on both
+> gradient ends ≥4.5:1, six soft badges and five stat icons ≥4.5:1, and form-control borders
+> ≥3:1 on white and page background. Suite **280 tests / 6322 assertions** across 48
+> classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87
+> permissions and 17 roles unchanged; no dependency, config/env or Blade view changes.
+> Pushed to `astawus/astu` (`main`, commit `11f369d`); GitHub Actions CI run `51105047369`
+> passed all three jobs (`tests` 280/6322, `lint`, `static`). Remaining K-61 limits:
+> automated checks cover the custom palette hooks only; full manual WCAG 2.1 AA contrast/
+> colour-blind/screen-reader audit, PDF accessibility and Bootstrap component states outside
+> `app.css` remain open.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -632,6 +651,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > authenticated the backup format, pass 22 dropped inline styles with `style-src 'self'`, and
 > pass 23 delivered the accessibility baseline while recording remaining WCAG 2.1 AA work as
 > K-61; pass 24 added GET filter labels, chart data alternatives and sidebar focus trapping;
+> pass 45 darkened the custom CSS palette/status/border colors to WCAG AA with contrast
+> regression tests (K-61 narrowed);
 > pass 25 labelled all 439 non-GET form controls; pass 28 hardened credential/session
 > revocation; pass 29 added recovery-code regeneration, pass 30 added audit export row
 > caps/cursor paging, pass 31 added ZIP/Office archive entry scanning, pass 32 added CSP
@@ -708,7 +729,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-46 | Accessibility baseline complete (passes 23–25); full WCAG 2.1 AA audit remains | Keyboard skip links/landmarks/focus/ARIA/labels/live regions delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; remaining contrast, screen-reader and PDF gaps are tracked as K-61 |
+| F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; remaining contrast, screen-reader and PDF gaps are tracked as K-61 |
 | F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |

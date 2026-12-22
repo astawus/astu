@@ -622,8 +622,12 @@ optional `.env` settings are commented in `.env.example`:
   returned to the toggle. All 87 GET filter/search controls across views have explicit
   `aria-label` names; pass 25 labelled all 439 previously unlabelled non-GET form controls
   across 45 views; chart canvases expose `role="img"`, descriptive names and
-  `aria-describedby` data tables. Keep both assets deployed. Remaining manual WCAG
-  audit/contrast and PDF limits are recorded as K-61.
+  `aria-describedby` data tables. Pass 45 darkens low-contrast custom colors in `app.css`
+  (accent `#2563d9`, muted `#566375`, sidebar section label `#8fa5ba`, amber badge/stat
+  icon `#8a5708`, green stat icon `#117a46`, form-control border `#7f8da0`) so text,
+  status colors and control borders meet WCAG AA thresholds, with automated contrast
+  regression tests. Keep both assets deployed. Remaining manual WCAG audit, colour-blind
+  review, Bootstrap component states outside `app.css` and PDF limits are recorded as K-61.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -679,7 +683,7 @@ notes:
 | Session invalidation | `SESSION_DRIVER=database`; pass 28 revokes stored database sessions, remember tokens and Sanctum tokens on admin password/2FA resets and suspension, and on profile password changes (other sessions/tokens); suspension also logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
 | CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); pass 34 optional `CSP_REPORT_ONLY` report-only header rollout and `TRUSTED_PROXIES` (`config/trustedproxy.php`) proxy-aware HTTPS/HSTS detection (HSTS on HTTPS only); limitations K-59 |
-| Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
+| Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion and pass 45 AA contrast palette styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; for a TLS-terminating reverse proxy list its IPs in `TRUSTED_PROXIES` (comma-separated, `config/trustedproxy.php`) so forwarded HTTPS enables HSTS; untrusted forwarded headers are ignored |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |
 | Backup encryption | `BACKUP_ENCRYPTION_KEY` (falls back to `APP_KEY`); `db:backup`/`backup:files` encrypt by default with authenticated `IEMSENC2` AES-256-GCM frames (`BACKUP_DB_ENCRYPT`, `BACKUP_FILES_ENCRYPT`); tampering, truncation, trailing data and wrong keys fail authentication; `.sha256` sidecars add an independent integrity check; legacy `IEMSENC1` archives lack an authenticated MAC and key loss makes backups unrecoverable (K-60) |

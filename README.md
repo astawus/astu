@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**278 tests / 6179 assertions**, 48 classes). Real SMS delivery and real online
+> passes (**280 tests / 6322 assertions**, 48 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -275,12 +275,17 @@ absence SMS and email templates, the student number format and an audit row.
   reduced-motion support in `public/assets/app.css`, decorative icons hidden from assistive
   technology, scoped table headers, live-region flash/alert roles, labelled public
   verification input, all GET search/filter control labels and all 439 non-GET form
-  controls, chart `role="img"` names with data tables/disclosures; remaining manual WCAG
-  contrast/screen-reader audit and PDF accessibility limits documented as K-61.
+  controls, chart `role="img"` names with data tables/disclosures; pass 45 darkens
+  low-contrast custom CSS colors in `public/assets/app.css` (`--iems-accent`, `--iems-muted`,
+  sidebar section label, amber badge, green/amber stat icons, form-control borders) to
+  WCAG AA ratios with automated contrast regression tests in `AccessibilityTest`;
+  remaining manual WCAG contrast/colour-blind/screen-reader audit, Bootstrap component states
+  outside `app.css` and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
-  `51099384695` passed all three jobs (`tests` 278/6179, `lint`, `static`) on commit
-  `62d32b9`, pass 44; previous pass 43 run `51047911646` passed all three jobs
+  `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`) on commit
+  `11f369d`, pass 45; previous pass 44 run `51099384695` passed all three jobs
+  (`tests` 278/6179, `lint`, `static`) on commit `62d32b9`; previous pass 43 run `51047911646` passed all three jobs
   (`tests` 275/6132, `lint`, `static`) on commit `f31c325`; previous pass 42 run
   `51006331792` passed all three jobs (`tests` 271/6091, `lint`, `static`) on commit
   `88ea23a`; previous pass 41 run
@@ -319,7 +324,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **278 tests** across 48 classes covering tenancy, RBAC, two-factor
+  **280 tests** across 48 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
@@ -340,7 +345,8 @@ absence SMS and email templates, the student number format and an audit row.
   query-count stability for analytics risk, promotion review, guardian loading and streamed
   report exports, schema index coverage, and accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
-  alternatives and modal sidebar focus trapping.
+  alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
+  tests.
 
 ## What is not live yet
 
@@ -367,8 +373,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 278/6179, `lint`, `static`;
-  pass 44 latest verified run `51099384695`, commit `62d32b9`, tests 278/6179; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 280/6322, `lint`, `static`;
+  pass 45 latest verified run `51105047369`, commit `11f369d`, tests 280/6322; previous
+  pass 44 run `51099384695`, commit `62d32b9`, tests 278/6179; previous
   pass 43 run `51047911646`, commit `f31c325`, tests 275/6132; previous
   pass 42 run `51006331792`, commit `88ea23a`, tests 271/6091; previous
   pass 41 run `51000417134`, commit `6c08d9e`, tests 268/6039; previous

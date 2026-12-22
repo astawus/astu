@@ -3,6 +3,17 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 45 (2026-12-22)
+
+### Changed
+
+- **Contrast-hardened custom palette and WCAG AA regression tests (K-61 narrowed)**:
+  - `public/assets/app.css` darkens low-contrast custom colors so normal text, badges, stat icons and control borders meet WCAG AA thresholds: `--iems-accent` `#2f6fed` → `#2563d9` (with matching `--iems-accent-soft` rgba), `--iems-muted` `#64748b` → `#566375`, `.nav-section` `#7f95ab` → `#8fa5ba`, `.stat-icon.green` `#178a52` → `#117a46`, `.stat-icon.amber` `#b57312` → `#8a5708`, `.badge-soft.amber` `#a86a0c` → `#8a5708`, and `.form-control`/`.form-select` border `#d8e0ea` → `#7f8da0`.
+  - `AccessibilityTest` expanded from 12/1357 to **14 tests / 1500 assertions** with two contrast regression tests that parse `app.css` variables and rules, compute relative-luminance ratios and assert normal text/status colors ≥4.5:1 (body, muted, accent, primary button hover, sidebar text on both gradient ends, form label, avatar, login brand, six soft badges, five stat icons) and form-control borders ≥3:1 on white and page background.
+  - Full suite **280 tests / 6322 assertions** across 48 classes; no routes (342), migrations (24), tables (91), permissions (87), roles (17), dependencies, config/env keys or Blade views changed.
+  - K-61 remaining limits: automated checks cover the custom palette hooks only; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit and PDF accessibility still remain, as do Bootstrap component states outside `app.css`.
+  - CI / repository: pass 45 code commit `11f369d` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 44 (2026-12-22)
 
 ### Added

@@ -475,14 +475,16 @@ flowchart TD
     E -- no --> K[Content controls: icons aria-hidden; tables have scoped th; icon-only buttons named; inputs labelled; GET filter controls and non-GET form controls have aria-labels]
     K --> L[Charts: canvas role=img with name and aria-describedby data table/details]
     L --> M[Flash success/warning role=status; errors/validation role=alert; aria-atomic=true]
-    M --> N[CSS: skip link visible on focus, focus-visible outlines, prefers-reduced-motion reduction]
+    M --> N[CSS: skip link visible on focus, focus-visible outlines, prefers-reduced-motion reduction, pass 45 AA contrast palette for text/sidebar/badges/stat icons and form-control borders]
 ```
 
-Limitations K-61: no full WCAG 2.1 AA contrast/manual screen-reader audit yet; PDFs are not
-screen-reader audited. Automated coverage lives in `AccessibilityTest` (12 tests / 1352
-assertions), including static and rendered programmatic-label checks for all GET filter and
-non-GET form controls (quote/parenthesis-aware Blade tag scanner) and pass 36 library
-renew/status controls.
+Limitations K-61: no full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit yet;
+Bootstrap component states outside `app.css` are not covered by the contrast tests; PDFs
+are not screen-reader audited. Automated coverage lives in `AccessibilityTest` (14 tests /
+1500 assertions), including static and rendered programmatic-label checks for all GET filter
+and non-GET form controls (quote/parenthesis-aware Blade tag scanner), pass 36 library
+renew/status controls and pass 45 CSS relative-luminance contrast regression tests for
+custom text/status/badge/icon colors (≥4.5:1) and form-control borders (≥3:1).
 
 ## 18. Query efficiency and streamed report exports (F-44 partial, pass 26)
 

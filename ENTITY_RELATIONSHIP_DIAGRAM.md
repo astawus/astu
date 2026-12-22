@@ -194,7 +194,8 @@ per school, academic year and generation
 or `.year.none.version.{generation}`; API overview uses the same pattern with
 `analytics.overview.v1` and pass 44 reports index uses it with `reports.summary.v1`) with a
 `computed_at` timestamp; no table or column is added and source records remain the only
-source of truth.
+source of truth. Pass 45 (CSS contrast palette/tests) adds no entity, relationship or
+schema change either.
 
 ## Identity rule
 

@@ -90,7 +90,9 @@ one school.
   required. Pass 44 (cached reports index summary with freshness/refresh) changes no
   permissions, roles or grants and adds no routes; the reports index and its **Refresh now**
   link (`?refresh=1`) keep the existing `analytics.view`/`reports.view` guards and CSV
-  exports keep `reports.export`, so no seeder re-run is required.
+  exports keep `reports.export`, so no seeder re-run is required. Pass 45 (CSS contrast
+  palette and WCAG AA contrast tests) changes no permissions, roles or routes, so no
+  seeder re-run is required.
 
 ## 2. Role catalogue
 
