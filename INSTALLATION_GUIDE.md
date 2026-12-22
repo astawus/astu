@@ -92,7 +92,8 @@ inline (acceptable for development, not for production).
 `APP_URL=http://localhost/iems/public`, database sessions/cache/queue) plus optional operations
 keys such as `AUDIT_RETENTION_DAYS` (default `365`; minimum `30` unless `--force`) and a
 commented optional `ANALYTICS_CACHE_TTL` (analytics dashboard cache seconds, default `300`;
-`0` disables caching). Copy it to `.env`, run `php artisan key:generate`, and adjust
+`0` disables caching; normal Eloquent writes invalidate the school's cached summary).
+Copy it to `.env`, run `php artisan key:generate`, and adjust
 credentials for your environment.
 
 ### 2.5 Migrate, seed and link storage
@@ -112,8 +113,8 @@ C:\xampp\php\php.exe artisan storage:link
   changes; pass 20, pass 21, pass 22, pass 23,
   pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32, pass 33, pass 34, pass 35, pass 36, pass 37 and pass 38 made no
   permission or role changes; pass 39 adds `platform.queue.manage` granted to `super_admin`
-  via wildcard and `multi_school_admin` via `platform.*` only, no school roles; pass 40 makes
-  no permission or role changes).
+  via wildcard and `multi_school_admin` via `platform.*` only, no school roles; passes 40
+  and 41 make no permission or role changes).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `style-src 'self'`, `report-uri`/`report-to`
@@ -360,7 +361,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 267 passed / 6022 assertions (47 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 268 passed / 6039 assertions (48 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan view:cache
@@ -372,7 +373,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50970079785` (commit `2fb729f`, pass 40) passed all three jobs
+`51000417134` (commit `6c08d9e`, pass 41) passed all three jobs
+(`tests` 268/6039, `lint`, `static`); pass 40 run `50970079785` (commit `2fb729f`) passed all three jobs
 (`tests` 267/6022, `lint`, `static`); pass 39 run `50873345536` (commit `419b686`) passed all three jobs
 (`tests` 263/5985, `lint`, `static`); pass 38 run `50868129766` (commit `3970c8d`) passed all three jobs
 (`tests` 258/5883, `lint`, `static`); pass 37 run `50715632889` (commit `46cdf46`) passed all three jobs

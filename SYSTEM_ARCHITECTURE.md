@@ -17,7 +17,7 @@ Laravel 13 ── routes/web.php (286) ── routes/api.php (53) ── callbac
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (pass 40 cached dashboard aggregates), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-41 cached dashboard aggregates) + AnalyticsCacheInvalidator (17-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + sanctum:prune-expired --hours=24 (02:30)
@@ -40,7 +40,8 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
 | `app/Services/Queue/QueueHealthService.php` | Platform queue health: database `jobs` pending/reserved/delayed counts and oldest waiting timestamp, `database-uuids` failed count/latest failure and 50 recent failed jobs with sanitised/truncated first exception line only; failed-job retry (requeue stored payload on its configured connection/queue, attempts reset, stale expired `retryUntil` cleared) and forget; honest warnings/`n/a` for other drivers |
-| `app/Services/Analytics/AnalyticsSummaryService.php` | Pass 40 cached M&E dashboard aggregates per school/academic year (`CACHE_VERSION = 'v1'`, year-versioned key), computed-at/cached/cache-failed metadata, `?refresh=1` recompute, TTL `0` disabling cache reads/writes, and cache-store exception fallback to live computation |
+| `app/Services/Analytics/AnalyticsSummaryService.php` | Passes 40-41 cached M&E dashboard aggregates per school/academic year (`CACHE_VERSION = 'v1'`, year- and generation-versioned key), computed-at/cached/cache-failed metadata, `?refresh=1` recompute, TTL `0` disabling cache reads/writes, and cache-store exception fallback to live computation |
+| `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for the 17 analytics-relevant models; bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships and per-school payment instructions |
 | `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
@@ -63,11 +64,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 47 feature test classes (267 tests) |
+| `tests/Feature` | 48 feature test classes (268 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `50970079785`, pass 40, tests 267/6022, commit
-  `2fb729f`; previous pass 39 run `50873345536`, tests 263/5985, commit `419b686`;
+  (`astawus/astu`; latest verified run `51000417134`, pass 41, tests 268/6039, commit
+  `6c08d9e`; previous pass 40 run `50970079785`, tests 267/6022, commit `2fb729f`;
+  previous pass 39 run `50873345536`, tests 263/5985, commit `419b686`;
   previous pass 38 run `50868129766`, tests 258/5883, commit
   `3970c8d`; previous pass 37 run `50715632889`, tests 256/5794, commit
   `46cdf46`; previous pass 36 run `50712169627`, tests 254/5618, commit
@@ -428,18 +430,25 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 
 - `AnalyticsSummaryService` computes enrolment by grade/gender, monthly attendance rate,
   published subject averages, finance by category, LMS activity, at-risk students and
-  indicators; nothing is hard-coded. Pass 40 caches the web dashboard summary per school and
-  academic year (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at
-  timestamp|0}`, or `.year.none`) with `computed_at` freshness metadata and
-  `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables caching).
+  indicators; nothing is hard-coded. Passes 40-41 cache the web dashboard summary per
+  school and academic year (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at
+  timestamp|0}.version.{generation}`, or `.year.none.version.{generation}`) with
+  `computed_at` freshness metadata and `ANALYTICS_CACHE_TTL` seconds (default 300; `0`
+  disables caching).
+- Pass 41 adds `AnalyticsCacheInvalidator` (registered in `AppServiceProvider::boot()`),
+  listening to `saved`/`deleted` on the 17 analytics-relevant models and bumping the
+  per-school generation in `analytics.summary.version.school.{schoolId}` (UUID via
+  `Cache::forever`); normal Eloquent writes therefore make the next request recompute live
+  while other schools keep their cache, old-generation entries expire by TTL and invalidation
+  is skipped when `ANALYTICS_CACHE_TTL=0`. Raw SQL/query-builder bulk writes bypass model
+  events and can lag until TTL/Refresh.
 - `AnalyticsController@index` consumes the summary service and renders the computed time,
   cached/live/disabled/unavailable state, a TTL lag warning and **Refresh now**
   (`?refresh=1`, preserving `academic_year_id`, shown only when TTL > 0 and the cache store is
   healthy); cache `get`/`put`/`forget` exceptions fall back to live computation with a
-  visible notice. The cache is TTL-only with no write-event invalidation, so dashboard
-  aggregates can lag by up to `ANALYTICS_CACHE_TTL` seconds unless Refresh is used;
-  `/api/v1/analytics/overview` and reports stay live/uncached (K-63; F-41 partial). The
-  controller keeps regression training (`AnalyticsController@train`).
+  visible notice and invalidation failures are ignored. `/api/v1/analytics/overview` and
+  reports stay live/uncached (K-63; F-41 partial). The controller keeps regression training
+  (`AnalyticsController@train`).
 - `RegressionService` builds a dataset only from students with published marks and
   attendance records, fits OLS via normal equations and Gaussian elimination, refuses
   singular matrices and fewer than 8 rows, then stores `predictive_models` and
@@ -485,9 +494,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `50970079785` passed all
-  three jobs (pass 40, tests 267/6022, commit `2fb729f`; previous pass 39 run
-  `50873345536`, tests 263/5985, commit `419b686`; previous pass 38 run `50868129766`,
+  on GitHub for the `astawus/astu` repository; latest verified run `51000417134` passed all
+  three jobs (pass 41, tests 268/6039, commit `6c08d9e`; previous pass 40 run
+  `50970079785`, tests 267/6022, commit `2fb729f`; previous pass 39 run `50873345536`,
+  tests 263/5985, commit `419b686`; previous pass 38 run `50868129766`,
   tests 258/5883, commit `3970c8d`; previous pass 37 run `50715632889`,
   tests 256/5794, commit `46cdf46`; previous pass 36 run `50712169627`,
   tests 254/5618, commit `f059ec4`; previous pass 35 run `50658525786`,
@@ -693,7 +703,24 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `/api/v1/analytics/overview` and reports stay uncached; TTL lag/no event invalidation,
   uncached API/report surfaces and untested cache-failure fallback remain K-63. Commit
   `2fb729f`; GitHub Actions CI run `50970079785` passed all three jobs (`tests` 267/6022,
-  `lint`, `static`).
+  `lint`, `static`). Pass 41 added event-driven analytics dashboard cache invalidation
+  (F-41 partial; K-63 narrowed): new `Services\Analytics\AnalyticsCacheInvalidator`
+  (registered in `AppServiceProvider::boot()`) listens to `saved`/`deleted` on the 17
+  analytics-relevant models and bumps the per-school cache generation in
+  `analytics.summary.version.school.{schoolId}` (UUID via `Cache::forever` when caching is
+  enabled); cache keys include the generation
+  (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+  or `.year.none.version.{generation}`), so normal Eloquent writes recompute on the next
+  request while other schools keep their cache; old-generation entries expire by TTL and
+  invalidation is skipped when `ANALYTICS_CACHE_TTL=0`; cache-store `get`/`put`/`forget`/
+  `forever` exceptions still fall back to live/TTL expiry. `AnalyticsCachingTest` expanded
+  from 4/37 to 5/54 (write-triggered recomputation and cross-school isolation); suite
+  268/6039 across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91
+  tables, 87 permissions and 17 roles unchanged; no dependency or config/env changes. Raw
+  SQL/query-builder bulk writes bypass model events and can lag until TTL/Refresh;
+  `/api/v1/analytics/overview` and reports stay uncached; cache-store/invalidation failure
+  paths lack dedicated tests (K-63). Commit `6c08d9e`; GitHub Actions CI run `51000417134`
+  passed all three jobs (`tests` 268/6039, `lint`, `static`).
 
 ## 12. Extension points
 

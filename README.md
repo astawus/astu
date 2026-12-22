@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**267 tests / 6022 assertions**, 47 classes). Real SMS delivery and real online
+> passes (**268 tests / 6039 assertions**, 48 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -217,14 +217,18 @@ absence SMS and email templates, the student number format and an audit row.
   with attempts reset and expired `retryUntil` cleared; a worker is still required) and
   Forget (`POST /platform/queue/{uuid}/forget`: deletes the failed record only) audited as
   `system.queue_job_retried`/`system.queue_job_forgotten`.
-- Analytics dashboard aggregate caching (pass 40, F-41 partial, K-63):
-  `AnalyticsSummaryService` caches the web `/analytics` summary per school and academic year
-  (`ANALYTICS_CACHE_TTL`, default `300` s; `0` disables) with `computed_at` freshness
-  metadata. The dashboard shows the computed time and cached/live/disabled/unavailable
-  state, warns about TTL lag and offers **Refresh now** (`?refresh=1`) to recompute; it
-  falls back to live computation with a visible notice if the cache store fails.
-  `/api/v1/analytics/overview` and reports remain live/uncached; event invalidation and
-  API/report caching remain future work.
+- Analytics dashboard aggregate caching and invalidation (passes 40-41, F-41 partial,
+  K-63): `AnalyticsSummaryService` caches the web `/analytics` summary per school and
+  academic year (`ANALYTICS_CACHE_TTL`, default `300` s; `0` disables) with `computed_at`
+  freshness metadata and a per-school cache generation in the key.
+  `AnalyticsCacheInvalidator` listens to `saved`/`deleted` events on the 17
+  analytics-relevant models and bumps that generation, so normal Eloquent writes make the
+  next dashboard request recompute live while other schools keep their cached data. The
+  dashboard shows the computed time and cached/live/disabled/unavailable state, warns
+  about TTL lag and offers **Refresh now** (`?refresh=1`) to recompute; it falls back to
+  live computation with a visible notice if the cache store fails. Raw SQL/query-builder
+  bulk writes bypass model events, `/api/v1/analytics/overview` and reports remain
+  live/uncached, and cache/invalidation failure paths still lack dedicated tests.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
 - REST/JSON API v1 (`/api/v1`, 53 routes): Sanctum bearer tokens (expiring, `api`-scoped
@@ -266,8 +270,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `51000417134` passed all three jobs (`tests` 268/6039, `lint`, `static`) on commit
+  `6c08d9e`, pass 41; previous pass 40 run
   `50970079785` passed all three jobs (`tests` 267/6022, `lint`, `static`) on commit
-  `2fb729f`, pass 40; previous pass 39 run
+  `2fb729f`; previous pass 39 run
   `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`) on commit
   `419b686`; previous pass 38 run
   `50868129766` passed all three jobs (`tests` 258/5883, `lint`, `static`) on commit
@@ -299,11 +305,12 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **267 tests** across 47 classes covering tenancy, RBAC, two-factor
+  **268 tests** across 48 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts
-  and failed-job retry/forget controls, analytics dashboard cache freshness/refresh controls,
+  and failed-job retry/forget controls, analytics dashboard cache freshness/refresh and
+  event-driven invalidation controls,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue, renewals,
@@ -344,8 +351,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 267/6022, `lint`, `static`;
-  pass 40 latest verified run `50970079785`, commit `2fb729f`, tests 267/6022; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 268/6039, `lint`, `static`;
+  pass 41 latest verified run `51000417134`, commit `6c08d9e`, tests 268/6039; previous
+  pass 40 run `50970079785`, commit `2fb729f`, tests 267/6022; previous
   pass 39 run `50873345536`, commit `419b686`, tests 263/5985; previous
   pass 38 run `50868129766`, commit `3970c8d`, tests 258/5883; previous
   pass 37 run `50715632889`, commit `46cdf46`, tests 256/5794; previous

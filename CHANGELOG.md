@@ -3,6 +3,40 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 41 (2026-12-22)
+
+### Added
+
+- **Event-driven analytics dashboard cache invalidation (F-41 partial, K-63 narrowed)**:
+  - New `App\Services\Analytics\AnalyticsCacheInvalidator` registers `saved`/`deleted`
+    Eloquent listeners on the 17 models whose writes affect dashboard aggregates
+    (academic years, assignment submissions, attendance records/sessions, course
+    enrolments, exams, exam marks, grade levels, invoices, lesson progress, payments,
+    quiz attempts, sections, students, student enrolments, subjects and teachers) and
+    calls `AnalyticsSummaryService::invalidateSchool()` with the record's `school_id`.
+  - `AnalyticsSummaryService` now stores a per-school cache generation in
+    `analytics.summary.version.school.{schoolId}` (a UUID written with `Cache::forever`
+    when caching is enabled) and includes it in the cache key:
+    `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+    (or `.year.none.version.{generation}`). Normal Eloquent writes therefore make the
+    next dashboard request recompute live instead of waiting for the TTL, while other
+    schools keep their cached summaries. Old-generation entries become unreachable and
+    expire by TTL; invalidation is skipped when `ANALYTICS_CACHE_TTL=0`, and cache-store
+    `get`/`put`/`forget`/`forever` exceptions still fall back to live computation/TTL
+    expiry.
+  - `AnalyticsCachingTest` expanded from 4/37 to **5 tests / 54 assertions** (adds
+    write-triggered recomputation and cross-school invalidation isolation); full suite
+    **268 tests / 6039 assertions** across 48 classes; 342 routes, 24 migrations (21
+    application + 3 framework), 91 tables, 87 permissions, 17 roles and dependencies
+    unchanged; no new config/env keys (reuses `ANALYTICS_CACHE_TTL`).
+  - F-41/K-63 remaining limits: raw SQL or query-builder bulk writes bypass model events
+    and can lag until TTL expiry or Refresh; `/api/v1/analytics/overview` and reports
+    remain live/uncached; cache-store/invalidation failure fallbacks have no dedicated
+    automated tests; real-volume tuning/worker supervision remain open.
+  - CI / repository: pass 41 code commit `6c08d9e` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `51000417134` passed all three jobs (`tests` 268/6039, `lint`,
+    `static`).
+
 ## [Unreleased] - hardening pass 40 (2026-12-22)
 
 ### Added

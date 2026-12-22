@@ -45,7 +45,7 @@ Configuration is split into three layers:
 | `CSP_REPORT_ONLY` | no | `false` | When `true`, responses carry the full policy as `Content-Security-Policy-Report-Only` instead of the enforcing `Content-Security-Policy` (including error responses); keep `false` in production once rollout is complete |
 | `TRUSTED_PROXIES` | no | empty (none) | Comma-separated reverse-proxy IP addresses (`config/trustedproxy.php`) whose `X-Forwarded-*` headers Laravel trusts; configured proxies forwarding `X-Forwarded-Proto: https` enable HSTS, untrusted forwarded headers are ignored |
 | `SANCTUM_TOKEN_EXPIRATION` | no | `43200` (30 days) | API bearer-token lifetime in minutes (`config/sanctum.php` `expiration`); login responses return `expires_at`; `0` disables expiry; `sanctum:prune-expired --hours=24` runs daily at 02:30 to delete tokens expired for more than a day |
-| `ANALYTICS_CACHE_TTL` | no | `300` | Seconds to cache the web `/analytics` dashboard aggregates per school and academic year (`config/analytics.php`; `0` or negative disables caching and always computes live). `.env.example` ships a commented optional entry; cached pages show their computed time and a **Refresh now** link (`?refresh=1`) to recompute. `/api/v1/analytics/overview` and reports remain live/uncached; remaining limits K-63 |
+| `ANALYTICS_CACHE_TTL` | no | `300` | Seconds to cache the web `/analytics` dashboard aggregates per school and academic year (`config/analytics.php`; `0` or negative disables caching and always computes live). `.env.example` ships a commented optional entry; cached pages show their computed time and a **Refresh now** link (`?refresh=1`) to recompute. Normal Eloquent writes bump the school's cache generation (`AnalyticsCacheInvalidator`) so the next request recomputes live; raw SQL/query-builder bulk writes can lag until TTL/Refresh. `/api/v1/analytics/overview` and reports remain live/uncached; remaining limits K-63 |
 
 Nothing else needs to be added to `.env`. Provider credentials are **not** stored there;
 they are entered per school under Settings → Integrations and encrypted at rest
@@ -621,17 +621,24 @@ optional `.env` settings are commented in `.env.example`:
   tables; `APP_KEY` rotation still invalidates encrypted 2FA secrets and integrations. Pass
   29 adds no configuration keys: recovery-code regeneration uses the existing
   `two_factor_recovery_codes` column and the `two-factor-regenerate:` in-memory limiter.
-- Analytics dashboard caching (pass 40, F-41 partial; `ANALYTICS_CACHE_TTL`, default 300 s;
-  `0` disables): `AnalyticsSummaryService` caches the web `/analytics` dashboard aggregates
-  per school and academic year (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at
-  timestamp|0}`, or `.year.none`) with `computed_at` freshness metadata. The dashboard shows
-  the computed time and cached/live/disabled state, warns about TTL lag and offers **Refresh
+- Analytics dashboard caching and invalidation (passes 40-41, F-41 partial;
+  `ANALYTICS_CACHE_TTL`, default 300 s; `0` disables): `AnalyticsSummaryService` caches the
+  web `/analytics` dashboard aggregates per school and academic year
+  (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+  or `.year.none.version.{generation}`) with `computed_at` freshness metadata and a
+  per-school generation stored in `analytics.summary.version.school.{schoolId}`.
+  `AnalyticsCacheInvalidator` listens to `saved`/`deleted` events on the 17
+  analytics-relevant models and bumps that generation, so normal Eloquent writes make the
+  next request recompute live while other schools keep their cache; old-generation entries
+  expire by TTL and invalidation is skipped when TTL is `0`. The dashboard shows the
+  computed time and cached/live/disabled state, warns about TTL lag and offers **Refresh
   now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and the
   cache store has not failed; cache `get`/`put`/`forget` exceptions fall back to live
-  computation with an "Analytics cache unavailable" notice. The cache is configured through
-  the existing `CACHE_STORE` (database by default), has no write-event invalidation (up to
-  `ANALYTICS_CACHE_TTL` lag unless Refresh is used), and `/api/v1/analytics/overview` plus
-  report surfaces remain live/uncached; remaining limits are K-63.
+  computation with an "Analytics cache unavailable" notice, and invalidation write
+  failures are ignored. The cache is configured through the existing `CACHE_STORE`
+  (database by default); raw SQL/query-builder bulk writes bypass model events and can lag
+  until TTL or Refresh, and `/api/v1/analytics/overview` plus report surfaces remain
+  live/uncached; remaining limits are K-63.
 
 ## 8. PDF configuration
 
@@ -661,7 +668,7 @@ notes:
 | Two-factor authentication | TOTP secrets and hashed recovery codes are stored encrypted on `users` (`two_factor_secret`, `two_factor_recovery_codes`); mandatory enrolment is derived from role slugs/platform scope in `User::PRIVILEGED_ROLE_SLUGS`, not from settings; web users manage 2FA at `/profile/two-factor` and can regenerate recovery codes there after confirming the current password plus a valid TOTP or remaining recovery code (old codes invalidated, TOTP secret unchanged); admins with `users.manage` can reset via the Users screen; disabling own non-privileged 2FA revokes API tokens; no env var required |
 | Rate limits | Named limiters in `AppServiceProvider`: web `exports` 10/min, `analytics` 20/min, `reports` 30/min keyed by user id (or IP); web login 5 attempts/60 s keyed by login + IP; 2FA challenge/API verification failures 5 attempts/60 s per user+IP (`two-factor:`/`api-two-factor:`); profile recovery-code regeneration failures 5 attempts/60 s per user+IP (`two-factor-regenerate:`); API `api` 60/min per user/IP and `api-auth` login 5/min keyed by login + IP; audit CSV exports also cap rows via `AUDIT_EXPORT_MAX_ROWS` with `limit`/`after_id` cursor paging; CSP violation reports use `csp-reports` 60/min/IP |
 | Queue health | Pass 39 platform-only screen at `/platform/queue` (`platform.queue.manage`, sidebar Platform > Queue health) reads `config('queue.default')` and `config('queue.failed.driver')` (no new env/config keys): database queue pending/reserved/delayed counts and oldest waiting timestamp from framework `jobs`, `database-uuids` failed count/latest time and 50 recent rows from `failed_jobs` with sanitised/truncated first exception line only; Retry (`POST /platform/queue/{uuid}/retry`) requeues the stored payload on its configured connection/queue with attempts reset and expired `retryUntil` cleared (invalid/unknown/`sync`/push failure leaves the row intact; worker required), Forget (`POST /platform/queue/{uuid}/forget`) deletes only the failed record; non-database/unsupported drivers show `n/a`; limits K-62 |
-| Analytics caching | Pass 40 web-only `/analytics` dashboard aggregate cache in `config/analytics.php` (`ANALYTICS_CACHE_TTL`, default `300` s; `0` or negative disables) stored via the existing `CACHE_STORE` (no new table); `AnalyticsSummaryService` keys entries per school/academic year (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}`, or `.year.none`), stores `computed_at`, and falls back to live computation on cache `get`/`put`/`forget` exceptions with a visible notice; `/api/v1/analytics/overview` and reports remain uncached; limits K-63 |
+| Analytics caching | Passes 40-41 web-only `/analytics` dashboard aggregate cache in `config/analytics.php` (`ANALYTICS_CACHE_TTL`, default `300` s; `0` or negative disables) stored via the existing `CACHE_STORE` (no new table); `AnalyticsSummaryService` keys entries per school/academic year/generation (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`, or `.year.none.version.{generation}`), stores `computed_at`, and falls back to live computation on cache `get`/`put`/`forget` exceptions with a visible notice; `AnalyticsCacheInvalidator` (pass 41) bumps the per-school generation (`analytics.summary.version.school.{schoolId}`) on `saved`/`deleted` events for 17 analytics-relevant models so normal Eloquent writes recompute on the next request, while raw SQL/query-builder bulk writes bypass events and can lag until TTL/Refresh; `/api/v1/analytics/overview` and reports remain uncached; limits K-63 |
 | API tokens | Laravel Sanctum personal access tokens (`personal_access_tokens` table); bearer-token auth on `/api/v1`; pass 35 sets expiry from `SANCTUM_TOKEN_EXPIRATION` (minutes, default 43200 = 30 days; `0` disables), login issues `api`-ability tokens with explicit `expires_at` (returned in login JSON), authenticated `/api/v1` routes run `abilities:api` (`CheckAbilities` aliased as `abilities`; 403 missing ability, 401 expired), and `sanctum:prune-expired --hours=24` runs daily at 02:30; tokens revocable per device or all at once; admin resets/suspension and profile password changes revoke all of the target's tokens, while disabling own non-privileged 2FA revokes API tokens only and keeps browser sessions; no stateful/cookie API auth is configured. Pass 36 adds library renewal/status/label-sheet routes backed by existing library settings (`loan_days`, `max_renews`, `fine_per_day`) with no new configuration keys; pass 37 adds read-only library API v1 routes and portal loan listings with no new environment variables or settings; pass 38 adds library title settings `replacement_fee` (default 0) and `accrue_fines_daily` (default false) with the daily 02:00 `library:accrue-fines` schedule and no new environment variables; pass 39 adds queue health monitoring and failed-job retry/forget with no new environment variables or settings |
 | Webhook signing | `integrations.config.webhook_secret` (encrypted) used for HMAC-SHA256 `X-IEMS-Signature` verification on `/sms/callback/{provider}` and `/payments/callback/{provider}`; callback routes bypass web CSRF/session by design. The CSP report route `/security/csp-report` likewise bypasses web/API middleware and relies on throttling, content-type/body validation and log-only handling rather than authentication |
 

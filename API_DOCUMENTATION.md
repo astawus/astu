@@ -110,11 +110,13 @@ place; it adds no routes, permissions, roles or tables (one application migratio
 three library columns) and never verifies payments. Pass 39 adds web-only platform queue
 monitoring (`GET /platform/queue`, `POST /platform/queue/{uuid}/retry`, `POST
 /platform/queue/{uuid}/forget`, permission `platform.queue.manage`) and no API v1 route,
-payload, permission or schema changes. Pass 40 adds web-only analytics dashboard aggregate
-caching with computed-at freshness and a manual **Refresh now** link (`GET /analytics?refresh=1`,
-permission `analytics.view`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, live-compute
-fallback on cache-store failure); it adds no API v1 routes, permissions, JSON contract,
-migration or table changes, and `GET /api/v1/analytics/overview` remains live/uncached (K-63).
+payload, permission or schema changes. Passes 40-41 add web-only analytics dashboard
+aggregate caching and event-driven invalidation with computed-at freshness and a manual
+**Refresh now** link (`GET /analytics?refresh=1`, permission `analytics.view`,
+`ANALYTICS_CACHE_TTL` default 300 s/`0` disables, live-compute fallback on cache-store
+failure; `AnalyticsCacheInvalidator` bumps a per-school cache generation on Eloquent
+writes); they add no API v1 routes, permissions, JSON contract, migration or table changes,
+and `GET /api/v1/analytics/overview` remains live/uncached (K-63).
 
 ## 2. Authentication model
 

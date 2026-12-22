@@ -504,11 +504,11 @@ counts constant as students/enrolments grow for analytics risk, promotion review
 register guardians and streamed student export; since pass 40 it requests `refresh=1` so the
 analytics query count is measured on a live compute. Batch aggregates preserve year/term
 filters and `TenantContext` exam/session scoping. Remaining scale work (real-volume `EXPLAIN`
-and workload tuning, event invalidation/API/report caching, worker supervision and
-horizontal queue scaling) stays tracked under F-41/F-43/F-44/F-45; pass 39 adds platform
-database queue health monitoring and failed-job retry/forget controls, and pass 40 adds
-per-school/per-year analytics dashboard aggregate caching with freshness/refresh controls
-(`ANALYTICS_CACHE_TTL`, §31).
+and workload tuning, API/report caching, cache-failure failure-path tests, worker
+supervision and horizontal queue scaling) stays tracked under F-41/F-43/F-44/F-45; pass 39
+adds platform database queue health monitoring and failed-job retry/forget controls, pass
+40 adds per-school/per-year analytics dashboard aggregate caching with freshness/refresh
+controls (`ANALYTICS_CACHE_TTL`, §31).
 
 ## 19. Query-path composite indexes (F-44 partial, pass 27)
 
@@ -525,10 +525,11 @@ The migration preserves all filters and tenant scoping from pass 26 while adding
 composite indexes for enrolment status/year, result scope and exam status, per-student
 marks/attendance lookups, invoice reporting/status, pending-payment age and audit action
 history. Local MariaDB migrate, rollback and re-apply were verified; remaining scale work
-(real-volume `EXPLAIN`/workload tuning, event invalidation/API/report caching, worker
-supervision and horizontal queue scaling) stays F-41/F-44/F-45; pass 39 provides platform
-queue health monitoring and failed-job retry/forget controls, and pass 40 provides analytics
-dashboard aggregate caching with `?refresh=1` recomputation and TTL 0 disabling (§31).
+(real-volume `EXPLAIN`/workload tuning, API/report caching, cache-failure failure-path
+tests, worker supervision and horizontal queue scaling) stays F-41/F-44/F-45; pass 39
+provides platform queue health monitoring and failed-job retry/forget controls, pass 40
+provides analytics dashboard aggregate caching with `?refresh=1` recomputation and TTL 0
+disabling (§31).
 
 ## 20. Credential and session revocation (pass 28)
 
@@ -764,7 +765,7 @@ Queue health is read-only for `jobs` and never claims delivery; retry/forget req
 `system.queue_job_forgotten` audits when the action succeeds. Live worker supervision,
 alerting, non-database queue dashboards and real-volume scaling remain K-62 / F-41/F-44/F-45.
 
-## 31. Analytics dashboard cache and refresh flow (pass 40, F-41 partial)
+## 31. Analytics dashboard cache, invalidation and refresh flow (passes 40-41, F-41 partial)
 
 ```mermaid
 flowchart TD
@@ -772,12 +773,13 @@ flowchart TD
     B -- no --> B1[403; no cache read/write]
     B -- yes --> C{ANALYTICS_CACHE_TTL = 0?}
     C -- yes --> C1[Compute live aggregates; show computed time and caching disabled notice; no Refresh link]
-    C -- no --> D{refresh=1?}
-    D -- yes --> D1[Cache::forget key]
+    C -- no --> G1[Read per-school generation for schoolId; default '0']
+    G1 --> D{refresh=1?}
+    D -- yes --> D1[Cache::forget current generated key]
     D -- no --> E
     D1 --> E{Cache store fails?}
     E -- yes --> E1[Skip cache get/put; compute live; show Analytics cache unavailable notice]
-    E -- no --> F{Cache::get key hit with data and computed_at?}
+    E -- no --> F{Cache::get current generated key hit with data and computed_at?}
     F -- yes --> F1[Return cached aggregates, original computed_at, cached=true]
     F -- no --> G[Compute live aggregates: enrolment, attendance, exams, finance, LMS, risk, indicators]
     G --> H[Cache::put data + computed_at with TTL]
@@ -790,13 +792,25 @@ flowchart TD
     I2 --> J
     E1 --> J
     J --> K[Show Refresh now only when TTL > 0 and cache did not fail]
+
+    W[Eloquent saved/deleted on one of 17 analytics models] --> W1{ANALYTICS_CACHE_TTL = 0?}
+    W1 -- yes --> W2[Skip invalidation]
+    W1 -- no --> W3[Write new UUID generation to analytics.summary.version.school.schoolId]
+    W3 --> W4[Next dashboard request uses new key and recomputes live; other schools keep cache]
+    W3 --> W5[Cache-store failure ignored; TTL fallback still applies]
 ```
 
-`AnalyticsSummaryService::cacheKey()` versions the key
-(`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}`, or
-`.year.none`) so keys are isolated per school and academic year and roll over when the year
-record changes. The web dashboard is the only cached surface; `/api/v1/analytics/overview`
-and reports stay live. The cache is TTL-based with no write-event invalidation, so cached
-aggregates can lag by up to `ANALYTICS_CACHE_TTL` seconds unless **Refresh now**
-(`?refresh=1`, preserving `academic_year_id`) is used; cache-store exceptions fall back to
-live computation (K-63).
+`AnalyticsSummaryService::cacheKey()` includes the school, academic year and year version
+(`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+or `.year.none.version.{generation}`) so keys are isolated per school and academic year and
+old-generation entries become unreachable and expire by TTL. Pass 41's
+`AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the 17 analytics-relevant models
+and bumps the per-school generation (`analytics.summary.version.school.{schoolId}`, UUID via
+`Cache::forever` when caching is enabled), so normal Eloquent writes make the next dashboard
+request recompute live while other schools keep their cached summary. Invalidation is
+skipped when `ANALYTICS_CACHE_TTL=0`; cache-store `get`/`put`/`forget`/`forever` exceptions
+fall back to live computation/TTL expiry. The web dashboard is the only cached surface;
+`/api/v1/analytics/overview` and reports stay live/uncached. Raw SQL or query-builder bulk
+writes bypass Eloquent events and can lag until TTL expiry or **Refresh now**
+(`?refresh=1`, preserving `academic_year_id`); cache-store/invalidation failure paths lack
+dedicated automated tests (K-63).

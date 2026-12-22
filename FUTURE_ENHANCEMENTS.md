@@ -523,6 +523,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `static`). Remaining F-41 limits: TTL lag without event invalidation, uncached API
 > overview/report surfaces, no dedicated test for cache-store failure fallback (K-63).
 >
+> Pass 41 narrowed K-63 with event-driven analytics cache invalidation (F-41 partial): new
+> `App\Services\Analytics\AnalyticsCacheInvalidator` (registered in `AppServiceProvider::boot()`)
+> listens to `saved`/`deleted` on the 17 analytics-relevant models and bumps the per-school
+> cache generation stored at `analytics.summary.version.school.{schoolId}` (UUID via
+> `Cache::forever` when caching is enabled); cache keys now include the generation
+> (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+> or `.year.none.version.{generation}`), so normal Eloquent writes recompute on the next
+> request while other schools keep their cached summary; old-generation entries expire by TTL
+> and invalidation is skipped when `ANALYTICS_CACHE_TTL=0`. `AnalyticsCachingTest` expanded
+> from 4/37 to 5/54 (write-triggered recomputation and cross-school isolation); suite **268
+> tests / 6039 assertions** across 48 classes; 342 routes, 24 migrations (21 application + 3
+> framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency or env changes.
+> Pushed to `astawus/astu` (`main`, commit `6c08d9e`); GitHub Actions CI run `51000417134`
+> passed all three jobs (`tests` 268/6039, `lint`, `static`). Remaining F-41 limits: raw
+> SQL/query-builder bulk writes bypass model events and can lag until TTL/Refresh, uncached
+> API overview/report surfaces, no dedicated tests for cache-store/invalidation failure
+> fallbacks (K-63), and real-volume tuning.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -571,12 +589,14 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > added read-only library catalogue/circulation APIs and portal loan listings, pass 38
 > added library replacement fees and daily overdue accrual via `library:accrue-fines`,
 > pass 39 added platform queue health monitoring and failed-job retry/forget controls for
-> the database queue, and pass 40 added per-school/per-year analytics dashboard aggregate
-> caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`);
+> the database queue, pass 40 added per-school/per-year analytics dashboard aggregate
+> caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`), and pass 41 added
+> event-driven invalidation for normal Eloquent writes;
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50; F-41 dashboard caching delivered in
-> pass 40 with event invalidation, API/report caching and tuning remaining) and later
+> pass 40 and event-driven invalidation for normal Eloquent writes in pass 41, with
+> API/report caching, failure-path tests and tuning remaining) and later
 > hardening.
 
 ## 2. Integration completion
@@ -620,10 +640,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; K-63) | Large schools make dashboard queries heavy | Remaining: event-based invalidation, caching `/api/v1/analytics/overview` and report aggregates, cache-store failure test, real-volume tuning |
+| F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; pass 41 added event-driven invalidation via `AnalyticsCacheInvalidator` on 17 models with per-school generation key; K-63 narrowed) | Large schools make dashboard queries heavy | Remaining: caching `/api/v1/analytics/overview` and report aggregates, cache-store/invalidation failure tests, raw SQL/query-builder bulk-write lag handling, real-volume tuning |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, event invalidation/API/report caching, worker supervision and horizontal queue scaling |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching and pass 41 adds event-driven invalidation for normal Eloquent writes) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, API/report caching, cache-failure failure-path tests, worker supervision and horizontal queue scaling |
 | F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls; a worker is still required and retries do not guarantee completion) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
 
 ## 6. UX and accessibility
