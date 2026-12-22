@@ -40,12 +40,15 @@
         @if ($summary['oldest_pending_at'])
             <span><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Oldest waiting job: {{ $summary['oldest_pending_at']->format('d M Y H:i') }}</span>
         @endif
+        @if ($summary['oldest_reserved_at'])
+            <span><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Oldest reservation: {{ $summary['oldest_reserved_at']->format('d M Y H:i') }}</span>
+        @endif
         @if ($summary['latest_failed_at'])
             <span><i class="bi bi-clock me-1" aria-hidden="true"></i>Latest failure: {{ $summary['latest_failed_at']->format('d M Y H:i') }}</span>
         @endif
     </div>
     <div class="mt-2">
-        Queued work is processed only while a worker runs: <code>php artisan queue:work --sleep=3 --tries=1 --timeout=60</code>. Counts reflect the database queue tables at page load; failed-job retries push the stored payload back onto its queue and do not guarantee delivery or completion.
+        Queued work is processed only while a worker runs: <code>php artisan queue:work --sleep=3 --tries=1 --timeout=60</code>. Counts reflect the database queue tables at page load; failed-job retries push the stored payload back onto its queue and do not guarantee delivery or completion. <code>php artisan queue:health</code> runs every 15 minutes, logs warnings for stale pending, stuck reserved or failed jobs, and supports <code>--fail-on-warning</code> for external monitors.
     </div>
 </div>
 

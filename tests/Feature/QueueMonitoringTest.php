@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\School;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -105,6 +107,8 @@ class QueueMonitoringTest extends TestCase
             ->assertOk()
             ->assertSee('Queue health')
             ->assertSee('Ready pending jobs')
+            ->assertSee('Oldest reservation')
+            ->assertSee('queue:health')
             ->assertSee('SendSmsJob')
             ->assertSee($failedUuid)
             ->assertSee('RuntimeException: SMS gateway timeout')
@@ -123,6 +127,7 @@ class QueueMonitoringTest extends TestCase
                 && $summary['reserved'] === 1
                 && $summary['delayed'] === 1
                 && $summary['oldest_pending_at'] !== null
+                && $summary['oldest_reserved_at'] !== null
                 && $summary['failed'] === 1
                 && $summary['latest_failed_at'] !== null
                 && $summary['failed_monitorable'] === true;
@@ -362,5 +367,121 @@ class QueueMonitoringTest extends TestCase
         $this->assertSame('App\Jobs\SendSmsJob', $decoded['displayName']);
         $this->assertSame('SECRET-EXPIRED-PAYLOAD', $decoded['data']['command']);
         $this->assertDatabaseMissing('failed_jobs', ['uuid' => $uuid]);
+    }
+
+    public function test_queue_health_command_reports_healthy_database_queue_and_is_scheduled(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.failed.driver' => 'database-uuids',
+        ]);
+
+        $exitCode = Artisan::call('queue:health', ['--json' => true]);
+        $report = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertTrue($report['healthy']);
+        $this->assertSame([], $report['warnings']);
+        $this->assertSame('database', $report['summary']['connection']);
+        $this->assertSame('database', $report['summary']['driver']);
+        $this->assertSame('default', $report['summary']['queue']);
+        $this->assertTrue($report['summary']['database_queue']);
+        $this->assertSame(0, $report['summary']['pending']);
+        $this->assertSame(0, $report['summary']['reserved']);
+        $this->assertSame(0, $report['summary']['delayed']);
+        $this->assertNull($report['summary']['oldest_pending_at']);
+        $this->assertNull($report['summary']['oldest_reserved_at']);
+        $this->assertSame(0, $report['summary']['failed']);
+        $this->assertNull($report['summary']['latest_failed_at']);
+
+        $events = collect(app(Schedule::class)->events());
+        $this->assertTrue($events->contains(
+            fn ($event) => str_contains((string) $event->command, 'queue:health')
+                && $event->expression === '*/15 * * * *'
+        ));
+    }
+
+    public function test_queue_health_command_warns_about_stale_pending_and_stuck_reserved_jobs(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.failed.driver' => 'database-uuids',
+        ]);
+
+        $now = now()->getTimestamp();
+        $this->insertJob('default', $now - 3600, $now - 3600);
+        $this->insertJob('default', $now - 60, $now - 600, $now - 600);
+
+        $exitCode = Artisan::call('queue:health', [
+            '--json' => true,
+            '--pending-minutes' => 15,
+        ]);
+        $report = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertFalse($report['healthy']);
+        $this->assertSame(1, $report['summary']['pending']);
+        $this->assertSame(1, $report['summary']['reserved']);
+        $this->assertSame(
+            ['pending_jobs_stale', 'reserved_jobs_stuck'],
+            array_column($report['warnings'], 'code'),
+        );
+
+        $this->artisan('queue:health', [
+            '--pending-minutes' => 15,
+            '--fail-on-warning' => true,
+        ])
+            ->expectsOutputToContain('pending_jobs_stale')
+            ->expectsOutputToContain('reserved_jobs_stuck')
+            ->expectsOutputToContain('No queue state was changed.')
+            ->assertFailed();
+    }
+
+    public function test_queue_health_command_warns_about_failed_jobs_and_unmonitorable_drivers(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.failed.driver' => 'database-uuids',
+        ]);
+
+        $this->insertFailedJob((string) Str::uuid(), $this->payload('App\Jobs\SendSmsJob'));
+
+        $exitCode = Artisan::call('queue:health', ['--json' => true]);
+        $report = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertFalse($report['healthy']);
+        $this->assertSame(1, $report['summary']['failed']);
+        $this->assertSame(['failed_jobs_present'], array_column($report['warnings'], 'code'));
+
+        config([
+            'queue.default' => 'sync',
+            'queue.failed.driver' => 'null',
+        ]);
+
+        $exitCode = Artisan::call('queue:health', ['--json' => true]);
+        $report = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertFalse($report['healthy']);
+        $this->assertFalse($report['summary']['database_queue']);
+        $this->assertNull($report['summary']['pending']);
+        $this->assertNull($report['summary']['oldest_reserved_at']);
+        $this->assertNull($report['summary']['failed']);
+        $this->assertSame(
+            ['queue_not_monitorable', 'failed_jobs_not_monitorable'],
+            array_column($report['warnings'], 'code'),
+        );
+    }
+
+    public function test_queue_health_command_rejects_invalid_thresholds(): void
+    {
+        $this->artisan('queue:health', ['--pending-minutes' => -1])
+            ->expectsOutputToContain('zero or greater')
+            ->assertFailed();
+
+        $this->artisan('queue:health', ['--failed-threshold' => -1])
+            ->expectsOutputToContain('zero or greater')
+            ->assertFailed();
     }
 }

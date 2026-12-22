@@ -33,6 +33,7 @@ class QueueHealthService
      *   reserved: int|null,
      *   delayed: int|null,
      *   oldest_pending_at: CarbonImmutable|null,
+     *   oldest_reserved_at: CarbonImmutable|null,
      *   failed: int|null,
      *   latest_failed_at: CarbonImmutable|null,
      *   failed_driver: string,
@@ -53,6 +54,7 @@ class QueueHealthService
         $reserved = null;
         $delayed = null;
         $oldestPendingAt = null;
+        $oldestReservedAt = null;
 
         if ($databaseQueue) {
             $query = $this->jobsTableQuery($connectionConfig);
@@ -61,9 +63,14 @@ class QueueHealthService
             $reserved = (clone $query)->whereNotNull('reserved_at')->count();
             $delayed = (clone $query)->whereNull('reserved_at')->where('available_at', '>', $now)->count();
             $oldest = (clone $query)->whereNull('reserved_at')->min('created_at');
+            $oldestReserved = (clone $query)->whereNotNull('reserved_at')->min('reserved_at');
 
             if ($oldest !== null) {
                 $oldestPendingAt = CarbonImmutable::createFromTimestamp((int) $oldest);
+            }
+
+            if ($oldestReserved !== null) {
+                $oldestReservedAt = CarbonImmutable::createFromTimestamp((int) $oldestReserved);
             }
         }
 
@@ -93,6 +100,7 @@ class QueueHealthService
             'reserved' => $reserved,
             'delayed' => $delayed,
             'oldest_pending_at' => $oldestPendingAt,
+            'oldest_reserved_at' => $oldestReservedAt,
             'failed' => $failed,
             'latest_failed_at' => $latestFailedAt,
             'failed_driver' => $failedDriver,
