@@ -1,11 +1,11 @@
 :root {
     --iems-navy: #0f2b46;
     --iems-navy-2: #163a5f;
-    --iems-accent: #2f6fed;
-    --iems-accent-soft: rgba(47, 111, 237, .14);
+    --iems-accent: #2563d9;
+    --iems-accent-soft: rgba(37, 99, 217, .14);
     --iems-bg: #f4f6fb;
     --iems-text: #1f2d3d;
-    --iems-muted: #64748b;
+    --iems-muted: #566375;
     --iems-border: #e3e8f0;
     --sidebar-width: 264px;
 }
@@ -112,7 +112,7 @@ main:focus, main:focus-visible { outline: none; }
     font-size: .68rem;
     text-transform: uppercase;
     letter-spacing: .09em;
-    color: #7f95ab;
+    color: #8fa5ba;
     margin: 1.1rem .75rem .4rem;
     font-weight: 600;
 }
@@ -224,8 +224,8 @@ main:focus, main:focus-visible { outline: none; }
 }
 
 .stat-icon.blue { background: #e7f0ff; color: #2459c9; }
-.stat-icon.green { background: #e5f7ee; color: #178a52; }
-.stat-icon.amber { background: #fff4e0; color: #b57312; }
+.stat-icon.green { background: #e5f7ee; color: #117a46; }
+.stat-icon.amber { background: #fff4e0; color: #8a5708; }
 .stat-icon.red { background: #fdeaea; color: #b42318; }
 .stat-icon.purple { background: #f0eaff; color: #6c3fd1; }
 
@@ -247,7 +247,7 @@ main:focus, main:focus-visible { outline: none; }
 .badge-soft { font-weight: 600; padding: .32em .6em; border-radius: 6px; font-size: .72rem; }
 .badge-soft.green { background: #e5f7ee; color: #147a49; }
 .badge-soft.blue { background: #e7f0ff; color: #2459c9; }
-.badge-soft.amber { background: #fff4e0; color: #a86a0c; }
+.badge-soft.amber { background: #fff4e0; color: #8a5708; }
 .badge-soft.red { background: #fdeaea; color: #b42318; }
 .badge-soft.gray { background: #eef1f5; color: #526173; }
 .badge-soft.purple { background: #f0eaff; color: #6c3fd1; }
@@ -257,7 +257,7 @@ main:focus, main:focus-visible { outline: none; }
 .btn-primary:hover, .btn-primary:focus { background: #255bc7; border-color: #255bc7; }
 
 .form-label { font-size: .8rem; font-weight: 600; color: #3d4c5e; margin-bottom: .3rem; }
-.form-control, .form-select { border-radius: 8px; border-color: #d8e0ea; font-size: .88rem; }
+.form-control, .form-select { border-radius: 8px; border-color: #7f8da0; font-size: .88rem; }
 .form-control:focus, .form-select:focus { border-color: var(--iems-accent); box-shadow: 0 0 0 .18rem rgba(47,111,237,.12); }
 .form-text { font-size: .75rem; }
 

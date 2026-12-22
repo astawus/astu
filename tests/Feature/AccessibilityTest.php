@@ -581,4 +581,151 @@ class AccessibilityTest extends TestCase
         $this->assertStringContainsString('first.focus()', $js);
         $this->assertStringContainsString('last.focus()', $js);
     }
+
+    public function test_app_css_text_palette_meets_wcag_aa_contrast_ratios(): void
+    {
+        $css = File::get(public_path('assets/app.css'));
+        $text = $this->cssVariable($css, 'iems-text');
+        $muted = $this->cssVariable($css, 'iems-muted');
+        $accent = $this->cssVariable($css, 'iems-accent');
+        $navy = $this->cssVariable($css, 'iems-navy');
+        $background = $this->cssVariable($css, 'iems-bg');
+        $white = '#ffffff';
+        $tableHead = '#f8fafc';
+        $sidebarEnd = '#0b2136';
+
+        $this->assertContrastAtLeast($text, $white, 4.5, 'Body text on white');
+        $this->assertContrastAtLeast($text, $background, 4.5, 'Body text on page background');
+        $this->assertContrastAtLeast($muted, $white, 4.5, 'Muted text on white');
+        $this->assertContrastAtLeast($muted, $background, 4.5, 'Muted text on page background');
+        $this->assertContrastAtLeast($muted, $tableHead, 4.5, 'Table header text on table head background');
+        $this->assertContrastAtLeast($accent, $white, 4.5, 'Accent text on white');
+        $this->assertContrastAtLeast($accent, $background, 4.5, 'Accent text on page background');
+        $this->assertContrastAtLeast($white, $accent, 4.5, 'Primary button text on accent');
+        $this->assertContrastAtLeast($white, $this->cssRuleColor($css, '.btn-primary:hover, .btn-primary:focus', 'background'), 4.5, 'Primary button hover text');
+        $this->assertContrastAtLeast($navy, $white, 4.5, 'Page title on white');
+        $this->assertContrastAtLeast($navy, $background, 4.5, 'Page title on page background');
+        $this->assertContrastAtLeast($this->cssRuleColor($css, '.form-label', 'color'), $white, 4.5, 'Form label on white');
+        $this->assertContrastAtLeast($this->cssRuleColor($css, '.avatar-circle', 'color'), $this->cssRuleColor($css, '.avatar-circle', 'background'), 4.5, 'Avatar text');
+        $this->assertContrastAtLeast($this->cssRuleColor($css, '.login-brand .logo', 'color'), $this->cssRuleColor($css, '.login-brand .logo', 'background'), 4.5, 'Login brand text');
+
+        $sidebarText = [
+            '.sidebar' => 'Sidebar body text',
+            '.sidebar-brand .brand-text small' => 'Sidebar brand subtitle',
+            '.nav-section' => 'Sidebar section label',
+            '.sidebar-nav .nav-link' => 'Sidebar navigation link',
+        ];
+
+        foreach ($sidebarText as $selector => $label) {
+            $foreground = $this->cssRuleColor($css, $selector, 'color');
+            $this->assertContrastAtLeast($foreground, $navy, 4.5, $label.' on sidebar top');
+            $this->assertContrastAtLeast($foreground, $sidebarEnd, 4.5, $label.' on sidebar bottom');
+        }
+    }
+
+    public function test_app_css_status_and_control_colors_meet_wcag_aa_contrast_ratios(): void
+    {
+        $css = File::get(public_path('assets/app.css'));
+        $white = '#ffffff';
+        $background = $this->cssVariable($css, 'iems-bg');
+
+        $badges = [
+            '.badge-soft.green' => 'Green badge',
+            '.badge-soft.blue' => 'Blue badge',
+            '.badge-soft.amber' => 'Amber badge',
+            '.badge-soft.red' => 'Red badge',
+            '.badge-soft.gray' => 'Gray badge',
+            '.badge-soft.purple' => 'Purple badge',
+        ];
+
+        foreach ($badges as $selector => $label) {
+            $this->assertContrastAtLeast(
+                $this->cssRuleColor($css, $selector, 'color'),
+                $this->cssRuleColor($css, $selector, 'background'),
+                4.5,
+                $label
+            );
+        }
+
+        $statIcons = [
+            '.stat-icon.blue' => 'Blue stat icon',
+            '.stat-icon.green' => 'Green stat icon',
+            '.stat-icon.amber' => 'Amber stat icon',
+            '.stat-icon.red' => 'Red stat icon',
+            '.stat-icon.purple' => 'Purple stat icon',
+        ];
+
+        foreach ($statIcons as $selector => $label) {
+            $this->assertContrastAtLeast(
+                $this->cssRuleColor($css, $selector, 'color'),
+                $this->cssRuleColor($css, $selector, 'background'),
+                4.5,
+                $label
+            );
+        }
+
+        $formBorder = $this->cssRuleColor($css, '.form-control, .form-select', 'border-color');
+        $this->assertContrastAtLeast($formBorder, $white, 3.0, 'Form control border on white');
+        $this->assertContrastAtLeast($formBorder, $background, 3.0, 'Form control border on page background');
+    }
+
+    private function cssVariable(string $css, string $name): string
+    {
+        $pattern = '/--'.preg_quote($name, '/').'\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/';
+        $this->assertSame(1, preg_match($pattern, $css, $matches), 'Missing CSS variable --'.$name.'.');
+
+        return $matches[1];
+    }
+
+    private function cssRuleColor(string $css, string $selector, string $property): string
+    {
+        $quotedSelector = str_replace(', ', ',\s*', preg_quote($selector, '/'));
+        $pattern = '/(?:^|[}\s])'.$quotedSelector.'\s*\{([^}]*)\}/m';
+        $this->assertSame(1, preg_match($pattern, $css, $rule), 'Missing CSS rule '.$selector.'.');
+
+        $propertyPattern = '/(?<![a-z-])'.preg_quote($property, '/').'\s*:\s*(var\((--[a-z0-9-]+)\)|#[0-9a-fA-F]{3,6})/';
+        $this->assertSame(1, preg_match($propertyPattern, $rule[1], $declaration), 'Missing '.$property.' in '.$selector.'.');
+
+        if (str_starts_with($declaration[1], 'var(')) {
+            return $this->cssVariable($css, substr($declaration[2], 2));
+        }
+
+        return $declaration[1];
+    }
+
+    private function assertContrastAtLeast(string $foreground, string $background, float $minimum, string $label): void
+    {
+        $ratio = $this->relativeLuminance($foreground, $background);
+        $this->assertGreaterThanOrEqual(
+            $minimum,
+            round($ratio, 2),
+            sprintf('%s contrast %.2f:1 is below %.2f:1 (%s on %s).', $label, $ratio, $minimum, $foreground, $background)
+        );
+    }
+
+    private function relativeLuminance(string $foreground, string $background): float
+    {
+        $first = $this->luminance($foreground);
+        $second = $this->luminance($background);
+
+        return (max($first, $second) + 0.05) / (min($first, $second) + 0.05);
+    }
+
+    private function luminance(string $hex): float
+    {
+        $hex = ltrim($hex, '#');
+
+        if (strlen($hex) === 3) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+
+        $channels = [];
+
+        foreach ([0, 2, 4] as $offset) {
+            $value = hexdec(substr($hex, $offset, 2)) / 255;
+            $channels[] = $value <= 0.03928 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }
+
+        return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+    }
 }
