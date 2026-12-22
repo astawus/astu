@@ -30,7 +30,21 @@
                 </select>
             </div>
             <div class="col-md-8 small text-muted">
-                Indicators are computed from live records. Regression predictions are a screening signal, not a guarantee of future performance.
+                <div>Indicators are computed from live records. Regression predictions are a screening signal, not a guarantee of future performance.</div>
+                <div class="mt-1" data-analytics-freshness>
+                    @if ($cacheFailed)
+                        Analytics cache unavailable; computed live at {{ $computedAtDisplay }} and nothing was cached.
+                    @elseif ($cacheTtl === 0)
+                        Computed live at {{ $computedAtDisplay }} (analytics caching is disabled).
+                    @elseif ($cached)
+                        Cached result computed {{ $computedAtDisplay }}; cached aggregates can lag behind new records for up to {{ $cacheTtl }} seconds.
+                    @else
+                        Computed live at {{ $computedAtDisplay }} and cached for up to {{ $cacheTtl }} seconds.
+                    @endif
+                    @if ($cacheTtl > 0 && ! $cacheFailed)
+                        <a href="{{ route('analytics.index', array_filter(['academic_year_id' => $year?->id, 'refresh' => 1])) }}" class="link-primary ms-1">Refresh now</a>
+                    @endif
+                </div>
             </div>
         </form>
     </div>
@@ -148,11 +162,11 @@
                     <tbody>
                         @forelse ($finance as $row)
                             <tr>
-                                <td class="text-capitalize">{{ str_replace('_', ' ', $row->category) }}</td>
-                                <td class="text-end">{{ number_format((float) $row->billed, 2) }}</td>
-                                <td class="text-end text-success">{{ number_format((float) $row->collected, 2) }}</td>
-                                <td class="text-end text-danger">{{ number_format((float) $row->outstanding, 2) }}</td>
-                                <td class="text-end">{{ (float) $row->billed > 0 ? round((float) $row->collected / (float) $row->billed * 100, 1) : 0 }}%</td>
+                                <td class="text-capitalize">{{ str_replace('_', ' ', $row['category']) }}</td>
+                                <td class="text-end">{{ number_format($row['billed'], 2) }}</td>
+                                <td class="text-end text-success">{{ number_format($row['collected'], 2) }}</td>
+                                <td class="text-end text-danger">{{ number_format($row['outstanding'], 2) }}</td>
+                                <td class="text-end">{{ $row['billed'] > 0 ? round($row['collected'] / $row['billed'] * 100, 1) : 0 }}%</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="text-muted small">No invoices yet.</td></tr>
@@ -178,8 +192,8 @@
                         @forelse ($risk as $row)
                             <tr>
                                 <td>
-                                    <a href="{{ route('results.student', $row['student']) }}" class="text-decoration-none fw-semibold">{{ $row['student']->fullName() }}</a>
-                                    <div class="small text-muted">{{ $row['student']->student_number }}</div>
+                                    <a href="{{ route('results.student', $row['student_id']) }}" class="text-decoration-none fw-semibold">{{ $row['student_name'] }}</a>
+                                    <div class="small text-muted">{{ $row['student_number'] }}</div>
                                 </td>
                                 <td class="small">{{ $row['grade'] }} {{ $row['section'] }}</td>
                                 <td class="text-end">{{ $row['average'] !== null ? number_format($row['average'], 1).'%' : '—' }}</td>

@@ -104,11 +104,11 @@ class QueryEfficiencyTest extends TestCase
         $this->studentWithPerformance($context, 'PERF-002', 75);
 
         // Warm authenticated user/role resolution before measuring steady-state page queries.
-        $this->actingAs($context['admin'])->get(route('analytics.index'))->assertOk();
+        $this->actingAs($context['admin'])->get(route('analytics.index', ['refresh' => 1]))->assertOk();
 
         $first = null;
         $firstQueries = $this->countQueries(function () use (&$first, $context) {
-            $first = $this->actingAs($context['admin'])->get(route('analytics.index'))->assertOk();
+            $first = $this->actingAs($context['admin'])->get(route('analytics.index', ['refresh' => 1]))->assertOk();
         });
 
         $first->assertViewHas('risk', fn ($rows) => $rows->count() === 0);
@@ -119,7 +119,7 @@ class QueryEfficiencyTest extends TestCase
 
         $second = null;
         $secondQueries = $this->countQueries(function () use (&$second, $context) {
-            $second = $this->actingAs($context['admin'])->get(route('analytics.index'))->assertOk();
+            $second = $this->actingAs($context['admin'])->get(route('analytics.index', ['refresh' => 1]))->assertOk();
         });
 
         $second->assertViewHas('risk', fn ($rows) => $rows->count() === 10);
