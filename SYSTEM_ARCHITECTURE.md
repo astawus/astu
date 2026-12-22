@@ -11,13 +11,13 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (286) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 342 routes
+Laravel 13 ── routes/web.php (292) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 348 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard)
         ├── Eloquent models (76) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30)
@@ -49,7 +49,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -62,14 +62,15 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (87 permissions, 17 roles, super admin) |
 | `database/factories` | 30 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `exams/marks-import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 48 feature test classes (280 tests) |
+| `tests/Feature` | 49 feature test classes (284 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51110008801`, pass 46, tests 280/6322 on SQLite and
-  280/6322 on MariaDB 10.11, commit `050d9db`; previous pass 45 run `51105047369`, tests
+  (`astawus/astu`; latest verified run `51117215885`, pass 47, tests 284/6437 on SQLite and
+  284/6437 on MariaDB 10.11, commit `167d3a3`; previous pass 46 run `51110008801`, tests
+  280/6322, commit `050d9db`; previous pass 45 run `51105047369`, tests
   280/6322, commit `11f369d`; previous pass 44 run `51099384695`, tests 278/6179, commit `62d32b9`;
   previous pass 43 run `51047911646`, tests 275/6132, commit `f31c325`;
   previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
@@ -521,9 +522,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51110008801` passed all four jobs
-  (pass 46, tests 280/6322 on SQLite and 280/6322 on MariaDB, commit `050d9db`; previous pass
-  45 run `51105047369`, tests 280/6322, commit `11f369d`; previous pass 44 run
+  the `astawus/astu` repository; latest verified run `51117215885` passed all four jobs
+  (pass 47, tests 284/6437 on SQLite and 284/6437 on MariaDB, commit `167d3a3`; previous pass
+  46 run `51110008801`, tests 280/6322, commit `050d9db`; previous pass 45 run
+  `51105047369`, tests 280/6322, commit `11f369d`; previous pass 44 run
   `51099384695`, tests 278/6179, commit `62d32b9`; previous pass 43 run
   `51047911646`, tests 275/6132, commit `f31c325`; previous pass 42 run
   `51006331792`, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
@@ -822,6 +824,25 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   or Blade view changes. Commit `050d9db`; GitHub Actions CI run `51110008801` passed all
   four jobs (`tests` 280/6322 on SQLite, `database` MariaDB migrations/seeders + 280/6322,
   `lint`, `static`).
+
+  Pass 47 added the exam marks CSV import wizard: `ExamMarkImportService` parses BOM-stripped
+  CSV headers, auto-maps/suggests `student_number`, `roll_number`, `marks_obtained`, `absent`
+  and `remarks`, validates mappings (one identifier + one mark/absence field, no duplicates),
+  dry-runs row validation against active students actively enrolled in the exam's section and
+  school (rejecting ambiguous/mismatched roll numbers, duplicate students, invalid absence
+  flags, absent-with-marks, non-numeric/out-of-range marks and long remarks), and imports
+  valid rows in a transaction upserting `exam_marks` on `exam_id` + `student_id` while
+  preserving `entered_by`, setting `updated_by`, auditing `exam.marks_imported` and deleting
+  local-disk state (`imports/{schoolId}/exam-marks/{token}.{csv,json}`, one-day pruning).
+  `ExamMarkImportController` adds 6 web routes under `can:exams.marks` (form, template,
+  analyze via the `student_csv` profile, dry-run preview, confirm and CSV error report);
+  locked/published exams block changes. New `exams/marks-import.blade.php` view and **Import
+  CSV** link on `exams/show.blade.php`; `ExamMarkImportTest` 4 tests / 109 assertions; suite
+  **284/6437** across 49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP
+  report), 24 migrations, 91 tables, 87 permissions and 17 roles unchanged; no dependency or
+  config/env changes. Commit `167d3a3`; GitHub Actions CI run `51117215885` passed all four
+  jobs (`tests` 284/6437 on SQLite, `database` MariaDB migrations/seeders + 284/6437, `lint`,
+  `static`).
 
 ## 12. Extension points
 

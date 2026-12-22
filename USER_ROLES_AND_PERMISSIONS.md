@@ -94,7 +94,9 @@ one school.
   palette and WCAG AA contrast tests) changes no permissions, roles or routes, so no
   seeder re-run is required. Pass 46 (MariaDB CI database job and portable backup test)
   changes no permissions, roles or routes; the local MariaDB seeder and CI MariaDB seeder
-  both confirm the same 87 permissions and 17 roles, so no seeder re-run is required.
+  both confirm the same 87 permissions and 17 roles, so no seeder re-run is required. Pass 47
+  (exam marks CSV import wizard) adds 6 web routes under the existing `exams.marks` guard and
+  changes no permissions, roles or grants, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

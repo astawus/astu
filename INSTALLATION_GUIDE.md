@@ -175,7 +175,9 @@ C:\xampp\php\php.exe artisan storage:link
   WCAG audit, Bootstrap component states outside `app.css` and PDF accessibility limits are
   recorded as K-61. Pass 46 makes no application/config changes (CI MariaDB job and test
   portability only); local MariaDB migration/seed completed 24 migrations, 91 tables, 87
-  permissions and 17 roles.
+  permissions and 17 roles. Pass 47 adds the exam marks CSV import wizard (new controller,
+  service and Blade view plus an Import CSV link on the exam page) with no migration or
+  config/env changes.
 
 ### 2.6 Serve the application
 
@@ -378,8 +380,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 280 passed / 6322 assertions (48 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 284 passed / 6437 assertions (49 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
@@ -395,7 +397,9 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51110008801` (commit `050d9db`, pass 46) passed all four jobs
+`51117215885` (commit `167d3a3`, pass 47) passed all four jobs
+(`tests` 284/6437 on SQLite, `database` MariaDB 10.11 migrations/seeders + 284/6437, `lint`,
+`static`); pass 46 run `51110008801` (commit `050d9db`) passed all four jobs
 (`tests` 280/6322 on SQLite, `database` MariaDB 10.11 migrations/seeders + 280/6322, `lint`,
 `static`); pass 45 run `51105047369` (commit `11f369d`) passed all three jobs
 (`tests` 280/6322, `lint`, `static`); pass 44 run `51099384695` (commit `62d32b9`) passed all three jobs

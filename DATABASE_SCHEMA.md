@@ -54,7 +54,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   no schema change; pass 46 (MariaDB 10.11 CI `database` job and portable backup test) makes
   no schema change either and verifies the same 24 migrations and 91 tables on MariaDB in CI
   (local MariaDB migration/seed completed in pass 46 with 24 migrations, 91 tables, 87
-  permissions and 17 roles); still 24 migrations (21 application + 3 framework) and 91
+  permissions and 17 roles); pass 47 (exam marks CSV import wizard) reuses the existing
+  `exam_marks` table and makes no schema change either, storing only temporary per-user CSV
+  state on the local disk; still 24 migrations (21 application + 3 framework) and 91
   tables.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).

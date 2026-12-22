@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 46 - MariaDB CI database job and portable database backup test)
+Last updated: 2026-12-22 (hardening pass 47 - exam marks CSV import wizard)
 
 ## 1. Vision
 
@@ -102,6 +102,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Exam types: continuous assessment, class test, quiz, assignment, midterm, final,
   practical, oral, other; max marks, pass marks, weight, date, duration, instructions.
 - Marks entry per active student; absent students recorded explicitly.
+- Exam marks CSV import wizard (pass 47): upload a CSV, map columns to `student_number`
+  (or aliases), `roll_number`, `marks_obtained`, `absent` and `remarks`, preview validated
+  rows without writing, download row errors as CSV and confirm importing only valid rows
+  against the exam section's active roster. Existing marks are updated in place
+  (`exam_id` + `student_id`) while preserving `entered_by`; locked or published exams block
+  imports.
 - Lifecycle: draft → submitted → approved → published → locked, with a `result_approvals`
   trail and audit entries. Marks cannot change after publication/lock.
 - Item analysis: descriptive statistics (count, mean, median, SD, min, max) plus
@@ -290,10 +296,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   canonical MIME type per extension. `App\Rules\ValidUpload` delegates to
   `App\Services\UploadService`, which is used by both validation and storage.
 - Every existing upload surface adopts the profiles: student admission/update photo and
-  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController`),
-  school logo (`SettingsController`), LMS library material and lesson file
-  (`LibraryController`, `CourseController`), assignment attachment and student submission
-  (`AssignmentController`).
+  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController` and
+  pass 47 `ExamMarkImportController`), school logo (`SettingsController`), LMS library
+  material and lesson file (`LibraryController`, `CourseController`), assignment attachment
+  and student submission (`AssignmentController`).
 - Filenames reject path separators, control characters, leading dots, excessive length and
   blocked script/executable segments (such as `notes.php.pdf`). Content must match the
   extension: PDF header, image type via `getimagesize` (with a 40-million-pixel cap), OLE
@@ -968,6 +974,49 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   48 classes. Pass 46 code pushed to `astawus/astu` (`main`, commit `050d9db`); GitHub
   Actions CI run `51110008801` passed all four jobs (`tests` 280/6322 on SQLite, `database`
   MariaDB 10.11 migrations/seeders + 280/6322, `lint`, `static`).
+
+### 3.36 Exam marks CSV import wizard (pass 47)
+
+- `App\Services\ExamMarkImportService` parses/normalizes CSV headers (UTF-8 BOM stripped),
+  suggests mappings for `student_number` (aliases `student_no`/`admission_number`/
+  `admission_no`/`student_code`), `roll_number` (`roll`/`roll_no`), `marks_obtained`
+  (`marks`/`mark`/`score`), `absent` (`is_absent`/`absence`/`absent_flag`) and `remarks`
+  (`remark`/`comment`/`note`); mapping validation rejects duplicate fields and requires at
+  least one of `student_number`/`roll_number` and at least one of `marks_obtained`/`absent`
+  (`student_id` is intentionally not accepted).
+- Row validation resolves only active students actively enrolled in the exam's section and
+  school, rejects ambiguous roll matches, mismatched student/roll pairs, duplicate students
+  in one file, invalid absence flags (accepts `yes`/`no`, `1`/`0`, `true`/`false`,
+  `absent`/`present`), absent rows with marks, present rows without numeric marks or marks
+  outside `0..max_marks`, and remarks over 255 characters. Temporary state is stored per
+  school, user and exam on the local disk under `imports/{schoolId}/exam-marks/{token}`
+  (`.csv` + `.json`) and expired state older than one day is pruned.
+- `App\Http\Controllers\ExamMarkImportController` adds 6 web routes under `can:exams.marks`:
+  wizard form (`GET /exams/{exam}/marks/import`), CSV template
+  (`GET /exams/{exam}/marks/import/template`), upload analyze
+  (`POST /exams/{exam}/marks/import/analyze`, `student_csv` upload profile), dry-run preview
+  (`POST /exams/{exam}/marks/import/preview`, no writes, first 25 rows shown), confirm
+  (`POST /exams/{exam}/marks/import/confirm`, requires preview stage, upserts `exam_marks` on
+  `exam_id` + `student_id`, preserves `entered_by`, sets `updated_by`, stores null marks for
+  absent rows and null for blank remarks, audits `exam.marks_imported` with imported/failed
+  counts and deletes temp state) and CSV error report
+  (`GET /exams/{exam}/marks/import/{token}/errors`). Locked or published exams refuse changes
+  (redirect with error; error report returns 403).
+- New `resources/views/exams/marks-import.blade.php` provides the three-stage upload/mapping/
+  preview wizard (summary cards, validation table, error report link, `data-confirm` import
+  button) with no inline scripts or styles; `resources/views/exams/show.blade.php` adds an
+  **Import CSV** link when `exams.marks` can edit marks.
+- New `ExamMarkImportTest` **4 tests / 109 assertions** covers permission/tenant/token/exam
+  ownership boundaries, template download, empty upload rejection, mapping validation,
+  dry-run no-write preview, error report CSV, confirm upsert/audit/state deletion, absent/
+  remarks/max-marks/duplicate/mismatch validation and locked/published blocking.
+- No permissions (87), roles (17), migrations/tables (24/91), schedules, dependencies or
+  config/env keys changed; 6 new web routes raise the total to **348 routes** (292 web + 53
+  API v1 + 2 callbacks + 1 CSP report) and Blade views changed (new wizard view + exam show
+  link). Full suite **284 tests / 6437 assertions** across 49 classes. Pass 47 code pushed to
+  `astawus/astu` (`main`, commit `167d3a3`); GitHub Actions CI run `51117215885` passed all
+  four jobs (`tests` 284/6437 on SQLite, `database` MariaDB 10.11 migrations/seeders +
+  284/6437, `lint`, `static`).
 
 ## 4. Non-functional requirements
 

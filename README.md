@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**280 tests / 6322 assertions**, 48 classes). Real SMS delivery and real online
+> passes (**284 tests / 6437 assertions**, 49 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -284,8 +284,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51110008801` passed all four jobs (`tests` 280/6322, `database` 280/6322 on
-  MariaDB 10.11, `lint`, `static`) on commit `050d9db`, pass 46; previous pass 45 run
+  verified run `51117215885` passed all four jobs (`tests` 284/6437, `database` 284/6437 on
+  MariaDB 10.11, `lint`, `static`) on commit `167d3a3`, pass 47; previous pass 46 run
+  `51110008801` passed all four jobs (`tests` 280/6322, `database` 280/6322 on
+  MariaDB 10.11, `lint`, `static`) on commit `050d9db`; previous pass 45 run
   `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`) on commit
   `11f369d`; previous pass 44 run `51099384695` passed all three jobs
   (`tests` 278/6179, `lint`, `static`) on commit `62d32b9`; previous pass 43 run `51047911646` passed all three jobs
@@ -327,8 +329,8 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **280 tests** across 48 classes covering tenancy, RBAC, two-factor
-  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
+  **284 tests** across 49 classes covering tenancy, RBAC, two-factor
+  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the exam marks CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -347,7 +349,8 @@ absence SMS and email templates, the student number format and an audit row.
   inbox (absences, announcements, payment verify/reject, unread/read/ownership rules),
   query-count stability for analytics risk, promotion review, guardian loading and streamed
   report exports, schema index coverage, MariaDB 10.11 CI migrations/seeders/full-suite
-  portability (pass 46), and accessibility document structure, labels,
+  portability (pass 46), exam marks CSV import dry-run/validation/upsert/audit and
+  locked/published blocking (pass 47), and accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
   alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
   tests.
@@ -377,9 +380,10 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 280/6322, `database` 280/6322 on
-  MariaDB 10.11, `lint`, `static`; pass 46 latest verified run `51110008801`, commit
-  `050d9db`, tests 280/6322 on SQLite and MariaDB; previous pass 45 run `51105047369`,
+  GitHub in `astawus/astu` and passes all jobs (`tests` 284/6437, `database` 284/6437 on
+  MariaDB 10.11, `lint`, `static`; pass 47 latest verified run `51117215885`, commit
+  `167d3a3`, tests 284/6437 on SQLite and MariaDB; previous pass 46 run `51110008801`,
+  commit `050d9db`, tests 280/6322; previous pass 45 run `51105047369`,
   commit `11f369d`, tests 280/6322; previous
   pass 44 run `51099384695`, commit `62d32b9`, tests 278/6179; previous
   pass 43 run `51047911646`, commit `f31c325`, tests 275/6132; previous

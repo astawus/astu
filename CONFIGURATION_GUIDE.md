@@ -629,6 +629,8 @@ optional `.env` settings are commented in `.env.example`:
   regression tests. Keep both assets deployed. Remaining manual WCAG audit, colour-blind
   review, Bootstrap component states outside `app.css` and PDF limits are recorded as K-61.
   Pass 46 makes no `.env` or asset changes (CI MariaDB job and test portability only).
+  Pass 47 (exam marks CSV import wizard) makes no `.env` or asset changes either; temporary
+  CSV import state uses the existing local disk and `student_csv` upload profile.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -673,6 +675,13 @@ optional `.env` settings are commented in `.env.example`:
   (class remains 12/133). Local MariaDB completed all 24 migrations, 91 tables, 87
   permissions and 17 roles; suite **280 tests / 6322 assertions**; CI run `51110008801`
   passed all four jobs (`tests`, `database`, `lint`, `static`).
+- Exam marks CSV import (pass 47; no `.env` options): the web wizard uses the existing
+  `student_csv` upload profile (4 MB, CSV only) and 6 web routes under `can:exams.marks`,
+  parses headers/mapping in `ExamMarkImportService`, stores temporary per-user/school/exam
+  state on the local disk under `imports/{schoolId}/exam-marks/{token}.{csv,json}` (pruned
+  after one day), dry-runs validation with no writes, downloads row errors as CSV, then
+  upserts `exam_marks` rows (`exam_id` + `student_id`) on confirm only for draft/unlocked
+  exams; no new config/env keys, table, permission or role.
 
 ## 8. PDF configuration
 

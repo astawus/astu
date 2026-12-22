@@ -196,7 +196,9 @@ or `.year.none.version.{generation}`; API overview uses the same pattern with
 `computed_at` timestamp; no table or column is added and source records remain the only
 source of truth. Pass 45 (CSS contrast palette/tests) adds no entity, relationship or
 schema change either; pass 46 (MariaDB CI database job and portable backup test) also adds
-no entity, relationship or schema change and keeps 24 migrations / 91 tables.
+no entity, relationship or schema change and keeps 24 migrations / 91 tables. Pass 47 (exam
+marks CSV import wizard) upserts existing `ExamMark` rows (`exam_id` + `student_id`) and adds
+no entity, relationship or schema change either (still 24 migrations / 91 tables).
 
 ## Identity rule
 

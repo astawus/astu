@@ -903,3 +903,40 @@ migrations/seeders + 280/6322, `lint`, `static`); local MariaDB completed all 24
 permissions, roles, dependencies, config/env keys or Blade views changed. Real-volume
 MariaDB `EXPLAIN`/workload tuning, worker supervision and queue scaling remain
 F-41/F-44/F-45.
+
+## 33. Exam marks CSV import wizard (pass 47)
+
+```mermaid
+flowchart TD
+    A[exams.marks user opens Exam detail] --> B[Import CSV link -> GET /exams/{exam}/marks/import]
+    B --> C[Download template GET .../marks/import/template]
+    C --> D[Upload CSV POST .../marks/import/analyze via student_csv profile]
+    D --> E{Upload valid?}
+    E -- no --> B
+    E -- yes --> F[Mapping screen: student_number, roll_number, marks_obtained, absent, remarks]
+    F --> G[POST .../marks/import/preview with column mapping]
+    G --> H[ExamMarkImportService dry-run: parse rows, resolve active students in exam section/school, validate]
+    H --> I[Preview first 25 rows, valid/invalid counts, error report link]
+    I --> J{Any valid rows?}
+    J -- no --> K[GET .../marks/import/{token}/errors CSV of failed rows]
+    J -- yes --> L{Exam locked or published?}
+    L -- yes --> M[Block: redirect back with error; errors report 403]
+    L -- no --> N[Confirm with data-confirm -> POST .../marks/import/confirm]
+    N --> O[Re-validate preview stage and exam state]
+    O --> P[Upsert exam_marks on exam_id + student_id; preserve entered_by; set updated_by; absent -> null mark]
+    P --> Q[Audit exam.marks_imported imported/failed/exam_id/original_name; delete temp state]
+    Q --> R[Redirect to exam page with summary]
+```
+
+`ExamMarkImportService` stores temporary state on the local disk under
+`imports/{schoolId}/exam-marks/{token}.{csv,json}` bound to school, user and token (cross-user,
+cross-school, cross-exam and unknown tokens return 404), prunes state older than one day, and
+writes nothing during dry-run preview. Confirm imports only valid rows and never accepts
+`student_id` directly. New `ExamMarkImportController` adds 6 web routes under the existing
+`exams.marks` permission; `ExamMarkImportTest` is 4 tests / 109 assertions. Pass 47 run
+`51117215885` on commit `167d3a3` passed all four jobs (`tests` 284/6437 on SQLite,
+`database` MariaDB 10.11 migrations/seeders + 284/6437, `lint`, `static`). Suite **284 tests /
+6437 assertions** across 49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP
+report); 24 migrations, 91 tables, 87 permissions and 17 roles unchanged; no dependency or
+config/env key changes. Remaining product expansion: guardian CSV import wizard; scale items
+stay F-41/F-44/F-45.

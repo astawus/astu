@@ -151,7 +151,10 @@ CSV exports always stream live). Pass 44 changes no backup/restore behaviour. Pa
 (CSS palette contrast hardening and contrast tests) changes no backup/restore behaviour
 either. Pass 46 (MariaDB 10.11 CI `database` job and portable backup test) changes no
 backup/restore behaviour either; `DatabaseBackupTest` only temporarily selects `sqlite`
-`:memory:` for its in-memory refusal test and restores the default.
+`:memory:` for its in-memory refusal test and restores the default. Pass 47 (exam marks CSV
+import wizard) also changes no backup/restore behaviour; its temporary upload state lives in
+the local disk `imports/{schoolId}/exam-marks/` area and is not part of database/files
+backups.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

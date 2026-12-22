@@ -68,7 +68,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `StudentImportWizardTest` (4 tests / 91 assertions; suite 153 tests / 2553 assertions /
 > 34 classes; 303 routes: 254 web + 47 API v1 + 2 callbacks; no new permission or migration).
 > Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
-> passed all three jobs (`tests` 153/2553, `lint`, `static`).
+> passed all three jobs (`tests` 153/2553, `lint`, `static`). Pass 47 reused the same
+> three-stage wizard pattern for exam marks CSV import under the existing `exams.marks`
+> permission (see pass 47 history entry).
 >
 > Pass 14 implemented F-29 (timetable substitutions and exam invigilation rosters):
 > `timetable_substitutions` + `TimetableSubstitutionController` (weekday/date-filtered
@@ -625,6 +627,25 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `51110008801` passed all four jobs (`tests` 280/6322 on SQLite, `database` MariaDB
 > migrations/seeders + 280/6322, `lint`, `static`). Remaining scale items stay F-41/F-44/F-45.
 >
+> Pass 47 added the exam marks CSV import wizard (Phase 7 product expansion): new
+> `ExamMarkImportService` and `ExamMarkImportController` with 6 web routes under the existing
+> `exams.marks` permission (wizard form, CSV template, analyze via the `student_csv` profile,
+> dry-run preview with first 25 rows and error report, confirm upserting `exam_marks` on
+> `exam_id` + `student_id`, preserving `entered_by`, writing `updated_by`, auditing
+> `exam.marks_imported` and deleting temporary local-disk state), new
+> `resources/views/exams/marks-import.blade.php` three-stage wizard and an **Import CSV** link
+> on `resources/views/exams/show.blade.php`; mapping aliases cover `student_number`,
+> `roll_number`, `marks_obtained`, `absent` and `remarks`, validation resolves active students
+> enrolled in the exam's section and rejects ambiguous/mismatched roll numbers, duplicate
+> students, invalid absence flags, absent-with-marks, out-of-range marks and long remarks, and
+> locked/published exams block changes. New `ExamMarkImportTest` **4 tests / 109 assertions**;
+> full suite **284 tests / 6437 assertions** across 49 classes; 348 routes (292 web + 53 API
+> v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles and 8
+> schedules unchanged; no dependency or config/env changes. Pushed to `astawus/astu` (`main`,
+> commit `167d3a3`); GitHub Actions CI run `51117215885` passed all four jobs (`tests`
+> 284/6437 on SQLite, `database` MariaDB migrations/seeders + 284/6437, `lint`, `static`).
+> Remaining marks/guardian import work is the guardian wizard; scale items stay F-41/F-44/F-45.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -681,8 +702,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > event-driven invalidation for normal Eloquent writes, pass 42 cached the API overview
 > and added failure-path tests, pass 43 added scheduled read-only `queue:health` warnings
 > for stale pending/reserved and failed jobs, pass 44 cached the reports index summary
-> with freshness/refresh while CSV exports remain live, and pass 46 added the MariaDB 10.11
-> `database` CI job (migrations/seeders/full-suite portability);
+> with freshness/refresh while CSV exports remain live, pass 46 added the MariaDB 10.11
+> `database` CI job (migrations/seeders/full-suite portability), and pass 47 added the exam
+> marks CSV import wizard (dry-run preview, error report, confirmed upsert, locked/published
+> blocking);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31-F-33, F-35, F-37, F-41-F-50; F-41 dashboard caching delivered in

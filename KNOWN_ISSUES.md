@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (342 routes: 286 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (348 routes: 292 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 24 migrations (21 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (280 tests / 6322 assertions / 48 test classes at last verification).
+  should match it (284 tests / 6437 assertions / 49 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -695,6 +695,27 @@ The High items below are blocked external integrations, not regressions.
   all four jobs (`tests` 280/6322 on SQLite, `database` MariaDB 10.11 migrations/seeders +
   280/6322, `lint`, `static`). Real-volume MariaDB workload tuning, worker supervision and
   horizontal queue scaling remain F-41/F-44/F-45.
+- Pass 47 added the exam marks CSV import wizard: 6 web routes under the existing
+  `exams.marks` permission (wizard form, template, analyze via the `student_csv` upload
+  profile, dry-run preview, confirm and CSV error report), new
+  `ExamMarkImportService`/`ExamMarkImportController`/`exams/marks-import.blade.php` view and a
+  `resources/views/exams/show.blade.php` **Import CSV** link. Rows resolve only active
+  students actively enrolled in that exam's section/school by `student_number` or
+  `roll_number`; duplicate students, ambiguous/mismatched roll numbers, invalid absence flags,
+  absent-with-marks, non-numeric/out-of-range marks (`0..max_marks`) and remarks over 255
+  characters fail validation. Preview never writes; confirm imports only valid rows, upserts
+  `exam_marks` on `exam_id` + `student_id`, preserves `entered_by`, sets `updated_by`, audits
+  `exam.marks_imported` and deletes temporary local-disk state (`imports/{schoolId}/exam-marks/`,
+  pruned after one day); locked/published exams block changes. Limits: CSV only (no
+  XLSX/ODS), same-section active roster only, no SMS/notification dispatch on import, no
+  cross-term/section bulk transfer and no undo beyond re-import/editing marks. New
+  `ExamMarkImportTest` 4 tests / 109 assertions; suite **284 tests / 6437 assertions** across
+  49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP report); no migrations
+  (24), tables (91), permissions (87), roles (17), schedules, dependencies or config/env
+  changes. Pushed to `astawus/astu` (`main`, commit `167d3a3`); GitHub Actions CI run
+  `51117215885` passed all four jobs (`tests` 284/6437 on SQLite, `database` MariaDB
+  migrations/seeders + 284/6437, `lint`, `static`). Remaining product expansion: guardian CSV
+  wizard; scale items stay F-41/F-44/F-45.
 
 ## 8. How to report a new issue
 

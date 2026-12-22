@@ -3,6 +3,19 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 47 (2026-12-22)
+
+### Added
+
+- **Exam marks CSV import wizard (pass 47)**:
+  - `App\Services\ExamMarkImportService` parses CSV headers (strips UTF-8 BOM), suggests and validates a column mapping for `student_number` (aliases `student_no`/`admission_number`/`admission_no`/`student_code`), `roll_number` (`roll`/`roll_no`), `marks_obtained` (`marks`/`mark`/`score`), `absent` (`is_absent`/`absence`/`absent_flag`) and `remarks` (`remark`/`comment`/`note`), requiring at least one identifier (`student_number` or `roll_number`) and at least one mark field (`marks_obtained` or `absent`); `student_id` is intentionally not accepted.
+  - Row validation resolves only active students actively enrolled in the exam's section and school, rejects ambiguous/mismatched roll numbers, duplicate student rows, missing identifiers, invalid yes/no or 1/0 absence flags, absence with marks, present rows without numeric marks in `0..max_marks`, and remarks over 255 characters; temporary state lives on the local disk under `imports/{schoolId}/exam-marks/{token}.{csv,json}` scoped to school, user and exam with one-day pruning.
+  - `App\Http\Controllers\ExamMarkImportController` adds 6 web routes under the existing `exams.marks` permission: wizard form (`GET /exams/{exam}/marks/import`), CSV template (`GET /exams/{exam}/marks/import/template`), upload analyze (`POST /exams/{exam}/marks/import/analyze`, existing `student_csv` profile), dry-run preview (`POST /exams/{exam}/marks/import/preview`, no mark writes, first 25 rows shown), confirm (`POST /exams/{exam}/marks/import/confirm`, upserts `exam_marks` on `exam_id` + `student_id`, preserves `entered_by`, sets `updated_by`, writes `remarks`/`is_absent`/null absent marks, audits `exam.marks_imported` and deletes temp state) and CSV error report (`GET /exams/{exam}/marks/import/{token}/errors`); locked or published exams block changes.
+  - New `resources/views/exams/marks-import.blade.php` three-stage wizard (upload, mapping, preview with dry-run counts/sample table, error report download, `data-confirm` import button) with no inline scripts or styles; `resources/views/exams/show.blade.php` adds an **Import CSV** link for users with `exams.marks` when marks are editable.
+  - New `tests/Feature/ExamMarkImportTest.php` (**4 tests / 109 assertions**) covers permission/tenant/token/exam ownership boundaries, template download, empty upload rejection, mapping validation, dry-run no-write preview, error report CSV, confirm upsert/audit/state deletion, absent/remarks/max-marks/duplicate/mismatch validation and locked/published blocking.
+  - Full suite **284 tests / 6437 assertions** across 49 classes; 348 non-vendor routes (292 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules, dependencies and config/env keys unchanged.
+  - CI / repository: pass 47 code commit `167d3a3` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51117215885` passed all four jobs (`tests` 284/6437 on SQLite, `database` migrations/seeders + 284/6437 on MariaDB 10.11, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 46 (2026-12-22)
 
 ### Added
