@@ -5,11 +5,15 @@ namespace App\Services\Analytics;
 use App\Models\AcademicYear;
 use App\Models\AssignmentSubmission;
 use App\Models\AttendanceRecord;
+use App\Models\Course;
 use App\Models\CourseEnrollment;
+use App\Models\Exam;
 use App\Models\ExamMark;
 use App\Models\Invoice;
 use App\Models\LessonProgress;
+use App\Models\Payment;
 use App\Models\QuizAttempt;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -21,6 +25,8 @@ use Throwable;
 class AnalyticsSummaryService
 {
     public const CACHE_VERSION = 'v1';
+
+    public const OVERVIEW_CACHE_VERSION = 'v1';
 
     public const VERSION_KEY = 'analytics.summary.version.school.%d';
 
@@ -34,18 +40,53 @@ class AnalyticsSummaryService
     public function summary(int $schoolId, ?AcademicYear $year, bool $refresh = false): array
     {
         $ttl = max(0, (int) config('analytics.cache_ttl', 300));
+        $compute = fn (): array => $this->compute($year);
 
         if ($ttl === 0) {
-            return [
-                'data' => $this->compute($year),
-                'computed_at' => now()->toIso8601String(),
-                'cached' => false,
-                'cache_ttl' => 0,
-                'cache_failed' => false,
-            ];
+            return $this->live($compute);
         }
 
-        $key = $this->cacheKey($schoolId, $year);
+        return $this->cached($this->cacheKey($schoolId, $year), $ttl, $compute, $refresh);
+    }
+
+    /**
+     * Cached API analytics overview with honest freshness metadata.
+     *
+     * @return array{data: array<string, mixed>, computed_at: string, cached: bool, cache_ttl: int, cache_failed: bool}
+     */
+    public function overview(int $schoolId, ?AcademicYear $year, bool $refresh = false): array
+    {
+        $ttl = max(0, (int) config('analytics.cache_ttl', 300));
+        $compute = fn (): array => $this->computeOverview($schoolId, $year);
+
+        if ($ttl === 0) {
+            return $this->live($compute);
+        }
+
+        return $this->cached($this->overviewCacheKey($schoolId, $year), $ttl, $compute, $refresh);
+    }
+
+    /**
+     * @param  callable(): array<string, mixed>  $compute
+     * @return array{data: array<string, mixed>, computed_at: string, cached: bool, cache_ttl: int, cache_failed: bool}
+     */
+    protected function live(callable $compute): array
+    {
+        return [
+            'data' => $compute(),
+            'computed_at' => now()->toIso8601String(),
+            'cached' => false,
+            'cache_ttl' => 0,
+            'cache_failed' => false,
+        ];
+    }
+
+    /**
+     * @param  callable(): array<string, mixed>  $compute
+     * @return array{data: array<string, mixed>, computed_at: string, cached: bool, cache_ttl: int, cache_failed: bool}
+     */
+    protected function cached(string $key, int $ttl, callable $compute, bool $refresh): array
+    {
         $cacheFailed = false;
 
         if ($refresh) {
@@ -76,7 +117,7 @@ class AnalyticsSummaryService
         }
 
         $computedAt = now()->toIso8601String();
-        $data = $this->compute($year);
+        $data = $compute();
 
         if (! $cacheFailed) {
             try {
@@ -104,6 +145,21 @@ class AnalyticsSummaryService
         return sprintf(
             'analytics.summary.%s.school.%d.year.%s.version.%s',
             self::CACHE_VERSION,
+            $schoolId,
+            $yearPart,
+            $this->version($schoolId),
+        );
+    }
+
+    public function overviewCacheKey(int $schoolId, ?AcademicYear $year): string
+    {
+        $yearPart = $year
+            ? $year->id.'-'.($year->updated_at?->timestamp ?? '0')
+            : 'none';
+
+        return sprintf(
+            'analytics.overview.%s.school.%d.year.%s.version.%s',
+            self::OVERVIEW_CACHE_VERSION,
             $schoolId,
             $yearPart,
             $this->version($schoolId),
@@ -276,6 +332,74 @@ class AnalyticsSummaryService
         ];
 
         return compact('byGrade', 'attendanceByMonth', 'subjectPerformance', 'finance', 'lms', 'risk', 'indicators');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function computeOverview(int $schoolId, ?AcademicYear $year): array
+    {
+        $attendanceQuery = AttendanceRecord::query()->when($year, function ($query) use ($year) {
+            $query->whereHas('session', fn ($session) => $session->whereBetween('date', [
+                $year->start_date->toDateString(),
+                $year->end_date->toDateString(),
+            ]));
+        });
+
+        $attendanceTotal = (clone $attendanceQuery)->count();
+        $attendancePresent = (clone $attendanceQuery)->whereIn('status', ['present', 'late'])->count();
+
+        $finance = Invoice::query()
+            ->selectRaw('category, SUM(amount) as billed, SUM(amount_paid) as collected, SUM(balance) as outstanding')
+            ->groupBy('category')
+            ->get()
+            ->map(fn ($row) => [
+                'category' => $row->category,
+                'billed' => round((float) $row->billed, 2),
+                'collected' => round((float) $row->collected, 2),
+                'outstanding' => round((float) $row->outstanding, 2),
+            ])->values();
+
+        return [
+            'school_id' => $schoolId,
+            'academic_year' => $year ? [
+                'id' => $year->id,
+                'name' => $year->name,
+            ] : null,
+            'students' => [
+                'active' => Student::query()->where('status', 'active')->count(),
+                'total' => Student::query()->count(),
+            ],
+            'teachers' => [
+                'active' => Teacher::query()->where('status', 'active')->count(),
+            ],
+            'attendance' => [
+                'records' => $attendanceTotal,
+                'present_or_late' => $attendancePresent,
+                'rate' => $attendanceTotal > 0
+                    ? round($attendancePresent / $attendanceTotal * 100, 2)
+                    : null,
+            ],
+            'finance' => [
+                'by_category' => $finance,
+                'pending_payments' => [
+                    'count' => Payment::query()->where('status', 'pending')->count(),
+                    'amount' => round((float) Payment::query()->where('status', 'pending')->sum('amount'), 2),
+                ],
+                'verified_payments' => [
+                    'count' => Payment::query()->where('status', 'verified')->count(),
+                    'amount' => round((float) Payment::query()->where('status', 'verified')->sum('amount'), 2),
+                ],
+            ],
+            'lms' => [
+                'published_courses' => Course::query()->where('status', 'published')->count(),
+                'enrollments' => CourseEnrollment::query()->count(),
+            ],
+            'exams' => [
+                'total' => Exam::query()->count(),
+                'published' => Exam::query()->whereNotNull('published_at')->count(),
+            ],
+        ];
     }
 
     /**

@@ -3,10 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Course;
 use App\Models\School;
 use App\Services\Analytics\AnalyticsSummaryService;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Store;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Tests\TestCase;
 
 class AnalyticsCachingTest extends TestCase
@@ -184,5 +189,192 @@ class AnalyticsCachingTest extends TestCase
 
         $key = app(AnalyticsSummaryService::class)->cacheKey($school->id, $structure['year']->fresh());
         $this->assertFalse(Cache::has($key));
+    }
+
+    public function test_analytics_dashboard_falls_back_to_live_when_cache_store_throws(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'FAIL-001']);
+
+        $this->swappingCache($this->failingCache(['get', 'put', 'forget', 'forever']), function () use ($admin): void {
+            $first = $this->actingAs($admin)->get(route('analytics.index'))->assertOk();
+            $first->assertViewHas('cached', false)
+                ->assertViewHas('cacheTtl', 300)
+                ->assertViewHas('cacheFailed', true)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1)
+                ->assertSee('Analytics cache unavailable')
+                ->assertDontSee('Refresh now');
+
+            $refresh = $this->actingAs($admin)->get(route('analytics.index', ['refresh' => 1]))->assertOk();
+            $refresh->assertViewHas('cached', false)
+                ->assertViewHas('cacheFailed', true)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1)
+                ->assertSee('Analytics cache unavailable')
+                ->assertDontSee('Refresh now');
+        });
+    }
+
+    public function test_analytics_cache_invalidation_write_failure_is_ignored(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'FAILINV-001']);
+
+        $this->actingAs($admin)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1);
+
+        $service = app(AnalyticsSummaryService::class);
+        $versionBefore = $service->version($school->id);
+
+        $this->swappingCache($this->failingCache(['forever']), function () use ($school, $structure, $service, $versionBefore): void {
+            $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'FAILINV-002']);
+
+            $this->assertDatabaseHas('students', ['student_number' => 'FAILINV-002']);
+            $this->assertSame($versionBefore, $service->version($school->id));
+        });
+
+        $this->actingAs($admin)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('cached', true)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1);
+    }
+
+    public function test_api_analytics_overview_caches_and_invalidates_on_writes(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'APICACHE-001']);
+
+        Sanctum::actingAs($admin, ['api']);
+
+        $first = $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', false)
+            ->assertJsonPath('data.school_id', $school->id)
+            ->assertJsonPath('data.students.total', 1)
+            ->assertJsonPath('data.lms.published_courses', 0);
+        $generatedAt = $first->json('data.generated_at');
+        $this->assertIsString($generatedAt);
+        $this->assertNotSame('', $generatedAt);
+
+        $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', true)
+            ->assertJsonPath('data.generated_at', $generatedAt)
+            ->assertJsonPath('data.students.total', 1);
+
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'APICACHE-002']);
+
+        $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', false)
+            ->assertJsonPath('data.students.total', 2);
+
+        $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', true)
+            ->assertJsonPath('data.students.total', 2);
+
+        Course::factory()->published()->create(['school_id' => $school->id]);
+
+        $afterCourse = $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', false)
+            ->assertJsonPath('data.lms.published_courses', 1);
+
+        $this->getJson('/api/v1/analytics/overview')->assertOk()
+            ->assertJsonPath('data.cached', true)
+            ->assertJsonPath('data.generated_at', $afterCourse->json('data.generated_at'));
+
+        $this->getJson('/api/v1/analytics/overview?refresh=1')->assertOk()
+            ->assertJsonPath('data.cached', false)
+            ->assertJsonPath('data.students.total', 2)
+            ->assertJsonPath('data.lms.published_courses', 1);
+
+        $key = app(AnalyticsSummaryService::class)->overviewCacheKey($school->id, $structure['year']->fresh());
+        $this->assertTrue(Cache::has($key));
+
+        $this->swappingCache($this->failingCache(['get', 'put', 'forget', 'forever']), function (): void {
+            $this->getJson('/api/v1/analytics/overview')->assertOk()
+                ->assertJsonPath('data.cached', false)
+                ->assertJsonPath('data.students.total', 2)
+                ->assertJsonPath('data.lms.published_courses', 1);
+        });
+    }
+
+    /**
+     * @param  array<int, string>  $failingMethods
+     */
+    private function failingCache(array $failingMethods): Repository
+    {
+        return new class(Cache::store()->getStore(), $failingMethods) extends Repository
+        {
+            /**
+             * @param  array<int, string>  $failingMethods
+             */
+            public function __construct(Store $store, private array $failingMethods)
+            {
+                parent::__construct($store);
+            }
+
+            public function get($key, $default = null): mixed
+            {
+                $this->failOn('get');
+
+                return parent::get($key, $default);
+            }
+
+            public function put($key, $value, $ttl = null)
+            {
+                $this->failOn('put');
+
+                return parent::put($key, $value, $ttl);
+            }
+
+            public function forever($key, $value)
+            {
+                $this->failOn('forever');
+
+                return parent::forever($key, $value);
+            }
+
+            public function forget($key)
+            {
+                $this->failOn('forget');
+
+                return parent::forget($key);
+            }
+
+            private function failOn(string $method): void
+            {
+                if (in_array($method, $this->failingMethods, true)) {
+                    throw new RuntimeException('Cache store unavailable: '.$method);
+                }
+            }
+        };
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function swappingCache(Repository $repository, callable $callback): mixed
+    {
+        $original = Cache::getFacadeRoot();
+        Cache::swap($repository);
+
+        try {
+            return $callback();
+        } finally {
+            Cache::swap($original);
+        }
     }
 }

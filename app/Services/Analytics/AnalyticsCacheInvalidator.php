@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\AssignmentSubmission;
 use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
+use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Exam;
 use App\Models\ExamMark;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\Model;
 class AnalyticsCacheInvalidator
 {
     /**
-     * Models whose writes change one or more analytics dashboard aggregates.
+     * Models whose writes change one or more cached analytics aggregates.
      *
      * @var array<int, class-string<Model>>
      */
@@ -33,6 +34,7 @@ class AnalyticsCacheInvalidator
         AssignmentSubmission::class,
         AttendanceRecord::class,
         AttendanceSession::class,
+        Course::class,
         CourseEnrollment::class,
         Exam::class,
         ExamMark::class,
