@@ -227,7 +227,9 @@ drivers without changing queue state, and exits failure only with `--fail-on-war
 warnings exist. Platform → Queue health also shows pending/reserved/delayed counts, oldest
 waiting/reservation timestamps and failed-job retry/forget controls (`platform.queue.manage`);
 a running worker is still required, the check never restarts a worker and retries do not
-guarantee delivery (K-62).
+guarantee delivery (K-62). Pass 44 (cached reports index summary) makes no SMS, queue or
+callback changes; cached report summaries are ephemeral/rebuildable and never record
+delivery or delivery status.
 
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each

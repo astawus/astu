@@ -3,6 +3,40 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 44 (2026-12-22)
+
+### Added
+
+- **Cached reports index summary with freshness and refresh controls (F-41 partial, K-63 narrowed)**:
+  - `AnalyticsSummaryService` adds `REPORT_CACHE_VERSION = 'v1'`, `reportSummary()` and
+    `reportCacheKey()` using key
+    `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+    (or `.year.none.version.{generation}`), sharing `ANALYTICS_CACHE_TTL` (default 300 s; `0`
+    disables caching) and the per-school generation bumped by `AnalyticsCacheInvalidator` on
+    normal Eloquent writes (18 models). Report summaries return `data`, `computed_at`,
+    `cached`, `cache_ttl` and `cache_failed`; cache-store `get`/`put`/`forget` exceptions fall
+    back to live computation.
+  - `ReportController@index` delegates the index aggregates to `reportSummary()` and passes
+    freshness state to `reports/index`; the reports index now shows the computed time,
+    cached/live/disabled/unavailable freshness notices, a TTL lag warning and **Refresh now**
+    (`?refresh=1`, preserving `academic_year_id`) only when caching is healthy and enabled.
+    CSV exports remain streaming live/uncached.
+  - `config/analytics.php` and `.env.example` comments now mention reports summary caching;
+    no new config or environment keys and no dependency changes.
+  - `AnalyticsCachingTest` expanded from 8/106 to **11 tests / 153 assertions** (report index
+    cache hit/invalidation and finance-write refresh, report cache-store failure live fallback
+    with notice and no Refresh link, report permission denial not populating the report cache,
+    plus TTL `0` assertions for reports).
+  - Full suite **278 tests / 6179 assertions** across 48 classes; 342 routes unchanged; 24
+    migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles
+    unchanged.
+  - K-63 remaining limits: raw SQL/query-builder bulk writes bypass Eloquent events and can
+    lag until TTL/Refresh; CSV exports remain live/uncached by design; real-volume tuning
+    remains F-41/F-44.
+  - CI / repository: pass 44 code commit `62d32b9` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `51099384695` passed all three jobs (`tests` 278/6179, `lint`,
+    `static`).
+
 ## [Unreleased] - hardening pass 43 (2026-12-22)
 
 ### Added

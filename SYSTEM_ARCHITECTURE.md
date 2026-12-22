@@ -64,11 +64,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 48 feature test classes (275 tests) |
+| `tests/Feature` | 48 feature test classes (278 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51047911646`, pass 43, tests 275/6132, commit
-  `f31c325`; previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
+  (`astawus/astu`; latest verified run `51099384695`, pass 44, tests 278/6179, commit
+  `62d32b9`; previous pass 43 run `51047911646`, tests 275/6132, commit `f31c325`;
+  previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
   pass 41 run `51000417134`, tests 268/6039, commit `6c08d9e`; previous
   pass 40 run `50970079785`, tests 267/6022, commit `2fb729f`;
   previous pass 39 run `50873345536`, tests 263/5985, commit `419b686`;
@@ -432,10 +433,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 
 - `AnalyticsSummaryService` computes enrolment by grade/gender, monthly attendance rate,
   published subject averages, finance by category, LMS activity, at-risk students and
-  indicators; nothing is hard-coded. Passes 40-42 cache the web dashboard summary and the
-  `/api/v1/analytics/overview` payload per school and academic year
-  (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
-  and `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+  indicators; nothing is hard-coded. Passes 40-44 cache the web dashboard summary, the
+  `/api/v1/analytics/overview` payload and the reports index summary per school and academic
+  year
+  (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
+  `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+  and `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`,
   or `.year.none.version.{generation}`) with `computed_at` freshness metadata (`cached` and
   `generated_at` in the API) and `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables
   caching).
@@ -456,8 +459,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   existing payload keys and adds `data.cached` (`data.generated_at` = payload `computed_at`);
   cache failures fall back live. Pass 42 `AnalyticsCachingTest` forces cache-store
   `get`/`put`/`forget`/`forever` failures for web/API fallback and ignored invalidation
-  writes; report surfaces stay live/uncached (K-63 narrowed; F-41 partial). The controller
-  keeps regression training (`AnalyticsController@train`).
+  writes. Pass 44 adds `AnalyticsSummaryService::reportSummary()`/`reportCacheKey()` and
+  `ReportController@index` consumes the cached summary; the reports index shows computed
+  time, cached/live/disabled/unavailable freshness, a TTL lag warning and **Refresh now**
+  (`?refresh=1`, preserving `academic_year_id`), falls back live with a "Reports cache
+  unavailable" notice and keeps CSV exports streaming live/uncached (K-63 narrowed; F-41
+  partial). The controller keeps regression training (`AnalyticsController@train`).
 - `RegressionService` builds a dataset only from students with published marks and
   attendance records, fits OLS via normal equations and Gaussian elimination, refuses
   singular matrices and fewer than 8 rows, then stores `predictive_models` and
@@ -503,8 +510,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `51047911646` passed all
-  three jobs (pass 43, tests 275/6132, commit `f31c325`; previous pass 42 run
+  on GitHub for the `astawus/astu` repository; latest verified run `51099384695` passed all
+  three jobs (pass 44, tests 278/6179, commit `62d32b9`; previous pass 43 run
+  `51047911646`, tests 275/6132, commit `f31c325`; previous pass 42 run
   `51006331792`, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
   tests 268/6039, commit `6c08d9e`; previous pass 40 run
   `50970079785`, tests 267/6022, commit `2fb729f`; previous pass 39 run `50873345536`,
@@ -760,6 +768,22 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   dependency or config/env changes. Scheduler-dependent logging only (no paging/worker
   supervision/heartbeat or non-database queue dashboard; K-62). Commit `f31c325`; GitHub
   Actions CI run `51047911646` passed all three jobs (`tests` 275/6132, `lint`, `static`).
+  Pass 44 cached the reports index summary with freshness and refresh (F-41 partial; K-63
+  narrowed): `AnalyticsSummaryService` adds `REPORT_CACHE_VERSION = 'v1'`,
+  `reportSummary()` and `reportCacheKey()` using
+  `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+  (or `.year.none.version.{generation}`) under the same TTL/generation.
+  `ReportController@index` passes freshness state and `reports/index` shows computed time,
+  cached/live/disabled/unavailable notices, a TTL lag warning and **Refresh now**
+  (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy,
+  falling back live with "Reports cache unavailable" on cache-store failure; CSV exports
+  remain streaming live/uncached. `AnalyticsCachingTest` now 11/153 (report cache
+  hit/invalidation and finance-write refresh, failure fallback without Refresh link,
+  permission denial not populating cache, TTL `0` report assertions); suite 278/6179 across
+  48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87
+  permissions and 17 roles unchanged; no dependency or config/env changes (reuses
+  `ANALYTICS_CACHE_TTL`; comments mention reports caching). Commit `62d32b9`; GitHub Actions
+  CI run `51099384695` passed all three jobs (`tests` 278/6179, `lint`, `static`).
 
 ## 12. Extension points
 

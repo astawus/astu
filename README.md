@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**275 tests / 6132 assertions**, 48 classes). Real SMS delivery and real online
+> passes (**278 tests / 6179 assertions**, 48 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -222,20 +222,22 @@ absence SMS and email templates, the student number format and an audit row.
   warnings for stale pending jobs, reserved jobs older than `retry_after`, failed jobs at or
   above the threshold and unmonitorable drivers, never changes queue state, and returns a
   failure exit code only when `--fail-on-warning` is passed with warnings present.
-- Analytics dashboard and API aggregate caching and invalidation (passes 40-42, F-41
-  partial, K-63): `AnalyticsSummaryService` caches the web `/analytics` summary and the
-  `/api/v1/analytics/overview` payload per school and academic year (`ANALYTICS_CACHE_TTL`,
-  default `300` s; `0` disables) with `computed_at` freshness metadata (`cached` flag on the
-  API) and a per-school cache generation in the key.
+- Analytics dashboard, API overview and reports index aggregate caching and invalidation
+  (passes 40-44, F-41 partial, K-63): `AnalyticsSummaryService` caches the web `/analytics`
+  summary, the `/api/v1/analytics/overview` payload and (pass 44) the reports index summary
+  per school and academic year (`ANALYTICS_CACHE_TTL`, default `300` s; `0` disables) with
+  `computed_at` freshness metadata (`cached` flag on the API) and a per-school cache
+  generation in the key.
   `AnalyticsCacheInvalidator` listens to `saved`/`deleted` events on the 18
   analytics-relevant models (including courses) and bumps that generation, so normal
-  Eloquent writes make the next dashboard/API request recompute live while other schools
-  keep their cached data. The dashboard shows the computed time and cached/live/disabled/unavailable
-  state, warns about TTL lag and offers **Refresh now** (`?refresh=1`) to recompute, and the
-  API overview accepts `?refresh=1`; both fall back to live computation with a visible
-  notice if the cache store fails. Raw SQL/query-builder bulk writes bypass model events,
-  reports remain live/uncached, and cache-store/invalidation failure paths are covered by
-  automated tests in `AnalyticsCachingTest`.
+  Eloquent writes make the next dashboard/API/reports request recompute live while other
+  schools keep their cached data. The dashboard and reports index show the computed time and
+  cached/live/disabled/unavailable state, warn about TTL lag and offer **Refresh now**
+  (`?refresh=1`) to recompute, and the API overview accepts `?refresh=1`; all fall back to
+  live computation with a visible notice if the cache store fails. Raw SQL/query-builder
+  bulk writes bypass model events; CSV exports remain streaming live/uncached, and
+  cache-store/invalidation failure paths for web, API and reports are covered by automated
+  tests in `AnalyticsCachingTest`.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
 - REST/JSON API v1 (`/api/v1`, 53 routes): Sanctum bearer tokens (expiring, `api`-scoped
@@ -277,9 +279,11 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
-  `51047911646` passed all three jobs (`tests` 275/6132, `lint`, `static`) on commit
-  `f31c325`, pass 43; previous pass 42 run `51006331792` passed all three jobs
-  (`tests` 271/6091, `lint`, `static`) on commit `88ea23a`; previous pass 41 run
+  `51099384695` passed all three jobs (`tests` 278/6179, `lint`, `static`) on commit
+  `62d32b9`, pass 44; previous pass 43 run `51047911646` passed all three jobs
+  (`tests` 275/6132, `lint`, `static`) on commit `f31c325`; previous pass 42 run
+  `51006331792` passed all three jobs (`tests` 271/6091, `lint`, `static`) on commit
+  `88ea23a`; previous pass 41 run
   `51000417134` passed all three jobs (`tests` 268/6039, `lint`, `static`) on commit
   `6c08d9e`; previous pass 40 run
   `50970079785` passed all three jobs (`tests` 267/6022, `lint`, `static`) on commit
@@ -315,13 +319,13 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **275 tests** across 48 classes covering tenancy, RBAC, two-factor
+  **278 tests** across 48 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
   stale pending, stuck reserved, failed-job and unmonitorable-driver warnings),
-  analytics dashboard/API overview cache
+  analytics dashboard/API overview/reports index cache
   freshness/refresh, event-driven invalidation and cache-failure fallback controls,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -363,8 +367,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 275/6132, `lint`, `static`;
-  pass 43 latest verified run `51047911646`, commit `f31c325`, tests 275/6132; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 278/6179, `lint`, `static`;
+  pass 44 latest verified run `51099384695`, commit `62d32b9`, tests 278/6179; previous
+  pass 43 run `51047911646`, commit `f31c325`, tests 275/6132; previous
   pass 42 run `51006331792`, commit `88ea23a`, tests 271/6091; previous
   pass 41 run `51000417134`, commit `6c08d9e`, tests 268/6039; previous
   pass 40 run `50970079785`, commit `2fb729f`, tests 267/6022; previous

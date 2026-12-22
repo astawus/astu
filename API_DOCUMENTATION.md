@@ -120,10 +120,13 @@ writes); pass 42 caches `GET /api/v1/analytics/overview` under the same
 or `.year.none.version.{generation}`), accepts optional `?refresh=1`, keeps existing
 payload keys and adds `data.cached` (with `data.generated_at` equal to the payload
 `computed_at`), and extends `AnalyticsCacheInvalidator` to 18 models (including
-`Course`). No API v1 routes, permissions, migration or table changes; report surfaces
-remain live/uncached (K-63 narrowed). Pass 43 adds the read-only scheduled `queue:health`
-command and `oldest_reserved_at` reporting with no API v1 route, payload, permission or
-schema changes.
+`Course`). No API v1 routes, permissions, migration or table changes (K-63 narrowed).
+Pass 43 adds the read-only scheduled `queue:health` command and `oldest_reserved_at`
+reporting with no API v1 route, payload, permission or schema changes. Pass 44 caches the
+web reports index summary (key `reports.summary.v1...`, same `ANALYTICS_CACHE_TTL` and
+generation, `?refresh=1` on the reports page, live fallback on cache-store failure) with no
+API v1 route, payload, permission or schema changes; CSV report exports remain streaming
+live/uncached (K-63).
 
 ## 2. Authentication model
 

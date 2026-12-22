@@ -145,7 +145,10 @@ C:\xampp\php\php.exe artisan storage:link
   environment variables or configuration keys. Pass 43 adds the scheduled read-only
   `queue:health` check (`--json`, `--pending-minutes=15`, `--failed-threshold=1`,
   `--fail-on-warning`) every 15 minutes, logging warnings without changing queue state and
-  using the existing queue configuration. Keep
+  using the existing queue configuration. Pass 44 caches the reports index summary under
+  the existing `ANALYTICS_CACHE_TTL` and per-school generation with freshness/refresh
+  controls (CSV exports remain live) and adds no environment variables or configuration
+  keys. Keep
   `public/assets/app.css` deployed (all UI styles live
   there; CSP-covered Blade views contain no inline styles). Credential/session revocation
   (pass 28) uses the configured `SESSION_DRIVER=database`; admin password/2FA resets,
@@ -371,7 +374,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 275 passed / 6132 assertions (48 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 278 passed / 6179 assertions (48 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan queue:health --json
@@ -384,7 +387,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51047911646` (commit `f31c325`, pass 43) passed all three jobs
+`51099384695` (commit `62d32b9`, pass 44) passed all three jobs
+(`tests` 278/6179, `lint`, `static`); pass 43 run `51047911646` (commit `f31c325`) passed all three jobs
 (`tests` 275/6132, `lint`, `static`); pass 42 run `51006331792` (commit `88ea23a`) passed all three jobs
 (`tests` 271/6091, `lint`, `static`); pass 41 run `51000417134` (commit `6c08d9e`) passed all three jobs
 (`tests` 268/6039, `lint`, `static`); pass 40 run `50970079785` (commit `2fb729f`) passed all three jobs

@@ -87,7 +87,10 @@ one school.
   read-only `queue:health` checks and `oldest_reserved_at` reporting) changes no
   permissions, roles or grants and adds no routes; the command is a scheduler task and the
   Platform > Queue health screen keeps `platform.queue.manage`, so no seeder re-run is
-  required.
+  required. Pass 44 (cached reports index summary with freshness/refresh) changes no
+  permissions, roles or grants and adds no routes; the reports index and its **Refresh now**
+  link (`?refresh=1`) keep the existing `analytics.view`/`reports.view` guards and CSV
+  exports keep `reports.export`, so no seeder re-run is required.
 
 ## 2. Role catalogue
 
@@ -226,11 +229,14 @@ on the Settings screen.
 since pass 40 also the web `/analytics` **Refresh now** link (`?refresh=1`) that recomputes
 and re-caches the dashboard summary (`ANALYTICS_CACHE_TTL` default 300 s; `0` disables);
 since pass 41 normal Eloquent writes automatically invalidate the school's cached summary
-via `AnalyticsCacheInvalidator`, and pass 42 caches the `GET /api/v1/analytics/overview`
+via `AnalyticsCacheInvalidator`, pass 42 caches the `GET /api/v1/analytics/overview`
 payload under the same `ANALYTICS_CACHE_TTL` (optional `?refresh=1`; no route or extra
-permission). `indicators.manage` is required to create/update/delete educational indicators.
-Cached dashboard/API overview aggregates use the same `analytics.view` grant; no new
-permission was added and `analytics.predict` remains required only for regression training.
+permission), and pass 44 caches the reports index summary under the same TTL/generation
+with **Refresh now** (`?refresh=1`) on the reports page (existing `analytics.view` or
+`reports.view` access; no additional permission). `indicators.manage` is required to
+create/update/delete educational indicators. Cached dashboard/API overview/reports index
+aggregates use the same existing grants; no new permission was added and `analytics.predict`
+remains required only for regression training.
 
 ### Administration
 `users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,

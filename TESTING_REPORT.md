@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-22 (hardening pass 43 - scheduled read-only queue health checks and reservation age)
+Last run: 2026-12-22 (hardening pass 44 - cached reports index summary with freshness and refresh)
 Command: `php artisan test --compact`
-Result: **275 passed, 6132 assertions, 0 failures** (48 classes, ~152 s, in-memory SQLite)
+Result: **278 passed, 6179 assertions, 0 failures** (48 classes, ~185 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -48,7 +48,7 @@ Result: **275 passed, 6132 assertions, 0 failures** (48 classes, ~152 s, in-memo
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
 | `AnalyticsAndReportsTest` | 3 | 29 | Analytics dashboard aggregates on SQLite, reports index + CSV exports (students/attendance/finance/results), permissions/404 |
-| `AnalyticsCachingTest` | 8 | 106 | Pass 40-42 analytics dashboard and API overview cache hit, write-triggered recomputation via model events, `?refresh=1` recomputation (web and API), `ANALYTICS_CACHE_TTL=0` disabling caching, per-school/per-year cache key isolation, school-scoped invalidation (writes in another school leave its cache intact), `Course` write invalidation, permission denial not populating the cache, API `cached`/`generated_at` freshness, shared failing-cache helper forcing cache-store `get`/`put`/`forget`/`forever` exceptions: web live fallback with notice, invalidation write failure ignored with writes succeeding, and API overview live fallback |
+| `AnalyticsCachingTest` | 11 | 153 | Pass 40-44 analytics dashboard, API overview and reports index cache hit, write-triggered recomputation via model events, `?refresh=1` recomputation (web, API and reports), `ANALYTICS_CACHE_TTL=0` disabling caching (including reports), per-school/per-year cache key isolation, school-scoped invalidation (writes in another school leave its cache intact), `Course` write invalidation, permission denial not populating the cache (including report cache), API `cached`/`generated_at` freshness, shared failing-cache helper forcing cache-store `get`/`put`/`forget`/`forever` exceptions: web live fallback with notice, invalidation write failure ignored with writes succeeding, API overview live fallback, and reports live fallback with "Reports cache unavailable" notice and no Refresh link |
 | `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
@@ -83,7 +83,7 @@ Result: **275 passed, 6132 assertions, 0 failures** (48 classes, ~152 s, in-memo
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **275** | **6132** | 48 classes |
+| **Total** | **278** | **6179** | 48 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -379,7 +379,14 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   failing-cache helper forces cache-store `get`/`put`/`forget`/`forever` exceptions and
   verifies the web dashboard falls back to live computation with the "Analytics cache
   unavailable" notice, invalidation write failures are ignored while the model write
-  succeeds, and the API overview falls back to live computation with `cached` false.
+  succeeds, and the API overview falls back to live computation with `cached` false. Pass 44
+  adds the reports index summary: the first request computes live and caches under
+  `reports.summary.v1...`, a second request serves cached aggregates with the original
+  computed time, a student/invoice write bumps the generation so the next request recomputes
+  live, `?refresh=1` forgets the key and recomputes, and report cache-store failures fall back
+  to live computation with the "Reports cache unavailable" notice and no Refresh link;
+  permission-denied report requests do not populate the report cache, and `TTL=0` keeps
+  reports live.
 
 ## 5. What is not covered by automated tests
 
@@ -482,7 +489,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `lint`, `static`) on 2026-12-22. Pass 42 commit `88ea23a` run `51006331792` passed all
   three jobs (`tests` 271 passed / 6091 assertions, `lint`, `static`) on 2026-12-22. Pass 43
   commit `f31c325` run `51047911646` passed all three jobs (`tests` 275 passed / 6132
-  assertions, `lint`, `static`) on 2026-12-22.
+  assertions, `lint`, `static`) on 2026-12-22. Pass 44 commit `62d32b9` run `51099384695`
+  passed all three jobs (`tests` 278 passed / 6179 assertions, `lint`, `static`) on
+  2026-12-22.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

@@ -577,6 +577,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > paging/alerting, worker supervision/heartbeat or restart), database queue only (no
 > Horizon/Redis/SQS dashboard), and real-volume tuning/scaling remain F-41/F-44/F-45.
 >
+> Pass 44 narrowed K-63 by caching the reports index summary with explicit freshness and
+> refresh controls (F-41 partial): `AnalyticsSummaryService::reportSummary()` and
+> `reportCacheKey()` cache the reports index aggregates per school/academic year with key
+> `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`
+> (or `.year.none.version.{generation}`), sharing `ANALYTICS_CACHE_TTL` and the per-school
+> generation (18 models); `ReportController@index` consumes it and `reports/index` shows
+> computed time, cached/live/disabled/unavailable freshness, TTL lag warning and **Refresh
+> now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and
+> healthy, with live fallback and "Reports cache unavailable" on cache-store failure. CSV
+> exports remain streaming live/uncached. `AnalyticsCachingTest` expanded from 8/106 to
+> **11 tests / 153 assertions**; suite **278 tests / 6179 assertions** across 48 classes;
+> 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and
+> 17 roles unchanged; no dependency or config/env changes. Pushed to `astawus/astu`
+> (`main`, commit `62d32b9`); GitHub Actions CI run `51099384695` passed all three jobs
+> (`tests` 278/6179, `lint`, `static`). Remaining F-41 limits: raw SQL/query-builder bulk
+> writes bypass Eloquent events and can lag until TTL/Refresh, CSV exports stay live by
+> design, and real-volume tuning remains open (K-63).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -628,13 +646,15 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > the database queue, pass 40 added per-school/per-year analytics dashboard aggregate
 > caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`), pass 41 added
 > event-driven invalidation for normal Eloquent writes, pass 42 cached the API overview
-> and added failure-path tests, and pass 43 added scheduled read-only `queue:health`
-> warnings for stale pending/reserved and failed jobs;
+> and added failure-path tests, pass 43 added scheduled read-only `queue:health` warnings
+> for stale pending/reserved and failed jobs, and pass 44 cached the reports index summary
+> with freshness/refresh while CSV exports remain live;
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31-F-33, F-35, F-37, F-41-F-50; F-41 dashboard caching delivered in
-> pass 40, event-driven invalidation for normal Eloquent writes in pass 41 and API overview
-> caching plus failure-path tests in pass 42, with report caching and tuning remaining) and later
+> pass 40, event-driven invalidation for normal Eloquent writes in pass 41, API overview
+> caching plus failure-path tests in pass 42 and reports index caching in pass 44, with
+> raw-write lag handling and tuning remaining) and later
 > hardening.
 
 ## 2. Integration completion
@@ -678,10 +698,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; pass 41 added event-driven invalidation via `AnalyticsCacheInvalidator` on 17 models with per-school generation key; pass 42 cached `/api/v1/analytics/overview` with `data.cached`/`generated_at` and `?refresh=1`, added `Course` to the invalidator (18 models) and forced cache-store/invalidation failure paths in tests; pass 43 added scheduled `queue:health` warnings for stale pending/reserved and failed jobs; K-63 narrowed) | Large schools make dashboard queries heavy | Remaining: caching report aggregates, raw SQL/query-builder bulk-write lag handling, real-volume tuning |
+| F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; pass 41 added event-driven invalidation via `AnalyticsCacheInvalidator` on 17 models with per-school generation key; pass 42 cached `/api/v1/analytics/overview` with `data.cached`/`generated_at` and `?refresh=1`, added `Course` to the invalidator (18 models) and forced cache-store/invalidation failure paths in tests; pass 43 added scheduled `queue:health` warnings for stale pending/reserved and failed jobs; pass 44 cached the reports index summary with freshness/refresh while CSV exports remain live; K-63 narrowed) | Large schools make dashboard queries heavy | Remaining: raw SQL/query-builder bulk-write lag handling, real-volume tuning (CSV exports live by design) |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching, pass 41 adds event-driven invalidation for normal Eloquent writes, pass 42 adds cached API overview and failure-path tests and pass 43 adds scheduled read-only `queue:health` warnings) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, report caching, worker supervision and horizontal queue scaling |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching, pass 41 adds event-driven invalidation for normal Eloquent writes, pass 42 adds cached API overview and failure-path tests, pass 43 adds scheduled read-only `queue:health` warnings and pass 44 adds cached reports index summary while CSV exports remain live) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, worker supervision and horizontal queue scaling |
 | F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls, pass 43 adds scheduled read-only `queue:health` stale/failed warnings with `--fail-on-warning`; a worker is still required, retries do not guarantee completion, and there is no built-in paging/worker supervision) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
 
 ## 6. UX and accessibility

@@ -140,13 +140,14 @@ Sessions and cache live in the database (`SESSION_DRIVER=database`,
 `CACHE_STORE=database`). Restoring the database restores sessions and cached data; users may
 simply need to sign in again. Queued SMS jobs live in `jobs` and failures in `failed_jobs`,
 so they are covered by the database backup too. Files referenced by queued jobs (none for
-current SMS) are not. Passes 40-42 analytics dashboard/API overview aggregates and the
-per-school cache generation markers (`AnalyticsCacheInvalidator`, 18 models including
-`Course`) live in the same configured cache store and are derived, ephemeral data only:
-they add no schema change, and restoring an old dump that includes analytics cache rows
-cannot lose source records (the `/analytics` page and `/api/v1/analytics/overview`
-recompute on a miss or generation change; use **Refresh now**/`?refresh=1` or
-`php artisan cache:clear` after a restore if you want an immediate fresh summary).
+current SMS) are not. Passes 40-44 analytics dashboard/API overview/reports index aggregates
+and the per-school cache generation markers (`AnalyticsCacheInvalidator`, 18 models
+including `Course`) live in the same configured cache store and are derived, ephemeral data
+only: they add no schema change, and restoring an old dump that includes analytics cache
+rows cannot lose source records (the `/analytics` page, `/api/v1/analytics/overview` and
+reports index recompute on a miss or generation change; use **Refresh now**/`?refresh=1` or
+`php artisan cache:clear` after a restore if you want an immediate fresh summary; reports
+CSV exports always stream live). Pass 44 changes no backup/restore behaviour.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 
