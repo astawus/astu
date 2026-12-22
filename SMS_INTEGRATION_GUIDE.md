@@ -233,7 +233,10 @@ delivery or delivery status. Pass 45 (CSS contrast palette/tests) makes no SMS, 
 callback changes either. Pass 46 (MariaDB CI database job and portable backup test) makes no
 SMS, queue or callback changes either; it only verifies the full suite on MariaDB 10.11.
 Pass 47 (exam marks CSV import wizard) also makes no SMS, queue or callback changes; it is a
-synchronous web-only marks import with no notifications or SMS dispatch.
+synchronous web-only marks import with no notifications or SMS dispatch. Pass 48 (guardians
+CSV import wizard) also makes no SMS, queue or callback changes; it links guardians
+synchronously without notifications or SMS dispatch and leaves guardian phone verification
+unverified.
 
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each

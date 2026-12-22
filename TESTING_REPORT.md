@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-22 (hardening pass 47 - exam marks CSV import wizard)
+Last run: 2026-12-22 (hardening pass 48 - guardians CSV import wizard)
 Command: `php artisan test --compact`
-Result: **284 passed, 6437 assertions, 0 failures** (49 classes, ~150 s, in-memory SQLite locally; the pass 47 CI `database` job also passes the same 284/6437 suite on MariaDB 10.11)
+Result: **288 passed, 6566 assertions, 0 failures** (50 classes, ~188 s, in-memory SQLite locally; the pass 48 CI `database` job also passes the same 288/6566 suite on MariaDB 10.11)
 
 ## 1. Test environment
 
@@ -45,6 +45,7 @@ Result: **284 passed, 6437 assertions, 0 failures** (49 classes, ~150 s, in-memo
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
 | `ExamResultsTest` | 4 | 41 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
+| `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
 | `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
@@ -84,7 +85,7 @@ Result: **284 passed, 6437 assertions, 0 failures** (49 classes, ~150 s, in-memo
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **284** | **6437** | 49 classes |
+| **Total** | **288** | **6566** | 50 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -402,7 +403,12 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   `exam.marks_imported` audit, temporary state deletion, row validation failures
   (duplicate/mismatched/ambiguous roll numbers, invalid absence flags, absent-with-marks,
   non-numeric/out-of-range marks, remarks over 255 characters) and locked/published exam
-  blocking.
+  blocking. Pass 48 adds the guardians CSV import wizard tests: permission/template/tenant/
+  user/token boundaries, mapping validation, no-write dry-run preview, CSV error report,
+  preview-gated confirm reusing/creating guardians and leaving phones unverified, first
+  guardian primary, `guardian.imported`/`guardian.linked` audits, temporary state deletion,
+  row validation failures, inactive/cross-school student rejection and confirm-time status
+  recheck.
 
 ## 5. What is not covered by automated tests
 
@@ -520,8 +526,11 @@ vendor\bin\phpunit --filter=PromotionTest
   `database` MariaDB 10.11 migrations/seeders + 280 passed / 6322 assertions, `lint`,
   `static`) on 2026-12-22; pass 47 commit `167d3a3` run `51117215885` passed all four jobs
   (`tests` 284 passed / 6437 assertions on SQLite, `database` MariaDB 10.11
-  migrations/seeders + 284 passed / 6437 assertions, `lint`, `static`) on 2026-12-22; earlier
-  runs retained their three-job results before the `database` job was added.
+  migrations/seeders + 284 passed / 6437 assertions, `lint`, `static`) on 2026-12-22; pass 48
+  commit `d5190b8` run `51122509553` passed all four jobs (`tests` 288 passed / 6566
+  assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 288 passed / 6566
+  assertions, `lint`, `static`) on 2026-12-22; earlier runs retained their three-job results
+  before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

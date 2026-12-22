@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (348 routes: 292 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (354 routes: 298 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 24 migrations (21 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (284 tests / 6437 assertions / 49 test classes at last verification).
+  should match it (288 tests / 6566 assertions / 50 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -714,8 +714,29 @@ The High items below are blocked external integrations, not regressions.
   (24), tables (91), permissions (87), roles (17), schedules, dependencies or config/env
   changes. Pushed to `astawus/astu` (`main`, commit `167d3a3`); GitHub Actions CI run
   `51117215885` passed all four jobs (`tests` 284/6437 on SQLite, `database` MariaDB
-  migrations/seeders + 284/6437, `lint`, `static`). Remaining product expansion: guardian CSV
-  wizard; scale items stay F-41/F-44/F-45.
+  migrations/seeders + 284/6437, `lint`, `static`). Remaining product expansion at pass 47:
+  guardian CSV wizard (delivered in pass 48); scale items stay F-41/F-44/F-45.
+- Pass 48 added the guardians CSV import wizard: 6 web routes under the existing
+  `guardians.manage` permission (wizard form, template, analyze via the `student_csv` upload
+  profile, dry-run preview, confirm and CSV error report), new
+  `GuardianImportService`/`GuardianImportController`/`students/guardians-import.blade.php`
+  view and an **Import guardians** button on `students/index.blade.php`. Rows map
+  `student_number`, `full_name` and `phone` plus optional relationship/alt phone/email/address/
+  language/preferred channel/primary/emergency flags; only active same-school students resolve,
+  duplicate student+phone rows fail, preview never writes and confirm links guardians via
+  `StudentAdmissionService::linkGuardian()` in per-row transactions (reusing existing
+  guardians by phone, keeping the first guardian primary, leaving `phone_verified_at` null),
+  audits `guardian.imported` with `school_id` and deletes temporary local-disk state
+  (`imports/{schoolId}/guardians/`, pruned after one day). Limits: CSV only (no XLSX/ODS),
+  active students only, no guardian portal-account creation, no SMS/notification dispatch on
+  import and no undo beyond re-import/editing links. New `GuardianImportWizardTest` 4 tests /
+  123 assertions; suite **288 tests / 6566 assertions** across 50 classes; 354 routes (298 web
+  + 53 API v1 + 2 callbacks + 1 CSP report); no migrations (24), tables (91), permissions
+  (87), roles (17), schedules, dependencies or config/env changes. Pushed to `astawus/astu`
+  (`main`, commit `d5190b8`); GitHub Actions CI run `51122509553` passed all four jobs
+  (`tests` 288/6566 on SQLite, `database` MariaDB migrations/seeders + 288/6566, `lint`,
+  `static`). Remaining scale items stay F-41/F-44/F-45 and other Phase 7 items
+  (native client/OpenAPI, general-ledger adjustments, multi-language UI, report builder).
 
 ## 8. How to report a new issue
 

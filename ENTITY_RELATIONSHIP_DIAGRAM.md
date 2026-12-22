@@ -198,6 +198,9 @@ source of truth. Pass 45 (CSS contrast palette/tests) adds no entity, relationsh
 schema change either; pass 46 (MariaDB CI database job and portable backup test) also adds
 no entity, relationship or schema change and keeps 24 migrations / 91 tables. Pass 47 (exam
 marks CSV import wizard) upserts existing `ExamMark` rows (`exam_id` + `student_id`) and adds
+no entity, relationship or schema change either (still 24 migrations / 91 tables). Pass 48
+(guardians CSV import wizard) links existing or newly created `Guardian` rows to active
+students through `student_guardians` via `StudentAdmissionService::linkGuardian()` and adds
 no entity, relationship or schema change either (still 24 migrations / 91 tables).
 
 ## Identity rule

@@ -938,5 +938,43 @@ writes nothing during dry-run preview. Confirm imports only valid rows and never
 `database` MariaDB 10.11 migrations/seeders + 284/6437, `lint`, `static`). Suite **284 tests /
 6437 assertions** across 49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP
 report); 24 migrations, 91 tables, 87 permissions and 17 roles unchanged; no dependency or
-config/env key changes. Remaining product expansion: guardian CSV import wizard; scale items
-stay F-41/F-44/F-45.
+config/env key changes. Remaining product expansion at pass 47: guardian CSV import wizard
+(delivered in pass 48); scale items stay F-41/F-44/F-45.
+
+## 34. Guardians CSV import wizard (pass 48)
+
+```mermaid
+flowchart TD
+    A[guardians.manage user opens Students] --> B[Import guardians button -> GET /students/guardians/import]
+    B --> C[Download template GET .../guardians/import/template]
+    C --> D[Upload CSV POST .../guardians/import/analyze via student_csv profile]
+    D --> E{Upload valid?}
+    E -- no --> B
+    E -- yes --> F[Mapping screen: student_number, full_name, phone, relationship, alt_phone, email, address, language, preferred_channel, is_primary, is_emergency]
+    F --> G[POST .../guardians/import/preview with column mapping]
+    G --> H[GuardianImportService dry-run: parse rows, resolve active students in current school, validate]
+    H --> I[Preview first 25 rows, valid/invalid counts, error report link]
+    I --> J{Any valid rows?}
+    J -- no --> K[GET .../guardians/import/{token}/errors CSV of failed rows]
+    J -- yes --> L[Confirm with data-confirm -> POST .../guardians/import/confirm]
+    L --> M[Re-validate preview stage and active student status per row]
+    M --> N[StudentAdmissionService::linkGuardian in per-row transaction; reuse guardian by phone; first guardian primary; phone stays unverified]
+    N --> O[Audit guardian.imported imported/failed/school_id/original_name plus guardian.linked; delete temp state]
+    O --> P[Redirect to students index with summary]
+```
+
+`GuardianImportService` stores temporary state on the local disk under
+`imports/{schoolId}/guardians/{token}.{csv,json}` bound to school, user and token (cross-user,
+cross-school and unknown tokens return 404), prunes state older than one day, and writes
+nothing during dry-run preview. Confirm resolves only active students in the current school,
+links guardians through `StudentAdmissionService::linkGuardian()` (reusing existing guardians
+by phone, keeping the first guardian primary and `phone_verified_at` null), audits
+`guardian.imported` plus `guardian.linked` and deletes temporary state. New
+`GuardianImportController` adds 6 web routes under the existing `guardians.manage` permission;
+`GuardianImportWizardTest` is 4 tests / 123 assertions. Pass 48 run `51122509553` on commit
+`d5190b8` passed all four jobs (`tests` 288/6566 on SQLite, `database` MariaDB 10.11
+migrations/seeders + 288/6566, `lint`, `static`). Suite **288 tests / 6566 assertions** across
+50 classes; 354 routes (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91
+tables, 87 permissions and 17 roles unchanged; no dependency or config/env key changes.
+Remaining product expansion: mobile/PWA client, multi-language UI, report builder and
+general-ledger adjustments; scale items stay F-41/F-44/F-45.

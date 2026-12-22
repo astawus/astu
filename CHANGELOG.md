@@ -3,6 +3,19 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 48 (2026-12-22)
+
+### Added
+
+- **Guardians CSV import wizard (pass 48)**:
+  - `App\Services\GuardianImportService` parses CSV headers (strips UTF-8 BOM) and suggests/validates a column mapping for required `student_number` (aliases such as `student_no`/`student_id`/`admission_number`/`student_code`), `full_name` (`guardian_name`/`name`) and `phone` (`mobile`/`guardian_phone`), plus optional `relationship` (default `guardian`), `alt_phone`, `email`, `address`, `language`, `preferred_channel` (`sms`/`email`/`both`, default `sms`), `is_primary` and `is_emergency` (yes/no or 1/0, default false); duplicate mapped fields and missing required fields are rejected.
+  - Row validation resolves only active students in the current school, rejects duplicate student+phone rows within the CSV, invalid/over-long phone or alt phone, invalid email, over-long relationship/address/language, and invalid preferred channel or boolean values; temporary state lives on the local disk under `imports/{schoolId}/guardians/{token}.{csv,json}` scoped to school and user with one-day pruning.
+  - `App\Http\Controllers\GuardianImportController` adds 6 web routes under the existing `guardians.manage` permission: wizard form (`GET /students/guardians/import`), CSV template (`GET /students/guardians/import/template`), upload analyze (`POST /students/guardians/import/analyze`, existing `student_csv` profile), dry-run preview (`POST /students/guardians/import/preview`, no writes, first 25 rows shown), confirm (`POST /students/guardians/import/confirm`, revalidates preview stage and active student status, links via `StudentAdmissionService::linkGuardian()` in a per-row transaction reusing existing guardians by phone, keeps the first guardian primary, leaves `phone_verified_at` null, audits `guardian.imported` with `school_id` and deletes temp state) and CSV error report (`GET /students/guardians/import/{token}/errors`).
+  - New `resources/views/students/guardians-import.blade.php` three-stage wizard (upload, mapping, preview with dry-run counts/errors table, error report download, `data-confirm` import button) with no inline scripts or styles; `resources/views/students/index.blade.php` adds an **Import guardians** button gated by `guardians.manage`.
+  - New `tests/Feature/GuardianImportWizardTest.php` (**4 tests / 123 assertions**) covers permission/template/tenant/user/token boundaries, empty upload rejection, duplicate/missing mapping rejection, dry-run no-write preview, error report CSV, confirm guardian reuse/first-primary/unverified phone/audit/state deletion, confirm-before-preview rejection, row validation failures and inactive/cross-school rejection with confirm-time status recheck.
+  - Full suite **288 tests / 6566 assertions** across 50 classes; 354 non-vendor routes (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules, dependencies and config/env keys unchanged.
+  - CI / repository: pass 48 code commit `d5190b8` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51122509553` passed all four jobs (`tests` 288/6566 on SQLite, `database` migrations/seeders + 288/6566 on MariaDB 10.11, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 47 (2026-12-22)
 
 ### Added

@@ -70,7 +70,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Pushed to `astawus/astu` (`main`, commit `c79c672`); GitHub Actions CI run `49973652067`
 > passed all three jobs (`tests` 153/2553, `lint`, `static`). Pass 47 reused the same
 > three-stage wizard pattern for exam marks CSV import under the existing `exams.marks`
-> permission (see pass 47 history entry).
+> permission and pass 48 reused it for guardians CSV import under the existing
+> `guardians.manage` permission (see pass 47 and pass 48 history entries).
 >
 > Pass 14 implemented F-29 (timetable substitutions and exam invigilation rosters):
 > `timetable_substitutions` + `TimetableSubstitutionController` (weekday/date-filtered
@@ -644,7 +645,30 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > schedules unchanged; no dependency or config/env changes. Pushed to `astawus/astu` (`main`,
 > commit `167d3a3`); GitHub Actions CI run `51117215885` passed all four jobs (`tests`
 > 284/6437 on SQLite, `database` MariaDB migrations/seeders + 284/6437, `lint`, `static`).
-> Remaining marks/guardian import work is the guardian wizard; scale items stay F-41/F-44/F-45.
+> Remaining marks/guardian import work at pass 47 was the guardian wizard (delivered in
+> pass 48); scale items stay F-41/F-44/F-45.
+>
+> Pass 48 added the guardians CSV import wizard (Phase 7 product expansion): new
+> `GuardianImportService` and `GuardianImportController` with 6 web routes under the existing
+> `guardians.manage` permission (wizard form, CSV template, analyze via the `student_csv`
+> profile, dry-run preview with first 25 rows and error report, confirm linking via
+> `StudentAdmissionService::linkGuardian()` in per-row transactions while reusing guardians by
+> phone, keeping the first guardian primary and `phone_verified_at` null, auditing
+> `guardian.imported` and deleting temporary local-disk state), new
+> `resources/views/students/guardians-import.blade.php` three-stage wizard and an **Import
+> guardians** button on `resources/views/students/index.blade.php`; mapping aliases cover
+> `student_number`, `full_name`, `phone`, `relationship`, `alt_phone`, `email`, `address`,
+> `language`, `preferred_channel`, `is_primary` and `is_emergency`, validation resolves only
+> active same-school students and rejects duplicate student+phone rows, invalid phones/email,
+> over-long values and invalid booleans/channel. New `GuardianImportWizardTest` **4 tests /
+> 123 assertions**; full suite **288 tests / 6566 assertions** across 50 classes; 354 routes
+> (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87
+> permissions, 17 roles and 8 schedules unchanged; no dependency or config/env changes.
+> Pushed to `astawus/astu` (`main`, commit `d5190b8`); GitHub Actions CI run `51122509553`
+> passed all four jobs (`tests` 288/6566 on SQLite, `database` MariaDB migrations/seeders +
+> 288/6566, `lint`, `static`). Remaining product expansion: F-24/F-25/F-27, mobile/PWA
+> client, multi-language UI, general-ledger adjustments and report builder; scale items stay
+> F-41/F-44/F-45.
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
@@ -703,9 +727,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > and added failure-path tests, pass 43 added scheduled read-only `queue:health` warnings
 > for stale pending/reserved and failed jobs, pass 44 cached the reports index summary
 > with freshness/refresh while CSV exports remain live, pass 46 added the MariaDB 10.11
-> `database` CI job (migrations/seeders/full-suite portability), and pass 47 added the exam
+> `database` CI job (migrations/seeders/full-suite portability), pass 47 added the exam
 > marks CSV import wizard (dry-run preview, error report, confirmed upsert, locked/published
-> blocking);
+> blocking), and pass 48 added the guardians CSV import wizard (dry-run preview, error
+> report, guardian linking via the admission service);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31-F-33, F-35, F-37, F-41-F-50; F-41 dashboard caching delivered in

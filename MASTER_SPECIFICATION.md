@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 47 - exam marks CSV import wizard)
+Last updated: 2026-12-22 (hardening pass 48 - guardians CSV import wizard)
 
 ## 1. Vision
 
@@ -72,6 +72,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   capacity checks, download an error report and confirm importing only valid rows; the legacy
   direct import endpoint remains available and delegates to the same service. Temporary
   uploads are private to the school and uploading user, and imports are audited.
+- Guardians CSV import wizard (pass 48): upload a CSV, map columns to `student_number`,
+  `full_name` and `phone` plus optional guardian fields, preview validated rows without
+  writing, download row errors as CSV and confirm linking guardians to active same-school
+  students through `StudentAdmissionService::linkGuardian()` (existing guardians are reused
+  by phone, the first guardian is primary, and imported guardians remain unverified). The
+  batch is audited (`guardian.imported`) and temporary uploads are private to the school
+  and uploading user.
 - Student portal accounts use the student number as username; parent accounts are created
   from a linked guardian. Both are flagged `must_change_password`.
 - A guardian receives automatic absence SMS only when `phone_verified_at` is set.
@@ -296,8 +303,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   canonical MIME type per extension. `App\Rules\ValidUpload` delegates to
   `App\Services\UploadService`, which is used by both validation and storage.
 - Every existing upload surface adopts the profiles: student admission/update photo and
-  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController` and
-  pass 47 `ExamMarkImportController`), school logo (`SettingsController`), LMS library
+  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController`,
+  pass 47 `ExamMarkImportController` and pass 48 `GuardianImportController`), school logo
+  (`SettingsController`), LMS library
   material and lesson file (`LibraryController`, `CourseController`), assignment attachment
   and student submission (`AssignmentController`).
 - Filenames reject path separators, control characters, leading dots, excessive length and
@@ -1017,6 +1025,49 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `astawus/astu` (`main`, commit `167d3a3`); GitHub Actions CI run `51117215885` passed all
   four jobs (`tests` 284/6437 on SQLite, `database` MariaDB 10.11 migrations/seeders +
   284/6437, `lint`, `static`).
+
+### 3.37 Guardians CSV import wizard (pass 48)
+
+- `App\Services\GuardianImportService` parses/normalizes CSV headers (UTF-8 BOM stripped)
+  and suggests mappings for required `student_number` (aliases such as `student_no`/
+  `student_id`/`admission_number`/`student_code`), `full_name` (`guardian_name`/`name`) and
+  `phone` (`mobile`/`guardian_phone`), plus optional `relationship` (default `guardian`),
+  `alt_phone`, `email`, `address`, `language`, `preferred_channel` (`sms`/`email`/`both`,
+  default `sms`), `is_primary` and `is_emergency` (`yes`/`no` or `1`/`0`, default false).
+  Mapping validation rejects duplicate mapped fields and missing required fields.
+- Row validation resolves only active students in the current school, rejects duplicate
+  student+phone rows within the CSV, invalid/over-long phone or alt phone, invalid email,
+  over-long relationship/address/language, and invalid preferred channel or boolean values.
+  Temporary state is stored per school and user on the local disk under
+  `imports/{schoolId}/guardians/{token}` (`.csv` + `.json`) and expired state older than one
+  day is pruned.
+- `App\Http\Controllers\GuardianImportController` adds 6 web routes under
+  `can:guardians.manage`: wizard form (`GET /students/guardians/import`), CSV template
+  (`GET /students/guardians/import/template`), upload analyze
+  (`POST /students/guardians/import/analyze`, `student_csv` upload profile), dry-run preview
+  (`POST /students/guardians/import/preview`, no writes, first 25 rows shown), confirm
+  (`POST /students/guardians/import/confirm`, requires preview stage and rechecks active
+  status per row, links via `StudentAdmissionService::linkGuardian()` in a per-row
+  transaction reusing existing guardians by phone, keeps the first guardian primary, leaves
+  `phone_verified_at` null, audits `guardian.imported` with `school_id` and deletes temp
+  state) and CSV error report (`GET /students/guardians/import/{token}/errors`).
+- New `resources/views/students/guardians-import.blade.php` provides the three-stage
+  upload/mapping/preview wizard (summary cards, validation table, error report link,
+  `data-confirm` import button) with no inline scripts or styles;
+  `resources/views/students/index.blade.php` adds an **Import guardians** button gated by
+  `guardians.manage`.
+- New `GuardianImportWizardTest` **4 tests / 123 assertions** covers permission/template/
+  tenant/user/token boundaries, empty upload rejection, mapping validation, dry-run no-write
+  preview, error report CSV, confirm guardian reuse/first-primary/unverified phone/audit/
+  state deletion, confirm-before-preview rejection, row validation failures and
+  inactive/cross-school rejection with confirm-time status recheck.
+- No permissions (87), roles (17), migrations/tables (24/91), schedules, dependencies or
+  config/env keys changed; 6 new web routes raise the total to **354 routes** (298 web + 53
+  API v1 + 2 callbacks + 1 CSP report) and Blade views changed (new wizard view + students
+  index link). Full suite **288 tests / 6566 assertions** across 50 classes. Pass 48 code
+  pushed to `astawus/astu` (`main`, commit `d5190b8`); GitHub Actions CI run `51122509553`
+  passed all four jobs (`tests` 288/6566 on SQLite, `database` MariaDB 10.11 migrations/
+  seeders + 288/6566, `lint`, `static`).
 
 ## 4. Non-functional requirements
 

@@ -154,7 +154,9 @@ backup/restore behaviour either; `DatabaseBackupTest` only temporarily selects `
 `:memory:` for its in-memory refusal test and restores the default. Pass 47 (exam marks CSV
 import wizard) also changes no backup/restore behaviour; its temporary upload state lives in
 the local disk `imports/{schoolId}/exam-marks/` area and is not part of database/files
-backups.
+backups. Pass 48 (guardians CSV import wizard) also changes no backup/restore behaviour; its
+temporary upload state lives in the local disk `imports/{schoolId}/guardians/` area and is
+not part of database/files backups.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

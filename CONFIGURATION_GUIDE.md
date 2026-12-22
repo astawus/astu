@@ -630,7 +630,9 @@ optional `.env` settings are commented in `.env.example`:
   review, Bootstrap component states outside `app.css` and PDF limits are recorded as K-61.
   Pass 46 makes no `.env` or asset changes (CI MariaDB job and test portability only).
   Pass 47 (exam marks CSV import wizard) makes no `.env` or asset changes either; temporary
-  CSV import state uses the existing local disk and `student_csv` upload profile.
+  CSV import state uses the existing local disk and `student_csv` upload profile. Pass 48
+  (guardians CSV import wizard) makes no `.env` or asset changes either; temporary CSV import
+  state uses the same existing local disk and `student_csv` upload profile.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -682,6 +684,13 @@ optional `.env` settings are commented in `.env.example`:
   after one day), dry-runs validation with no writes, downloads row errors as CSV, then
   upserts `exam_marks` rows (`exam_id` + `student_id`) on confirm only for draft/unlocked
   exams; no new config/env keys, table, permission or role.
+- Guardians CSV import (pass 48; no `.env` options): the web wizard uses the existing
+  `student_csv` upload profile (4 MB, CSV only) and 6 web routes under `can:guardians.manage`,
+  parses headers/mapping in `GuardianImportService`, stores temporary per-user/school state
+  on the local disk under `imports/{schoolId}/guardians/{token}.{csv,json}` (pruned after one
+  day), dry-runs validation with no writes, downloads row errors as CSV, then links existing
+  or new guardians to active students via `StudentAdmissionService::linkGuardian()` on
+  confirm; no new config/env keys, table, permission or role.
 
 ## 8. PDF configuration
 

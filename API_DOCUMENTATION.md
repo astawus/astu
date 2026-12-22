@@ -27,11 +27,14 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **348 routes** (292 web + 53 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 47 added 6 web routes under the existing
-`exams.marks` permission for the exam marks CSV import wizard (`exams.marks.import.form`,
-`.template`, `.analyze`, `.preview`, `.confirm` and `.errors`) with no API route or
-permission changes. Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
+Authoritative non-vendor route totals: **354 routes** (298 web + 53 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 48 added 6 web routes under the existing
+`guardians.manage` permission for the guardians CSV import wizard
+(`students.guardians.import.form`, `.template`, `.analyze`, `.preview`, `.confirm` and
+`.errors`) with no API route or permission changes. Pass 47 added 6 web routes under the
+existing `exams.marks` permission for the exam marks CSV import wizard
+(`exams.marks.import.form`, `.template`, `.analyze`, `.preview`, `.confirm` and `.errors`)
+with no API route or permission changes. Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
 nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
@@ -135,6 +138,8 @@ schema changes. Pass 46 adds a MariaDB 10.11 CI `database` job (migrations, seed
 suite) and a portable in-memory backup test with no API v1 route, payload, permission or
 schema changes. Pass 47 adds the web-only exam marks CSV import wizard (6 web routes under
 the existing `exams.marks` permission) with no API v1 route, payload, permission or schema
+changes. Pass 48 adds the web-only guardians CSV import wizard (6 web routes under the
+existing `guardians.manage` permission) with no API v1 route, payload, permission or schema
 changes.
 
 ## 2. Authentication model
