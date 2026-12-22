@@ -28,6 +28,8 @@ class AnalyticsSummaryService
 
     public const OVERVIEW_CACHE_VERSION = 'v1';
 
+    public const REPORT_CACHE_VERSION = 'v1';
+
     public const VERSION_KEY = 'analytics.summary.version.school.%d';
 
     public function __construct(private ResultService $results) {}
@@ -64,6 +66,23 @@ class AnalyticsSummaryService
         }
 
         return $this->cached($this->overviewCacheKey($schoolId, $year), $ttl, $compute, $refresh);
+    }
+
+    /**
+     * Cached reports index summary with honest freshness metadata.
+     *
+     * @return array{data: array<string, mixed>, computed_at: string, cached: bool, cache_ttl: int, cache_failed: bool}
+     */
+    public function reportSummary(int $schoolId, ?AcademicYear $year, bool $refresh = false): array
+    {
+        $ttl = max(0, (int) config('analytics.cache_ttl', 300));
+        $compute = fn (): array => $this->computeReport($year);
+
+        if ($ttl === 0) {
+            return $this->live($compute);
+        }
+
+        return $this->cached($this->reportCacheKey($schoolId, $year), $ttl, $compute, $refresh);
     }
 
     /**
@@ -160,6 +179,21 @@ class AnalyticsSummaryService
         return sprintf(
             'analytics.overview.%s.school.%d.year.%s.version.%s',
             self::OVERVIEW_CACHE_VERSION,
+            $schoolId,
+            $yearPart,
+            $this->version($schoolId),
+        );
+    }
+
+    public function reportCacheKey(int $schoolId, ?AcademicYear $year): string
+    {
+        $yearPart = $year
+            ? $year->id.'-'.($year->updated_at?->timestamp ?? '0')
+            : 'none';
+
+        return sprintf(
+            'reports.summary.%s.school.%d.year.%s.version.%s',
+            self::REPORT_CACHE_VERSION,
             $schoolId,
             $yearPart,
             $this->version($schoolId),
@@ -398,6 +432,79 @@ class AnalyticsSummaryService
             'exams' => [
                 'total' => Exam::query()->count(),
                 'published' => Exam::query()->whereNotNull('published_at')->count(),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function computeReport(?AcademicYear $year): array
+    {
+        $enrollments = StudentEnrollment::query()
+            ->when($year, fn ($q) => $q->where('academic_year_id', $year->id))
+            ->where('status', 'active')
+            ->with(['student', 'gradeLevel'])
+            ->get();
+
+        $byGrade = $enrollments->groupBy(fn ($enrollment) => $enrollment->gradeLevel?->name ?? 'Unassigned')
+            ->map(fn ($group, $grade) => [
+                'grade' => $grade,
+                'total' => $group->count(),
+                'male' => $group->filter(fn ($e) => $e->student?->gender === 'male')->count(),
+                'female' => $group->filter(fn ($e) => $e->student?->gender === 'female')->count(),
+            ])->sortKeys()->values();
+
+        $statusTotals = Student::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $attendance = AttendanceRecord::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->when($year, fn ($q) => $q->whereHas('session', fn ($inner) => $inner
+                ->whereBetween('date', [$year->start_date, $year->end_date])))
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $attendanceTotal = (int) $attendance->sum();
+
+        $results = ExamMark::query()
+            ->selectRaw('exams.subject_id, AVG(exam_marks.marks_obtained / exams.max_marks * 100) as average, COUNT(*) as entries')
+            ->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
+            ->whereNotNull('exams.published_at')
+            ->where('exam_marks.is_absent', false)
+            ->when($year, fn ($q) => $q->where('exams.academic_year_id', $year->id))
+            ->groupBy('exams.subject_id')
+            ->get();
+
+        $subjectNames = Subject::query()->pluck('name', 'id');
+
+        $subjectRows = $results->map(fn ($row) => [
+            'subject' => $subjectNames[$row->subject_id] ?? 'Unknown',
+            'average' => round((float) $row->average, 1),
+            'entries' => (int) $row->entries,
+        ])->sortByDesc('average')->values();
+
+        $finance = Invoice::query()
+            ->selectRaw('category, COUNT(*) as invoices, SUM(amount) as billed, SUM(amount_paid) as collected, SUM(balance) as outstanding')
+            ->groupBy('category')
+            ->get();
+
+        return [
+            'byGrade' => $byGrade,
+            'statusTotals' => $statusTotals,
+            'attendance' => $attendance,
+            'attendanceRate' => $attendanceTotal > 0
+                ? round(((int) ($attendance['present'] ?? 0) + (int) ($attendance['late'] ?? 0)) / $attendanceTotal * 100, 1)
+                : null,
+            'subjectRows' => $subjectRows,
+            'finance' => $finance,
+            'lms' => [
+                'enrollments' => CourseEnrollment::query()->count(),
+                'completed_lessons' => LessonProgress::query()->where('is_completed', true)->count(),
+                'assignments' => AssignmentSubmission::query()->count(),
+                'quiz_attempts' => QuizAttempt::query()->count(),
             ],
         ];
     }

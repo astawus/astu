@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicYear;
 use App\Models\Course;
+use App\Models\Invoice;
 use App\Models\School;
 use App\Services\Analytics\AnalyticsSummaryService;
 use Illuminate\Cache\Repository;
@@ -90,6 +91,16 @@ class AnalyticsCachingTest extends TestCase
 
         $key = app(AnalyticsSummaryService::class)->cacheKey($school->id, $structure['year']->fresh());
         $this->assertFalse(Cache::has($key));
+
+        $reports = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+        $reports->assertViewHas('cached', false)
+            ->assertViewHas('cacheTtl', 0)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 2)
+            ->assertSee('report caching is disabled')
+            ->assertDontSee('Refresh now');
+
+        $reportKey = app(AnalyticsSummaryService::class)->reportCacheKey($school->id, $structure['year']->fresh());
+        $this->assertFalse(Cache::has($reportKey));
     }
 
     public function test_analytics_cache_is_scoped_per_school_and_year(): void
@@ -306,6 +317,105 @@ class AnalyticsCachingTest extends TestCase
                 ->assertJsonPath('data.students.total', 2)
                 ->assertJsonPath('data.lms.published_courses', 1);
         });
+    }
+
+    public function test_reports_index_caches_summary_and_refresh_recomputes(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'REPORT-001']);
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'REPORT-002']);
+
+        $first = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+        $first->assertViewHas('cached', false)
+            ->assertViewHas('cacheTtl', 300)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 2)
+            ->assertViewHas('statusTotals', fn ($totals) => (int) ($totals['active'] ?? 0) === 2)
+            ->assertSee('Computed live at')
+            ->assertSee('Refresh now');
+
+        $service = app(AnalyticsSummaryService::class);
+        $key = $service->reportCacheKey($school->id, $structure['year']->fresh());
+        $this->assertTrue(Cache::has($key));
+
+        $second = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+        $second->assertViewHas('cached', true)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 2)
+            ->assertSee('Cached result computed');
+
+        $student = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'REPORT-003']);
+        Invoice::factory()->create([
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'academic_year_id' => $structure['year']->id,
+            'category' => 'school_fees',
+            'amount' => 500,
+            'amount_paid' => 500,
+            'balance' => 0,
+            'status' => 'paid',
+        ]);
+
+        $third = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+        $third->assertViewHas('cached', false)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 3)
+            ->assertViewHas('finance', fn ($rows) => (float) $rows->sum('billed') === 500.0)
+            ->assertSee('Computed live at');
+
+        $fourth = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+        $fourth->assertViewHas('cached', true)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 3);
+
+        $fifth = $this->actingAs($admin)->get(route('reports.index', ['refresh' => 1]))->assertOk();
+        $fifth->assertViewHas('cached', false)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 3)
+            ->assertSee('Computed live at');
+
+        $this->assertTrue(Cache::has($service->reportCacheKey($school->id, $structure['year']->fresh())));
+    }
+
+    public function test_reports_index_falls_back_to_live_when_cache_store_throws(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $admin = $this->userWithRole($school, 'school_admin');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'REPORTFAIL-001']);
+
+        $this->swappingCache($this->failingCache(['get', 'put', 'forget', 'forever']), function () use ($admin): void {
+            $first = $this->actingAs($admin)->get(route('reports.index'))->assertOk();
+            $first->assertViewHas('cached', false)
+                ->assertViewHas('cacheTtl', 300)
+                ->assertViewHas('cacheFailed', true)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 1)
+                ->assertSee('Reports cache unavailable')
+                ->assertDontSee('Refresh now');
+
+            $refresh = $this->actingAs($admin)->get(route('reports.index', ['refresh' => 1]))->assertOk();
+            $refresh->assertViewHas('cached', false)
+                ->assertViewHas('cacheFailed', true)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('total') === 1)
+                ->assertSee('Reports cache unavailable')
+                ->assertDontSee('Refresh now');
+        });
+    }
+
+    public function test_reports_permission_denial_does_not_populate_report_cache(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $instructor = $this->userWithRole($school, 'instructor');
+        $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'REPORTDENY-001']);
+
+        $this->actingAs($instructor)->get(route('reports.index'))->assertForbidden();
+
+        $key = app(AnalyticsSummaryService::class)->reportCacheKey($school->id, $structure['year']->fresh());
+        $this->assertFalse(Cache::has($key));
     }
 
     /**

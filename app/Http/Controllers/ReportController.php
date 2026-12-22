@@ -3,18 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
-use App\Models\AssignmentSubmission;
 use App\Models\AttendanceRecord;
-use App\Models\CourseEnrollment;
 use App\Models\ExamMark;
 use App\Models\GradeLevel;
 use App\Models\Invoice;
-use App\Models\LessonProgress;
-use App\Models\QuizAttempt;
-use App\Models\Student;
 use App\Models\StudentEnrollment;
-use App\Models\Subject;
+use App\Services\Analytics\AnalyticsSummaryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,85 +18,28 @@ class ReportController extends Controller
 {
     public const EXPORTS = ['students', 'attendance', 'finance', 'results'];
 
-    public function index(Request $request): View
+    public function index(Request $request, AnalyticsSummaryService $summaries): View
     {
-        $this->schoolId();
+        $schoolId = $this->schoolId();
 
         $years = AcademicYear::query()->orderByDesc('start_date')->get();
         $year = $request->integer('academic_year_id')
             ? $years->firstWhere('id', $request->integer('academic_year_id'))
             : ($years->firstWhere('is_current', true) ?? $years->first());
 
-        $enrollments = StudentEnrollment::query()
-            ->when($year, fn ($q) => $q->where('academic_year_id', $year->id))
-            ->where('status', 'active')
-            ->with(['student', 'gradeLevel'])
-            ->get();
+        $summary = $summaries->reportSummary($schoolId, $year, $request->boolean('refresh'));
 
-        $byGrade = $enrollments->groupBy(fn ($enrollment) => $enrollment->gradeLevel?->name ?? 'Unassigned')
-            ->map(fn ($group, $grade) => [
-                'grade' => $grade,
-                'total' => $group->count(),
-                'male' => $group->filter(fn ($e) => $e->student?->gender === 'male')->count(),
-                'female' => $group->filter(fn ($e) => $e->student?->gender === 'female')->count(),
-            ])->sortKeys()->values();
-
-        $statusTotals = Student::query()
-            ->selectRaw('status, COUNT(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        $attendance = AttendanceRecord::query()
-            ->selectRaw('status, COUNT(*) as total')
-            ->when($year, fn ($q) => $q->whereHas('session', fn ($inner) => $inner
-                ->whereBetween('date', [$year->start_date, $year->end_date])))
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        $attendanceTotal = (int) $attendance->sum();
-
-        $results = ExamMark::query()
-            ->selectRaw('exams.subject_id, AVG(exam_marks.marks_obtained / exams.max_marks * 100) as average, COUNT(*) as entries')
-            ->join('exams', 'exams.id', '=', 'exam_marks.exam_id')
-            ->whereNotNull('exams.published_at')
-            ->where('exam_marks.is_absent', false)
-            ->when($year, fn ($q) => $q->where('exams.academic_year_id', $year->id))
-            ->groupBy('exams.subject_id')
-            ->get();
-
-        $subjectNames = Subject::query()->pluck('name', 'id');
-
-        $subjectRows = $results->map(fn ($row) => [
-            'subject' => $subjectNames[$row->subject_id] ?? 'Unknown',
-            'average' => round((float) $row->average, 1),
-            'entries' => (int) $row->entries,
-        ])->sortByDesc('average')->values();
-
-        $finance = Invoice::query()
-            ->selectRaw('category, COUNT(*) as invoices, SUM(amount) as billed, SUM(amount_paid) as collected, SUM(balance) as outstanding')
-            ->groupBy('category')
-            ->get();
-
-        return view('reports.index', [
+        return view('reports.index', array_merge($summary['data'], [
             'years' => $years,
             'year' => $year,
-            'byGrade' => $byGrade,
-            'statusTotals' => $statusTotals,
-            'attendance' => $attendance,
-            'attendanceRate' => $attendanceTotal > 0
-                ? round(((int) ($attendance['present'] ?? 0) + (int) ($attendance['late'] ?? 0)) / $attendanceTotal * 100, 1)
-                : null,
-            'subjectRows' => $subjectRows,
-            'finance' => $finance,
-            'lms' => [
-                'enrollments' => CourseEnrollment::query()->count(),
-                'completed_lessons' => LessonProgress::query()->where('is_completed', true)->count(),
-                'assignments' => AssignmentSubmission::query()->count(),
-                'quiz_attempts' => QuizAttempt::query()->count(),
-            ],
             'grades' => GradeLevel::query()->orderBy('level')->get(),
             'exports' => self::EXPORTS,
-        ]);
+            'computedAt' => $summary['computed_at'],
+            'computedAtDisplay' => Carbon::parse($summary['computed_at'])->format('d M Y H:i:s'),
+            'cached' => $summary['cached'],
+            'cacheTtl' => $summary['cache_ttl'],
+            'cacheFailed' => $summary['cache_failed'],
+        ]));
     }
 
     public function export(Request $request, string $type): StreamedResponse

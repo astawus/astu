@@ -2,7 +2,7 @@
 
 @section('title', 'Reports')
 @section('header', 'Reports & exports')
-@section('subtitle', 'Operational reporting from live student, attendance, examination, finance and LMS records.')
+@section('subtitle', 'Operational reporting from student, attendance, examination, finance and LMS records.')
 
 @section('actions')
     @can('reports.export')
@@ -35,7 +35,23 @@
                     @endif
                 </select>
             </div>
-            <div class="col-md-8 small text-muted">All figures are computed from the selected academic year where the underlying record supports it.</div>
+            <div class="col-md-8 small text-muted">
+                <div>All figures are computed from the selected academic year where the underlying record supports it. CSV exports always stream live records.</div>
+                <div class="mt-1" data-reports-freshness>
+                    @if ($cacheFailed)
+                        Reports cache unavailable; computed live at {{ $computedAtDisplay }} and nothing was cached.
+                    @elseif ($cacheTtl === 0)
+                        Computed live at {{ $computedAtDisplay }} (report caching is disabled).
+                    @elseif ($cached)
+                        Cached result computed {{ $computedAtDisplay }}; cached aggregates can lag behind new records for up to {{ $cacheTtl }} seconds.
+                    @else
+                        Computed live at {{ $computedAtDisplay }} and cached for up to {{ $cacheTtl }} seconds.
+                    @endif
+                    @if ($cacheTtl > 0 && ! $cacheFailed)
+                        <a href="{{ route('reports.index', array_filter(['academic_year_id' => $year?->id, 'refresh' => 1])) }}" class="link-primary ms-1">Refresh now</a>
+                    @endif
+                </div>
+            </div>
         </form>
     </div>
 </div>
