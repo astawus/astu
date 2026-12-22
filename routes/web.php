@@ -18,6 +18,7 @@ use App\Http\Controllers\Finance\PaymentController;
 use App\Http\Controllers\Finance\RefundController;
 use App\Http\Controllers\Finance\ScholarshipController;
 use App\Http\Controllers\Finance\SettingsController as FinanceSettingsController;
+use App\Http\Controllers\GuardianImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\Library\CatalogueController as LibraryCatalogueController;
 use App\Http\Controllers\Library\CirculationController as LibraryCirculationController;
@@ -167,6 +168,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/students/import/preview', [StudentImportController::class, 'preview'])->name('students.import.preview');
         Route::post('/students/import/confirm', [StudentImportController::class, 'confirm'])->name('students.import.confirm');
         Route::get('/students/import/{token}/errors', [StudentImportController::class, 'errors'])->name('students.import.errors');
+    });
+    Route::middleware('can:guardians.manage')->group(function () {
+        Route::get('/students/guardians/import', [GuardianImportController::class, 'create'])->name('students.guardians.import.form');
+        Route::get('/students/guardians/import/template', [GuardianImportController::class, 'template'])->name('students.guardians.import.template');
+        Route::post('/students/guardians/import/analyze', [GuardianImportController::class, 'analyze'])->name('students.guardians.import.analyze');
+        Route::post('/students/guardians/import/preview', [GuardianImportController::class, 'preview'])->name('students.guardians.import.preview');
+        Route::post('/students/guardians/import/confirm', [GuardianImportController::class, 'confirm'])->name('students.guardians.import.confirm');
+        Route::get('/students/guardians/import/{token}/errors', [GuardianImportController::class, 'errors'])->name('students.guardians.import.errors');
     });
     Route::middleware('can:students.view')->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');

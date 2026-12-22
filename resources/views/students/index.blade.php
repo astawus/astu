@@ -14,6 +14,9 @@
     @can('students.import')
         <a href="{{ route('students.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Import CSV</a>
     @endcan
+    @can('guardians.manage')
+        <a href="{{ route('students.guardians.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Import guardians</a>
+    @endcan
 @endsection
 
 @section('content')
