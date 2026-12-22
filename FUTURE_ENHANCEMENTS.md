@@ -506,6 +506,23 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > no dependency changes. Pushed to `astawus/astu` (`main`, commit `419b686`); GitHub Actions
 > CI run `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`).
 >
+> Pass 40 added analytics dashboard aggregate caching and explicit freshness/refresh controls
+> (F-41 partial, K-63): new `AnalyticsSummaryService` caches M&E dashboard aggregates per
+> school and academic year (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at
+> timestamp|0}`, or `.year.none`) with `computed_at` metadata; new `config/analytics.php`
+> reads `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables caching) and `.env.example` adds
+> a commented optional entry. `AnalyticsController@index` consumes the service; the
+> web-only `/analytics` dashboard displays the computed time and cached/live state, a lag
+> warning and a **Refresh now** link (`?refresh=1`, preserving `academic_year_id`), and
+> falls back to live computation with a visible notice if cache `get`/`put`/`forget` throws.
+> New `AnalyticsCachingTest` 4/37; `QueryEfficiencyTest` 4/25 now uses `refresh=1` for live
+> query-count assertions; suite **267 tests / 6022 assertions** across 47 classes; 342 routes,
+> 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles
+> unchanged; no dependency changes. Pushed to `astawus/astu` (`main`, commit `2fb729f`);
+> GitHub Actions CI run `50970079785` passed all three jobs (`tests` 267/6022, `lint`,
+> `static`). Remaining F-41 limits: TTL lag without event invalidation, uncached API
+> overview/report surfaces, no dedicated test for cache-store failure fallback (K-63).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -552,12 +569,15 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `api`-ability enforcement and daily expired-token pruning, pass 36 extended the
 > physical library with renewals, copy status lifecycle and PDF label sheets, pass 37
 > added read-only library catalogue/circulation APIs and portal loan listings, pass 38
-> added library replacement fees and daily overdue accrual via `library:accrue-fines`, and
+> added library replacement fees and daily overdue accrual via `library:accrue-fines`,
 > pass 39 added platform queue health monitoring and failed-job retry/forget controls for
-> the database queue);
+> the database queue, and pass 40 added per-school/per-year analytics dashboard aggregate
+> caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`);
 > remaining items are integration completion (credentials
 > pending), product expansion
-> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
+> (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50; F-41 dashboard caching delivered in
+> pass 40 with event invalidation, API/report caching and tuning remaining) and later
+> hardening.
 
 ## 2. Integration completion
 
@@ -600,10 +620,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-41 | Cache analytics aggregates | Large schools make dashboard queries heavy |
+| F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; K-63) | Large schools make dashboard queries heavy | Remaining: event-based invalidation, caching `/api/v1/analytics/overview` and report aggregates, cache-store failure test, real-volume tuning |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, analytics caching, worker supervision and horizontal queue scaling |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, event invalidation/API/report caching, worker supervision and horizontal queue scaling |
 | F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls; a worker is still required and retries do not guarantee completion) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
 
 ## 6. UX and accessibility

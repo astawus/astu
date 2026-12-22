@@ -140,7 +140,11 @@ Sessions and cache live in the database (`SESSION_DRIVER=database`,
 `CACHE_STORE=database`). Restoring the database restores sessions and cached data; users may
 simply need to sign in again. Queued SMS jobs live in `jobs` and failures in `failed_jobs`,
 so they are covered by the database backup too. Files referenced by queued jobs (none for
-current SMS) are not.
+current SMS) are not. Pass 40 analytics dashboard aggregates are cached in the same
+configured cache store and are derived, ephemeral data only: pass 40 adds no schema change,
+and restoring an old dump that includes an analytics cache row cannot lose source records
+(the `/analytics` page recomputes on a miss; use **Refresh now** or
+`php artisan cache:clear` after a restore if you want an immediate fresh summary).
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

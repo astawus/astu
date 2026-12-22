@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-21 (hardening pass 39 - platform queue health monitoring and failed-job controls)
+Last updated: 2026-12-22 (hardening pass 40 - analytics dashboard aggregate caching with explicit freshness and refresh)
 
 ## 1. Vision
 
@@ -187,7 +187,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - School dashboard: enrolment, attendance rate, finance position, LMS activity, exam
   publication state, recent audit activity.
 - Analytics: enrolment by grade/gender, attendance by month, published subject
-  performance, finance by category, LMS engagement.
+  performance, finance by category, LMS engagement. Dashboard aggregates are cached per
+  school and academic year (`ANALYTICS_CACHE_TTL`, default 300 s; `0` disables) with a
+  displayed computed time, a manual Refresh (`?refresh=1`) and a visible live-compute
+  fallback when the cache store fails (pass 40; F-41 partial, K-63).
 - OLS regression: predicts student average from attendance rate, prior average, grade level
   and LMS enrolments. Requires at least 8 students with published marks and attendance.
   Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
@@ -807,6 +810,47 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (worker supervision/alerting, non-database queue dashboards, real-volume tuning/scaling;
   F-41/F-44/F-45 partial).
 
+### 3.33 Analytics dashboard aggregate caching (F-41 partial, pass 40)
+
+- New `App\Services\Analytics\AnalyticsSummaryService` moves the Monitoring & Evaluation
+  dashboard aggregates out of `AnalyticsController` and caches them per school and academic
+  year using `CACHE_VERSION = 'v1'` and key
+  `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}`
+  (`.year.none` when no academic year is selected). The cached payload contains the
+  enrolment-by-grade/gender rows, monthly attendance rates, published subject averages,
+  finance totals by category, LMS activity counts, at-risk student rows and indicator
+  values, plus a `computed_at` timestamp. A hit returns the cached data with its original
+  computed time; a miss computes and stores it with the configured TTL.
+- New `config/analytics.php` exposes `analytics.cache_ttl` from `ANALYTICS_CACHE_TTL`
+  (seconds, default `300`, negative values normalised to `0`; `0` disables cache reads and
+  writes and always computes live). `.env.example` adds a commented optional
+  `ANALYTICS_CACHE_TTL=300` entry with a note about Refresh and disabling.
+- `AnalyticsController@index` consumes the service and passes `computedAt`,
+  `computedAtDisplay`, `cached`, `cacheTtl` and `cacheFailed` to the view. The web-only
+  `/analytics` dashboard shows the computed time and a freshness line: cached results warn
+  that aggregates can lag behind new records for up to the TTL; live results state that the
+  result was computed live and cached; TTL `0` states that caching is disabled; a cache-store
+  failure states that the cache is unavailable and the result was computed live without
+  caching. **Refresh now** (`GET /analytics?refresh=1`, preserving `academic_year_id`) is
+  shown only when caching is enabled and the cache store has not failed; it forgets the
+  current key and recomputes. Finance and at-risk rows are rendered from cached arrays.
+- Cache key isolation is per school, academic year and year version. The cache is TTL-based
+  and is not invalidated by write events, so cached dashboard aggregates can lag by up to
+  `ANALYTICS_CACHE_TTL` seconds unless Refresh is used (K-63). Cache-store
+  `get`/`put`/`forget` exceptions are caught and fall back to live computation without
+  failing the request; that fallback has no dedicated automated test. `/api/v1/analytics/overview`
+  and report surfaces remain live/uncached; event invalidation, API/report caching and
+  real-volume tuning remain F-41/F-44.
+- New `AnalyticsCachingTest` (4 tests / 37 assertions) covers caching plus Refresh
+  recomputation, TTL `0` disabling, per-school/per-year key isolation and permission denial
+  not populating the cache; `QueryEfficiencyTest` (4/25) requests `refresh=1` so its
+  steady-state query counts run on a live compute. Full suite **267 tests / 6022 assertions**
+  across 47 classes; **342 routes** unchanged; 24 migrations (21 application + 3 framework),
+  91 tables, **87 permissions** and 17 roles unchanged; no dependencies added; the only new
+  config/env key is `ANALYTICS_CACHE_TTL`. Pushed to `astawus/astu` (`main`, commit
+  `2fb729f`); GitHub Actions CI run `50970079785` passed all three jobs (`tests` 267/6022,
+  `lint`, `static`).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -816,7 +860,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; remaining real-volume `EXPLAIN`/workload tuning, caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); remaining real-volume `EXPLAIN`/workload tuning, event invalidation/API/report caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |

@@ -3,6 +3,47 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 40 (2026-12-22)
+
+### Added
+
+- **Analytics dashboard aggregate caching with explicit freshness and refresh (F-41 partial)**:
+  - New `App\Services\Analytics\AnalyticsSummaryService` caches Monitoring & Evaluation
+    dashboard aggregates per school and academic year with key
+    `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}`
+    (or `.year.none` when no academic year is selected)
+    (`CACHE_VERSION = 'v1'`). It computes enrolment by grade/gender, monthly attendance rate,
+    published subject averages, finance by category, LMS counts, at-risk students and
+    indicators on a miss, stores data with a `computed_at` timestamp, and returns cached
+    data with its original computed time on a hit.
+  - New `config/analytics.php` reads `ANALYTICS_CACHE_TTL` (seconds, default `300`;
+    `0` disables caching and always computes live). `.env.example` adds a commented
+    optional `ANALYTICS_CACHE_TTL=300` entry.
+  - `AnalyticsController@index` now consumes `AnalyticsSummaryService` and passes
+    computed-at/cached/cache-disabled/cache-failure metadata to the view. The web-only
+    `/analytics` dashboard shows the computed time, whether the result was cached, and a
+    **Refresh now** link (`?refresh=1`, preserving `academic_year_id`) that forgets the key
+    and recomputes. Cache-store `get`/`put`/`forget` exceptions fall back to live
+    computation with a visible "Analytics cache unavailable" notice instead of failing the
+    request. The dashboard tables render array rows and add no inline scripts or styles.
+  - New `AnalyticsCachingTest` (4 tests / 37 assertions) covers cache hit plus Refresh
+    recomputation, `ANALYTICS_CACHE_TTL=0` disabling caching, per-school/per-year key
+    isolation, and permission denial not populating the cache. `QueryEfficiencyTest` now
+    requests `refresh=1` so its steady-state query-count assertions run against a live
+    compute.
+  - Full suite **267 tests / 6022 assertions** across 47 classes; **342 routes** (286 web +
+    53 API v1 + 2 callbacks + 1 CSP report), 24 migrations (21 application + 3 framework),
+    91 tables, **87 permissions**, 17 roles and dependencies unchanged. `AccessibilityTest`
+    12/1357; `SecurityHeadersTest` 13/429; `ApiV1Test` 16/161.
+  - F-41 remains partial: only the web dashboard aggregates are cached; `/api/v1/analytics/overview`
+    and report surfaces stay live/uncached. The TTL cache is not event-invalidated, so
+    cached dashboard data can lag behind writes for up to `ANALYTICS_CACHE_TTL` seconds unless
+    Refresh is used; cache-store failure fallback is implemented but has no dedicated test.
+    Recorded as K-63.
+  - CI / repository: pass 40 code commit `2fb729f` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `50970079785` passed all three jobs (`tests` 267/6022, `lint`,
+    `static`).
+
 ## [Unreleased] - hardening pass 39 (2026-12-21)
 
 ### Added
