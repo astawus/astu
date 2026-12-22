@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-22 (hardening pass 45 - contrast-hardened CSS palette and WCAG AA regression tests) - Test suite: `php artisan test --compact` → **280 passed, 6322 assertions** across 48 classes; 342 routes (286 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
+Last verified: 2026-12-22 (hardening pass 46 - MariaDB CI database job and portable database backup test) - Test suite: `php artisan test --compact` → **280 passed, 6322 assertions** across 48 classes on SQLite locally and on MariaDB 10.11 in CI; 342 routes (286 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
 
 Status legend:
 
@@ -89,6 +89,7 @@ Status legend:
 | 68 | Scheduled read-only queue health checks and reservation age (pass 43, F-41/F-44/F-45 partial, K-62 narrowed) | **Verified** | `QueueHealthService::summary()` adds `oldest_reserved_at` (minimum `reserved_at` among reserved jobs), shown in Platform > Queue health. New `App\Console\Commands\QueueHealthCommand` (`queue:health [--json] [--pending-minutes=15] [--failed-threshold=1] [--fail-on-warning]`) reads the summary without running/retrying/changing jobs: warns `queue_not_monitorable`, `pending_jobs_stale` (oldest ready pending job older than `--pending-minutes`), `reserved_jobs_stuck` (reserved older than connection `retry_after`), `failed_jobs_not_monitorable` and `failed_jobs_present` (failed count at/above positive `--failed-threshold`), rejects negative thresholds, logs a `Log::warning` summary with warning codes only (no payloads), renders JSON/text, and exits failure only when `--fail-on-warning` is passed with warnings. Scheduled every 15 minutes with `withoutOverlapping()` in `routes/console.php`; no new env/config keys. `QueueMonitoringTest` expanded from 5/97 to **9 tests / 138 assertions**; suite **275/6132** across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency changes. Remaining K-62 limits: scheduled logging only (no paging/restart/worker heartbeat), database queue only (no Horizon/Redis/SQS dashboard), real-volume tuning/scaling F-41/F-44/F-45 |
 | 69 | Cached reports index summary with freshness and refresh (pass 44, F-41 partial, K-63 narrowed) | **Verified** | `AnalyticsSummaryService` adds `REPORT_CACHE_VERSION = 'v1'`, `reportSummary()` and `reportCacheKey()` with key `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`), sharing `ANALYTICS_CACHE_TTL` and the per-school generation (18 models via `AnalyticsCacheInvalidator`); returns `data`, `computed_at`, `cached`, `cache_ttl` and `cache_failed`, with TTL `0` live and cache-store exceptions falling back live. `ReportController@index` delegates index aggregates to `reportSummary()` and passes freshness state; `reports/index` shows computed time, cached/live/disabled/unavailable notices, TTL lag warning and **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy ("Reports cache unavailable" on failure). CSV exports remain streaming live/uncached. `config/analytics.php` and `.env.example` comments mention reports caching; no new env/config keys. `AnalyticsCachingTest` expanded from 8/106 to **11 tests / 153 assertions**; pass 44 suite **278/6179** across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency changes. Remaining K-63 limits: raw SQL/query-builder bulk writes bypass Eloquent events and can lag until TTL/Refresh; CSV exports live/uncached by design; real-volume tuning F-41/F-44 |
 | 70 | CSS contrast palette and WCAG AA regression tests (pass 45, K-61 narrowed) | **Verified** | `public/assets/app.css` darkens low-contrast custom colors (`--iems-accent` `#2563d9` with matching `--iems-accent-soft` rgba, `--iems-muted` `#566375`, `.nav-section` `#8fa5ba`, `.stat-icon.green` `#117a46`, `.stat-icon.amber`/`.badge-soft.amber` `#8a5708`, `.form-control`/`.form-select` border `#7f8da0`). `AccessibilityTest` expanded from 12/1357 to **14 tests / 1500 assertions** with two contrast tests parsing `app.css` variables/rules and computing WCAG relative-luminance ratios: body/muted/accent/navy text, primary button hover, form label, avatar, login brand, sidebar text on both gradient ends, six soft badges and five stat icons ≥4.5:1; form-control borders ≥3:1 on white and page background. Suite **280/6322** across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency, config/env or Blade view changes. Remaining K-61 limits: automated checks cover custom `app.css` palette hooks only; manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and PDF accessibility remain |
+| 71 | MariaDB CI database job and portable database backup test (pass 46) | **Verified** | `.github/workflows/ci.yml` adds a fourth `database` job (`Database (PHP 8.3 · MariaDB 10.11)`) with a `mariadb:10.11` service container (`healthcheck.sh --connect --innodb_initialized`, `DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`, `DB_PORT='3306'`, database/user `iems`), `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`, `migrate:status` and the full `php artisan test --compact` suite on MariaDB; `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily selects `sqlite` `:memory:` and restores the default (class remains 12/133); local MariaDB completed all 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles after resuming a timed-out `migrate:fresh`; CI run `51110008801` on commit `050d9db` passed all four jobs (`tests` 280/6322 SQLite, `database` MariaDB migrations/seeders + 280/6322, `lint`, `static`); no route (342), migration, table (91), permission (87), role (17), dependency, config/env or Blade view changes |
 
 ## 2. Detail per module
 
@@ -797,7 +798,23 @@ uses the shared `BackupOffsiteUploader` with any configured Laravel filesystem d
 `backups/database`, `--no-offsite` to skip) and `backup:files` (`BACKUP_OFFSITE_PATH`, default
 `backups/files`); a real remote bucket was not exercised (K-43). Legacy `IEMSENC1` archives
 still lack an authenticated MAC, key loss makes backups unrecoverable and database restore
-remains manual (K-60).
+remains manual (K-60). Pass 46 made the in-memory SQLite refusal test explicitly select the
+`sqlite` `:memory:` connection and restore the prior default, keeping `DatabaseBackupTest` at
+12 tests / 133 assertions when the suite runs on MariaDB.
+
+### CI workflow and MariaDB database verification — Verified (pass 46)
+`.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request and
+manual dispatch: `tests` (SQLite full suite), `database` (`mariadb:10.11` service with
+`healthcheck.sh --connect --innodb_initialized`, `pdo_mysql`/`mysqli`, application key,
+`php artisan migrate:fresh --seed --force`, `php artisan migrate:status`, and
+`php artisan test --compact` against MariaDB via `DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`,
+`DB_PORT='3306'`, database/user `iems`), `lint` (Pint `--test`) and `static` (Composer
+validate, `php -l`, route/view cache compile). GitHub Actions run `51110008801` on commit
+`050d9db` passed all four jobs (`tests` 280/6322, `database` MariaDB migrations/seeders +
+280/6322, `lint`, `static`). Local MariaDB verification completed all 24 migrations, 91
+tables, 87 permissions and 17 roles in pass 46 (`migrate:fresh` timed out after 16
+migrations on slow XAMPP DDL; dropping the partial `staff_attendance_locks` table then
+running `migrate --force` + `db:seed --force` finished the remaining migrations and seed).
 
 ## 3. Blocked items (external dependencies)
 

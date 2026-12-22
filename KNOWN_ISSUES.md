@@ -104,7 +104,7 @@ The High items below are blocked external integrations, not regressions.
 | K-50 | Staff attendance register had no lock or correction-request workflow | Pass 10: migration `2026_12_16_184235_create_staff_attendance_lock_and_corrections_tables` adds `staff_attendance_locks` (unique `school_id` + `date`, locker/time) and `staff_attendance_corrections` (old/new status + remarks, reason, requester, reviewer, review remarks, status, reviewed_at); `StaffAttendanceLock`/`StaffAttendanceCorrection` models and permissions `staff.attendance.lock`, `staff.attendance.correct`, `staff.attendance.approve` (catalogue now 81). Locking a marked date (`POST /staff/attendance/lock`, requires lock permission) blocks direct register saves with 423; correction requests are allowed only on locked dates, block duplicates/no-op changes, are reviewed approve/reject (422 on re-review, tenant-scoped 404), and approval updates the record inside a transaction. Approved leave auto-marking skips locked dates and reports the skipped count; staff correction list/forms added and covered in `StaffAttendanceAndLeaveTest` (6 tests / 138 assertions) |
 | K-13 | Unused permission screens | Pass 11: `platform.settings.manage` now guards `/platform/settings` (platform name/support contacts/maintenance notice stored in `system_settings`, audited); `finance.configure` now guards `/finance/settings` (per-school payment instructions and finance contact shown on portal invoice pages, audited; granted to `finance_officer`); `messages.oversight` now guards `/messages/oversight` (school-scoped searchable conversation list, moderator thread access; granted to `principal`). Covered in `AdministrationSurfacesTest` (3 tests / 62 assertions) |
 | K-09 | `system_settings` and framework `notifications` were unused | Pass 11: `SystemSetting::values()` added and the platform settings screen reads/writes `system_settings` (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`); the layout uses the platform name in titles and renders the maintenance notice banner. Pass 12: the framework `notifications` table is now used by the in-app notification inbox (`App\Notifications\*` database notifications fanned out by `NotificationService` for absences, published announcements and verified/rejected payments; `/notifications` list/unread/read/read-all/open with ownership checks and topbar unread badge); covered by `NotificationInboxTest` (4 tests / 81 assertions) |
-| K-44 | CI workflow had only been validated locally | Repository pushed to `https://github.com/astawus/astu` (`main`, SHA-256 object format). `.github/workflows/ci.yml` updated to `actions/checkout@v7` (SHA-256 support) and `actions/cache@v5` (Node 24), and `tests/Unit/.gitkeep` keeps the empty unit-test directory tracked. GitHub Actions run `49970976489` passed all three jobs: `tests` (149 tests / 2462 assertions), `lint` and `static` |
+| K-44 | CI workflow had only been validated locally | Repository pushed to `https://github.com/astawus/astu` (`main`, SHA-256 object format). `.github/workflows/ci.yml` updated to `actions/checkout@v7` (SHA-256 support) and `actions/cache@v5` (Node 24), and `tests/Unit/.gitkeep` keeps the empty unit-test directory tracked. GitHub Actions run `49970976489` passed all three jobs: `tests` (149 tests / 2462 assertions), `lint` and `static`; pass 46 added a fourth `database` job on MariaDB 10.11 and run `51110008801` (commit `050d9db`) passed all four jobs (`tests` 280/6322, `database` migrations/seeders + 280/6322, `lint`, `static`) |
 
 ## 7. Documentation notes
 
@@ -682,6 +682,19 @@ The High items below are blocked external integrations, not regressions.
   cover the custom `app.css` palette hooks only; full manual WCAG 2.1 AA contrast/
   colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and PDF
   accessibility remain.
+- Pass 46 added a MariaDB 10.11 service `database` job to `.github/workflows/ci.yml` that
+  runs `migrate:fresh --seed --force`, `migrate:status` and the full `php artisan test
+  --compact` suite against MariaDB, and made
+  `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily
+  select `sqlite` `:memory:` so that class remains portable (12/133). Local MariaDB
+  migrations were completed and seeded in pass 46 (all 24 migrations, 91 tables, 87
+  permissions, 17 roles after resuming a timed-out `migrate:fresh`). Suite **280 tests /
+  6322 assertions** across 48 classes; no routes (342), permissions (87), roles (17),
+  migrations (24), tables (91), dependencies, config/env keys or Blade views changed. Pushed
+  to `astawus/astu` (`main`, commit `050d9db`); GitHub Actions CI run `51110008801` passed
+  all four jobs (`tests` 280/6322 on SQLite, `database` MariaDB 10.11 migrations/seeders +
+  280/6322, `lint`, `static`). Real-volume MariaDB workload tuning, worker supervision and
+  horizontal queue scaling remain F-41/F-44/F-45.
 
 ## 8. How to report a new issue
 

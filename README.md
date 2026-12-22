@@ -281,10 +281,13 @@ absence SMS and email templates, the student number format and an audit row.
   WCAG AA ratios with automated contrast regression tests in `AccessibilityTest`;
   remaining manual WCAG contrast/colour-blind/screen-reader audit, Bootstrap component states
   outside `app.css` and PDF accessibility limits documented as K-61.
-- GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
-  lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
+  MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
+  suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
+  verified run `51110008801` passed all four jobs (`tests` 280/6322, `database` 280/6322 on
+  MariaDB 10.11, `lint`, `static`) on commit `050d9db`, pass 46; previous pass 45 run
   `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`) on commit
-  `11f369d`, pass 45; previous pass 44 run `51099384695` passed all three jobs
+  `11f369d`; previous pass 44 run `51099384695` passed all three jobs
   (`tests` 278/6179, `lint`, `static`) on commit `62d32b9`; previous pass 43 run `51047911646` passed all three jobs
   (`tests` 275/6132, `lint`, `static`) on commit `f31c325`; previous pass 42 run
   `51006331792` passed all three jobs (`tests` 271/6091, `lint`, `static`) on commit
@@ -343,7 +346,8 @@ absence SMS and email templates, the student number format and an audit row.
   administration surfaces, audit log export/retention pruning and cursor paging, the in-app notification
   inbox (absences, announcements, payment verify/reject, unread/read/ownership rules),
   query-count stability for analytics risk, promotion review, guardian loading and streamed
-  report exports, schema index coverage, and accessibility document structure, labels,
+  report exports, schema index coverage, MariaDB 10.11 CI migrations/seeders/full-suite
+  portability (pass 46), and accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
   alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
   tests.
@@ -373,8 +377,10 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 280/6322, `lint`, `static`;
-  pass 45 latest verified run `51105047369`, commit `11f369d`, tests 280/6322; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 280/6322, `database` 280/6322 on
+  MariaDB 10.11, `lint`, `static`; pass 46 latest verified run `51110008801`, commit
+  `050d9db`, tests 280/6322 on SQLite and MariaDB; previous pass 45 run `51105047369`,
+  commit `11f369d`, tests 280/6322; previous
   pass 44 run `51099384695`, commit `62d32b9`, tests 278/6179; previous
   pass 43 run `51047911646`, commit `f31c325`, tests 275/6132; previous
   pass 42 run `51006331792`, commit `88ea23a`, tests 271/6091; previous

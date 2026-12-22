@@ -885,6 +885,24 @@ limits: automated checks cover the custom palette hooks only; full manual WCAG 2
 contrast/colour-blind/screen-reader audit, PDF accessibility and Bootstrap component states
 outside `app.css` remain.
 
+Hardening pass 46 (2026-12-22) added a MariaDB CI `database` job and made the in-memory SQLite
+backup test portable: `.github/workflows/ci.yml` now runs four PHP 8.3 jobs, adding
+`Database (PHP 8.3 · MariaDB 10.11)` with a `mariadb:10.11` service container
+(`healthcheck.sh --connect --innodb_initialized`), `pdo_mysql`/`mysqli`, `migrate:fresh --seed
+--force`, `migrate:status` and the full `php artisan test --compact` suite against MariaDB
+(`DB_CONNECTION=mariadb`, database/user `iems`). `DatabaseBackupTest::
+test_in_memory_sqlite_database_cannot_be_backed_up()` now temporarily points
+`database.default` at `sqlite` `:memory:` and restores it, so the suite is portable when the
+environment targets MariaDB; the class remains 12 tests / 133 assertions. Local MariaDB
+`migrate:fresh` timed out after 16 migrations on slow XAMPP DDL, then dropping the partial
+`staff_attendance_locks` table and running `migrate --force` + `db:seed --force` completed all
+24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles. Suite
+**280 tests / 6322 assertions** across 48 classes unchanged; 342 routes, migrations, tables,
+permissions, roles, dependencies, config/env keys and Blade views unchanged. Pushed to
+`astawus/astu` (`main`, commit `050d9db`); GitHub Actions CI run `51110008801` passed all four
+jobs (`tests` 280/6322 on SQLite, `database` migrations/seeders + 280/6322 on MariaDB 10.11,
+`lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -893,8 +911,9 @@ Priority order for remaining work:
    formats (subclass/extend `HandlesSmsCallbacks`/`HttpPaymentGateway` where needed),
    configure `base_url`/`initiate_path`/`verify_path` and register public callback URLs.
 2. **Deferred verification** — K-43 real SMTP/off-site storage checks when credentials
-   exist. K-44 is closed (CI passes on GitHub); optionally add a MariaDB service job and
-   database-service checks to `.github/workflows/ci.yml`.
+   exist. K-44 is closed (CI passes on GitHub); pass 46 added the MariaDB 10.11 service
+   `database` job to `.github/workflows/ci.yml` (migrations, seeders and full suite on
+   MariaDB) and re-verified local MariaDB migrations/seeders.
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
    baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
    focus trapping, pass 25 labelled all 439 non-GET form controls including inline row
@@ -915,7 +934,8 @@ Priority order for remaining work:
    stale pending/reserved and failed jobs (`oldest_reserved_at`, `--fail-on-warning`);
    pass 44 caches the reports index summary with freshness/refresh while CSV exports remain
    streaming live; pass 45 darkens the custom CSS palette/status/border colors to WCAG AA
-   ratios with contrast regression tests. Remaining work is real-volume `EXPLAIN`/workload
+   ratios with contrast regression tests; pass 46 adds the MariaDB 10.11 CI `database` job
+   for migrations/seeders/full-suite portability. Remaining work is real-volume `EXPLAIN`/workload
    tuning, worker supervision and horizontal queue scaling (F-41/F-44/F-45).
    Pass 28 added credential/session revocation with no route or schema changes; pass 29
    added recovery-code regeneration with one new web route and no schema changes; pass 30
@@ -938,7 +958,9 @@ Priority order for remaining work:
    route, permission, schema or config-key changes; pass 43 added the scheduled read-only
    `queue:health` command and `oldest_reserved_at` reporting with no route, permission,
    schema or config-key changes; pass 44 cached the reports index summary with no route,
-   permission, schema or config-key changes (reuses `ANALYTICS_CACHE_TTL`).
+   permission, schema or config-key changes (reuses `ANALYTICS_CACHE_TTL`); pass 46 adds a
+   MariaDB 10.11 CI `database` job and a connection-independent in-memory SQLite backup test
+   with no route, permission, schema or config-key changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -966,7 +988,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), WCAG AA custom CSS contrast palette and regression tests (pass 45, K-61 remaining limits), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), WCAG AA custom CSS contrast palette and regression tests (pass 45, K-61 remaining limits), MariaDB 10.11 CI `database` job verifying migrations, seeders and full suite (pass 46), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks
@@ -974,7 +996,7 @@ Priority order for remaining work:
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Provider credentials unavailable | SMS/payments remain manual | Honest states, adapters, clear runbooks |
-| Non-portable SQL added later | New raw queries could break SQLite tests or MariaDB | Keep driver-aware expressions / query builder; verify against MariaDB |
-| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh and pass 45 WCAG AA contrast palette/regression tests exist; measure real volume and add workload tuning after measurement |
+| Non-portable SQL added later | New raw queries could break SQLite tests or MariaDB | Keep driver-aware expressions / query builder; pass 46 MariaDB 10.11 CI `database` job runs migrations, seeders and the full suite on MariaDB; verify locally against MariaDB as well |
+| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh, pass 45 WCAG AA contrast palette/regression tests and pass 46 MariaDB CI verification exist; measure real volume and add workload tuning after measurement |
 | Multi-tenant data leak | Severe | Scoped traits + tests; keep new tenant tables covered |
 | dompdf memory on large transcripts | PDF failure | Limit rows per PDF, queue generation if needed |

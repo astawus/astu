@@ -128,6 +128,8 @@ generation, `?refresh=1` on the reports page, live fallback on cache-store failu
 API v1 route, payload, permission or schema changes; CSV report exports remain streaming
 live/uncached (K-63). Pass 45 hardens the custom CSS contrast palette (`public/assets/app.css`)
 and adds WCAG AA contrast regression tests with no API v1 route, payload, permission or
+schema changes. Pass 46 adds a MariaDB 10.11 CI `database` job (migrations, seeders and full
+suite) and a portable in-memory backup test with no API v1 route, payload, permission or
 schema changes.
 
 ## 2. Authentication model

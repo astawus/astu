@@ -149,7 +149,9 @@ reports index recompute on a miss or generation change; use **Refresh now**/`?re
 `php artisan cache:clear` after a restore if you want an immediate fresh summary; reports
 CSV exports always stream live). Pass 44 changes no backup/restore behaviour. Pass 45
 (CSS palette contrast hardening and contrast tests) changes no backup/restore behaviour
-either.
+either. Pass 46 (MariaDB 10.11 CI `database` job and portable backup test) changes no
+backup/restore behaviour either; `DatabaseBackupTest` only temporarily selects `sqlite`
+`:memory:` for its in-memory refusal test and restores the default.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

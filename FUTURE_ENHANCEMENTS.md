@@ -614,6 +614,17 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > colour-blind/screen-reader audit, PDF accessibility and Bootstrap component states outside
 > `app.css` remain open.
 >
+> Pass 46 added a MariaDB 10.11 service `database` CI job running `migrate:fresh --seed
+> --force`, `migrate:status` and the full suite on MariaDB, and made
+> `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily
+> select `sqlite` `:memory:` and restore the prior default (class remains 12/133); local
+> MariaDB completed all 24 migrations, 91 tables, 87 permissions and 17 roles after resuming
+> a timed-out `migrate:fresh`. Suite **280 tests / 6322 assertions** across 48 classes; no
+> routes, migrations, tables, permissions, roles, dependencies, config/env keys or Blade
+> view changes. Pushed to `astawus/astu` (`main`, commit `050d9db`); GitHub Actions CI run
+> `51110008801` passed all four jobs (`tests` 280/6322 on SQLite, `database` MariaDB
+> migrations/seeders + 280/6322, `lint`, `static`). Remaining scale items stay F-41/F-44/F-45.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -633,7 +644,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > queue, retries and Settings test email/log), F-12 (file/`.env` backups with encryption,
 > checksums, off-site upload option, verify/restore commands and platform Backups screen),
 > F-13 (GitHub Actions CI workflow for PHP 8.3 + SQLite; consolidated into
-> `.github/workflows/ci.yml` with tests/lint/static jobs in pass 8), F-14 (per-user throttles for
+> `.github/workflows/ci.yml` with tests/lint/static jobs in pass 8 and a MariaDB 10.11
+> `database` job in pass 46), F-14 (per-user throttles for
 > exports, analytics and reports), F-15 (`.env.example` updated), F-17 (SMS "send test
 > message" action on Settings using the outbox/`SendSmsJob`/`sms_logs` pipeline with honest
 > `accepted`/`failed`/`pending_configuration` outcomes; no delivery claim), F-21 (duplicate
@@ -668,8 +680,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`), pass 41 added
 > event-driven invalidation for normal Eloquent writes, pass 42 cached the API overview
 > and added failure-path tests, pass 43 added scheduled read-only `queue:health` warnings
-> for stale pending/reserved and failed jobs, and pass 44 cached the reports index summary
-> with freshness/refresh while CSV exports remain live;
+> for stale pending/reserved and failed jobs, pass 44 cached the reports index summary
+> with freshness/refresh while CSV exports remain live, and pass 46 added the MariaDB 10.11
+> `database` CI job (migrations/seeders/full-suite portability);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31-F-33, F-35, F-37, F-41-F-50; F-41 dashboard caching delivered in
@@ -722,7 +735,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; pass 41 added event-driven invalidation via `AnalyticsCacheInvalidator` on 17 models with per-school generation key; pass 42 cached `/api/v1/analytics/overview` with `data.cached`/`generated_at` and `?refresh=1`, added `Course` to the invalidator (18 models) and forced cache-store/invalidation failure paths in tests; pass 43 added scheduled `queue:health` warnings for stale pending/reserved and failed jobs; pass 44 cached the reports index summary with freshness/refresh while CSV exports remain live; K-63 narrowed) | Large schools make dashboard queries heavy | Remaining: raw SQL/query-builder bulk-write lag handling, real-volume tuning (CSV exports live by design) |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching, pass 41 adds event-driven invalidation for normal Eloquent writes, pass 42 adds cached API overview and failure-path tests, pass 43 adds scheduled read-only `queue:health` warnings and pass 44 adds cached reports index summary while CSV exports remain live) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, worker supervision and horizontal queue scaling |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching, pass 41 adds event-driven invalidation for normal Eloquent writes, pass 42 adds cached API overview and failure-path tests, pass 43 adds scheduled read-only `queue:health` warnings, pass 44 adds cached reports index summary while CSV exports remain live, and pass 46 adds a MariaDB 10.11 CI `database` job running migrations, seeders and the full suite) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, worker supervision and horizontal queue scaling |
 | F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls, pass 43 adds scheduled read-only `queue:health` stale/failed warnings with `--fail-on-warning`; a worker is still required, retries do not guarantee completion, and there is no built-in paging/worker supervision) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
 
 ## 6. UX and accessibility

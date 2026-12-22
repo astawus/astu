@@ -872,3 +872,34 @@ flowchart TD
 
 `AnalyticsSummaryService::cacheKey()` keeps the web dashboard key per school, academic year,
 year version and generation (`analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp|0}.version.{generation}`, or `.year.none.version.{generation}`); `overviewCacheKey()` uses the same pattern with `analytics.overview.v1` and pass 44 `reportCacheKey()` uses it with `reports.summary.v1`, so keys are isolated per surface/school/academic year and old-generation entries become unreachable and expire by TTL. Pass 41's `AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the analytics-relevant models (pass 42 adds `Course`, 18 models) and bumps the per-school generation (`analytics.summary.version.school.{schoolId}`, UUID via `Cache::forever` when caching is enabled), so normal Eloquent writes make the next dashboard/API overview/reports index request recompute live while other schools keep their cached data. Invalidation is skipped when `ANALYTICS_CACHE_TTL=0`; cache-store `get`/`put`/`forget`/`forever` exceptions fall back to live computation/TTL expiry. Pass 42 `AnalyticsCachingTest` forces these cache-store failures with a shared helper, covering web live fallback with the "Analytics cache unavailable" notice, ignored invalidation write failures, and API overview live fallback (`cached=false`). Pass 44 caches the reports index summary (`ReportController@index` -> `reportSummary()`) and shows computed time, cached/live/disabled/unavailable freshness, TTL lag warning and **Refresh now** only when caching is enabled and healthy, falling back live with "Reports cache unavailable" on cache-store failure; `AnalyticsCachingTest` is now 11/153 (report cache hit/invalidation and finance-write refresh, failure fallback without Refresh link, permission denial not populating cache, TTL `0` report assertions). CSV exports remain streaming live/uncached. Raw SQL or query-builder bulk writes bypass Eloquent events and can lag until TTL expiry or **Refresh now**/`?refresh=1`; raw-write lag and real-volume tuning remain K-63/F-41/F-44.
+
+## 32. CI workflow with MariaDB database job (pass 46)
+
+```mermaid
+flowchart TD
+    A[Push to main/master, pull request or manual dispatch] --> B[GitHub Actions .github/workflows/ci.yml]
+    B --> C[tests: PHP 8.3, composer install, .env/key, php artisan test --compact on SQLite]
+    B --> D[database: PHP 8.3 + mariadb:10.11 service with healthcheck.sh --connect --innodb_initialized]
+    D --> D1[Composer install with pdo_mysql/mysqli; generate key]
+    D1 --> D2[php artisan migrate:fresh --seed --force; php artisan migrate:status]
+    D2 --> D3[php artisan test --compact with DB_CONNECTION=mariadb, database/user iems]
+    B --> E[lint: vendor/bin/pint --test --format agent]
+    B --> F[static: composer validate, php -l, route/view cache compile]
+    C --> G{All checks pass?}
+    D3 --> G
+    E --> G
+    F --> G
+    G -- yes --> H[CI success; local SQLite + MariaDB 10.11 portability verified]
+    G -- no --> I[CI failure blocks the change]
+```
+
+`DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily sets
+`database.default` to `sqlite` with `:memory:` and restores it, so the backup test class
+remains 12 tests / 133 assertions under either driver. Pass 46 run `51110008801` on commit
+`050d9db` passed all four jobs (`tests` 280/6322 on SQLite, `database` MariaDB 10.11
+migrations/seeders + 280/6322, `lint`, `static`); local MariaDB completed all 24 migrations,
+91 tables, 87 permissions and 17 roles after resuming a timed-out `migrate:fresh`. Suite
+**280 tests / 6322 assertions** across 48 classes; no routes (342), migrations, tables,
+permissions, roles, dependencies, config/env keys or Blade views changed. Real-volume
+MariaDB `EXPLAIN`/workload tuning, worker supervision and queue scaling remain
+F-41/F-44/F-45.

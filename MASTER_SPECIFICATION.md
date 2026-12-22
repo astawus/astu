@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 45 - contrast-hardened CSS palette and WCAG AA regression tests)
+Last updated: 2026-12-22 (hardening pass 46 - MariaDB CI database job and portable database backup test)
 
 ## 1. Vision
 
@@ -945,6 +945,30 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   custom palette hooks only; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader
   audit, Bootstrap component states outside `app.css` and PDF accessibility remain.
 
+### 3.35 MariaDB CI database job and portable database backup test (pass 46)
+
+- `.github/workflows/ci.yml` adds a fourth `database` job (`Database (PHP 8.3 · MariaDB
+  10.11)`) with a `mariadb:10.11` service container and
+  `healthcheck.sh --connect --innodb_initialized`; it installs `pdo_mysql`/`mysqli`,
+  generates the application key, runs `php artisan migrate:fresh --seed --force` and
+  `php artisan migrate:status`, then runs the full `php artisan test --compact` suite
+  against MariaDB (`DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`, `DB_PORT='3306'`,
+  database/user `iems`).
+- `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` now
+  temporarily sets `database.default` to `sqlite` with `:memory:` and restores the previous
+  default, so the suite is portable when the test environment targets MariaDB; class
+  remains 12 tests / 133 assertions.
+- Local MariaDB `migrate:fresh` timed out after 16 migrations on slow XAMPP DDL; dropping the
+  partial `staff_attendance_locks` table and running `migrate --force` + `db:seed --force`
+  completed all 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and
+  17 roles, and the CI `database` job ran `migrate:fresh --seed --force` + `migrate:status`
+  successfully on MariaDB 10.11.
+- No routes (342), permissions (87), roles (17), migrations/tables (24/91), dependencies,
+  config/env keys or Blade views changed. Full suite **280 tests / 6322 assertions** across
+  48 classes. Pass 46 code pushed to `astawus/astu` (`main`, commit `050d9db`); GitHub
+  Actions CI run `51110008801` passed all four jobs (`tests` 280/6322 on SQLite, `database`
+  MariaDB 10.11 migrations/seeders + 280/6322, `lint`, `static`).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -956,7 +980,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
-| Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
+| Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and PDF accessibility remain K-61 |
 
 ## 5. Constraints

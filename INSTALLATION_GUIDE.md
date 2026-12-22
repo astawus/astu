@@ -173,7 +173,9 @@ C:\xampp\php\php.exe artisan storage:link
   chart canvases have names/data tables; pass 45 darkens low-contrast custom CSS colors in
   `public/assets/app.css` to WCAG AA ratios with contrast regression tests. Remaining manual
   WCAG audit, Bootstrap component states outside `app.css` and PDF accessibility limits are
-  recorded as K-61.
+  recorded as K-61. Pass 46 makes no application/config changes (CI MariaDB job and test
+  portability only); local MariaDB migration/seed completed 24 migrations, 91 tables, 87
+  permissions and 17 roles.
 
 ### 2.6 Serve the application
 
@@ -384,12 +386,18 @@ C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```
 
-CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs on push to main/master, pull request
+CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
-SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
---strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
+SQLite), pass 46 `database` (`mariadb:10.11` service with
+`healthcheck.sh --connect --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed
+--force`, `migrate:status` and `php artisan test --compact` against MariaDB via
+`DB_CONNECTION=mariadb`, database/user `iems`), `lint` (`vendor/bin/pint --test --format
+agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
+`route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51105047369` (commit `11f369d`, pass 45) passed all three jobs
+`51110008801` (commit `050d9db`, pass 46) passed all four jobs
+(`tests` 280/6322 on SQLite, `database` MariaDB 10.11 migrations/seeders + 280/6322, `lint`,
+`static`); pass 45 run `51105047369` (commit `11f369d`) passed all three jobs
 (`tests` 280/6322, `lint`, `static`); pass 44 run `51099384695` (commit `62d32b9`) passed all three jobs
 (`tests` 278/6179, `lint`, `static`); pass 43 run `51047911646` (commit `f31c325`) passed all three jobs
 (`tests` 275/6132, `lint`, `static`); pass 42 run `51006331792` (commit `88ea23a`) passed all three jobs

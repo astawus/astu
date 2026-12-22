@@ -92,7 +92,9 @@ one school.
   link (`?refresh=1`) keep the existing `analytics.view`/`reports.view` guards and CSV
   exports keep `reports.export`, so no seeder re-run is required. Pass 45 (CSS contrast
   palette and WCAG AA contrast tests) changes no permissions, roles or routes, so no
-  seeder re-run is required.
+  seeder re-run is required. Pass 46 (MariaDB CI database job and portable backup test)
+  changes no permissions, roles or routes; the local MariaDB seeder and CI MariaDB seeder
+  both confirm the same 87 permissions and 17 roles, so no seeder re-run is required.
 
 ## 2. Role catalogue
 

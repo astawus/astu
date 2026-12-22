@@ -628,6 +628,7 @@ optional `.env` settings are commented in `.env.example`:
   status colors and control borders meet WCAG AA thresholds, with automated contrast
   regression tests. Keep both assets deployed. Remaining manual WCAG audit, colour-blind
   review, Bootstrap component states outside `app.css` and PDF limits are recorded as K-61.
+  Pass 46 makes no `.env` or asset changes (CI MariaDB job and test portability only).
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -661,6 +662,17 @@ optional `.env` settings are commented in `.env.example`:
   bulk writes bypass model events and can lag until TTL or Refresh, while CSV report exports
   remain streaming live/uncached; cache-store and invalidation failure paths are covered by
   `AnalyticsCachingTest`; remaining limits are K-63.
+- CI / database verification (pass 46; no `.env` options): `.github/workflows/ci.yml` adds a
+  fourth `database` job with a `mariadb:10.11` service container
+  (`healthcheck.sh --connect --innodb_initialized`). The workflow sets `DB_CONNECTION=mariadb`,
+  `DB_HOST=127.0.0.1`, `DB_PORT='3306'`, `DB_DATABASE=iems`, `DB_USERNAME=iems` and
+  `DB_PASSWORD=iems_secret` only for that job (no application config/env keys added); it runs
+  `php artisan migrate:fresh --seed --force`, `php artisan migrate:status` and the full
+  `php artisan test --compact` suite against MariaDB. `DatabaseBackupTest` temporarily
+  overrides `database.default` to `sqlite` `:memory:` for its in-memory refusal assertion
+  (class remains 12/133). Local MariaDB completed all 24 migrations, 91 tables, 87
+  permissions and 17 roles; suite **280 tests / 6322 assertions**; CI run `51110008801`
+  passed all four jobs (`tests`, `database`, `lint`, `static`).
 
 ## 8. PDF configuration
 

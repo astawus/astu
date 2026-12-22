@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-22 (hardening pass 45 - contrast-hardened CSS palette and WCAG AA regression tests)
+Last run: 2026-12-22 (hardening pass 46 - MariaDB CI database job and portable database backup test)
 Command: `php artisan test --compact`
-Result: **280 passed, 6322 assertions, 0 failures** (48 classes, ~150 s, in-memory SQLite)
+Result: **280 passed, 6322 assertions, 0 failures** (48 classes, ~150 s, in-memory SQLite locally; the pass 46 CI `database` job also passes the same 280/6322 suite on MariaDB 10.11)
 
 ## 1. Test environment
 
@@ -52,7 +52,7 @@ Result: **280 passed, 6322 assertions, 0 failures** (48 classes, ~150 s, in-memo
 | `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
 | `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
-| `DatabaseBackupTest` | 12 | 133 | Encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation; pass 33 adds `Storage::fake('offsite')` upload of the encrypted dump and `.sha256` sidecar under `BACKUP_OFFSITE_DATABASE_PATH` with matching hash/content and `system.backup_uploaded` audit, `--no-offsite` skipping with no remote files or upload audit, and missing-disk upload failure preserving the local backup and auditing `system.backup_offsite_failed` |
+| `DatabaseBackupTest` | 12 | 133 | Pass 46 makes the in-memory SQLite guard independent of the default connection; encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation; pass 33 adds `Storage::fake('offsite')` upload of the encrypted dump and `.sha256` sidecar under `BACKUP_OFFSITE_DATABASE_PATH` with matching hash/content and `system.backup_uploaded` audit, `--no-offsite` skipping with no remote files or upload audit, and missing-disk upload failure preserving the local backup and auditing `system.backup_offsite_failed` |
 | `AcademicAndDirectoryTest` | 3 | 179 | Academic years/terms/grades/sections/subjects/classrooms CRUD, validation (including grade level bounds 7-12 on create and update), delete/current guards, audit, cross-school 404; teacher/staff directory CRUD, employee numbers, optional account provisioning; teacher assignment rules |
 | `StudentRecordsAndAnnouncementsTest` | 3 | 100 | Student archive soft-delete + portal suspension + audit; CSV import validation/mixed rows/warning counts/guardian creation; CSV export scoping/filter; announcement CRUD, audience/public/date visibility and tenant boundaries |
 | `FinanceWorkflowTest` | 3 | 93 | Refund requests against verified payments, reserved refundable balance, approve/reject permission and audit, no payment/invoice mutation; scholarship records, validation, toggle, delete, tenant scope |
@@ -390,7 +390,11 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   and targeted rules), calculate WCAG relative luminance/contrast ratios and assert the
   custom text/status palette and form-control border thresholds; the CSS was adjusted where
   the old palette fell below AA (`--iems-muted` on page background, accent text on page
-  background, amber badge, green/amber stat icons and form-control borders).
+  background, amber badge, green/amber stat icons and form-control borders). Pass 46 made
+  `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily
+  point `database.default` at `sqlite` `:memory:` (restoring it afterwards) so the test class
+  remains 12 tests / 133 assertions when the suite runs against MariaDB; the pass 46 CI
+  `database` job runs the complete suite on MariaDB 10.11.
 
 ## 5. What is not covered by automated tests
 
@@ -424,10 +428,14 @@ vendor\bin\phpunit --filter=PromotionTest
 
 ## 7. Notes and known constraints
 
-- **SQLite vs MariaDB**: the suite runs on SQLite for speed. `AnalyticsController` uses a
-  driver-aware month expression (`DATE_FORMAT` on MySQL/MariaDB, `strftime` on SQLite,
-  `to_char` on PostgreSQL, `FORMAT` on SQL Server), so analytics is exercised by tests; raw
-  SQL added elsewhere must either be portable or be verified against MariaDB manually.
+- **SQLite vs MariaDB**: the suite runs on SQLite for speed locally, and pass 46 added a
+  CI `database` job that runs `migrate:fresh --seed --force`, `migrate:status` and the full
+  suite against MariaDB 10.11 (`DB_CONNECTION=mariadb`); local MariaDB migrations/seeders
+  (24 migrations, 91 tables, 87 permissions, 17 roles) were also verified in pass 46.
+  `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
+  MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
+  analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
+  or be verified against MariaDB.
 - **Time**: tests use `today()`/`now()`; attendance dates must not be in the future, and the
   factories respect that.
 - **Randomness**: fakers generate unique emails/phones where uniqueness matters. Regression
@@ -436,11 +444,14 @@ vendor\bin\phpunit --filter=PromotionTest
 - **Queue**: tests asserting dispatch use `Queue::fake()` and `assertPushed`; the honest
   delivery test uses `dispatchSync` to execute the job against the database.
 - **CI**: `.github/workflows/ci.yml` (pass 8; replaces `.github/workflows/tests.yml`)
-  runs three PHP 8.3 jobs on push to main/master, pull request and manual dispatch:
+  runs four PHP 8.3 jobs on push to main/master, pull request and manual dispatch:
   `tests` (`composer install`, `.env`/key generation, `php artisan test --compact` with
-  SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer
-  validate --strict --no-check-publish`, `php -l` over PHP paths, `route:cache` +
-  `view:cache`). The workflow runs on GitHub in `astawus/astu` (`main`); GitHub Actions run
+  SQLite), pass 46 `database` (`mariadb:10.11` service with
+  `healthcheck.sh --connect --innodb_initialized`, `pdo_mysql`/`mysqli`,
+  `migrate:fresh --seed --force`, `migrate:status` and `php artisan test --compact` against
+  MariaDB via `DB_CONNECTION=mariadb`), `lint` (`vendor/bin/pint --test --format agent`),
+  and `static` (`composer validate --strict --no-check-publish`, `php -l` over PHP paths,
+  `route:cache` + `view:cache`). The workflow runs on GitHub in `astawus/astu` (`main`); GitHub Actions run
   `49970976489` passed all three jobs (`tests` 149 tests / 2462 assertions, `lint`, `static`)
   on 2026-12-17 (pass 12, K-44 closed); pass 13 run `49973652067` on commit `c79c672` passed
   all three jobs (`tests` 153 passed / 2553 assertions, `lint`, `static`) on 2026-12-17;
@@ -496,7 +507,11 @@ vendor\bin\phpunit --filter=PromotionTest
   assertions, `lint`, `static`) on 2026-12-22. Pass 44 commit `62d32b9` run `51099384695`
   passed all three jobs (`tests` 278 passed / 6179 assertions, `lint`, `static`) on
   2026-12-22. Pass 45 commit `11f369d` run `51105047369` passed all three jobs (`tests` 280
-  passed / 6322 assertions, `lint`, `static`) on 2026-12-22.
+  passed / 6322 assertions, `lint`, `static`) on 2026-12-22. Pass 46 commit `050d9db` run
+  `51110008801` passed all four jobs (`tests` 280 passed / 6322 assertions on SQLite,
+  `database` MariaDB 10.11 migrations/seeders + 280 passed / 6322 assertions, `lint`,
+  `static`) on 2026-12-22; earlier runs retained their three-job results before the
+  `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

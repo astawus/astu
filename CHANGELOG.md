@@ -3,6 +3,17 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 46 (2026-12-22)
+
+### Added
+
+- **MariaDB CI database job and portable database backup test (pass 46)**:
+  - `.github/workflows/ci.yml` adds a fourth `database` job (`Database (PHP 8.3 · MariaDB 10.11)`) with a `mariadb:10.11` service container (`healthcheck.sh --connect --innodb_initialized`, `DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`, `DB_PORT='3306'`, database/user `iems`); it installs PHP dependencies with `pdo_mysql`/`mysqli`, generates the application key, runs `php artisan migrate:fresh --seed --force` and `php artisan migrate:status`, then runs the full `php artisan test --compact` suite against MariaDB.
+  - `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` now temporarily sets `database.default` to `sqlite` with `:memory:` for the assertion and restores the previous default, so the suite is portable when the test environment targets MariaDB; `DatabaseBackupTest` remains 12 tests / 133 assertions.
+  - Local MariaDB verification: on the slow XAMPP MariaDB, `migrate:fresh` timed out after 16 migrations; dropping the partially created `staff_attendance_locks` table, then running `php artisan migrate --force` and `php artisan db:seed --force` completed all 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles.
+  - Full suite **280 tests / 6322 assertions** across 48 classes unchanged; 342 routes, 24 migrations, 91 tables, 87 permissions, 17 roles, dependencies, config/env keys and Blade views unchanged.
+  - CI / repository: pass 46 code commit `050d9db` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51110008801` passed all four jobs (`tests` 280/6322 on SQLite, `database` migrations/seeders + 280/6322 on MariaDB 10.11, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 45 (2026-12-22)
 
 ### Changed

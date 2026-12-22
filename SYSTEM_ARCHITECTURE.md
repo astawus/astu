@@ -66,9 +66,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
 | `tests/Feature` | 48 feature test classes (280 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
-  + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51105047369`, pass 45, tests 280/6322, commit
-  `11f369d`; previous pass 44 run `51099384695`, tests 278/6179, commit `62d32b9`;
+  + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
+  Pint lint job and static checks job; passing on GitHub
+  (`astawus/astu`; latest verified run `51110008801`, pass 46, tests 280/6322 on SQLite and
+  280/6322 on MariaDB 10.11, commit `050d9db`; previous pass 45 run `51105047369`, tests
+  280/6322, commit `11f369d`; previous pass 44 run `51099384695`, tests 278/6179, commit `62d32b9`;
   previous pass 43 run `51047911646`, tests 275/6132, commit `f31c325`;
   previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
   pass 41 run `51000417134`, tests 268/6039, commit `6c08d9e`; previous
@@ -514,10 +516,14 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - `QUEUE_CONNECTION=database` is required for queued SMS and email jobs;
   `SESSION_DRIVER=database` is configured locally. Tests use sync queue and array session.
 - Logging uses the stack/single channel by default.
-- CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
-  (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `51105047369` passed all
-  three jobs (pass 45, tests 280/6322, commit `11f369d`; previous pass 44 run
+- CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs - tests on SQLite, pass 46
+  `database` on MariaDB 10.11 (`mariadb:10.11` service with `healthcheck.sh --connect
+  --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
+  `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
+  and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
+  the `astawus/astu` repository; latest verified run `51110008801` passed all four jobs
+  (pass 46, tests 280/6322 on SQLite and 280/6322 on MariaDB, commit `050d9db`; previous pass
+  45 run `51105047369`, tests 280/6322, commit `11f369d`; previous pass 44 run
   `51099384695`, tests 278/6179, commit `62d32b9`; previous pass 43 run
   `51047911646`, tests 275/6132, commit `f31c325`; previous pass 42 run
   `51006331792`, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
@@ -805,6 +811,17 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no
   dependency, config/env or Blade view changes. Commit `11f369d`; GitHub Actions CI run
   `51105047369` passed all three jobs (`tests` 280/6322, `lint`, `static`).
+
+  Pass 46 added a MariaDB 10.11 service `database` CI job (migrations, seeders and the full
+  suite on MariaDB) and made
+  `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily
+  select `sqlite` `:memory:` and restore the default (class remains 12 tests / 133
+  assertions); local MariaDB completed all 24 migrations, 91 tables, 87 permissions and 17
+  roles after resuming a timed-out `migrate:fresh`; suite **280/6322** unchanged; 342 routes,
+  24 migrations, 91 tables, 87 permissions and 17 roles unchanged; no dependency, config/env
+  or Blade view changes. Commit `050d9db`; GitHub Actions CI run `51110008801` passed all
+  four jobs (`tests` 280/6322 on SQLite, `database` MariaDB migrations/seeders + 280/6322,
+  `lint`, `static`).
 
 ## 12. Extension points
 
