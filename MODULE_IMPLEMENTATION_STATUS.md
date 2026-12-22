@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-22 (hardening pass 42 - cached API analytics overview and cache failure-path coverage) - Test suite: `php artisan test --compact` → **271 passed, 6091 assertions** across 48 classes; 342 routes (286 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
+Last verified: 2026-12-22 (hardening pass 43 - scheduled read-only queue health checks and reservation age) - Test suite: `php artisan test --compact` → **275 passed, 6132 assertions** across 48 classes; 342 routes (286 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
 
 Status legend:
 
@@ -86,6 +86,7 @@ Status legend:
 | 65 | Analytics dashboard aggregate caching (pass 40, F-41 partial) | **Verified** | New `App\Services\Analytics\AnalyticsSummaryService` caches M&E dashboard aggregates per school/academic year with versioned key `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}` (or `.year.none`), stores/returns `computed_at` freshness metadata and computes on a miss; `config/analytics.php` reads `ANALYTICS_CACHE_TTL` (seconds, default 300; `0` disables caching and always computes live). `AnalyticsController@index` consumes the service; the web-only `/analytics` dashboard shows computed time and cached/live/disabled/unavailable state, warns about TTL lag, offers **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy, and falls back to live computation with a visible notice when cache `get`/`put`/`forget` throws. Tested in `AnalyticsCachingTest` (4 tests / 37 assertions: cache hit/refresh recompute, TTL 0 disabling, school/year key isolation, permission denial not populating cache); `QueryEfficiencyTest` (4/25) now requests `refresh=1`; `AccessibilityTest` 12/1357; `SecurityHeadersTest` 13/429; `ApiV1Test` 16/161. No routes, permissions, roles, migrations, tables or dependencies changed; only new config/env key is `ANALYTICS_CACHE_TTL`. K-63 records TTL lag/no event invalidation, uncached API/report surfaces and untested cache-failure fallback (pass 41 narrows this via row 66) |
 | 66 | Event-driven analytics cache invalidation (pass 41, F-41 partial, K-63 narrowed) | **Verified** | New `App\Services\Analytics\AnalyticsCacheInvalidator` (registered in `AppServiceProvider::boot()`) listens to `saved`/`deleted` on the 17 analytics-relevant models (academic years, assignment submissions, attendance records/sessions, course enrolments, exams, exam marks, grade levels, invoices, lesson progress, payments, quiz attempts, sections, students, student enrolments, subjects and teachers) and calls `AnalyticsSummaryService::invalidateSchool()`, writing a new UUID generation to `analytics.summary.version.school.{schoolId}` (`VERSION_KEY`) with `Cache::forever` when caching is enabled. `AnalyticsSummaryService` cache keys now include the generation: `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); normal Eloquent writes recompute on the next request while other schools keep their cached summary, old-generation entries expire by TTL, invalidation is skipped when `ANALYTICS_CACHE_TTL=0`, and cache-store `get`/`put`/`forget`/`forever` exceptions still fall back to live/TTL expiry. `AnalyticsCachingTest` expanded from 4/37 to 5 tests / 54 assertions (write-triggered recomputation and cross-school invalidation isolation); suite 268/6039 across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency or config/env changes. Remaining limits: raw SQL/query-builder bulk writes bypass model events and can lag until TTL/Refresh; `/api/v1/analytics/overview` and reports remain live/uncached; cache-store/invalidation failure paths lack dedicated automated tests; real-volume tuning remains F-41/F-44 |
 | 67 | Cached API analytics overview and analytics cache failure-path coverage (pass 42, F-41 partial, K-63 narrowed) | **Verified** | `AnalyticsSummaryService` adds `OVERVIEW_CACHE_VERSION = 'v1'` and `overview()` using the same `ANALYTICS_CACHE_TTL` and per-school generation with key `analytics.overview.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); shared `cached()`/`live()` helpers and extracted `computeOverview()`; TTL `0` returns live without cache reads/writes. `Api\AnalyticsController@overview` delegates to the service, accepts optional `?refresh=1`, keeps existing payload keys and adds `data.cached` (`data.generated_at` is the payload `computed_at`); cache-store exceptions fall back to live computation. `AnalyticsCacheInvalidator` adds `Course` to its `saved`/`deleted` listeners (now 18 models). `AnalyticsCachingTest` expanded from 5/54 to **8 tests / 106 assertions** with a shared failing-cache helper forcing cache-store `get`/`put`/`forget`/`forever` exceptions (web live fallback with notice, ignored invalidation write failure, API overview live fallback) plus API cache hit/`?refresh=1`/cross-write/`Course` invalidation. Suite **271/6091** across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency or config/env changes. Remaining K-63 limits: raw SQL/query-builder bulk writes bypass Eloquent events and can lag until TTL/Refresh; report surfaces remain live/uncached; real-volume tuning remains F-41/F-44 |
+| 68 | Scheduled read-only queue health checks and reservation age (pass 43, F-41/F-44/F-45 partial, K-62 narrowed) | **Verified** | `QueueHealthService::summary()` adds `oldest_reserved_at` (minimum `reserved_at` among reserved jobs), shown in Platform > Queue health. New `App\Console\Commands\QueueHealthCommand` (`queue:health [--json] [--pending-minutes=15] [--failed-threshold=1] [--fail-on-warning]`) reads the summary without running/retrying/changing jobs: warns `queue_not_monitorable`, `pending_jobs_stale` (oldest ready pending job older than `--pending-minutes`), `reserved_jobs_stuck` (reserved older than connection `retry_after`), `failed_jobs_not_monitorable` and `failed_jobs_present` (failed count at/above positive `--failed-threshold`), rejects negative thresholds, logs a `Log::warning` summary with warning codes only (no payloads), renders JSON/text, and exits failure only when `--fail-on-warning` is passed with warnings. Scheduled every 15 minutes with `withoutOverlapping()` in `routes/console.php`; no new env/config keys. `QueueMonitoringTest` expanded from 5/97 to **9 tests / 138 assertions**; suite **275/6132** across 48 classes; 342 routes, 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no dependency changes. Remaining K-62 limits: scheduled logging only (no paging/restart/worker heartbeat), database queue only (no Horizon/Redis/SQS dashboard), real-volume tuning/scaling F-41/F-44/F-45 |
 
 ## 2. Detail per module
 
@@ -662,19 +663,26 @@ analytics and student exports), `EmailChannelTest` (school-scoped email template
 email queueing/log, transport diagnostics), `SmsTestMessageTest` (test SMS permission,
 validation, honest provider statuses, recent SMS log).
 
-### Platform queue health — Verified (pass 39)
-`App\Services\Queue\QueueHealthService`, `App\Http\Controllers\Platform\QueueController`,
+### Platform queue health — Verified (pass 39; scheduled checks pass 43)
+`App\Services\Queue\QueueHealthService`, `App\Console\Commands\QueueHealthCommand`,
+`App\Http\Controllers\Platform\QueueController`,
 `resources/views/platform/queue/index.blade.php` and sidebar link under Platform
 (`platform.queue.manage`). Reports configured queue connection/driver/queue/retry
-settings, database `jobs` pending/reserved/delayed counts and oldest waiting timestamp,
-and (for `database-uuids`) failed count, latest failure time and 50 recent failed jobs
-with sanitised/truncated first exception line only. Retry requeues the stored payload with
-`attempts` reset and expired `retryUntil` cleared; forget deletes the failed record only.
-Unknown UUIDs return 404; invalid JSON, unknown/sync connections and push failures leave
-the failed record untouched. Non-database queues or unsupported failed-job drivers report
-honest warnings and `n/a` counts. Tests: `QueueMonitoringTest` (5 tests / 97 assertions).
-A queue worker must run for requeued jobs to execute; retries do not guarantee delivery
-or completion.
+settings, database `jobs` pending/reserved/delayed counts and oldest waiting/reservation
+timestamps, and (for `database-uuids`) failed count, latest failure time and 50 recent
+failed jobs with sanitised/truncated first exception line only. Retry requeues the stored
+payload with `attempts` reset and expired `retryUntil` cleared; forget deletes the failed
+record only. Unknown UUIDs return 404; invalid JSON, unknown/sync connections and push
+failures leave the failed record untouched. Non-database queues or unsupported failed-job
+drivers report honest warnings and `n/a` counts. Pass 43 adds the read-only `queue:health`
+command (`--json`, `--pending-minutes=15`, `--failed-threshold=1`, `--fail-on-warning`),
+scheduled every 15 minutes with `withoutOverlapping()`: it logs warnings for stale pending
+jobs, reserved jobs older than `retry_after`, failed jobs at/above threshold and
+unmonitorable drivers without changing queue state, and returns a failure exit code only
+with `--fail-on-warning`. Tests: `QueueMonitoringTest` (9 tests / 138 assertions). A queue
+worker must run for requeued jobs to execute; retries do not guarantee delivery or
+completion, and the scheduled check only logs/reports (no built-in paging or worker
+supervision).
 
 ### Email notifications — Verified (transport-dependent)
 `App\Mail\SchoolNotificationMail`, `App\Services\Email\EmailManager`,

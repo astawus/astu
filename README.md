@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**271 tests / 6091 assertions**, 48 classes). Real SMS delivery and real online
+> passes (**275 tests / 6132 assertions**, 48 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -29,7 +29,7 @@ analytics.
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30 |
+| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30 |
 
 ## Quick start (XAMPP on Windows)
 
@@ -209,14 +209,19 @@ absence SMS and email templates, the student number format and an audit row.
   `backup:restore-files` (overwrite guard, zip-slip rejection) and a platform-only Backups
   screen (`backups.manage`) for listing/downloading and encryption status.
 - Platform queue health (pass 39, `platform.queue.manage`, sidebar Platform > Queue health):
-  shows pending/reserved/delayed counts and oldest waiting time from the database `jobs`
+  shows pending/reserved/delayed counts and oldest waiting/oldest reservation times from the database `jobs`
   table, failed count/latest failure and the 50 most recent failed jobs from `failed_jobs`
   with only sanitised/truncated first exception lines (no payloads/traces), honest
   warnings/`n/a` for other queue/failed drivers, plus confirm-guarded Retry (`POST
   /platform/queue/{uuid}/retry`: requeues stored payload on its configured connection/queue
   with attempts reset and expired `retryUntil` cleared; a worker is still required) and
   Forget (`POST /platform/queue/{uuid}/forget`: deletes the failed record only) audited as
-  `system.queue_job_retried`/`system.queue_job_forgotten`.
+  `system.queue_job_retried`/`system.queue_job_forgotten`. Pass 43 adds the read-only
+  `queue:health` command (`--json`, `--pending-minutes=15`, `--failed-threshold=1`,
+  `--fail-on-warning`), scheduled every 15 minutes with `withoutOverlapping()`: it logs
+  warnings for stale pending jobs, reserved jobs older than `retry_after`, failed jobs at or
+  above the threshold and unmonitorable drivers, never changes queue state, and returns a
+  failure exit code only when `--fail-on-warning` is passed with warnings present.
 - Analytics dashboard and API aggregate caching and invalidation (passes 40-42, F-41
   partial, K-63): `AnalyticsSummaryService` caches the web `/analytics` summary and the
   `/api/v1/analytics/overview` payload per school and academic year (`ANALYTICS_CACHE_TTL`,
@@ -272,8 +277,9 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
-  `51006331792` passed all three jobs (`tests` 271/6091, `lint`, `static`) on commit
-  `88ea23a`, pass 42; previous pass 41 run
+  `51047911646` passed all three jobs (`tests` 275/6132, `lint`, `static`) on commit
+  `f31c325`, pass 43; previous pass 42 run `51006331792` passed all three jobs
+  (`tests` 271/6091, `lint`, `static`) on commit `88ea23a`; previous pass 41 run
   `51000417134` passed all three jobs (`tests` 268/6039, `lint`, `static`) on commit
   `6c08d9e`; previous pass 40 run
   `50970079785` passed all three jobs (`tests` 267/6022, `lint`, `static`) on commit
@@ -309,11 +315,13 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **271 tests** across 48 classes covering tenancy, RBAC, two-factor
+  **275 tests** across 48 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
-  authenticated encrypted backups and decrypt/verify drills, platform queue health counts
-  and failed-job retry/forget controls, analytics dashboard/API overview cache
+  authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
+  failed-job retry/forget controls and the scheduled `queue:health` command (including
+  stale pending, stuck reserved, failed-job and unmonitorable-driver warnings),
+  analytics dashboard/API overview cache
   freshness/refresh, event-driven invalidation and cache-failure fallback controls,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
@@ -355,8 +363,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 271/6091, `lint`, `static`;
-  pass 42 latest verified run `51006331792`, commit `88ea23a`, tests 271/6091; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 275/6132, `lint`, `static`;
+  pass 43 latest verified run `51047911646`, commit `f31c325`, tests 275/6132; previous
+  pass 42 run `51006331792`, commit `88ea23a`, tests 271/6091; previous
   pass 41 run `51000417134`, commit `6c08d9e`, tests 268/6039; previous
   pass 40 run `50970079785`, commit `2fb729f`, tests 267/6022; previous
   pass 39 run `50873345536`, commit `419b686`, tests 263/5985; previous

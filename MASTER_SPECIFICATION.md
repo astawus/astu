@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 42 - cached API analytics overview and cache failure-path coverage)
+Last updated: 2026-12-22 (hardening pass 43 - scheduled read-only queue health checks and reservation age)
 
 ## 1. Vision
 
@@ -779,7 +779,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   dependencies. No automated payment collection or provider callbacks are added; manual
   finance verification remains required (K-55).
 
-### 3.32 Platform queue health monitoring and failed-job controls (pass 39)
+### 3.32 Platform queue health monitoring and failed-job controls (pass 39; scheduled checks pass 43)
 
 - New `QueueHealthService` reads the configured queue connection (`queue.default`) and
   failed-job driver (`queue.failed.driver`). For the `database` queue it reports ready
@@ -810,6 +810,30 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   permissions**, 17 roles; no dependency changes. Remaining limits recorded as K-62
   (worker supervision/alerting, non-database queue dashboards, real-volume tuning/scaling;
   F-41/F-44/F-45 partial).
+- Pass 43 adds `oldest_reserved_at` (minimum `reserved_at` among reserved jobs) to
+  `QueueHealthService::summary()` and shows the oldest reservation in Platform > Queue
+  health. New `QueueHealthCommand` (`queue:health [--json] [--pending-minutes=15]
+  [--failed-threshold=1] [--fail-on-warning]`) reads the same summary without running,
+  retrying or mutating any job: it warns (`queue_not_monitorable`, `pending_jobs_stale`
+  when the oldest ready pending job exceeded `--pending-minutes`, `reserved_jobs_stuck`
+  when a reserved job is older than the connection `retry_after`,
+  `failed_jobs_not_monitorable`, and `failed_jobs_present` at or above
+  `--failed-threshold` when positive), rejects negative thresholds, logs a
+  `Log::warning` summary containing warning codes only (no payloads), prints JSON or text,
+  and exits non-zero only when `--fail-on-warning` is passed and warnings exist. The command
+  is scheduled every 15 minutes with `withoutOverlapping()` in `routes/console.php`; it
+  only logs/reports and provides no built-in paging or worker supervision.
+- `QueueMonitoringTest` expanded from 5/97 to **9 tests / 138 assertions** (healthy database
+  queue JSON + schedule assertion, stale pending/stuck reserved warnings with
+  `--fail-on-warning` exit, failed-job/unmonitorable-driver warnings, negative threshold
+  rejection, queue-page oldest reservation/`queue:health` assertions); full suite **275
+  tests / 6132 assertions** across 48 classes; **342 routes** unchanged; 24 migrations (21
+  application + 3 framework), 91 tables, **87 permissions** and 17 roles unchanged; no
+  dependency or config/env changes. Pass 43 code pushed to `astawus/astu` (`main`, commit
+  `f31c325`); GitHub Actions CI run `51047911646` passed all three jobs (`tests` 275/6132,
+  `lint`, `static`). K-62 remaining limits: scheduler-dependent logging does not page or
+  restart a worker, there is no Horizon/heartbeat or non-database queue dashboard, and
+  real-volume tuning/scaling remain F-41/F-44/F-45.
 
 ### 3.33 Analytics dashboard and API overview aggregate caching and invalidation (F-41 partial, passes 40-42)
 
@@ -888,8 +912,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, report caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
-| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39; worker supervision/alerting remains K-62) |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`), while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, report caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
 

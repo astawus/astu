@@ -173,13 +173,15 @@ protection. Both secret columns are hidden from serialization; recovery codes ar
 on use.
 
 Queue health (pass 39) adds no schema or relationship change: it reads Laravel's framework
-`jobs` table (`pending`/reserved/delayed counts and oldest waiting time for the database
-queue) and `failed_jobs` table (`database-uuids` failed count, latest failure time and 50
-most recent rows with only sanitised/truncated first exception lines; no payloads/traces).
-Failed-job retry requeues the stored payload on its configured connection/queue (attempts
-reset to 0, expired `retryUntil` cleared) and deletes the failed row only on success; forget
-deletes only the failed record. Both are platform-only (`platform.queue.manage`) and audited
-as `system.queue_job_retried`/`system.queue_job_forgotten`.
+`jobs` table (`pending`/reserved/delayed counts and oldest waiting/reservation times for the
+database queue; pass 43 adds `oldest_reserved_at`) and `failed_jobs` table
+(`database-uuids` failed count, latest failure time and 50 most recent rows with only
+sanitised/truncated first exception lines; no payloads/traces). Failed-job retry requeues
+the stored payload on its configured connection/queue (attempts reset to 0, expired
+`retryUntil` cleared) and deletes the failed row only on success; forget deletes only the
+failed record. Both are platform-only (`platform.queue.manage`) and audited as
+`system.queue_job_retried`/`system.queue_job_forgotten`. Pass 43's scheduled read-only
+`queue:health` command reads the same tables without creating, changing or deleting any row.
 
 Analytics dashboard and API overview caching and invalidation (passes 40-42) add no entity,
 relationship or schema change: the `AnalyticsSummaryService` summary/overview payloads and

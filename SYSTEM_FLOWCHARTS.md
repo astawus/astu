@@ -508,8 +508,10 @@ and workload tuning, report caching, worker supervision and horizontal queue sca
 stays tracked under F-41/F-43/F-44/F-45; pass 39 adds platform database queue health
 monitoring and failed-job retry/forget controls, pass 40 adds per-school/per-year analytics
 dashboard aggregate caching with freshness/refresh controls (`ANALYTICS_CACHE_TTL`, §31),
-pass 41 adds event-driven cache invalidation for normal Eloquent writes, and pass 42 caches
-the API analytics overview and covers cache-store/invalidation failure paths in tests.
+pass 41 adds event-driven cache invalidation for normal Eloquent writes, pass 42 caches
+the API analytics overview and covers cache-store/invalidation failure paths in tests, and
+pass 43 adds the scheduled read-only `queue:health` check for stale pending/reserved and
+failed jobs.
 
 ## 19. Query-path composite indexes (F-44 partial, pass 27)
 
@@ -530,8 +532,9 @@ history. Local MariaDB migrate, rollback and re-apply were verified; remaining s
 queue scaling) stays F-41/F-44/F-45; pass 39 provides platform queue health monitoring and
 failed-job retry/forget controls, pass 40 provides analytics dashboard aggregate caching
 with `?refresh=1` recomputation and TTL 0 disabling, pass 41 adds event-driven invalidation
-for normal Eloquent writes, and pass 42 caches the API analytics overview and covers
-cache-store/invalidation failure paths in tests (§31).
+for normal Eloquent writes, pass 42 caches the API analytics overview and covers
+cache-store/invalidation failure paths in tests, and pass 43 adds the scheduled read-only
+`queue:health` warning check (§30, §31).
 
 ## 20. Credential and session revocation (pass 28)
 
@@ -738,14 +741,14 @@ invoice per loan, and never verifies payments or changes provider integrations. 
 is side-effect free and `--school=<id|code>` restricts processing to one school and fails
 honestly for an unknown school.
 
-## 30. Platform queue health and failed-job retry/forget flow (pass 39)
+## 30. Platform queue health, failed-job retry/forget and scheduled health check flow (passes 39, 43)
 
 ```mermaid
 flowchart TD
     A[GET /platform/queue] --> B{platform.queue.manage?}
     B -- no --> B1[403]
     B -- yes --> C{queue.default driver?}
-    C -- database --> C1[Count jobs pending/reserved/delayed + oldest waiting; show n/a warnings for non-database-uuids failed driver]
+    C -- database --> C1[Count jobs pending/reserved/delayed + oldest waiting/oldest reservation; show n/a warnings for non-database-uuids failed driver]
     C -- non-database --> C2[Honest warning; counts n/a; failed-jobs panel per failed driver]
     C1 --> D[Failed jobs via failed_jobs when queue.failed.driver=database-uuids: count/latest + 50 recent with sanitised/truncated first exception line only; no payloads/traces]
     C2 --> D
@@ -760,12 +763,25 @@ flowchart TD
     I -- no --> I1[404]
     I -- yes --> I2[Delete failed row only; audit system.queue_job_forgotten; success notice]
     E -- View only --> J[No payload/trace rendered; no queue execution without worker]
+
+    S[Schedule every 15 minutes: queue:health] --> S1[Negative --pending-minutes/--failed-threshold?]
+    S1 -- yes --> S2[Error; exit failure; queue state untouched]
+    S1 -- no --> S3[Read QueueHealthService::summary without mutating jobs]
+    S3 --> S4{Driver monitorable?}
+    S4 -- no --> S5[Warn queue_not_monitorable and/or failed_jobs_not_monitorable]
+    S4 -- yes --> S6[Warn pending_jobs_stale if oldest ready pending exceeds --pending-minutes; warn reserved_jobs_stuck if oldest reservation older than retry_after; warn failed_jobs_present at/above --failed-threshold]
+    S5 --> S7[Log::warning with warning codes only; render JSON or text; quiet if no warnings]
+    S6 --> S7
+    S7 --> S8[Exit failure only when --fail-on-warning and warnings exist; else success]
 ```
 
 Queue health is read-only for `jobs` and never claims delivery; retry/forget require
 `platform.queue.manage` (platform roles only) and write `system.queue_job_retried` /
-`system.queue_job_forgotten` audits when the action succeeds. Live worker supervision,
-alerting, non-database queue dashboards and real-volume scaling remain K-62 / F-41/F-44/F-45.
+`system.queue_job_forgotten` audits when the action succeeds. Pass 43 adds `oldest_reserved_at`
+to the summary/page and the scheduled read-only `queue:health` command (warnings log/JSON/text;
+`--fail-on-warning` for external monitors; no queue mutation, retry or worker restart).
+Live worker supervision, alerting, non-database queue dashboards and real-volume scaling
+remain K-62 / F-41/F-44/F-45.
 
 ## 31. Analytics dashboard and API overview cache, invalidation and refresh flow (passes 40-42, F-41 partial)
 

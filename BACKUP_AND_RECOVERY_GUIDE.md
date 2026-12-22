@@ -400,7 +400,11 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
   jobs with a sanitised first exception line (no payloads/traces). Failed-job **Retry**
   requeues the stored payload on its configured connection/queue (attempts reset to 0,
   expired `retryUntil` cleared) and requires a running worker; **Forget** deletes only the
-  failed record; both are audited.
+  failed record; both are audited. The scheduled read-only `php artisan queue:health`
+  (every 15 minutes) logs warnings for stale pending jobs, reserved jobs older than
+  `retry_after`, failed jobs and unmonitorable drivers and exits failure only with
+  `--fail-on-warning`; run `php artisan queue:health --json --fail-on-warning` after a
+  restore to check the queue without changing any job row.
 - Rows in `notification_outbox` with status `processing` from an interrupted worker are not
   automatically re-queued by the current job (the job skips non-queued rows only via
   status check; `processing` is processed again on manual Retry). Use the SMS screen's

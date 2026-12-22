@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-22 (hardening pass 42 - cached API analytics overview and cache failure-path coverage)
+Last run: 2026-12-22 (hardening pass 43 - scheduled read-only queue health checks and reservation age)
 Command: `php artisan test --compact`
-Result: **271 passed, 6091 assertions, 0 failures** (48 classes, ~157 s, in-memory SQLite)
+Result: **275 passed, 6132 assertions, 0 failures** (48 classes, ~152 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -82,8 +82,8 @@ Result: **271 passed, 6091 assertions, 0 failures** (48 classes, ~157 s, in-memo
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| `QueueMonitoringTest` | 5 | 97 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting timestamp, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits |
-| **Total** | **271** | **6091** | 48 classes |
+| `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
+| **Total** | **275** | **6132** | 48 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -358,7 +358,13 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared,
   safe rejection paths (invalid JSON, unknown connection, `sync` connection and push
   failures leave the failed row intact), unknown UUID 404s, forget deletion only, and
-  `system.queue_job_retried`/`system.queue_job_forgotten` audit contents.
+  `system.queue_job_retried`/`system.queue_job_forgotten` audit contents. Pass 43 adds the
+  oldest reservation timestamp plus the scheduled read-only `queue:health` command tests:
+  healthy database queue JSON report and `*/15 * * * *` schedule assertion, stale ready
+  pending jobs and reserved jobs older than `retry_after` warnings (including
+  `--fail-on-warning` text exit failure without changing queue state), failed-job and
+  unmonitorable-driver warnings, negative threshold rejection, and queue-page rendering of
+  the oldest reservation and `queue:health` guidance.
 - **Analytics dashboard and API overview caching and invalidation**: pass 40-42
   `AnalyticsCachingTest` verifies a first request computes live and caches the summary, an
   enrolment write bumps the school's cache generation so the next request recomputes live
@@ -384,7 +390,7 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps and `backup:files` archives) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip), verify the remote objects and checksums |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
 | Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
-| Live queue worker execution and queue scaling | Tests assert the `jobs`/`failed_jobs` database state, retry payload, audits and 404s with the `sync` queue; no long-running worker daemon, Redis/SQS/Horizon queue or sustained workload is exercised in tests | Run `php artisan queue:work` against the configured database queue, dispatch a job, watch Platform → Queue health counts change, fail/retry a job and confirm execution; scale/tuning remains F-41/F-44/F-45 |
+| Live queue worker execution and queue scaling | Tests assert the `jobs`/`failed_jobs` database state, retry payload, audits and 404s with the `sync` queue and synthetic queue rows; no long-running worker daemon, scheduler loop, external paging/alerting, Redis/SQS/Horizon queue or sustained workload is exercised in tests | Run `php artisan queue:work` against the configured database queue, dispatch a job, watch Platform → Queue health counts change, run `php artisan queue:health --fail-on-warning`, fail/retry a job and confirm execution; scale/tuning remains F-41/F-44/F-45 |
 
 These gaps are reflected in `MODULE_IMPLEMENTATION_STATUS.md`; modules without tests are
 marked **Implemented**, not **Verified**.
@@ -474,7 +480,9 @@ vendor\bin\phpunit --filter=PromotionTest
   (`tests` 267 passed / 6022 assertions, `lint`, `static`) on 2026-12-22. Pass 41 commit
   `6c08d9e` run `51000417134` passed all three jobs (`tests` 268 passed / 6039 assertions,
   `lint`, `static`) on 2026-12-22. Pass 42 commit `88ea23a` run `51006331792` passed all
-  three jobs (`tests` 271 passed / 6091 assertions, `lint`, `static`) on 2026-12-22.
+  three jobs (`tests` 271 passed / 6091 assertions, `lint`, `static`) on 2026-12-22. Pass 43
+  commit `f31c325` run `51047911646` passed all three jobs (`tests` 275 passed / 6132
+  assertions, `lint`, `static`) on 2026-12-22.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -591,9 +599,11 @@ vendor\bin\phpunit --filter=PromotionTest
       limit so a due campaign is deferred (remains `scheduled` with a clear command output),
       then lower the per-campaign limit below its audience and confirm it becomes `failed`
       with a visible `failure_reason`.
-- [ ] Scheduler: `php artisan schedule:list` shows `audit:prune` daily at 02:15,
-      `payments:reconcile` hourly at :15 and `sms:dispatch-scheduled` every minute alongside
-      the daily backup tasks; run `php artisan schedule:run` manually if needed.
+- [ ] Scheduler: `php artisan schedule:list` shows `queue:health` every 15 minutes,
+      `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15 and
+      `sms:dispatch-scheduled` every minute alongside the daily backup tasks; run
+      `php artisan queue:health --json --fail-on-warning` and `php artisan schedule:run`
+      manually if needed.
 - [ ] Audit export/retention: as a user with `audit.export` export filtered audit CSV from
       `/audit` and confirm headers, tenant scoping and an `audit.exported` audit row; run
       `php artisan audit:prune --dry-run` and confirm the count without deletion; confirm a

@@ -83,7 +83,11 @@ one school.
   or grants and add no routes; they reuse `analytics.view` for the web `/analytics`
   dashboard including the **Refresh now** link (`?refresh=1`) and for
   `GET /api/v1/analytics/overview` (including its optional `?refresh=1`), while
-  `analytics.predict` remains train-only. No seeder re-run is required.
+  `analytics.predict` remains train-only. No seeder re-run is required. Pass 43 (scheduled
+  read-only `queue:health` checks and `oldest_reserved_at` reporting) changes no
+  permissions, roles or grants and adds no routes; the command is a scheduler task and the
+  Platform > Queue health screen keeps `platform.queue.manage`, so no seeder re-run is
+  required.
 
 ## 2. Role catalogue
 
@@ -139,7 +143,8 @@ requiring `platform.schools.view`, so in practice `super_admin` and `multi_schoo
 hold it. `platform.queue.manage` guards Platform > Queue health (`GET /platform/queue`,
 `POST /platform/queue/{uuid}/retry`, `POST /platform/queue/{uuid}/forget`), granted to
 `super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles never
-hold it.
+hold it. The pass 43 scheduled read-only `queue:health` command is a console/scheduler task
+with no HTTP route or additional permission.
 
 ### School and academics
 `school.dashboard.view`, `school.settings.manage`, `academic.view`, `academic.manage`,
@@ -301,7 +306,7 @@ conversations) and allows opening threads the moderator does not participate in.
 | Email template / test email | `settings.email.update`, `settings.email.test` | `settings.manage` |
 | Backups list/download | `platform.backups.index/download` | platform access + `backups.manage` |
 | Platform settings | `platform.settings.index/update` | platform access (`platform.schools.view`) + `platform.settings.manage` |
-| Queue health / failed-job retry or forget | `platform.queue.index`, `platform.queue.retry/forget` | platform access + `platform.queue.manage` (`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles 403); retry/forget use POST with CSRF and `data-confirm` |
+| Queue health / failed-job retry or forget | `platform.queue.index`, `platform.queue.retry/forget` | platform access + `platform.queue.manage` (`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles 403); retry/forget use POST with CSRF and `data-confirm`; read-only `queue:health` scheduled check needs no route or permission |
 | Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
 | Message oversight list | `messages.oversight` | `messages.oversight` |
 | Audit log | `audit.index` | `audit.view` |

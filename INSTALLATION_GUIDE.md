@@ -142,7 +142,10 @@ C:\xampp\php\php.exe artisan storage:link
   stored per title and remain subject to manual finance payment verification. Pass 39 adds
   platform-only Queue health monitoring and failed-job retry/forget controls using the
   existing `jobs`/`failed_jobs` tables and `platform.queue.manage` permission with no new
-  environment variables or configuration keys. Keep
+  environment variables or configuration keys. Pass 43 adds the scheduled read-only
+  `queue:health` check (`--json`, `--pending-minutes=15`, `--failed-threshold=1`,
+  `--fail-on-warning`) every 15 minutes, logging warnings without changing queue state and
+  using the existing queue configuration. Keep
   `public/assets/app.css` deployed (all UI styles live
   there; CSP-covered Blade views contain no inline styles). Credential/session revocation
   (pass 28) uses the configured `SESSION_DRIVER=database`; admin password/2FA resets,
@@ -197,7 +200,11 @@ delivery.** After configuring a live gateway the worker is what actually submits
 Platform administrators (`platform.queue.manage`) can inspect database queue counts and
 failed jobs, and retry or forget failed records, at **Platform → Queue health**. Retrying
 requeues the stored payload (attempts reset to 0, expired `retryUntil` cleared) but still
-requires a running queue worker and does not guarantee delivery or completion.
+requires a running queue worker and does not guarantee delivery or completion. The scheduled
+read-only `php artisan queue:health --fail-on-warning` check runs every 15 minutes and logs
+warnings for stale pending jobs, reserved jobs older than `retry_after`, failed jobs and
+unmonitorable drivers; use `--json` for external monitoring (it never retries or restarts a
+worker).
 
 ## 3. First sign-in
 
@@ -320,7 +327,10 @@ and `--dry-run`), `php artisan audit:prune` daily at
 02:15 (removes audit entries older than `AUDIT_RETENTION_DAYS` in chunks and records
 `system.audit_pruned`) and `php artisan sms:dispatch-scheduled` every minute (queues due
 scheduled SMS campaigns subject to per-school limits; temporary blockers are deferred to the
-next run). Set
+next run). It also schedules `php artisan queue:health` every 15 minutes
+(`withoutOverlapping()`) to log warnings for stale pending jobs, stuck reserved jobs, failed
+jobs and unmonitorable drivers; pass `--fail-on-warning` (for example from an external
+monitor) if a non-zero exit code is wanted, and `--json` for machine-readable output. Set
 `BACKUP_ENCRYPTION_KEY` to a dedicated key and keep a copy outside the backup location; see
 `BACKUP_AND_RECOVERY_GUIDE.md`. Encrypted dumps can be verified/decrypted with
 `backup:verify` and `backup:decrypt FILE --output=FILE`; every `IEMSENC2` frame is
@@ -361,9 +371,10 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 271 passed / 6091 assertions (48 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 275 passed / 6132 assertions (48 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
-C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
+C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
+C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```
@@ -373,7 +384,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51006331792` (commit `88ea23a`, pass 42) passed all three jobs
+`51047911646` (commit `f31c325`, pass 43) passed all three jobs
+(`tests` 275/6132, `lint`, `static`); pass 42 run `51006331792` (commit `88ea23a`) passed all three jobs
 (`tests` 271/6091, `lint`, `static`); pass 41 run `51000417134` (commit `6c08d9e`) passed all three jobs
 (`tests` 268/6039, `lint`, `static`); pass 40 run `50970079785` (commit `2fb729f`) passed all three jobs
 (`tests` 267/6022, `lint`, `static`); pass 39 run `50873345536` (commit `419b686`) passed all three jobs

@@ -121,7 +121,9 @@ or `.year.none.version.{generation}`), accepts optional `?refresh=1`, keeps exis
 payload keys and adds `data.cached` (with `data.generated_at` equal to the payload
 `computed_at`), and extends `AnalyticsCacheInvalidator` to 18 models (including
 `Course`). No API v1 routes, permissions, migration or table changes; report surfaces
-remain live/uncached (K-63 narrowed).
+remain live/uncached (K-63 narrowed). Pass 43 adds the read-only scheduled `queue:health`
+command and `oldest_reserved_at` reporting with no API v1 route, payload, permission or
+schema changes.
 
 ## 2. Authentication model
 
@@ -268,7 +270,7 @@ All routes are prefixed `/platform` and require platform permissions.
 | GET | `/platform/reports` | `platform.reports.index` | `platform.reports.view` | Cross-school aggregates (throttled `reports`: 30/min) |
 | GET | `/platform/backups` | `platform.backups.index` | `backups.manage` (also requires platform access) | Lists database dumps and files archives with size, timestamp, encryption flag and SHA-256 sidecar preview; switches and commands hint |
 | GET | `/platform/backups/{filename}` | `platform.backups.download` | `backups.manage` (also requires platform access) | Streams a stored `iems-*` backup (`.sql`, `.sqlite`, `.zip`, `.zip.enc`) after path containment check; writes `system.backup_downloaded` audit; missing/unsafe names return 404 |
-| GET | `/platform/queue` | `platform.queue.index` | `platform.queue.manage` | Platform-only queue health for the configured queue connection/failed driver: database pending/reserved/delayed counts and oldest waiting time from `jobs`, failed count/latest failure and 50 recent failed jobs from `failed_jobs` with sanitised/truncated first exception lines only (no payloads/traces); non-database/unsupported drivers show honest warnings and `n/a` |
+| GET | `/platform/queue` | `platform.queue.index` | `platform.queue.manage` | Platform-only queue health for the configured queue connection/failed driver: database pending/reserved/delayed counts and oldest waiting/oldest reservation times from `jobs`, failed count/latest failure and 50 recent failed jobs from `failed_jobs` with sanitised/truncated first exception lines only (no payloads/traces); non-database/unsupported drivers show honest warnings and `n/a`; shows `queue:health` cadence/options (pass 43; scheduled every 15 minutes, read-only `Log::warning` codes-only output, JSON/text, failure exit only with `--fail-on-warning`) |
 | POST | `/platform/queue/{uuid}/retry` | `platform.queue.retry` | `platform.queue.manage` | Requeues the stored failed-job payload on its configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared; invalid JSON, unknown/`sync` connections and push failures leave the failed row intact; deletes the failed row only on success; audits `system.queue_job_retried`; missing UUID 404; a queue worker is still required |
 | POST | `/platform/queue/{uuid}/forget` | `platform.queue.forget` | `platform.queue.manage` | Deletes only the failed-job record, audits `system.queue_job_forgotten`; missing UUID 404 |
 | GET/POST | `/platform/settings` | `platform.settings.index/update` | `platform.settings.manage` (also requires platform access) | Platform name, support email/phone and maintenance notice stored in `system_settings`; audits `platform.settings_updated`. The layout uses `platform_name` in page titles and shows `maintenance_notice` as a banner to every signed-in user when non-empty |

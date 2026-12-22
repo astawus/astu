@@ -19,8 +19,8 @@ Laravel 13 ── routes/web.php (286) ── routes/api.php (53) ── callbac
         ├── Controllers: web + 15 API controllers + 15 API Resources
         ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService
         ├── Eloquent models (76) + BelongsToSchool global scope
-        ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls
-        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + sanctum:prune-expired --hours=24 (02:30)
+        ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
+        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30)
         └── MariaDB 10.11 (91 tables, incl. Sanctum/framework tables)
 ```
 
@@ -34,12 +34,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 53 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
-| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `queue:health` every 15 minutes (pass 43) and `sanctum:prune-expired --hours=24` daily at 02:30 (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`), read-only queue health check (`queue:health`, pass 43) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
-| `app/Services/Queue/QueueHealthService.php` | Platform queue health: database `jobs` pending/reserved/delayed counts and oldest waiting timestamp, `database-uuids` failed count/latest failure and 50 recent failed jobs with sanitised/truncated first exception line only; failed-job retry (requeue stored payload on its configured connection/queue, attempts reset, stale expired `retryUntil` cleared) and forget; honest warnings/`n/a` for other drivers |
+| `app/Services/Queue/QueueHealthService.php` | Platform queue health: database `jobs` pending/reserved/delayed counts and oldest waiting/reservation timestamps (pass 43 adds `oldest_reserved_at`), `database-uuids` failed count/latest failure and 50 recent failed jobs with sanitised/truncated first exception line only; failed-job retry (requeue stored payload on its configured connection/queue, attempts reset, stale expired `retryUntil` cleared) and forget; honest warnings/`n/a` for other drivers; read by `QueueHealthCommand` (`queue:health`) without mutating queue state |
 | `app/Services/Analytics/AnalyticsSummaryService.php` | Passes 40-42 cached M&E dashboard and `/api/v1/analytics/overview` aggregates per school/academic year (`CACHE_VERSION = 'v1'`, `OVERVIEW_CACHE_VERSION = 'v1'`, year- and generation-versioned keys), computed-at/cached/cache-failed metadata (`cached`/`generated_at` in API), `?refresh=1` recompute on both surfaces, TTL `0` disabling cache reads/writes, and cache-store exception fallback to live computation |
 | `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for analytics-relevant models (pass 42 adds `Course`, 18 models); bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
@@ -64,11 +64,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 30 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 48 feature test classes (271 tests) |
+| `tests/Feature` | 48 feature test classes (275 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51006331792`, pass 42, tests 271/6091, commit
-  `88ea23a`; previous pass 41 run `51000417134`, tests 268/6039, commit `6c08d9e`; previous
+  (`astawus/astu`; latest verified run `51047911646`, pass 43, tests 275/6132, commit
+  `f31c325`; previous pass 42 run `51006331792`, tests 271/6091, commit `88ea23a`; previous
+  pass 41 run `51000417134`, tests 268/6039, commit `6c08d9e`; previous
   pass 40 run `50970079785`, tests 267/6022, commit `2fb729f`;
   previous pass 39 run `50873345536`, tests 263/5985, commit `419b686`;
   previous pass 38 run `50868129766`, tests 258/5883, commit
@@ -502,8 +503,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Logging uses the stack/single channel by default.
 - CI: `.github/workflows/ci.yml` runs three PHP 8.3 jobs - tests on SQLite, Pint lint
   (`--test`), and static checks (Composer validation, `php -l`, route/view cache compile) -
-  on GitHub for the `astawus/astu` repository; latest verified run `51006331792` passed all
-  three jobs (pass 42, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
+  on GitHub for the `astawus/astu` repository; latest verified run `51047911646` passed all
+  three jobs (pass 43, tests 275/6132, commit `f31c325`; previous pass 42 run
+  `51006331792`, tests 271/6091, commit `88ea23a`; previous pass 41 run `51000417134`,
   tests 268/6039, commit `6c08d9e`; previous pass 40 run
   `50970079785`, tests 267/6022, commit `2fb729f`; previous pass 39 run `50873345536`,
   tests 263/5985, commit `419b686`; previous pass 38 run `50868129766`,
@@ -744,6 +746,20 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   unchanged; no dependency or config/env changes. Raw SQL/query-builder bulk writes can lag
   until TTL/Refresh and report surfaces stay uncached (K-63). Commit `88ea23a`; GitHub
   Actions CI run `51006331792` passed all three jobs (`tests` 271/6091, `lint`, `static`).
+  Pass 43 added scheduled read-only queue health checks and reservation age (F-41/F-44/F-45
+  partial; K-62 narrowed): `QueueHealthService::summary()` adds `oldest_reserved_at` (shown
+  in Platform > Queue health); new `QueueHealthCommand` (`queue:health [--json]
+  [--pending-minutes=15] [--failed-threshold=1] [--fail-on-warning]`) reads the summary
+  without mutating queue state, warns `queue_not_monitorable`, `pending_jobs_stale`,
+  `reserved_jobs_stuck` (older than connection `retry_after`), `failed_jobs_not_monitorable`
+  and `failed_jobs_present`, rejects negative thresholds, logs `Log::warning` with warning
+  codes only (no payloads), renders JSON/text and exits failure only with `--fail-on-warning`
+  and warnings; scheduled every 15 minutes with `withoutOverlapping()`. `QueueMonitoringTest`
+  expanded from 5/97 to 9/138; suite 275/6132 across 48 classes; 342 routes, 24 migrations
+  (21 application + 3 framework), 91 tables, 87 permissions and 17 roles unchanged; no
+  dependency or config/env changes. Scheduler-dependent logging only (no paging/worker
+  supervision/heartbeat or non-database queue dashboard; K-62). Commit `f31c325`; GitHub
+  Actions CI run `51047911646` passed all three jobs (`tests` 275/6132, `lint`, `static`).
 
 ## 12. Extension points
 

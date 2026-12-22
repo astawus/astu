@@ -219,6 +219,16 @@ php artisan queue:work --sleep=3 --tries=1 --timeout=60
 `--tries=1` is intentional: the job owns its retry policy. Without a worker, rows remain
 `queued` — this is visible in the SMS screen and is correct behaviour, not a bug.
 
+Queue health is monitored read-only by `php artisan queue:health` (scheduled every 15 minutes
+with `withoutOverlapping()`; `--json`, `--pending-minutes=15`, `--failed-threshold=1`,
+`--fail-on-warning`): it warns/logs (warning codes only, no payloads) for stale pending jobs,
+reserved jobs older than `retry_after`, failed jobs at/above threshold and unmonitorable
+drivers without changing queue state, and exits failure only with `--fail-on-warning` when
+warnings exist. Platform → Queue health also shows pending/reserved/delayed counts, oldest
+waiting/reservation timestamps and failed-job retry/forget controls (`platform.queue.manage`);
+a running worker is still required, the check never restarts a worker and retries do not
+guarantee delivery (K-62).
+
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each
 result (`accepted`/`sandbox_accepted`/`pending_configuration`/`failed`) with `sms_logs`

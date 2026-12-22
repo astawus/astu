@@ -3,6 +3,42 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 43 (2026-12-22)
+
+### Added
+
+- **Scheduled read-only queue health checks and reservation age (F-41/F-44/F-45 partial, K-62 narrowed)**:
+  - New `App\Console\Commands\QueueHealthCommand` (`queue:health
+    [--json] [--pending-minutes=15] [--failed-threshold=1] [--fail-on-warning]`)
+    reads `QueueHealthService::summary()` and reports without running, retrying or
+    changing any job. It warns when the oldest ready pending job has waited longer
+    than `--pending-minutes`, when a reserved job is older than `retry_after`,
+    when failed jobs reach `--failed-threshold`, or when the configured queue or
+    failed-job driver cannot be monitored; negative thresholds are rejected. It logs
+    warning summaries (`Log::warning`, warning codes only, no payloads), renders JSON
+    or text output, and returns a failure exit code only when `--fail-on-warning` is
+    passed with warnings present.
+  - `QueueHealthService::summary()` now also returns `oldest_reserved_at` (minimum
+    `reserved_at` among reserved jobs) in the payload, JSON report and text output.
+  - `routes/console.php` schedules `queue:health` every 15 minutes with
+    `withoutOverlapping()`; no new env/config keys.
+  - Platform > Queue health shows the oldest reservation and the scheduled health
+    command details (payload/trace redaction unchanged).
+  - `QueueMonitoringTest` expanded from 5/97 to **9 tests / 138 assertions** (healthy
+    database queue JSON + schedule assertion, stale pending/stuck reserved warnings
+    with `--fail-on-warning` text output, failed-job and unmonitorable-driver
+    warnings, invalid threshold rejection, queue page assertions for the oldest
+    reservation and `queue:health` hint).
+  - Full suite **275 tests / 6132 assertions** across 48 classes; 342 routes
+    unchanged; 24 migrations (21 application + 3 framework), 91 tables, 87
+    permissions and 17 roles unchanged; no dependency changes.
+  - K-62 remaining limits: scheduler-dependent logging does not page or restart a
+    worker, there is no Horizon/heartbeat or non-database queue dashboard, and
+    real-volume tuning/scaling remain F-41/F-44/F-45.
+  - CI / repository: pass 43 code commit `f31c325` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `51047911646` passed all three jobs (`tests` 275/6132,
+    `lint`, `static`).
+
 ## [Unreleased] - hardening pass 42 (2026-12-22)
 
 ### Added
