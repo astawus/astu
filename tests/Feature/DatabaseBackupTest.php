@@ -561,12 +561,22 @@ class DatabaseBackupTest extends TestCase
     public function test_in_memory_sqlite_database_cannot_be_backed_up(): void
     {
         $backupDirectory = $this->tempDirectory.DIRECTORY_SEPARATOR.'backups';
+        $defaultConnection = config('database.default');
 
-        $this->artisan('db:backup', [
-            '--path' => $backupDirectory,
-        ])
-            ->expectsOutputToContain('In-memory SQLite databases cannot be backed up to disk.')
-            ->assertFailed();
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+        ]);
+
+        try {
+            $this->artisan('db:backup', [
+                '--path' => $backupDirectory,
+            ])
+                ->expectsOutputToContain('In-memory SQLite databases cannot be backed up to disk.')
+                ->assertFailed();
+        } finally {
+            config(['database.default' => $defaultConnection]);
+        }
 
         $this->assertSame([], glob($backupDirectory.DIRECTORY_SEPARATOR.'iems-*') ?: []);
     }

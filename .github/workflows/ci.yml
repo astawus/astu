@@ -48,6 +48,69 @@ jobs:
       - name: Run test suite
         run: php artisan test --compact
 
+  database:
+    name: Database (PHP 8.3 · MariaDB 10.11)
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: iems
+          MARIADB_USER: iems
+          MARIADB_PASSWORD: iems_secret
+          MARIADB_ROOT_PASSWORD: root_secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: iems
+      DB_USERNAME: iems
+      DB_PASSWORD: iems_secret
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, zip, pdo_sqlite, sqlite3, pdo_mysql, mysqli, bcmath, sodium, curl, xml, fileinfo
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Verify MariaDB migrations and seeders
+        run: |
+          php artisan migrate:fresh --seed --force
+          php artisan migrate:status
+
+      - name: Run test suite on MariaDB
+        run: php artisan test --compact
+
   lint:
     name: Lint (Laravel Pint)
     runs-on: ubuntu-latest
