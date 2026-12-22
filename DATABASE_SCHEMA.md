@@ -37,7 +37,10 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   Pass 38 adds `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables`:
   `library_titles.replacement_fee` (`decimal(10,2)` default 0),
   `library_titles.accrue_fines_daily` (boolean default false) and
-  `library_loans.accrued_fine_days` (unsigned smallint default 0); still 91 tables.
+  `library_loans.accrued_fine_days` (unsigned smallint default 0); still 91 tables. Pass 39
+  platform queue health monitoring and failed-job retry/forget controls add no schema
+  change: they read the existing framework `jobs` and `failed_jobs` tables and manage failed
+  rows in place (requeue stored payload via the queue, or delete the failed row).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -548,3 +551,4 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Library daily fine accrual | `LibraryService::accrueOverdueFines()` (command `library:accrue-fines --school= --dry-run`, daily 02:00) selects active borrowed overdue loans for titles with `accrue_fines_daily=true`, processes only when `daysOverdue > accrued_fine_days`, updates the linked invoice/loan fine in a locked transaction (dry-run writes nothing), preserves verified payments via `Invoice::recalculate()`, audits `library.fine_accrued`, and returns loan skip/details without changing payment status |
 | Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; profile regeneration requires the current password plus a valid TOTP/remaining recovery code (5 attempts/60 s per user+IP), replaces all 8 hashes while preserving the TOTP secret, and audits success/failure; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |
+| Queue health and failed-job integrity | `QueueHealthService` reads `jobs`/`failed_jobs` only when the configured drivers are `database`/`database-uuids` (other drivers show honest `n/a` warnings); failed-job retry requires a known non-`sync` connection and valid JSON payload, resets `attempts` to 0, clears an already-expired `retryUntil`, pushes the stored payload before deleting the failed row (failures leave the row intact), and neither retry nor forget claims delivery; actions require `platform.queue.manage` and audit `system.queue_job_retried`/`system.queue_job_forgotten` |

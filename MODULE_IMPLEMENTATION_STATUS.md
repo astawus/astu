@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-21 (hardening pass 38 - library replacement fee and daily overdue accrual) - Test suite: `php artisan test --compact` → **258 passed, 5883 assertions** across 45 classes; 339 routes (283 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 86 permissions; 17 roles
+Last verified: 2026-12-21 (hardening pass 39 - platform queue health monitoring and failed-job controls) - Test suite: `php artisan test --compact` → **263 passed, 5985 assertions** across 46 classes; 342 routes (286 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
 
 Status legend:
 
@@ -82,6 +82,7 @@ Status legend:
 | 61 | Library renewals, copy status lifecycle and PDF label sheets (pass 36, K-55 narrowed) | **Verified** | Migration `2026_12_21_015542_add_renewal_and_lost_fields_to_library_tables` adds `library_titles.max_renews` (default 2) and `library_loans.renewal_count`/`last_renewed_at`/`lost_at`/`lost_by`; `LibraryService::renewLoan()` renews active non-overdue loans within the title limit, extending `due_date` from the current due date by `loan_days` and auditing `library.loan_renewed`; `LibraryService::updateCopyStatus()` handles staff-settable `available|lost|damaged|withdrawn` (rejects direct `on_loan`, requires returns before damaged/withdrawn, closes an on-loan copy marked lost as `status=lost` with `lost_at`/`lost_by` and an unpaid `library_fine` invoice for overdue days; lost copies restorable to `available`) and audits `library.copy_status_changed`/`library.loan_marked_lost`/`library.fine_invoiced`; new web routes `POST /library/loans/{loan}/renew`, `POST /library/copies/{copy}/status`, `GET /library/labels` (DomPDF A4 Code 128B + QR labels for all copies or one `title_id`; cross-school/empty 404); `library/pdf` excluded from CSP style scan; tested in `LibraryCatalogueAndLendingTest` (6 tests / 262 assertions at pass 36; now 10/525) and `AccessibilityTest` (12/1352); 3 new web routes, 1 new application migration, no permission/role/dependency changes |
 | 62 | Read-only library API and portal loan listings (pass 37, K-55 narrowed) | **Verified** | New `Api\LibraryController` (`GET /api/v1/library/titles`, `/titles/{title}` with `lms.view`; `/loans`, `/loans/{loan}` with `library.loans.manage`; tenant `404`s, filters/pagination, counts) and `LibraryTitleResource`/`LibraryCopyResource`/`LibraryLoanResource` (computed overdue/days/estimated fine/renew, read-only linked fine invoice); `Api\PortalController` student/linked-child loan endpoints (`own` and `parent` ownership `403`, cross-school child `404`, validated `status`, `per_page` 20 max 100, active/overdue/fine `summary`); tested in `LibraryCatalogueAndLendingTest` (8 tests / 438 assertions at pass 37; now 10/525); 6 new API v1 routes, no migration/permission/role/view/dependency changes |
 | 63 | Library replacement fees and daily overdue accrual (pass 38, K-55 narrowed) | **Verified** | Migration `2026_12_21_180700_add_replacement_fee_and_daily_accrual_to_library_tables` adds `library_titles.replacement_fee` (`decimal(10,2)` default 0, validated 0-100000), `library_titles.accrue_fines_daily` (boolean default false) and `library_loans.accrued_fine_days` (unsigned smallint default 0); `CatalogueController@storeTitle` validates/saves them; `LibraryService::syncFineInvoice()` reuses one `library_fine` invoice per loan, updating amount/description in place and recalculating from verified payments only (lost-copy closure adds `replacement_fee`; descriptions include `N day(s) late`, `replacement fee X ETB`, `copy marked lost`/`daily accrual`); new `AccrueLibraryFinesCommand` (`library:accrue-fines [--school=<id|code>] [--dry-run]`, unknown school failure, scheduled daily 02:00 with `withoutOverlapping()`) calls `LibraryService::accrueOverdueFines()` for active borrowed overdue loans of `accrue_fines_daily` titles, skips if `daysOverdue <= accrued_fine_days`, writes nothing in dry-run, locks loans, updates loan fine fields/`accrued_fine_days`, audits `library.fine_accrued`, and never verifies payments; `LibraryTitleResource` adds `replacement_fee`/`accrue_fines_daily`, `LibraryLoanResource` adds `accrued_fine_days`; catalogue/circulation views show controls/notes; tested in `LibraryCatalogueAndLendingTest` (10 tests / 525 assertions); 1 new application migration, no routes/permissions/roles/tables/dependencies changed |
+| 64 | Platform queue health monitoring and failed-job controls (pass 39, F-41/F-44/F-45 partial) | **Verified** | New `App\Services\Queue\QueueHealthService` reads `queue.default` and `queue.failed.driver`: for `database` reports ready pending (unreserved, available), reserved (reserved_at set), delayed (unreserved, available in future) and oldest pending timestamp from existing `jobs`; for `database-uuids` reports failed count, latest failure and recent failed rows from existing `failed_jobs` with only sanitised/truncated job display name, queue, connection, failure time and first exception line (never raw payloads/traces); non-database/unsupported drivers show honest warnings and `n/a` counts. New `Platform\QueueController` + Platform > Queue health view (`platform.queue.manage`, `super_admin`/`multi_school_admin` only) with Retry/Forget confirm forms; `POST /platform/queue/{uuid}/retry` pushes the stored payload onto its configured connection/queue with `attempts` reset to 0 and stale expired `retryUntil` cleared (invalid JSON, unknown connection, `sync` connection and push failures leave the failed row intact; a worker is still required), `POST /platform/queue/{uuid}/forget` deletes only the failed record; unknown UUIDs 404; audits `system.queue_job_retried`/`system.queue_job_forgotten`; tested in `QueueMonitoringTest` (5 tests / 97 assertions); 3 new web routes, 1 new permission, no migration/table/dependency changes |
 
 ## 2. Detail per module
 
@@ -628,6 +629,20 @@ analytics and student exports), `EmailChannelTest` (school-scoped email template
 email queueing/log, transport diagnostics), `SmsTestMessageTest` (test SMS permission,
 validation, honest provider statuses, recent SMS log).
 
+### Platform queue health — Verified (pass 39)
+`App\Services\Queue\QueueHealthService`, `App\Http\Controllers\Platform\QueueController`,
+`resources/views/platform/queue/index.blade.php` and sidebar link under Platform
+(`platform.queue.manage`). Reports configured queue connection/driver/queue/retry
+settings, database `jobs` pending/reserved/delayed counts and oldest waiting timestamp,
+and (for `database-uuids`) failed count, latest failure time and 50 recent failed jobs
+with sanitised/truncated first exception line only. Retry requeues the stored payload with
+`attempts` reset and expired `retryUntil` cleared; forget deletes the failed record only.
+Unknown UUIDs return 404; invalid JSON, unknown/sync connections and push failures leave
+the failed record untouched. Non-database queues or unsupported failed-job drivers report
+honest warnings and `n/a` counts. Tests: `QueueMonitoringTest` (5 tests / 97 assertions).
+A queue worker must run for requeued jobs to execute; retries do not guarantee delivery
+or completion.
+
 ### Email notifications — Verified (transport-dependent)
 `App\Mail\SchoolNotificationMail`, `App\Services\Email\EmailManager`,
 `EmailNotifier`, `App\Jobs\SendEmailJob`, `EmailLog`, view `emails.notification`,
@@ -742,7 +757,7 @@ remains manual (K-60).
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 339 routes: 283 web + 53 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 342 routes: 286 web + 53 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30
 php artisan sandbox:configure --help

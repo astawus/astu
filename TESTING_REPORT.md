@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-21 (hardening pass 38 - library replacement fee and daily overdue accrual)
+Last run: 2026-12-21 (hardening pass 39 - platform queue health monitoring and failed-job controls)
 Command: `php artisan test --compact`
-Result: **258 passed, 5883 assertions, 0 failures** (45 classes, ~200 s, in-memory SQLite)
+Result: **263 passed, 5985 assertions, 0 failures** (46 classes, ~158 s, in-memory SQLite)
 
 ## 1. Test environment
 
@@ -25,7 +25,7 @@ Result: **258 passed, 5883 assertions, 0 failures** (45 classes, ~200 s, in-memo
 
 | Helper | Purpose |
 | --- | --- |
-| `seedAccessControl()` | Runs `AccessControlSeeder` (86 permissions, 17 roles, super admin) |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (87 permissions, 17 roles, super admin) |
 | `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
 | `platformAdmin()` | Creates a user with `super_admin` |
 | `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
@@ -81,7 +81,8 @@ Result: **258 passed, 5883 assertions, 0 failures** (45 classes, ~200 s, in-memo
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
-| **Total** | **258** | **5883** | 45 classes |
+| `QueueMonitoringTest` | 5 | 97 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting timestamp, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits |
+| **Total** | **263** | **5985** | 46 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -347,6 +348,16 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   exercise the route; `payments:reconcile` reports `sandbox_no_ledger` honestly and only
   writes `finance.reconciliation_flagged` audit findings (status unchanged; `--dry-run`
   prints only).
+- **Platform queue health**: pass 39 `QueueMonitoringTest` verifies permission boundaries
+  (`platform.queue.manage` restricted to platform admins), database queue counts
+  (pending/reserved/delayed and oldest pending timestamp) from the framework `jobs` table,
+  failed-job count/latest time and 50 recent rows from `failed_jobs` with only sanitised,
+  truncated first exception lines and no payload rendering, honest non-database queue and
+  unsupported failed-job driver warnings/`n/a` counts, retry requeue on the job's own
+  configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared,
+  safe rejection paths (invalid JSON, unknown connection, `sync` connection and push
+  failures leave the failed row intact), unknown UUID 404s, forget deletion only, and
+  `system.queue_job_retried`/`system.queue_job_forgotten` audit contents.
 
 ## 5. What is not covered by automated tests
 
@@ -357,6 +368,7 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps and `backup:files` archives) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip), verify the remote objects and checksums |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
 | Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
+| Live queue worker execution and queue scaling | Tests assert the `jobs`/`failed_jobs` database state, retry payload, audits and 404s with the `sync` queue; no long-running worker daemon, Redis/SQS/Horizon queue or sustained workload is exercised in tests | Run `php artisan queue:work` against the configured database queue, dispatch a job, watch Platform → Queue health counts change, fail/retry a job and confirm execution; scale/tuning remains F-41/F-44/F-45 |
 
 These gaps are reflected in `MODULE_IMPLEMENTATION_STATUS.md`; modules without tests are
 marked **Implemented**, not **Verified**.
@@ -440,7 +452,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `lint`, `static`) on 2026-12-21. Pass 37 commit `46cdf46` run `50715632889` passed all
   three jobs (`tests` 256 passed / 5794 assertions, `lint`, `static`) on 2026-12-21. Pass 38
   commit `3970c8d` run `50868129766` passed all three jobs (`tests` 258 passed / 5883
-  assertions, `lint`, `static`) on 2026-12-21.
+  assertions, `lint`, `static`) on 2026-12-21. Pass 39 commit `419b686` run `50873345536`
+  passed all three jobs (`tests` 263 passed / 5985 assertions, `lint`, `static`) on
+  2026-12-21.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.

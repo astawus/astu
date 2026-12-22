@@ -3,6 +3,55 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 39 (2026-12-21)
+
+### Added
+
+- **Platform queue health monitoring and failed-job controls (F-41/F-44/F-45 partial)**:
+  - New `App\Services\Queue\QueueHealthService` reads the configured queue connection
+    (`config('queue.default')`) and failed-job driver (`config('queue.failed.driver')`).
+    For the `database` queue it reports ready pending, reserved/in-progress and delayed
+    counts plus the oldest waiting job timestamp from the existing `jobs` table; for
+    `database-uuids` it reports the failed count, latest failure time and the 50 most
+    recent failed jobs from the existing `failed_jobs` table. Failed-job rows expose only
+    the job class/display name, queue, connection, failure time and the first line of the
+    exception (sanitised to UTF-8 and truncated to 180 characters); raw payloads and full
+    stack traces are never rendered. Non-database queue connections and unsupported
+    failed-job drivers are reported honestly with `n/a` counts.
+  - New `Platform\QueueController` and `resources/views/platform/queue/index.blade.php`
+    at Platform > Queue health with `database-queues`/failed-driver warnings, oldest
+    waiting and latest failure times, an empty state and confirm-guarded Retry/Forget
+    forms. Three new web routes: `GET /platform/queue` (`platform.queue.index`),
+    `POST /platform/queue/{uuid}/retry` (`platform.queue.retry`) and
+    `POST /platform/queue/{uuid}/forget` (`platform.queue.forget`), all under the new
+    `platform.queue.manage` permission.
+  - Retry pushes the stored payload back onto its own configured connection and queue with
+    `attempts` reset to 0 (an already-expired `retryUntil` deadline is cleared so the job
+    is governed by `maxTries` instead of failing again immediately), then deletes the
+    failed row. Invalid JSON, unknown connections, `sync` connections and push failures
+    leave the failed record untouched. Forget deletes only the failed-job record. Unknown
+    UUIDs return 404; successful actions audit `system.queue_job_retried` and
+    `system.queue_job_forgotten` with `uuid`/`connection`/`queue`/`job` only. The screen
+    states that a queue worker must be running for requeued jobs to execute and that
+    retries do not guarantee delivery or completion.
+  - New `platform.queue.manage` permission in `AccessControlSeeder` (Platform group),
+    granted to `super_admin` (wildcard) and `multi_school_admin` (`platform.*`); school
+    roles remain excluded. Sidebar Platform navigation adds Queue health.
+  - New `QueueMonitoringTest` (5 tests / 97 assertions) covering permission guards for
+    school roles, database queue counts and failed-job listing sanitisation, honest
+    non-database/unsupported-driver reporting, retry payload/attempts/expired-`retryUntil`
+    behaviour, rejection paths, 404s, forget deletion and audit contents.
+  - Full suite **263 tests / 5985 assertions** across 46 classes; **342 routes** (286 web +
+    53 API v1 + 2 callbacks + 1 CSP report); 24 migrations (21 application + 3 framework)
+    and 91 tables unchanged, **87 permissions**, 17 roles; no migrations, tables or
+    dependency changes. `jobs`/`failed_jobs` tables already existed.
+  - F-41/F-44/F-45 narrow to worker supervision, Redis/SQS/Horizon queue scaling and
+    real-volume workload tuning; queue health and failed-job controls now exist for the
+    database queue.
+  - CI / repository: pass 39 code commit `419b686` pushed to `astawus/astu` (`main`);
+    GitHub Actions CI run `50873345536` passed all three jobs (`tests` 263/5985, `lint`,
+    `static`).
+
 ## [Unreleased] - hardening pass 38 (2026-12-21)
 
 ### Added

@@ -75,6 +75,10 @@ one school.
   re-run is required. Pass 38 (library replacement fees and daily overdue accrual) changes
   no permissions, roles or grants and reuses the existing library catalogue/circulation
   routes and the scheduled `library:accrue-fines` command, so no seeder re-run is required.
+  Pass 39 (platform queue health monitoring and failed-job controls) adds the single
+  permission `platform.queue.manage` granted to `super_admin` (wildcard) and
+  `multi_school_admin` (`platform.*`) only, so re-run `AccessControlSeeder` on existing
+  databases; school roles remain excluded.
 
 ## 2. Role catalogue
 
@@ -118,15 +122,18 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (86 entries)
+## 3. Permission catalogue (87 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
-`platform.reports.view`, `platform.settings.manage`
+`platform.reports.view`, `platform.settings.manage`, `platform.queue.manage`
 
 `platform.settings.manage` guards `/platform/settings` (platform name, support email/phone
 and maintenance notice in `system_settings`); the route also sits in the platform group
 requiring `platform.schools.view`, so in practice `super_admin` and `multi_school_admin`
+hold it. `platform.queue.manage` guards Platform > Queue health (`GET /platform/queue`,
+`POST /platform/queue/{uuid}/retry`, `POST /platform/queue/{uuid}/forget`), granted to
+`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles never
 hold it.
 
 ### School and academics
@@ -282,6 +289,7 @@ conversations) and allows opening threads the moderator does not participate in.
 | Email template / test email | `settings.email.update`, `settings.email.test` | `settings.manage` |
 | Backups list/download | `platform.backups.index/download` | platform access + `backups.manage` |
 | Platform settings | `platform.settings.index/update` | platform access (`platform.schools.view`) + `platform.settings.manage` |
+| Queue health / failed-job retry or forget | `platform.queue.index`, `platform.queue.retry/forget` | platform access + `platform.queue.manage` (`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles 403); retry/forget use POST with CSRF and `data-confirm` |
 | Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
 | Message oversight list | `messages.oversight` | `messages.oversight` |
 | Audit log | `audit.index` | `audit.view` |

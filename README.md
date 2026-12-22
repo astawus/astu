@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**258 tests / 5883 assertions**, 45 classes). Real SMS delivery and real online
+> passes (**263 tests / 5985 assertions**, 46 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -59,6 +59,8 @@ C:\xampp\php\php.exe artisan serve
 
 # 7. In a second terminal, run the queue worker (SMS + email jobs)
 C:\xampp\php\php.exe artisan queue:work
+#    Platform admins can monitor pending/failed jobs at Platform > Queue health
+#    (`platform.queue.manage`; retries require this worker to be running).
 ```
 
 Full instructions (including Apache, production hardening and troubleshooting) are in
@@ -206,6 +208,15 @@ absence SMS and email templates, the student number format and an audit row.
   `backup:decrypt FILE --output=FILE [--force]` (audited recovery helper),
   `backup:restore-files` (overwrite guard, zip-slip rejection) and a platform-only Backups
   screen (`backups.manage`) for listing/downloading and encryption status.
+- Platform queue health (pass 39, `platform.queue.manage`, sidebar Platform > Queue health):
+  shows pending/reserved/delayed counts and oldest waiting time from the database `jobs`
+  table, failed count/latest failure and the 50 most recent failed jobs from `failed_jobs`
+  with only sanitised/truncated first exception lines (no payloads/traces), honest
+  warnings/`n/a` for other queue/failed drivers, plus confirm-guarded Retry (`POST
+  /platform/queue/{uuid}/retry`: requeues stored payload on its configured connection/queue
+  with attempts reset and expired `retryUntil` cleared; a worker is still required) and
+  Forget (`POST /platform/queue/{uuid}/forget`: deletes the failed record only) audited as
+  `system.queue_job_retried`/`system.queue_job_forgotten`.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
 - REST/JSON API v1 (`/api/v1`, 53 routes): Sanctum bearer tokens (expiring, `api`-scoped
@@ -247,8 +258,10 @@ absence SMS and email templates, the student number format and an audit row.
   contrast/screen-reader audit and PDF accessibility limits documented as K-61.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, Pint
   lint, static checks; passing on GitHub in `astawus/astu`, latest verified run
+  `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`) on commit
+  `419b686`, pass 39; previous pass 38 run
   `50868129766` passed all three jobs (`tests` 258/5883, `lint`, `static`) on commit
-  `3970c8d`, pass 38; previous pass 37 run
+  `3970c8d`; previous pass 37 run
   `50715632889` passed all three jobs (`tests` 256/5794, `lint`, `static`) on commit
   `46cdf46`; previous pass 36 run
   `50712169627` passed all three jobs (`tests` 254/5618, `lint`, `static`) on commit
@@ -276,10 +289,11 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **258 tests** across 45 classes covering tenancy, RBAC, two-factor
+  **263 tests** across 46 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
-  authenticated encrypted backups and decrypt/verify drills,
+  authenticated encrypted backups and decrypt/verify drills, platform queue health counts
+  and failed-job retry/forget controls,
   academic/directory/student-record administration, attendance/SMS, bulk SMS campaigns,
   staff attendance/leave, timetables and substitutions, examinations with invigilation
   rosters/PDFs, LMS/finance/discussions/certificates, physical library catalogue, renewals,
@@ -320,8 +334,9 @@ absence SMS and email templates, the student number format and an audit row.
   email is recorded as `unconfigured`.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 258/5883, `lint`, `static`;
-  pass 38 latest verified run `50868129766`, commit `3970c8d`, tests 258/5883; previous
+  GitHub in `astawus/astu` and passes all jobs (`tests` 263/5985, `lint`, `static`;
+  pass 39 latest verified run `50873345536`, commit `419b686`, tests 263/5985; previous
+  pass 38 run `50868129766`, commit `3970c8d`, tests 258/5883; previous
   pass 37 run `50715632889`, commit `46cdf46`, tests 256/5794; previous
   pass 36 run `50712169627`, commit `f059ec4`, tests 254/5618; previous
   pass 35 run `50658525786`, commit `3f2fbd6`, tests 251/5521; previous

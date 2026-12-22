@@ -103,12 +103,14 @@ C:\xampp\php\php.exe artisan storage:link
 
 - `migrate` creates 24 migrations in total (21 application plus the 3 framework ones) -
   91 tables in total including framework/Sanctum tables.
-- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 86 permissions, 17 roles and one
+- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 87 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
-  database after upgrading so new permission grants such as pass 17 `audit.export` are applied;
-  pass 19 and pass 18 made no permission or role changes; pass 20, pass 21, pass 22, pass 23,
+  database after upgrading so new permission grants such as pass 17 `audit.export` and pass
+  39 `platform.queue.manage` are applied; pass 19 and pass 18 made no permission or role
+  changes; pass 20, pass 21, pass 22, pass 23,
   pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32, pass 33, pass 34, pass 35, pass 36, pass 37 and pass 38 made no
-  permission or role changes).
+  permission or role changes; pass 39 adds `platform.queue.manage` granted to `super_admin`
+  via wildcard and `multi_school_admin` via `platform.*` only, no school roles).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `style-src 'self'`, `report-uri`/`report-to`
@@ -133,7 +135,10 @@ C:\xampp\php\php.exe artisan storage:link
   new environment variables or configuration keys. Pass 38 adds the library replacement
   fee/daily accrual migration and scheduled `library:accrue-fines` (daily 02:00) with no
   new environment variables; title `replacement_fee`/`accrue_fines_daily` settings are
-  stored per title and remain subject to manual finance payment verification. Keep
+  stored per title and remain subject to manual finance payment verification. Pass 39 adds
+  platform-only Queue health monitoring and failed-job retry/forget controls using the
+  existing `jobs`/`failed_jobs` tables and `platform.queue.manage` permission with no new
+  environment variables or configuration keys. Keep
   `public/assets/app.css` deployed (all UI styles live
   there; CSP-covered Blade views contain no inline styles). Credential/session revocation
   (pass 28) uses the configured `SESSION_DRIVER=database`; admin password/2FA resets,
@@ -185,6 +190,10 @@ C:\xampp\php\php.exe artisan queue:work --tries=1
 
 Absence SMS jobs are queued. **Without a worker, messages stay `queued` and never attempt
 delivery.** After configuring a live gateway the worker is what actually submits them.
+Platform administrators (`platform.queue.manage`) can inspect database queue counts and
+failed jobs, and retry or forget failed records, at **Platform → Queue health**. Retrying
+requeues the stored payload (attempts reset to 0, expired `retryUntil` cleared) but still
+requires a running queue worker and does not guarantee delivery or completion.
 
 ## 3. First sign-in
 
@@ -348,8 +357,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 258 passed / 5883 assertions (45 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 339 routes (283 web + 53 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 263 passed / 5985 assertions (46 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 342 routes (286 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
@@ -360,7 +369,8 @@ and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test 
 SQLite), `lint` (`vendor/bin/pint --test --format agent`), and `static` (`composer validate
 --strict --no-check-publish`, `php -l`, `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`50868129766` (commit `3970c8d`, pass 38) passed all three jobs
+`50873345536` (commit `419b686`, pass 39) passed all three jobs
+(`tests` 263/5985, `lint`, `static`); pass 38 run `50868129766` (commit `3970c8d`) passed all three jobs
 (`tests` 258/5883, `lint`, `static`); pass 37 run `50715632889` (commit `46cdf46`) passed all three jobs
 (`tests` 256/5794, `lint`, `static`); pass 36 run `50712169627` (commit `f059ec4`)
 passed all three jobs (`tests` 254/5618, `lint`, `static`); pass 35 run `50658525786` (commit `3f2fbd6`)

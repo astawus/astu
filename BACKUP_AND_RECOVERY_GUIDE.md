@@ -388,7 +388,13 @@ return 404 for those until re-uploaded. Logos can be re-uploaded via Settings.
 
 ### 6.5 SMS queue stuck or poisoned after restore
 
-- Check `jobs` and `failed_jobs` (`php artisan queue:failed`).
+- Check `jobs` and `failed_jobs` (`php artisan queue:failed`), or Platform → Queue health
+  (`platform.queue.manage`, granted to `super_admin`/`multi_school_admin` only) for
+  database queue pending/reserved/delayed counts, failed count and the 50 most recent failed
+  jobs with a sanitised first exception line (no payloads/traces). Failed-job **Retry**
+  requeues the stored payload on its configured connection/queue (attempts reset to 0,
+  expired `retryUntil` cleared) and requires a running worker; **Forget** deletes only the
+  failed record; both are audited.
 - Rows in `notification_outbox` with status `processing` from an interrupted worker are not
   automatically re-queued by the current job (the job skips non-queued rows only via
   status check; `processing` is processed again on manual Retry). Use the SMS screen's

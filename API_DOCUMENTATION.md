@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (283 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (286 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (53 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -27,7 +27,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **339 routes** (283 web + 53 API v1 + 2 provider
+Authoritative non-vendor route totals: **342 routes** (286 web + 53 API v1 + 2 provider
 callbacks + 1 CSP report endpoint). Pass 18 (F-38) added no API routes or permissions; upload safety applies to the
 web upload forms. Pass 19 (F-39) added no routes or permissions; every response (including
 API JSON) now also carries a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options:
@@ -107,7 +107,10 @@ daily overdue accrual: title resources add `replacement_fee` and `accrue_fines_d
 loan resources add `accrued_fine_days`, a lost on-loan copy adds the replacement fee to its
 `library_fine` invoice, and scheduled `library:accrue-fines` updates the linked invoice in
 place; it adds no routes, permissions, roles or tables (one application migration adds the
-three library columns) and never verifies payments.
+three library columns) and never verifies payments. Pass 39 adds web-only platform queue
+monitoring (`GET /platform/queue`, `POST /platform/queue/{uuid}/retry`, `POST
+/platform/queue/{uuid}/forget`, permission `platform.queue.manage`) and no API v1 route,
+payload, permission or schema changes.
 
 ## 2. Authentication model
 
@@ -254,6 +257,9 @@ All routes are prefixed `/platform` and require platform permissions.
 | GET | `/platform/reports` | `platform.reports.index` | `platform.reports.view` | Cross-school aggregates (throttled `reports`: 30/min) |
 | GET | `/platform/backups` | `platform.backups.index` | `backups.manage` (also requires platform access) | Lists database dumps and files archives with size, timestamp, encryption flag and SHA-256 sidecar preview; switches and commands hint |
 | GET | `/platform/backups/{filename}` | `platform.backups.download` | `backups.manage` (also requires platform access) | Streams a stored `iems-*` backup (`.sql`, `.sqlite`, `.zip`, `.zip.enc`) after path containment check; writes `system.backup_downloaded` audit; missing/unsafe names return 404 |
+| GET | `/platform/queue` | `platform.queue.index` | `platform.queue.manage` | Platform-only queue health for the configured queue connection/failed driver: database pending/reserved/delayed counts and oldest waiting time from `jobs`, failed count/latest failure and 50 recent failed jobs from `failed_jobs` with sanitised/truncated first exception lines only (no payloads/traces); non-database/unsupported drivers show honest warnings and `n/a` |
+| POST | `/platform/queue/{uuid}/retry` | `platform.queue.retry` | `platform.queue.manage` | Requeues the stored failed-job payload on its configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared; invalid JSON, unknown/`sync` connections and push failures leave the failed row intact; deletes the failed row only on success; audits `system.queue_job_retried`; missing UUID 404; a queue worker is still required |
+| POST | `/platform/queue/{uuid}/forget` | `platform.queue.forget` | `platform.queue.manage` | Deletes only the failed-job record, audits `system.queue_job_forgotten`; missing UUID 404 |
 | GET/POST | `/platform/settings` | `platform.settings.index/update` | `platform.settings.manage` (also requires platform access) | Platform name, support email/phone and maintenance notice stored in `system_settings`; audits `platform.settings_updated`. The layout uses `platform_name` in page titles and shows `maintenance_notice` as a banner to every signed-in user when non-empty |
 
 Registration payload (key fields): `name`, `code` (unique, ≤40), `type`, `region`, `city`,

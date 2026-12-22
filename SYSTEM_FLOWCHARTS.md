@@ -503,7 +503,7 @@ Query-budget tests (`QueryEfficiencyTest`, 4 tests / 25 assertions) keep steady-
 counts constant as students/enrolments grow for analytics risk, promotion review, student
 register guardians and streamed student export. Batch aggregates preserve year/term filters
 and `TenantContext` exam/session scoping. Remaining scale work (real-volume `EXPLAIN` and
-workload tuning, analytics caching, queue monitoring) stays tracked under F-41/F-43/F-44/F-45.
+workload tuning, analytics caching, worker supervision and horizontal queue scaling) stays tracked under F-41/F-43/F-44/F-45; pass 39 adds platform database queue health monitoring and failed-job retry/forget controls.
 
 ## 19. Query-path composite indexes (F-44 partial, pass 27)
 
@@ -520,7 +520,7 @@ The migration preserves all filters and tenant scoping from pass 26 while adding
 composite indexes for enrolment status/year, result scope and exam status, per-student
 marks/attendance lookups, invoice reporting/status, pending-payment age and audit action
 history. Local MariaDB migrate, rollback and re-apply were verified; remaining scale work
-(real-volume `EXPLAIN`/workload tuning, caching, queue monitoring) stays F-41/F-44/F-45.
+(real-volume `EXPLAIN`/workload tuning, analytics caching, worker supervision and horizontal queue scaling) stays F-41/F-44/F-45; pass 39 provides platform queue health monitoring and failed-job retry/forget controls.
 
 ## 20. Credential and session revocation (pass 28)
 
@@ -726,3 +726,32 @@ accrued at or beyond the current overdue days, updates only one unpaid/partial `
 invoice per loan, and never verifies payments or changes provider integrations. `--dry-run`
 is side-effect free and `--school=<id|code>` restricts processing to one school and fails
 honestly for an unknown school.
+
+## 30. Platform queue health and failed-job retry/forget flow (pass 39)
+
+```mermaid
+flowchart TD
+    A[GET /platform/queue] --> B{platform.queue.manage?}
+    B -- no --> B1[403]
+    B -- yes --> C{queue.default driver?}
+    C -- database --> C1[Count jobs pending/reserved/delayed + oldest waiting; show n/a warnings for non-database-uuids failed driver]
+    C -- non-database --> C2[Honest warning; counts n/a; failed-jobs panel per failed driver]
+    C1 --> D[Failed jobs via failed_jobs when queue.failed.driver=database-uuids: count/latest + 50 recent with sanitised/truncated first exception line only; no payloads/traces]
+    C2 --> D
+    D --> E{Action}
+    E -- Retry POST /platform/queue/{uuid}/retry --> F{Row exists and driver database-uuids and connection valid/non-sync and payload JSON valid?}
+    F -- no --> F1[404 or redirect error; failed row untouched]
+    F -- yes --> G[Reset attempts to 0; drop expired retryUntil; pushRaw on own connection/queue]
+    G --> H{Push succeeded?}
+    H -- no --> H1[Redirect error; failed row kept]
+    H -- yes --> H2[Delete failed row; audit system.queue_job_retried; success notice; worker still required, retry does not guarantee delivery]
+    E -- Forget POST /platform/queue/{uuid}/forget --> I{Row exists?}
+    I -- no --> I1[404]
+    I -- yes --> I2[Delete failed row only; audit system.queue_job_forgotten; success notice]
+    E -- View only --> J[No payload/trace rendered; no queue execution without worker]
+```
+
+Queue health is read-only for `jobs` and never claims delivery; retry/forget require
+`platform.queue.manage` (platform roles only) and write `system.queue_job_retried` /
+`system.queue_job_forgotten` audits when the action succeeds. Live worker supervision,
+alerting, non-database queue dashboards and real-volume scaling remain K-62 / F-41/F-44/F-45.

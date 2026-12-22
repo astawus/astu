@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-21 (hardening pass 38 - library replacement fee and daily overdue accrual)
+Last updated: 2026-12-21 (hardening pass 39 - platform queue health monitoring and failed-job controls)
 
 ## 1. Vision
 
@@ -775,6 +775,38 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   dependencies. No automated payment collection or provider callbacks are added; manual
   finance verification remains required (K-55).
 
+### 3.32 Platform queue health monitoring and failed-job controls (pass 39)
+
+- New `QueueHealthService` reads the configured queue connection (`queue.default`) and
+  failed-job driver (`queue.failed.driver`). For the `database` queue it reports ready
+  pending (`reserved_at` null, `available_at` due), reserved (in-progress) and delayed
+  counts plus the oldest pending timestamp from the existing framework `jobs` table. For
+  `database-uuids` it reports failed count, latest failure time and the 50 most recent
+  failed jobs from the existing `failed_jobs` table with only job display/class name,
+  queue, connection, failure time and a sanitised, 180-character truncated first exception
+  line; raw payloads and full stack traces are never rendered. Non-database queue
+  connections and unsupported failed-job drivers display honest warnings and `n/a` counts.
+- New platform-only screen at Platform > Queue health (`platform.queue.manage`, granted to
+  `super_admin` via wildcard and `multi_school_admin` via `platform.*`; school roles remain
+  excluded; sidebar link added): `GET /platform/queue` (`platform.queue.index`),
+  `POST /platform/queue/{uuid}/retry` (`platform.queue.retry`) and
+  `POST /platform/queue/{uuid}/forget` (`platform.queue.forget`), with confirm-guarded
+  forms, empty state, accessible labels and scoped table headers.
+- Retry pushes the stored payload back onto its own configured connection and queue with
+  `attempts` reset to 0 and an already-expired `retryUntil` cleared, then deletes the failed
+  row only after the push succeeds. Invalid JSON, unknown connections, `sync` connections
+  and push failures leave the failed record untouched; a queue worker must still be running
+  for requeued jobs to execute and retries do not guarantee delivery or completion.
+  Forget deletes only the failed-job record. Unknown UUIDs return 404; successful actions
+  audit `system.queue_job_retried`/`system.queue_job_forgotten` with `uuid`, `connection`,
+  `queue` and `job` only.
+- New `QueueMonitoringTest` (5 tests / 97 assertions); full suite **263 tests / 5985
+  assertions** across 46 classes; **342 routes** (286 web + 53 API v1 + 2 callbacks + 1 CSP
+  report); 24 migrations (21 application + 3 framework) and 91 tables unchanged; **87
+  permissions**, 17 roles; no dependency changes. Remaining limits recorded as K-62
+  (worker supervision/alerting, non-database queue dashboards, real-volume tuning/scaling;
+  F-41/F-44/F-45 partial).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -784,8 +816,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; real-volume `EXPLAIN`/workload tuning, caching and queue monitoring remain F-41/F-44/F-45 |
-| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, and scheduled pruning of expired API tokens |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; remaining real-volume `EXPLAIN`/workload tuning, caching, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for tests (a few analytics queries remain MySQL-specific; see `KNOWN_ISSUES.md`) |
 | Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; full WCAG 2.1 AA audit and PDF accessibility remain K-61 |
 

@@ -59,6 +59,7 @@ The High items below are blocked external integrations, not regressions.
 | K-40 | Low | PDF visual layout is only smoke-tested | Automated tests assert status/content type, not typography or page breaks | Manually review PDFs after template changes |
 | K-60 | Medium | Database restore remains manual, key loss makes backups unrecoverable, and legacy `IEMSENC1` archives are unauthenticated | Pass 21 switched new database/files backups to `IEMSENC2` authenticated AES-256-GCM frames: AES-256-GCM tags and authenticated frame headers (magic, base nonce, index, final flag, length) reject ciphertext modification, reordering, truncation and trailing data, with no output written on failure; key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`. Legacy `IEMSENC1` AES-256-CBC archives remain readable for decryption but still have no authenticated MAC and rely on the `.sha256` sidecar. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` authenticate and decrypt dumps, but loading SQL into MariaDB/SQLite remains manual. Pass 33 extends optional off-site upload (`BACKUP_OFFSITE_DISK`) to both `db:backup` dumps + sidecars (`BACKUP_OFFSITE_DATABASE_PATH`, default `backups/database`, `--no-offsite` skips, `system.backup_uploaded`/`system.backup_offsite_failed` audits, local backup kept on failure) and `backup:files` archives, through the shared `BackupOffsiteUploader`; a real remote bucket is still unverified (K-43) | Rewrite/re-encrypt legacy `IEMSENC1` archives as `IEMSENC2` during drills, keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY` and sidecar hashes, run monthly decrypt/import drills, and verify real remote off-site copies for both database dumps and files with K-43 |
 | K-61 | Medium | Accessibility baseline is implemented but not a full WCAG 2.1 AA audit | Pass 23 added skip links and focusable `main#main-content` in all HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), descriptive account/notification/toggle labels, mobile sidebar `aria-controls`/`aria-expanded` with Escape-close/focus return in `app.js`, `aria-hidden="true"` on decorative icons (868 static + dynamic), `scope="col"` on all 524 table headers, accessible name on the icon-only library copy delete button, a label for the public certificate verification input, live-region flash/alert roles, heading-order fixes on public/auth pages, and skip-link/focus-visible/reduced-motion CSS. Pass 24 added explicit `aria-label` names to all 87 controls in GET search/filter forms across 40 Blade views, accessible chart names with data alternatives (`monthChart` `role="img"`/`aria-label`/`aria-describedby` to a `<details>` data table; `attendanceChart` `role="img"`/date-range label/`aria-describedby` to the daily breakdown table), a static canvas name guard, and mobile sidebar dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved into the sidebar, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close. Pass 25 added explicit `aria-label` names to 439 previously unlabelled non-GET form controls across 45 Blade views (407 derived from nearest visible `<label>` context, 32 inline row/modal/dynamic controls given contextual labels; every non-GET control now has a programmatic label via `aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label, with one pre-existing attendance status radio labelled through `<label for>`) | Remaining gaps: no contrast/colour-blind/manual screen-reader audit, and PDFs are not screen-reader audited. Run a manual keyboard + screen-reader + contrast audit per screen; treat keyboard and screen-reader checks as release criteria for new screens |
+| K-62 | Low | Platform queue health monitoring is limited to the database queue and is not a full worker supervision or scaling solution | Pass 39 adds Platform → Queue health (`platform.queue.manage`): for the `database` queue it reports pending/reserved/delayed counts and oldest waiting timestamp from `jobs`; for the `database-uuids` failed driver it reports failed count/latest failure and the 50 most recent failed jobs from `failed_jobs` with only sanitised/truncated first exception lines and no payloads/traces; non-database queue connections and unsupported failed-job drivers display honest warnings and `n/a` counts. Retry requeues the stored payload on its own configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared (invalid JSON, unknown/`sync` connections and push failures leave the failed row intact); forget deletes the failed record only. A running queue worker is still required for retried jobs to execute and retries do not guarantee delivery/completion; there is no Horizon, Redis/SQS dashboard, worker heartbeat/supervision, failure alerting or real-volume queue tuning | Run `php artisan queue:work` under a process supervisor (or Horizon if adopted later); monitor queue counts on Platform → Queue health; use database/queue-provider tooling for non-database connections; real-volume `EXPLAIN`/workload tuning and scaling remain F-41/F-44/F-45 |
 
 ## 6. Resolved issues (kept for history)
 
@@ -108,12 +109,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (339 routes: 283 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (342 routes: 286 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 24 migrations (21 application + 3 framework) and
   summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (258 tests / 5883 assertions / 45 test classes at last verification).
+  should match it (263 tests / 5985 assertions / 46 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -556,6 +557,25 @@ The High items below are blocked external integrations, not regressions.
   `50868129766` passed all three jobs (`tests` 258/5883, `lint`, `static`). Remaining K-55
   limits: mutable one-invoice-per-loan model, scheduler-dependent accrual, lowering
   `fine_per_day` can lower an unpaid/partial balance, and manual-only payment verification.
+- Pass 39 narrowed F-41/F-44/F-45 with platform queue health monitoring and failed-job
+  controls (K-62): new `QueueHealthService` + `Platform\QueueController` + Platform > Queue
+  health view (`platform.queue.manage`, `super_admin`/`multi_school_admin` only, sidebar
+  link) reports database `jobs` pending/reserved/delayed counts and oldest waiting time,
+  and (for `database-uuids`) failed count, latest failure and 50 recent failed jobs from
+  `failed_jobs` with only sanitised/truncated first exception lines (no payloads/traces);
+  honest warnings/`n/a` for other queue/failed drivers. New web routes `GET /platform/queue`,
+  `POST /platform/queue/{uuid}/retry` (requeue stored payload on its configured
+  connection/queue with attempts reset to 0 and stale expired `retryUntil` cleared; invalid
+  JSON, unknown/`sync` connections and push failures leave the row untouched; a worker is
+  still required) and `POST /platform/queue/{uuid}/forget` (delete failed record only);
+  unknown UUID 404; audits `system.queue_job_retried`/`system.queue_job_forgotten`. New
+  `QueueMonitoringTest` 5/97; suite **263 tests / 5985 assertions** across 46 classes; 3 new
+  web routes (342 routes: 286 web + 53 API v1 + 2 callbacks + 1 CSP report); 87 permissions,
+  17 roles; no migration/table/dependency changes (24 migrations: 21 application + 3
+  framework; 91 tables). Pushed to `astawus/astu` (`main`, commit `419b686`); GitHub Actions
+  CI run `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`). Remaining
+  K-62/F-41/F-44/F-45 limits: worker supervision/alerting, non-database queue dashboards,
+  real-volume tuning/scaling, payload/trace visibility intentionally hidden.
 
 ## 8. How to report a new issue
 

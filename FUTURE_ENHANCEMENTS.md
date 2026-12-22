@@ -488,6 +488,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > scheduler-dependent accrual, lowering `fine_per_day` can lower an unpaid/partial invoice
 > balance, and manual-only finance payment verification.
 >
+> Pass 39 added platform queue health monitoring and failed-job controls (F-41/F-44/F-45
+> partial, K-62): `QueueHealthService` reads configured `queue.default`/`queue.failed.driver`
+> and reports database `jobs` pending/reserved/delayed counts and oldest waiting timestamp,
+> plus (for `database-uuids`) failed count/latest failure and the 50 most recent failed jobs
+> with only sanitised/truncated first exception lines (no payloads/traces); non-database
+> queues or unsupported failed-job drivers show honest warnings and `n/a`. New Platform >
+> Queue health screen (`platform.queue.manage`, `super_admin`/`multi_school_admin` only)
+> with `GET /platform/queue`, `POST /platform/queue/{uuid}/retry` (requeue stored payload on
+> its configured connection/queue, attempts reset to 0, stale expired `retryUntil` cleared;
+> invalid JSON, unknown/`sync` connections and push failures leave the failed row intact; a
+> worker is still required) and `POST /platform/queue/{uuid}/forget` (delete failed record
+> only); unknown UUID 404; audits `system.queue_job_retried`/`system.queue_job_forgotten`.
+> New `QueueMonitoringTest` 5/97; suite **263 tests / 5985 assertions** across 46 classes;
+> 3 new web routes (342 routes: 286 web + 53 API v1 + 2 callbacks + 1 CSP report); 87
+> permissions; 17 roles; 24 migrations (21 application + 3 framework), 91 tables unchanged;
+> no dependency changes. Pushed to `astawus/astu` (`main`, commit `419b686`); GitHub Actions
+> CI run `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`).
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -533,8 +551,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > (`TRUSTED_PROXIES`), pass 35 added API token expiry (`SANCTUM_TOKEN_EXPIRATION`),
 > `api`-ability enforcement and daily expired-token pruning, pass 36 extended the
 > physical library with renewals, copy status lifecycle and PDF label sheets, pass 37
-> added read-only library catalogue/circulation APIs and portal loan listings, and pass 38
-> added library replacement fees and daily overdue accrual via `library:accrue-fines`);
+> added read-only library catalogue/circulation APIs and portal loan listings, pass 38
+> added library replacement fees and daily overdue accrual via `library:accrue-fines`, and
+> pass 39 added platform queue health monitoring and failed-job retry/forget controls for
+> the database queue);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-27, F-31–F-33, F-35, F-37, F-41–F-50) and later hardening.
@@ -583,8 +603,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-41 | Cache analytics aggregates | Large schools make dashboard queries heavy |
 | F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
-| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, analytics caching and queue monitoring |
-| F-45 | Horizontally scalable queue workers | Database queue is fine for one school; Redis/SQS later |
+| F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, analytics caching, worker supervision and horizontal queue scaling |
+| F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls; a worker is still required and retries do not guarantee completion) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
 
 ## 6. UX and accessibility
 

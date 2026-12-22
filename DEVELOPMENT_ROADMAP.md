@@ -20,7 +20,7 @@ test.
   audit entry.
 - Platform school context switching.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
-- Custom RBAC (86 permissions, 17 roles) with scope-stripping so school roles never hold
+- Custom RBAC (87 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
 - Username/email login, forced password change, suspension handling, and TOTP two-factor
   authentication (mandatory web enrolment for privileged/platform roles, throttled web/API
@@ -737,6 +737,26 @@ local MariaDB was not running during this pass. Pushed to `astawus/astu` (`main`
 accrual, lowering `fine_per_day` can lower an unpaid/partial balance, no automated payment
 collection/providers.
 
+Hardening pass 39 (2026-12-21) added platform queue health monitoring and failed-job
+controls (F-41/F-44/F-45 partial; K-62): new `QueueHealthService` reads `queue.default` and
+`queue.failed.driver` and reports database `jobs` pending/reserved/delayed counts and oldest
+waiting timestamp, plus (for `database-uuids`) failed count, latest failure time and the 50
+most recent failed jobs from `failed_jobs` with only sanitised/truncated first exception
+lines (raw payloads/traces never rendered); non-database queue connections and unsupported
+failed-job drivers show honest warnings and `n/a` counts. New `Platform\QueueController` +
+Platform > Queue health view (`platform.queue.manage`, granted to `super_admin` and
+`multi_school_admin` only, sidebar link): `GET /platform/queue`,
+`POST /platform/queue/{uuid}/retry` (requeues the stored payload on its own configured
+connection/queue with `attempts` reset to 0 and stale expired `retryUntil` cleared; invalid
+JSON, unknown/`sync` connections and push failures leave the failed row intact; a worker is
+still required) and `POST /platform/queue/{uuid}/forget` (deletes only the failed record);
+unknown UUIDs 404; audits `system.queue_job_retried`/`system.queue_job_forgotten`. New
+`QueueMonitoringTest` 5/97; suite **263 tests / 5985 assertions** across 46 classes; 3 new
+web routes (342 routes: 286 web + 53 API v1 + 2 callbacks + 1 CSP report); 87 permissions;
+17 roles; no migration/table/dependency changes (24 migrations: 21 application + 3
+framework, 91 tables). Pushed to `astawus/astu` (`main`, commit `419b686`); GitHub Actions
+CI run `50873345536` passed all three jobs (`tests` 263/5985, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -756,7 +776,9 @@ Priority order for remaining work:
    analytics/promotion evaluation (removing per-student N+1 queries), guardian relation reuse
    and 500-row lazy/streamed report CSV exports with query-budget tests; pass 27 added nine
    composite query-path indexes with schema coverage tests. Remaining work is real-volume
-   `EXPLAIN`/workload tuning, analytics caching and queue monitoring (F-41/F-44/F-45).
+   `EXPLAIN`/workload tuning, analytics caching, worker supervision and horizontal queue
+   scaling (F-41/F-44/F-45); pass 39 adds database queue health monitoring and failed-job
+   retry/forget controls.
    Pass 28 added credential/session revocation with no route or schema changes; pass 29
    added recovery-code regeneration with one new web route and no schema changes; pass 30
    added audit CSV export row caps and cursor paging with no route or schema changes; pass 31
@@ -769,7 +791,9 @@ Priority order for remaining work:
    routes for library renewals, copy status transitions and PDF label sheets; pass 37 added
    six read-only library API v1 routes with no schema or permission changes; pass 38 added
    one application migration for library replacement fee/daily accrual settings and the
-   daily `library:accrue-fines` command with no route or permission changes.
+   daily `library:accrue-fines` command with no route or permission changes; pass 39 added
+   three platform queue web routes and one new permission for database queue health and
+   failed-job controls with no schema changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -797,7 +821,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks
