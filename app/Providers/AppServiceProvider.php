@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Analytics\AnalyticsCacheInvalidator;
 use App\Support\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        $this->app->make(AnalyticsCacheInvalidator::class)->register();
 
         Blade::directive('cspNonce', fn (): string => '<?php echo e(\\App\\Http\\Middleware\\SecurityHeaders::currentNonce()); ?>');
 

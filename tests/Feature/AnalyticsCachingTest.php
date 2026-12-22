@@ -31,19 +31,29 @@ class AnalyticsCachingTest extends TestCase
             ->assertSee('Computed live at')
             ->assertSee('Refresh now');
 
+        $service = app(AnalyticsSummaryService::class);
+        $versionBefore = $service->version($school->id);
+
         $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], ['student_number' => 'CACHE-003']);
 
-        $second = $this->actingAs($admin)->get(route('analytics.index'))->assertOk();
-        $second->assertViewHas('cached', true)
-            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 2)
-            ->assertSee('Cached result computed');
+        $this->assertNotSame($versionBefore, $service->version($school->id), 'A write should bump the analytics cache version.');
 
-        $third = $this->actingAs($admin)->get(route('analytics.index', ['refresh' => 1]))->assertOk();
-        $third->assertViewHas('cached', false)
+        $second = $this->actingAs($admin)->get(route('analytics.index'))->assertOk();
+        $second->assertViewHas('cached', false)
             ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 3)
             ->assertSee('Computed live at');
 
-        $key = app(AnalyticsSummaryService::class)->cacheKey($school->id, $structure['year']->fresh());
+        $third = $this->actingAs($admin)->get(route('analytics.index'))->assertOk();
+        $third->assertViewHas('cached', true)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 3)
+            ->assertSee('Cached result computed');
+
+        $fourth = $this->actingAs($admin)->get(route('analytics.index', ['refresh' => 1]))->assertOk();
+        $fourth->assertViewHas('cached', false)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 3)
+            ->assertSee('Computed live at');
+
+        $key = $service->cacheKey($school->id, $structure['year']->fresh());
         $this->assertTrue(Cache::has($key));
         $this->assertSame(300, config('analytics.cache_ttl'));
     }
@@ -120,6 +130,45 @@ class AnalyticsCachingTest extends TestCase
             $service->cacheKey($schoolA->id, $dataA['year']->fresh()),
             $service->cacheKey($schoolA->id, $oldYear->fresh()),
         );
+    }
+
+    public function test_analytics_cache_invalidation_is_scoped_to_the_written_school(): void
+    {
+        $this->seedAccessControl();
+
+        $schoolA = School::factory()->create();
+        $dataA = $this->academicSetup($schoolA);
+        $adminA = $this->userWithRole($schoolA, 'school_admin');
+        $this->enrolledStudent($schoolA, $dataA['year'], $dataA['grade'], $dataA['section'], ['student_number' => 'SCOPE-W1']);
+
+        $schoolB = School::factory()->create();
+        $dataB = $this->academicSetup($schoolB);
+        $adminB = $this->userWithRole($schoolB, 'school_admin');
+        $this->enrolledStudent($schoolB, $dataB['year'], $dataB['grade'], $dataB['section'], ['student_number' => 'SCOPE-W2']);
+
+        $this->actingAs($adminA)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1);
+
+        $this->actingAs($adminB)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1);
+
+        $this->actingAs($adminB)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('cached', true);
+
+        $this->enrolledStudent($schoolA, $dataA['year'], $dataA['grade'], $dataA['section'], ['student_number' => 'SCOPE-W3']);
+
+        $this->actingAs($adminA)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('cached', false)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 2);
+
+        $this->actingAs($adminB)->get(route('analytics.index'))
+            ->assertOk()
+            ->assertViewHas('cached', true)
+            ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 1);
     }
 
     public function test_analytics_permission_denial_does_not_populate_cache(): void

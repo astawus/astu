@@ -15,11 +15,14 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\ResultService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Throwable;
 
 class AnalyticsSummaryService
 {
     public const CACHE_VERSION = 'v1';
+
+    public const VERSION_KEY = 'analytics.summary.version.school.%d';
 
     public function __construct(private ResultService $results) {}
 
@@ -98,7 +101,52 @@ class AnalyticsSummaryService
             ? $year->id.'-'.($year->updated_at?->timestamp ?? '0')
             : 'none';
 
-        return sprintf('analytics.summary.%s.school.%d.year.%s', self::CACHE_VERSION, $schoolId, $yearPart);
+        return sprintf(
+            'analytics.summary.%s.school.%d.year.%s.version.%s',
+            self::CACHE_VERSION,
+            $schoolId,
+            $yearPart,
+            $this->version($schoolId),
+        );
+    }
+
+    /**
+     * Per-school cache generation. Bumping it invalidates every cached year for
+     * the school without scanning or forgetting individual keys.
+     */
+    public function version(int $schoolId): string
+    {
+        try {
+            $version = Cache::get($this->versionKey($schoolId));
+
+            return is_scalar($version) && (string) $version !== '' ? (string) $version : '0';
+        } catch (Throwable) {
+            return '0';
+        }
+    }
+
+    /**
+     * Invalidate every cached analytics summary for one school.
+     *
+     * Cache failures are ignored: the TTL still expires stale entries and the
+     * dashboard falls back to live computation when the store is unavailable.
+     */
+    public function invalidateSchool(int $schoolId): void
+    {
+        if (max(0, (int) config('analytics.cache_ttl', 300)) === 0) {
+            return;
+        }
+
+        try {
+            Cache::forever($this->versionKey($schoolId), (string) Str::uuid());
+        } catch (Throwable) {
+            // Cache store unavailable; keep serving live data via the TTL/fallback path.
+        }
+    }
+
+    public function versionKey(int $schoolId): string
+    {
+        return sprintf(self::VERSION_KEY, $schoolId);
     }
 
     /**
