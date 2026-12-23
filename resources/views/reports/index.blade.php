@@ -5,6 +5,7 @@
 @section('subtitle', 'Operational reporting from student, attendance, examination, finance and LMS records.')
 
 @section('actions')
+    <a href="{{ route('reports.custom.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Custom reports</a>
     @can('reports.export')
         <div class="btn-group">
             <button class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-download me-1" aria-hidden="true"></i>Export CSV</button>

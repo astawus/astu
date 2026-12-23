@@ -1,0 +1,768 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AttendanceRecord;
+use App\Models\AttendanceSession;
+use App\Models\AuditLog;
+use App\Models\Exam;
+use App\Models\ExamMark;
+use App\Models\Guardian;
+use App\Models\Invoice;
+use App\Models\ReportDefinition;
+use App\Models\School;
+use App\Models\StudentEnrollment;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class CustomReportBuilderTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+    }
+
+    /**
+     * Build students, attendance, exams, finance and guardian records for custom report tests.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildReportData(School $school, string $prefix): array
+    {
+        $structure = $this->academicSetup($school);
+
+        $student = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], [
+            'student_number' => $prefix.'-001',
+            'first_name' => 'Ada',
+            'middle_name' => null,
+            'last_name' => 'Lovelace',
+            'gender' => 'female',
+        ]);
+
+        $completed = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], [
+            'student_number' => $prefix.'-002',
+            'first_name' => 'Grace',
+            'middle_name' => null,
+            'last_name' => 'Hopper',
+            'gender' => 'female',
+        ]);
+
+        StudentEnrollment::query()
+            ->where('student_id', $completed->id)
+            ->update(['status' => 'completed']);
+
+        $guardian = Guardian::query()->create([
+            'full_name' => 'Guardian '.$prefix,
+            'phone' => '+251911'.str_pad((string) $school->id, 7, '0', STR_PAD_LEFT),
+            'phone_verified_at' => now(),
+        ]);
+
+        $student->guardians()->attach($guardian->id, [
+            'relationship' => 'mother',
+            'is_primary' => true,
+            'is_emergency' => false,
+        ]);
+
+        $dayOne = $structure['year']->start_date->copy()->addMonth();
+        $dayFive = $dayOne->copy()->addDays(4);
+
+        $sessionOne = AttendanceSession::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'date' => $dayOne->toDateString(),
+        ]);
+
+        AttendanceRecord::factory()->create([
+            'attendance_session_id' => $sessionOne->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'status' => 'present',
+            'remarks' => 'On time',
+        ]);
+
+        AttendanceRecord::factory()->absent()->create([
+            'attendance_session_id' => $sessionOne->id,
+            'school_id' => $school->id,
+            'student_id' => $completed->id,
+            'remarks' => 'Sick',
+        ]);
+
+        $sessionTwo = AttendanceSession::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'date' => $dayFive->toDateString(),
+        ]);
+
+        AttendanceRecord::factory()->create([
+            'attendance_session_id' => $sessionTwo->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'status' => 'late',
+            'remarks' => 'Traffic',
+        ]);
+
+        $publishedExam = Exam::factory()->published()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'title' => 'Published Midterm '.$prefix,
+            'type' => 'midterm',
+            'max_marks' => 100,
+        ]);
+
+        ExamMark::factory()->create([
+            'exam_id' => $publishedExam->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'marks_obtained' => 80,
+        ]);
+
+        ExamMark::factory()->create([
+            'exam_id' => $publishedExam->id,
+            'school_id' => $school->id,
+            'student_id' => $completed->id,
+            'marks_obtained' => 35,
+        ]);
+
+        $draftExam = Exam::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'subject_id' => $structure['subject']->id,
+            'title' => 'Draft Quiz '.$prefix,
+            'type' => 'quiz',
+            'max_marks' => 20,
+        ]);
+
+        ExamMark::factory()->create([
+            'exam_id' => $draftExam->id,
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'marks_obtained' => 15,
+        ]);
+
+        Invoice::factory()->create([
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'academic_year_id' => $structure['year']->id,
+            'category' => 'school_fees',
+            'invoice_number' => 'INV-'.$prefix.'-001',
+            'description' => 'Term fee',
+            'amount' => 1000,
+            'amount_paid' => 400,
+            'balance' => 600,
+            'status' => 'partial',
+            'due_date' => $dayOne->copy()->addDays(10)->toDateString(),
+        ]);
+
+        Invoice::factory()->lms(500)->create([
+            'school_id' => $school->id,
+            'student_id' => $completed->id,
+            'academic_year_id' => $structure['year']->id,
+            'invoice_number' => 'INV-'.$prefix.'-002',
+            'description' => 'LMS access',
+            'amount' => 500,
+            'amount_paid' => 0,
+            'balance' => 500,
+            'status' => 'unpaid',
+            'due_date' => $dayOne->copy()->addDays(10)->toDateString(),
+        ]);
+
+        return array_merge($structure, [
+            'student' => $student,
+            'completed' => $completed,
+            'dayOne' => $dayOne,
+            'dayFive' => $dayFive,
+            'publishedExam' => $publishedExam,
+            'draftExam' => $draftExam,
+            'prefix' => $prefix,
+        ]);
+    }
+
+    /**
+     * Parse CSV content into rows for assertions.
+     *
+     * @return list<list<string|null>>
+     */
+    protected function csvRows(string $content): array
+    {
+        $lines = preg_split('/\r\n|\n|\r/', trim($content)) ?: [];
+
+        return array_map(fn (string $line): array => str_getcsv($line), $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    protected function payload(array $overrides = []): array
+    {
+        return array_replace([
+            'name' => 'Custom report',
+            'type' => 'students',
+            'schedule' => 'none',
+            'filters' => ['student_status' => 'active'],
+        ], $overrides);
+    }
+
+    public function test_custom_report_permissions_tenant_isolation_and_validation(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'RPT-A']);
+        $otherSchool = School::factory()->create(['code' => 'RPT-B']);
+        $data = $this->buildReportData($school, 'AAA');
+        $otherData = $this->buildReportData($otherSchool, 'BBB');
+
+        $registrar = $this->userWithRole($school, 'registrar');
+        $teacher = $this->userWithRole($school, 'teacher');
+        $instructor = $this->userWithRole($school, 'instructor');
+        $otherRegistrar = $this->userWithRole($otherSchool, 'registrar');
+
+        $this->actingAs($instructor)->get(route('reports.custom.index'))->assertForbidden();
+
+        $this->actingAs($teacher)
+            ->get(route('reports.custom.index'))
+            ->assertOk()
+            ->assertSee('Saved report definitions')
+            ->assertSee('reports.custom')
+            ->assertDontSee('Create custom report');
+
+        $this->actingAs($teacher)
+            ->post(route('reports.custom.store'), $this->payload(['name' => 'Teacher blocked']))
+            ->assertForbidden();
+
+        $this->actingAs($registrar)
+            ->get(route('reports.custom.index'))
+            ->assertOk()
+            ->assertSee('Create custom report')
+            ->assertSee('Custom reports');
+
+        // Cross-tenant report entry link exists on the standard reports page.
+        $this->actingAs($registrar)
+            ->get(route('reports.index'))
+            ->assertOk()
+            ->assertSee('Custom reports');
+
+        // Invalid type, empty name and invalid schedule are rejected.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), [
+            'name' => '',
+            'type' => 'unknown',
+            'schedule' => 'hourly',
+        ])->assertSessionHasErrors(['name', 'type', 'schedule']);
+
+        // Attendance date range validation and school-scoped grade validation.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Bad dates',
+            'type' => 'attendance',
+            'filters' => ['date_from' => '2026-02-01', 'date_to' => '2026-01-01'],
+        ]))->assertSessionHasErrors(['filters.date_to']);
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Cross school filter',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $otherData['grade']->id],
+        ]))->assertSessionHasErrors(['filters.grade_level_id']);
+
+        // Creating stores only filters allowed for the selected type and records an audit entry.
+        $create = $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Active roster',
+            'filters' => [
+                'student_status' => 'active',
+                'academic_year_id' => $data['year']->id,
+                'grade_level_id' => $data['grade']->id,
+                'section_id' => $data['section']->id,
+                'category' => 'lms',
+            ],
+        ]));
+        $create->assertRedirect(route('reports.custom.index'))->assertSessionHas('success');
+
+        $definition = ReportDefinition::withoutGlobalScopes()->latest('id')->firstOrFail();
+        $this->assertSame($school->id, (int) $definition->school_id);
+        $this->assertSame($registrar->id, (int) $definition->created_by);
+        $this->assertSame($registrar->id, (int) $definition->updated_by);
+        $this->assertSame([
+            'academic_year_id' => $data['year']->id,
+            'grade_level_id' => $data['grade']->id,
+            'section_id' => $data['section']->id,
+            'student_status' => 'active',
+        ], $definition->filters);
+
+        $audit = AuditLog::query()->where('action', 'report.definition_created')->firstOrFail();
+        $this->assertSame($school->id, (int) $audit->school_id);
+        $this->assertSame('students', $audit->new_values['type'] ?? null);
+
+        // Names are unique within a school but the same name is allowed in another school.
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.store'), $this->payload(['name' => 'Active roster']))
+            ->assertSessionHasErrors(['name']);
+
+        // Duplicate detection happens after trimming surrounding whitespace.
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.store'), $this->payload(['name' => '  Active roster  ']))
+            ->assertSessionHasErrors(['name']);
+
+        $this->actingAs($otherRegistrar)
+            ->post(route('reports.custom.store'), $this->payload(['name' => 'Active roster']))
+            ->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHasNoErrors();
+
+        $otherDefinition = ReportDefinition::withoutGlobalScopes()
+            ->where('school_id', $otherSchool->id)
+            ->firstOrFail();
+
+        // Tenant isolation: other-school users cannot preview, export, snapshot, update or delete.
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.preview', $definition))->assertNotFound();
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.export', $definition))->assertNotFound();
+        $this->actingAs($otherRegistrar)->post(route('reports.custom.snapshot', $definition))->assertNotFound();
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.snapshot.download', $definition))->assertNotFound();
+        $this->actingAs($otherRegistrar)->put(route('reports.custom.update', $definition), $this->payload(['name' => 'Hacked']))->assertNotFound();
+        $this->actingAs($otherRegistrar)->delete(route('reports.custom.destroy', $definition))->assertNotFound();
+
+        $otherIndex = $this->actingAs($otherRegistrar)->get(route('reports.custom.index'))->assertOk();
+        $otherIndex->assertViewHas('definitions', fn ($definitions) => $definitions->count() === 1
+            && (int) $definitions->first()->school_id === $otherSchool->id
+            && (int) $definitions->first()->id === (int) $otherDefinition->id);
+
+        // The report query only sees records from its own school.
+        $preview = $this->actingAs($registrar)->get(route('reports.custom.preview', $definition))->assertOk();
+        $preview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && count($result['rows']) === 1
+            && $result['rows'][0][0] === 'AAA-001');
+        $preview->assertDontSee('BBB-001');
+
+        $csv = $this->actingAs($registrar)->get(route('reports.custom.export', $definition))->assertOk();
+        $csvContent = $csv->streamedContent();
+        $this->assertStringContainsString('AAA-001', $csvContent);
+        $this->assertStringNotContainsString('AAA-002', $csvContent);
+        $this->assertStringNotContainsString('BBB-001', $csvContent);
+
+        // A view-only reports user can preview but cannot export or manage definitions.
+        $this->actingAs($teacher)->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertSee('Dry-run preview')
+            ->assertDontSee('Export CSV');
+        $this->actingAs($teacher)->get(route('reports.custom.export', $definition))->assertForbidden();
+        $this->actingAs($teacher)->put(route('reports.custom.update', $definition), $this->payload())->assertForbidden();
+        $this->actingAs($teacher)->delete(route('reports.custom.destroy', $definition))->assertForbidden();
+        $this->actingAs($teacher)->post(route('reports.custom.snapshot', $definition))->assertForbidden();
+    }
+
+    public function test_custom_report_crud_preview_and_filtered_csv_for_all_types(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'TYPES-A']);
+        $data = $this->buildReportData($school, 'TYP');
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        // Students report: active only, narrowed by year, grade and section.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Active grade learners',
+            'type' => 'students',
+            'schedule' => 'weekly',
+            'filters' => [
+                'academic_year_id' => $data['year']->id,
+                'grade_level_id' => $data['grade']->id,
+                'section_id' => $data['section']->id,
+                'student_status' => 'active',
+                'category' => 'ignored',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $students = ReportDefinition::withoutGlobalScopes()->where('name', 'Active grade learners')->firstOrFail();
+
+        $preview = $this->actingAs($registrar)->get(route('reports.custom.preview', $students))->assertOk();
+        $preview->assertSee('Active grade learners')
+            ->assertSee('Enrolment status: Active')
+            ->assertSee('Guardian TYP')
+            ->assertSee('TYP-001')
+            ->assertDontSee('TYP-002');
+        $preview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && count($result['rows']) === 1
+            && $result['rows'][0][1] === 'Ada Lovelace'
+            && $result['rows'][0][5] === 'Guardian TYP'
+            && $result['rows'][0][7] === 'yes'
+            && $result['rows'][0][8] === 'active');
+
+        $studentsCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $students));
+        $studentsCsv->assertOk();
+        $this->assertStringContainsString('text/csv', strtolower((string) $studentsCsv->headers->get('content-type')));
+        $studentsRows = $this->csvRows($studentsCsv->streamedContent());
+        $this->assertSame(['Student number', 'Full name', 'Gender', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Verified', 'Status'], $studentsRows[0]);
+        $this->assertCount(2, $studentsRows);
+        $this->assertSame('TYP-001', $studentsRows[1][0]);
+        $this->assertSame('Ada Lovelace', $studentsRows[1][1]);
+        $this->assertSame('Guardian TYP', $studentsRows[1][5]);
+        $this->assertSame('yes', $studentsRows[1][7]);
+        $this->assertSame('active', $studentsRows[1][8]);
+
+        // Edit form loads the saved definition values.
+        $editPage = $this->actingAs($registrar)->get(route('reports.custom.index', ['edit' => $students->id]))->assertOk();
+        $editPage->assertSee('Edit custom report')
+            ->assertSee('Update report')
+            ->assertViewHas('editing', fn ($editing) => $editing !== null && (int) $editing->id === (int) $students->id);
+
+        // Update to include completed enrolments and change the schedule.
+        $this->actingAs($registrar)->put(route('reports.custom.update', $students), $this->payload([
+            'name' => 'All grade learners',
+            'type' => 'students',
+            'schedule' => 'monthly',
+            'filters' => [
+                'academic_year_id' => $data['year']->id,
+                'grade_level_id' => $data['grade']->id,
+                'section_id' => $data['section']->id,
+                'student_status' => 'all',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHas('success');
+
+        $students->refresh();
+        $this->assertSame('All grade learners', $students->name);
+        $this->assertSame('monthly', $students->schedule);
+        $this->assertSame('all', $students->filters['student_status'] ?? null);
+
+        $allPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $students))->assertOk();
+        $allPreview->assertViewHas('preview', fn ($result) => $result['total'] === 2);
+        $allPreview->assertSee('TYP-001')->assertSee('TYP-002');
+
+        $allCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $students))->assertOk();
+        $allRows = $this->csvRows($allCsv->streamedContent());
+        $this->assertCount(3, $allRows);
+        $this->assertSame(['TYP-001', 'TYP-002'], array_column(array_slice($allRows, 1), 0));
+        $this->assertSame(['active', 'completed'], array_column(array_slice($allRows, 1), 8));
+
+        // Attendance report: status and date range filters.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Absent day one',
+            'type' => 'attendance',
+            'filters' => [
+                'attendance_status' => 'absent',
+                'date_from' => $data['dayOne']->toDateString(),
+                'date_to' => $data['dayOne']->toDateString(),
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $attendance = ReportDefinition::withoutGlobalScopes()->where('name', 'Absent day one')->firstOrFail();
+        $attendancePreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $attendance))->assertOk();
+        $attendancePreview->assertSee('TYP-002')
+            ->assertSee('Attendance status: Absent')
+            ->assertDontSee('On time');
+        $attendancePreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['rows'][0][5] === 'absent'
+            && $result['rows'][0][6] === 'Sick');
+
+        $attendanceCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $attendance))->assertOk();
+        $attendanceRows = $this->csvRows($attendanceCsv->streamedContent());
+        $this->assertCount(2, $attendanceRows);
+        $this->assertSame(['Date', 'Grade', 'Section', 'Student number', 'Student', 'Status', 'Remarks'], $attendanceRows[0]);
+        $this->assertSame($data['dayOne']->toDateString(), $attendanceRows[1][0]);
+        $this->assertSame('TYP-002', $attendanceRows[1][3]);
+        $this->assertSame('Grace Hopper', $attendanceRows[1][4]);
+        $this->assertSame('absent', $attendanceRows[1][5]);
+        $this->assertSame('Sick', $attendanceRows[1][6]);
+
+        // Narrow the same report to the later session date only.
+        $this->actingAs($registrar)->put(route('reports.custom.update', $attendance), $this->payload([
+            'name' => 'Absent day one',
+            'type' => 'attendance',
+            'filters' => [
+                'date_from' => $data['dayFive']->toDateString(),
+                'date_to' => $data['dayFive']->toDateString(),
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $laterPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $attendance))->assertOk();
+        $laterPreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['rows'][0][4] === 'Ada Lovelace'
+            && $result['rows'][0][5] === 'late');
+
+        // Finance report: category and invoice status filters.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Partial school fees',
+            'type' => 'finance',
+            'filters' => [
+                'academic_year_id' => $data['year']->id,
+                'category' => 'school_fees',
+                'invoice_status' => 'partial',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $finance = ReportDefinition::withoutGlobalScopes()->where('name', 'Partial school fees')->firstOrFail();
+        $financePreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $finance))->assertOk();
+        $financePreview->assertSee('Category: School fees')
+            ->assertSee('Invoice status: Partial')
+            ->assertSee('INV-TYP-001')
+            ->assertDontSee('INV-TYP-002');
+        $financePreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['rows'][0][0] === 'INV-TYP-001'
+            && (float) $result['rows'][0][7] === 600.0);
+
+        $financeCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $finance))->assertOk();
+        $financeRows = $this->csvRows($financeCsv->streamedContent());
+        $this->assertCount(2, $financeRows);
+        $this->assertSame(['Invoice', 'Student number', 'Student', 'Category', 'Description', 'Amount', 'Paid', 'Balance', 'Status', 'Due date'], $financeRows[0]);
+        $this->assertSame('INV-TYP-001', $financeRows[1][0]);
+        $this->assertSame('TYP-001', $financeRows[1][1]);
+        $this->assertSame('school_fees', $financeRows[1][3]);
+        $this->assertSame('partial', $financeRows[1][8]);
+
+        // Results report: subject and publication filters.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Published results',
+            'type' => 'results',
+            'filters' => [
+                'academic_year_id' => $data['year']->id,
+                'subject_id' => $data['subject']->id,
+                'published' => 'published',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $results = ReportDefinition::withoutGlobalScopes()->where('name', 'Published results')->firstOrFail();
+        $resultsPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $results))->assertOk();
+        $resultsPreview->assertSee('Published Midterm TYP')
+            ->assertSee('Publication: Published')
+            ->assertDontSee('Draft Quiz TYP');
+        $resultsPreview->assertViewHas('preview', fn ($result) => $result['total'] === 2
+            && collect($result['rows'])->pluck(4)->unique()->all() === ['Published Midterm TYP']);
+
+        $resultsCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $results))->assertOk();
+        $resultsRows = $this->csvRows($resultsCsv->streamedContent());
+        $this->assertCount(3, $resultsRows);
+        $this->assertSame(['Student number', 'Student', 'Grade', 'Subject', 'Exam', 'Type', 'Marks', 'Maximum', 'Percent', 'Absent', 'Published'], $resultsRows[0]);
+        $this->assertSame(['TYP-002', 'TYP-001'], array_column(array_slice($resultsRows, 1), 0));
+        $this->assertSame(['Published Midterm TYP'], array_values(array_unique(array_column(array_slice($resultsRows, 1), 4))));
+        $this->assertSame('Mathematics', $resultsRows[1][3]);
+
+        // Unpublished results can be isolated too.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Unpublished results',
+            'type' => 'results',
+            'filters' => ['published' => 'unpublished'],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $unpublished = ReportDefinition::withoutGlobalScopes()->where('name', 'Unpublished results')->firstOrFail();
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $unpublished))
+            ->assertOk()
+            ->assertSee('Draft Quiz TYP')
+            ->assertDontSee('Published Midterm TYP');
+    }
+
+    public function test_custom_report_snapshots_and_scheduled_command(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'SNAP-A']);
+        $otherSchool = School::factory()->create(['code' => 'SNAP-B']);
+        $data = $this->buildReportData($school, 'SNP');
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Daily active learners',
+            'type' => 'students',
+            'schedule' => 'daily',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $definition = ReportDefinition::withoutGlobalScopes()->where('name', 'Daily active learners')->firstOrFail();
+        $otherDefinition = ReportDefinition::factory()->forSchool($otherSchool)->create([
+            'name' => 'Other school daily',
+            'type' => 'students',
+            'schedule' => 'daily',
+            'filters' => ['student_status' => 'active'],
+        ]);
+
+        $path = "reports/{$school->id}/definition-{$definition->id}.csv";
+        $otherPath = "reports/{$otherSchool->id}/definition-{$otherDefinition->id}.csv";
+
+        // Dry run lists due reports without writing files, audits or status fields.
+        $this->artisan('reports:run-scheduled', ['--dry-run' => true])->assertSuccessful();
+
+        $definition->refresh();
+        $this->assertNull($definition->last_run_at);
+        $this->assertNull($definition->last_status);
+        $this->assertFalse(Storage::disk('local')->exists($path));
+        $this->assertSame(0, AuditLog::query()->where('action', 'report.snapshot_generated')->count());
+
+        // A school-scoped run only processes that school's due definition.
+        $this->artisan('reports:run-scheduled', ['--school' => $school->code])->assertSuccessful();
+
+        $definition->refresh();
+        $otherDefinition->refresh();
+        $this->assertSame('generated', $definition->last_status);
+        $this->assertSame(1, (int) $definition->last_row_count);
+        $this->assertNotNull($definition->last_run_at);
+        $this->assertTrue(Storage::disk('local')->exists($path));
+        $this->assertNull($otherDefinition->last_run_at);
+        $this->assertFalse(Storage::disk('local')->exists($otherPath));
+
+        $snapshotRows = $this->csvRows((string) Storage::disk('local')->get($path));
+        $this->assertSame(['Student number', 'Full name', 'Gender', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Verified', 'Status'], $snapshotRows[0]);
+        $this->assertCount(2, $snapshotRows);
+        $this->assertSame('SNP-001', $snapshotRows[1][0]);
+        $this->assertStringNotContainsString('SNP-002', (string) Storage::disk('local')->get($path));
+
+        $audit = AuditLog::query()->where('action', 'report.snapshot_generated')->firstOrFail();
+        $this->assertSame($school->id, (int) $audit->school_id);
+        $this->assertSame(1, (int) ($audit->new_values['rows'] ?? 0));
+        $this->assertSame('daily', $audit->new_values['schedule'] ?? null);
+
+        // The local snapshot download serves the generated CSV file.
+        $download = $this->actingAs($registrar)->get(route('reports.custom.snapshot.download', $definition))->assertOk();
+        $this->assertStringContainsString('attachment', strtolower((string) $download->headers->get('content-disposition')));
+        $downloaded = (string) file_get_contents($download->baseResponse->getFile()->getPathname());
+        $this->assertStringContainsString('SNP-001', $downloaded);
+
+        // Not due again immediately.
+        $firstRunAt = $definition->last_run_at?->toDateTimeString();
+        $this->artisan('reports:run-scheduled', ['--school' => $school->code])->assertSuccessful();
+        $definition->refresh();
+        $this->assertSame($firstRunAt, $definition->last_run_at?->toDateTimeString());
+        $this->assertSame(1, AuditLog::query()->where('action', 'report.snapshot_generated')->count());
+
+        // Backdated last run makes it due again.
+        $definition->forceFill(['last_run_at' => now()->subDays(2)])->save();
+        $this->artisan('reports:run-scheduled', ['--school' => $school->code])->assertSuccessful();
+        $this->assertSame(2, AuditLog::query()->where('action', 'report.snapshot_generated')->count());
+
+        // A broken definition records a failed snapshot honestly and returns a failure exit code.
+        $broken = ReportDefinition::factory()->forSchool($school)->create([
+            'name' => 'Broken report',
+            'type' => 'bogus',
+            'schedule' => 'daily',
+            'filters' => [],
+        ]);
+
+        $this->artisan('reports:run-scheduled', ['--school' => $school->code])->assertExitCode(1);
+
+        $broken->refresh();
+        $this->assertSame('failed', $broken->last_status);
+        $this->assertSame(0, (int) $broken->last_row_count);
+        $this->assertNotNull($broken->last_run_at);
+        $this->assertNotEmpty($broken->last_error);
+        $this->assertFalse(Storage::disk('local')->exists("reports/{$school->id}/definition-{$broken->id}.csv"));
+        $this->assertTrue(AuditLog::query()->where('action', 'report.snapshot_failed')->where('model_id', $broken->id)->exists());
+
+        // Unknown school option fails without touching definitions.
+        $this->artisan('reports:run-scheduled', ['--school' => 'NO-SUCH'])->assertExitCode(1);
+    }
+
+    public function test_custom_report_snapshots_are_invalidated_and_deleted_with_the_definition(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'SNAP-DEL']);
+        $data = $this->buildReportData($school, 'DEL');
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Snapshot lifecycle',
+            'type' => 'students',
+            'schedule' => 'none',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $definition = ReportDefinition::withoutGlobalScopes()->where('name', 'Snapshot lifecycle')->firstOrFail();
+        $path = "reports/{$school->id}/definition-{$definition->id}.csv";
+
+        // Manual snapshot generation through the HTTP endpoint.
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $definition))
+            ->assertRedirect(route('reports.custom.preview', $definition))
+            ->assertSessionHas('success');
+
+        $definition->refresh();
+        $this->assertSame('generated', $definition->last_status);
+        $this->assertSame(1, (int) $definition->last_row_count);
+        $this->assertTrue(Storage::disk('local')->exists($path));
+
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertSee('Snapshot available')
+            ->assertSee('Download local snapshot');
+
+        // A schedule/name-only change preserves an existing valid snapshot.
+        $this->actingAs($registrar)->put(route('reports.custom.update', $definition), $this->payload([
+            'name' => 'Snapshot lifecycle',
+            'type' => 'students',
+            'schedule' => 'weekly',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHas('success', 'Custom report updated.');
+
+        $definition->refresh();
+        $this->assertSame('weekly', $definition->schedule);
+        $this->assertSame('generated', $definition->last_status);
+        $this->assertTrue(Storage::disk('local')->exists($path));
+
+        // Changing filters clears the stale local snapshot file and status.
+        $this->actingAs($registrar)->put(route('reports.custom.update', $definition), $this->payload([
+            'name' => 'Snapshot lifecycle',
+            'type' => 'students',
+            'schedule' => 'weekly',
+            'filters' => ['student_status' => 'all', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHas('success', 'Custom report updated. The previous local snapshot was cleared because the definition changed.');
+
+        $definition->refresh();
+        $this->assertNull($definition->last_run_at);
+        $this->assertNull($definition->last_status);
+        $this->assertNull($definition->last_row_count);
+        $this->assertNull($definition->last_error);
+        $this->assertFalse(Storage::disk('local')->exists($path));
+
+        $updateAudit = AuditLog::query()->where('action', 'report.definition_updated')->latest('id')->firstOrFail();
+        $this->assertTrue((bool) ($updateAudit->new_values['snapshot_cleared'] ?? false));
+
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertSee('No local snapshot has been generated for this report yet.')
+            ->assertDontSee('Download local snapshot');
+
+        // Regenerate then delete the definition; both the record and snapshot file are removed.
+        $this->actingAs($registrar)->post(route('reports.custom.snapshot', $definition))->assertRedirect(route('reports.custom.preview', $definition));
+        $this->assertTrue(Storage::disk('local')->exists($path));
+
+        $this->actingAs($registrar)->delete(route('reports.custom.destroy', $definition))
+            ->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHas('success');
+
+        $this->assertNull(ReportDefinition::withoutGlobalScopes()->find($definition->id));
+        $this->assertFalse(Storage::disk('local')->exists($path));
+
+        $deleteAudit = AuditLog::query()->where('action', 'report.definition_deleted')->latest('id')->firstOrFail();
+        $this->assertSame($school->id, (int) $deleteAudit->school_id);
+        $this->assertSame('Snapshot lifecycle', $deleteAudit->old_values['name'] ?? null);
+
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $definition))->assertNotFound();
+
+        // Manual snapshot generation failure is recorded honestly.
+        $broken = ReportDefinition::factory()->forSchool($school)->create([
+            'name' => 'Broken manual report',
+            'type' => 'bogus',
+            'schedule' => 'none',
+            'filters' => [],
+        ]);
+
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $broken))
+            ->assertRedirect(route('reports.custom.preview', $broken))
+            ->assertSessionHas('error');
+
+        $broken->refresh();
+        $this->assertSame('failed', $broken->last_status);
+        $this->assertNotEmpty($broken->last_error);
+        $this->assertTrue(AuditLog::query()->where('action', 'report.snapshot_failed')->where('model_id', $broken->id)->exists());
+    }
+}

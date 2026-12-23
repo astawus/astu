@@ -99,6 +99,7 @@ class AccessControlSeeder extends Seeder
         'indicators.manage' => ['Manage educational indicators', 'Analytics'],
         'reports.view' => ['View institutional reports', 'Analytics'],
         'reports.export' => ['Export reports', 'Analytics'],
+        'reports.custom' => ['Build and schedule custom reports', 'Analytics'],
 
         'users.view' => ['View user accounts', 'Administration'],
         'users.manage' => ['Create and manage user accounts', 'Administration'],
@@ -122,7 +123,7 @@ class AccessControlSeeder extends Seeder
     public const ROLES = [
         'super_admin' => ['Platform Super Administrator', 'platform', ['*']],
         'multi_school_admin' => ['Multi-School Administrator', 'platform', [
-            'platform.*', 'analytics.view', 'reports.view', 'reports.export',
+            'platform.*', 'analytics.view', 'reports.view', 'reports.export', 'reports.custom',
             'users.view', 'audit.view', 'audit.export', 'announcements.manage',
         ]],
         'school_admin' => ['School Administrator', 'school', ['*']],
@@ -132,7 +133,7 @@ class AccessControlSeeder extends Seeder
             'attendance.view', 'attendance.reports',
             'sms.view', 'sms.campaigns', 'exams.view', 'exams.approve', 'exams.publish', 'results.view',
             'promotion.view', 'promotion.approve', 'certificates.view', 'reports.view',
-            'reports.export', 'analytics.view', 'indicators.manage', 'lms.view',
+            'reports.export', 'reports.custom', 'analytics.view', 'indicators.manage', 'lms.view',
             'announcements.manage', 'users.view', 'messages.use', 'messages.oversight',
             'audit.view', 'audit.export', 'timetable.view',
         ]],
@@ -147,7 +148,7 @@ class AccessControlSeeder extends Seeder
             'timetable.manage', 'timetable.substitutions', 'students.view', 'teachers.view', 'exams.view',
             'exams.create', 'exams.approve', 'exams.publish', 'exams.item_analysis',
             'exams.invigilation', 'question_bank.manage', 'results.view', 'promotion.view', 'reports.view',
-            'reports.export', 'analytics.view', 'analytics.predict',
+            'reports.export', 'reports.custom', 'analytics.view', 'analytics.predict',
             'indicators.manage', 'lms.view', 'lms.courses.publish',
             'certificates.view', 'announcements.manage',
         ]],
@@ -156,7 +157,7 @@ class AccessControlSeeder extends Seeder
             'students.edit', 'students.import', 'students.export', 'guardians.view',
             'guardians.manage', 'attendance.view', 'results.view', 'promotion.view',
             'certificates.view', 'certificates.issue', 'certificates.verify',
-            'reports.view', 'reports.export', 'lms.enroll', 'announcements.manage',
+            'reports.view', 'reports.export', 'reports.custom', 'lms.enroll', 'announcements.manage',
             'timetable.view',
         ]],
         'teacher' => ['Teacher', 'school', [
@@ -175,13 +176,13 @@ class AccessControlSeeder extends Seeder
             'school.dashboard.view', 'academic.view', 'students.view', 'exams.view',
             'exams.create', 'exams.marks', 'exams.approve', 'exams.publish',
             'exams.lock', 'exams.invigilation', 'exams.item_analysis', 'question_bank.manage', 'results.view',
-            'promotion.view', 'certificates.view', 'reports.view', 'reports.export',
+            'promotion.view', 'certificates.view', 'reports.view', 'reports.export', 'reports.custom',
             'analytics.view', 'timetable.view',
         ]],
         'finance_officer' => ['Finance Officer', 'school', [
             'school.dashboard.view', 'students.view', 'finance.view', 'finance.manage',
             'finance.verify', 'finance.refund', 'finance.configure', 'finance.reports',
-            'reports.view', 'reports.export', 'lms.enroll',
+            'reports.view', 'reports.export', 'reports.custom', 'lms.enroll',
         ]],
         'hr_officer' => ['Human Resource Officer', 'school', [
             'school.dashboard.view', 'staff.view', 'staff.manage', 'staff.attendance.lock',

@@ -24,3 +24,5 @@ Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:30')->without
 Schedule::command('queue:health')->everyFifteenMinutes()->withoutOverlapping();
 // Accrue daily overdue library fines for enabled titles; payments stay pending manual finance verification.
 Schedule::command('library:accrue-fines')->dailyAt('02:00')->withoutOverlapping();
+// Generate local CSV snapshots for due saved report definitions; snapshots are never emailed or uploaded.
+Schedule::command('reports:run-scheduled')->dailyAt('02:45')->withoutOverlapping();

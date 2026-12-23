@@ -44,6 +44,7 @@ use App\Http\Controllers\ProfileTwoFactorController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportDefinitionController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SmsCampaignController;
@@ -412,6 +413,15 @@ Route::middleware('auth')->group(function () {
     */
     Route::get('/reports', [ReportController::class, 'index'])->middleware(['can:reports.view', 'throttle:reports'])->name('reports.index');
     Route::get('/reports/export/{type}', [ReportController::class, 'export'])->middleware(['can:reports.export', 'throttle:exports'])->name('reports.export');
+
+    Route::get('/reports/custom', [ReportDefinitionController::class, 'index'])->middleware(['can:reports.view', 'throttle:reports'])->name('reports.custom.index');
+    Route::post('/reports/custom', [ReportDefinitionController::class, 'store'])->middleware('can:reports.custom')->name('reports.custom.store');
+    Route::get('/reports/custom/{definition}/preview', [ReportDefinitionController::class, 'preview'])->middleware(['can:reports.view', 'throttle:reports'])->name('reports.custom.preview');
+    Route::get('/reports/custom/{definition}/export', [ReportDefinitionController::class, 'export'])->middleware(['can:reports.export', 'throttle:exports'])->name('reports.custom.export');
+    Route::post('/reports/custom/{definition}/snapshot', [ReportDefinitionController::class, 'snapshot'])->middleware('can:reports.custom')->name('reports.custom.snapshot');
+    Route::get('/reports/custom/{definition}/snapshot', [ReportDefinitionController::class, 'downloadSnapshot'])->middleware(['can:reports.export', 'throttle:exports'])->name('reports.custom.snapshot.download');
+    Route::put('/reports/custom/{definition}', [ReportDefinitionController::class, 'update'])->middleware('can:reports.custom')->name('reports.custom.update');
+    Route::delete('/reports/custom/{definition}', [ReportDefinitionController::class, 'destroy'])->middleware('can:reports.custom')->name('reports.custom.destroy');
 
     Route::get('/announcements', [AnnouncementController::class, 'index'])->middleware('can:announcements.manage')->name('announcements.index');
     Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('can:announcements.manage')->name('announcements.store');
