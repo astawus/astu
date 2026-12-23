@@ -91,6 +91,7 @@ class AccessControlSeeder extends Seeder
         'finance.manage' => ['Create invoices and fee structures', 'Finance'],
         'finance.verify' => ['Verify payments and issue receipts', 'Finance'],
         'finance.refund' => ['Process refunds', 'Finance'],
+        'finance.adjust' => ['Record finance adjustment entries', 'Finance'],
         'finance.configure' => ['Configure payment providers', 'Finance'],
         'finance.reports' => ['View financial reports', 'Finance'],
 
@@ -181,7 +182,7 @@ class AccessControlSeeder extends Seeder
         ]],
         'finance_officer' => ['Finance Officer', 'school', [
             'school.dashboard.view', 'students.view', 'finance.view', 'finance.manage',
-            'finance.verify', 'finance.refund', 'finance.configure', 'finance.reports',
+            'finance.verify', 'finance.refund', 'finance.adjust', 'finance.configure', 'finance.reports',
             'reports.view', 'reports.export', 'reports.custom', 'lms.enroll',
         ]],
         'hr_officer' => ['Human Resource Officer', 'school', [

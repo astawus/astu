@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Refund extends Model
 {
@@ -35,6 +36,11 @@ class Refund extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function adjustment(): HasOne
+    {
+        return $this->hasOne(FinanceAdjustment::class);
     }
 
     public function isPending(): bool

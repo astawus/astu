@@ -12,6 +12,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamInvigilationController;
 use App\Http\Controllers\ExamMarkImportController;
+use App\Http\Controllers\Finance\AdjustmentController;
 use App\Http\Controllers\Finance\FeeController;
 use App\Http\Controllers\Finance\InvoiceController;
 use App\Http\Controllers\Finance\PaymentController;
@@ -407,6 +408,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/finance/scholarships', [ScholarshipController::class, 'store'])->middleware('can:finance.manage')->name('finance.scholarships.store');
     Route::post('/finance/scholarships/{scholarship}/toggle', [ScholarshipController::class, 'toggle'])->middleware('can:finance.manage')->name('finance.scholarships.toggle');
     Route::delete('/finance/scholarships/{scholarship}', [ScholarshipController::class, 'destroy'])->middleware('can:finance.manage')->name('finance.scholarships.destroy');
+
+    Route::get('/finance/adjustments', [AdjustmentController::class, 'index'])->middleware('can:finance.view')->name('finance.adjustments.index');
+    Route::post('/finance/adjustments', [AdjustmentController::class, 'store'])->middleware('can:finance.adjust')->name('finance.adjustments.store');
 
     /*
     | Reports, announcements, users, settings, audit

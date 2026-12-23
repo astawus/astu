@@ -155,6 +155,9 @@
             <a class="nav-link {{ request()->routeIs('finance.scholarships.*') ? 'active' : '' }}" @if (request()->routeIs('finance.scholarships.*')) aria-current="page" @endif href="{{ route('finance.scholarships.index') }}">
                 <i class="bi bi-award" aria-hidden="true"></i> Scholarships
             </a>
+            <a class="nav-link {{ request()->routeIs('finance.adjustments.*') ? 'active' : '' }}" @if (request()->routeIs('finance.adjustments.*')) aria-current="page" @endif href="{{ route('finance.adjustments.index') }}">
+                <i class="bi bi-journal-text" aria-hidden="true"></i> Adjustments
+            </a>
             @can('finance.manage')
                 <a class="nav-link {{ request()->routeIs('finance.fees.*') ? 'active' : '' }}" @if (request()->routeIs('finance.fees.*')) aria-current="page" @endif href="{{ route('finance.fees.index') }}">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i> Fee structures
