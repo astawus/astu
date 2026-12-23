@@ -47,17 +47,35 @@ class ReportDefinition extends Model
         'monthly' => 30,
     ];
 
+    /**
+     * Human labels for the honest outcome of the last scheduled delivery attempt.
+     *
+     * @var array<string, string>
+     */
+    public const DELIVERY_STATUS_LABELS = [
+        'sent' => 'Email sent',
+        'queued' => 'Email queued',
+        'uploaded' => 'Uploaded off-site',
+        'accepted' => 'Accepted by email and off-site',
+        'partial' => 'Partial delivery failure',
+        'failed' => 'Delivery failed',
+    ];
+
     protected $fillable = [
-        'school_id', 'name', 'type', 'filters', 'schedule', 'last_run_at',
-        'last_status', 'last_row_count', 'last_error', 'created_by', 'updated_by',
+        'school_id', 'name', 'type', 'filters', 'schedule', 'delivery_email',
+        'delivery_offsite', 'last_run_at', 'last_status', 'last_row_count',
+        'last_error', 'last_delivery_at', 'last_delivery_status', 'last_delivery_error',
+        'created_by', 'updated_by',
     ];
 
     protected function casts(): array
     {
         return [
             'filters' => 'array',
+            'delivery_offsite' => 'boolean',
             'last_run_at' => 'datetime',
             'last_row_count' => 'integer',
+            'last_delivery_at' => 'datetime',
         ];
     }
 
@@ -100,5 +118,35 @@ class ReportDefinition extends Model
         $now ??= now();
 
         return $this->last_run_at->lte($now->copy()->subDays($days));
+    }
+
+    public function hasDelivery(): bool
+    {
+        return trim((string) $this->delivery_email) !== '' || (bool) $this->delivery_offsite;
+    }
+
+    public function deliveryLabel(): string
+    {
+        $parts = [];
+
+        if (trim((string) $this->delivery_email) !== '') {
+            $parts[] = 'Email: '.trim((string) $this->delivery_email);
+        }
+
+        if ((bool) $this->delivery_offsite) {
+            $parts[] = 'Off-site upload';
+        }
+
+        return $parts === [] ? 'Local only' : implode('; ', $parts);
+    }
+
+    public function deliveryStatusLabel(): string
+    {
+        if ($this->last_delivery_status === null || $this->last_delivery_status === '') {
+            return 'Never delivered';
+        }
+
+        return self::DELIVERY_STATUS_LABELS[$this->last_delivery_status]
+            ?? ucfirst(str_replace('_', ' ', (string) $this->last_delivery_status));
     }
 }

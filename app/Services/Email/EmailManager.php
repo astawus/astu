@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Mail\SchoolNotificationMail;
 use App\Models\EmailLog;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 
 class EmailManager
 {
@@ -46,10 +47,25 @@ class EmailManager
         return $this->unconfiguredReason() === null;
     }
 
-    public function send(EmailLog $log, string $body, ?string $schoolName = null): void
-    {
+    public function send(
+        EmailLog $log,
+        string $body,
+        ?string $schoolName = null,
+        ?string $attachmentPath = null,
+        ?string $attachmentName = null,
+    ): void {
+        if ($attachmentPath !== null && $attachmentPath !== '' && ! is_file($attachmentPath)) {
+            throw new RuntimeException("Email attachment not found: {$attachmentPath}");
+        }
+
         Mail::to($log->to_email)->send(
-            new SchoolNotificationMail($log->subject ?: 'School notification', $body, $schoolName),
+            new SchoolNotificationMail(
+                $log->subject ?: 'School notification',
+                $body,
+                $schoolName,
+                $attachmentPath !== '' ? $attachmentPath : null,
+                $attachmentName,
+            ),
         );
     }
 }

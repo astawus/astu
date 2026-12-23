@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ReportDefinition;
 use App\Services\ReportBuilderService;
+use App\Services\ReportDeliveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,10 +15,11 @@ use Throwable;
 
 class ReportDefinitionController extends Controller
 {
-    public function index(Request $request, ReportBuilderService $builder): View
+    public function index(Request $request, ReportBuilderService $builder, ReportDeliveryService $delivery): View
     {
         $schoolId = $this->schoolId();
         $canManage = (bool) $request->user()?->hasPermission('reports.custom');
+        $canExport = (bool) $request->user()?->hasPermission('reports.export');
 
         $definitions = ReportDefinition::query()
             ->where('school_id', $schoolId)
@@ -47,6 +49,9 @@ class ReportDefinitionController extends Controller
             ),
             'editing' => $editing,
             'canManage' => $canManage,
+            'canExport' => $canExport,
+            'offsiteConfigured' => $delivery->offsiteConfigured(),
+            'offsiteDisk' => $delivery->offsiteDisk(),
         ]);
     }
 
@@ -61,6 +66,8 @@ class ReportDefinitionController extends Controller
             'type' => $data['type'],
             'filters' => $data['filters'],
             'schedule' => $data['schedule'],
+            'delivery_email' => $data['delivery_email'],
+            'delivery_offsite' => $data['deliver_offsite'],
             'created_by' => $request->user()?->id,
             'updated_by' => $request->user()?->id,
         ]);
@@ -69,6 +76,8 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'delivery_email' => $definition->delivery_email,
+            'delivery_offsite' => (bool) $definition->delivery_offsite,
         ]);
 
         return redirect()->route('reports.custom.index')->with('success', 'Custom report saved.');
@@ -85,13 +94,19 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'delivery_email' => $definition->delivery_email,
+            'deliver_offsite' => (bool) $definition->delivery_offsite,
         ];
 
         $filtersChanged = $old['type'] !== $data['type'] || $old['filters'] !== $data['filters'];
+        $deliveryChanged = $old['delivery_email'] !== $data['delivery_email']
+            || $old['deliver_offsite'] !== $data['deliver_offsite'];
         $hadSnapshot = $builder->hasSnapshot($definition);
 
         if ($filtersChanged) {
             $builder->clearSnapshot($definition);
+        } elseif ($deliveryChanged) {
+            $builder->clearDeliveryState($definition);
         }
 
         $definition->update([
@@ -99,6 +114,8 @@ class ReportDefinitionController extends Controller
             'type' => $data['type'],
             'filters' => $data['filters'],
             'schedule' => $data['schedule'],
+            'delivery_email' => $data['delivery_email'],
+            'delivery_offsite' => $data['deliver_offsite'],
             'updated_by' => $request->user()?->id,
         ]);
 
@@ -107,7 +124,10 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'delivery_email' => $definition->delivery_email,
+            'delivery_offsite' => (bool) $definition->delivery_offsite,
             'snapshot_cleared' => $filtersChanged && $hadSnapshot,
+            'delivery_reset' => $deliveryChanged && ! $filtersChanged,
         ]);
 
         return redirect()->route('reports.custom.index')->with(
@@ -185,7 +205,7 @@ class ReportDefinitionController extends Controller
     /**
      * Validate and normalize a create or update request.
      *
-     * @return array{name: string, type: string, schedule: string, filters: array<string, int|string>}
+     * @return array{name: string, type: string, schedule: string, delivery_email: ?string, deliver_offsite: bool, filters: array<string, int|string>}
      */
     protected function validatedData(
         Request $request,
@@ -197,6 +217,20 @@ class ReportDefinitionController extends Controller
 
         if (is_string($rawName)) {
             $request->merge(['name' => trim($rawName)]);
+        }
+
+        $rawDeliveryEmail = $request->input('delivery_email');
+
+        if (is_string($rawDeliveryEmail)) {
+            $request->merge(['delivery_email' => trim($rawDeliveryEmail)]);
+        }
+
+        $canExport = (bool) $request->user()?->hasPermission('reports.export');
+        $requestedEmail = is_string($rawDeliveryEmail) ? trim($rawDeliveryEmail) : '';
+        $requestedOffsite = $request->boolean('deliver_offsite');
+
+        if (! $canExport && ($requestedEmail !== '' || $requestedOffsite)) {
+            abort(403, 'Configuring report delivery requires the reports.export permission.');
         }
 
         $nameRule = Rule::unique('report_definitions', 'name')->where('school_id', $schoolId);
@@ -214,6 +248,8 @@ class ReportDefinitionController extends Controller
             'name' => ['required', 'string', 'max:120', $nameRule],
             'type' => ['required', Rule::in(array_keys(ReportDefinition::TYPES))],
             'schedule' => ['required', Rule::in(array_keys(ReportDefinition::SCHEDULES))],
+            'delivery_email' => ['nullable', 'email', 'max:190'],
+            'deliver_offsite' => ['nullable', 'boolean'],
             'filters' => ['nullable', 'array'],
         ];
 
@@ -223,11 +259,18 @@ class ReportDefinitionController extends Controller
 
         $data = $request->validate($rules);
         $validatedType = (string) $data['type'];
+        $validatedEmail = filled($data['delivery_email'] ?? null)
+            ? trim((string) $data['delivery_email'])
+            : null;
 
         return [
             'name' => trim((string) $data['name']),
             'type' => $validatedType,
             'schedule' => (string) $data['schedule'],
+            'delivery_email' => $canExport ? $validatedEmail : $definition?->delivery_email,
+            'deliver_offsite' => $canExport
+                ? $request->boolean('deliver_offsite')
+                : (bool) ($definition?->delivery_offsite ?? false),
             'filters' => $builder->normalizeFilters($validatedType, $data['filters'] ?? []),
         ];
     }

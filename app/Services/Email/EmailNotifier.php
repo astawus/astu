@@ -17,6 +17,41 @@ class EmailNotifier
      */
     public function queue(School $school, string $toEmail, string $subject, string $body): EmailLog
     {
+        return $this->dispatchEmail($school, $toEmail, $subject, $body);
+    }
+
+    /**
+     * Record and queue an email with one local file attachment (for example a scheduled CSV report snapshot).
+     */
+    public function queueWithAttachment(
+        School $school,
+        string $toEmail,
+        string $subject,
+        string $body,
+        string $attachmentPath,
+        ?string $attachmentName = null,
+    ): EmailLog {
+        return $this->dispatchEmail(
+            $school,
+            $toEmail,
+            $subject,
+            $body,
+            trim($attachmentPath),
+            $attachmentName !== null && trim($attachmentName) !== '' ? trim($attachmentName) : null,
+        );
+    }
+
+    /**
+     * Create the email log row and dispatch the delivery job.
+     */
+    protected function dispatchEmail(
+        School $school,
+        string $toEmail,
+        string $subject,
+        string $body,
+        ?string $attachmentPath = null,
+        ?string $attachmentName = null,
+    ): EmailLog {
         $log = EmailLog::query()->create([
             'school_id' => $school->id,
             'to_email' => trim($toEmail),
@@ -24,7 +59,7 @@ class EmailNotifier
             'status' => EmailLog::STATUS_QUEUED,
         ]);
 
-        SendEmailJob::dispatch($log->id, $body, $school->name);
+        SendEmailJob::dispatch($log->id, $body, $school->name, 1, $attachmentPath, $attachmentName);
 
         return $log;
     }

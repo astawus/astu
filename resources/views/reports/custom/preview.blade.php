@@ -25,6 +25,18 @@
                     <dd class="col-7 fw-semibold">{{ $definition->typeLabel() }}</dd>
                     <dt class="col-5 text-muted">Schedule</dt>
                     <dd class="col-7">{{ $definition->scheduleLabel() }}</dd>
+                    <dt class="col-5 text-muted">Delivery</dt>
+                    <dd class="col-7">{{ $definition->deliveryLabel() }}</dd>
+                    @if ($definition->last_delivery_at)
+                        <dt class="col-5 text-muted">Last delivery</dt>
+                        <dd class="col-7">
+                            <span class="badge-soft {{ in_array($definition->last_delivery_status, ['sent', 'queued', 'uploaded', 'accepted'], true) ? 'green' : ($definition->last_delivery_status === 'partial' ? 'amber' : 'red') }}">{{ $definition->deliveryStatusLabel() }}</span>
+                            <div class="text-muted">{{ $definition->last_delivery_at->format('d M Y H:i') }}</div>
+                            @if ($definition->last_delivery_error)
+                                <div class="text-danger">{{ $definition->last_delivery_error }}</div>
+                            @endif
+                        </dd>
+                    @endif
                     <dt class="col-5 text-muted">Matching rows</dt>
                     <dd class="col-7 fw-semibold">{{ number_format($preview['total']) }}</dd>
                     <dt class="col-5 text-muted">Created</dt>
@@ -71,8 +83,8 @@
                 @endif
 
                 <p class="text-muted mb-3">
-                    Snapshots are stored only in this application's local storage. They are never emailed, uploaded or sent to an external service.
-                    Scheduled snapshots run when <code>reports:run-scheduled</code> detects that a definition is due.
+                    Snapshots are stored in this application's local storage. Manual snapshots are never emailed or uploaded.
+                    Scheduled snapshots run when <code>reports:run-scheduled</code> detects that a definition is due and are then delivered only when the definition has email and/or off-site delivery configured; delivery outcomes are recorded honestly.
                 </p>
 
                 @can('reports.custom')

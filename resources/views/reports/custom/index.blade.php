@@ -2,7 +2,7 @@
 
 @section('title', 'Custom reports')
 @section('header', 'Custom report builder')
-@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV exports and optional local CSV snapshots.')
+@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV exports, local CSV snapshots and opt-in scheduled delivery.')
 
 @section('actions')
     <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Reports</a>
@@ -56,7 +56,19 @@
                                         </ul>
                                     @endif
                                 </td>
-                                <td class="small">{{ $definition->scheduleLabel() }}</td>
+                                <td class="small">
+                                    {{ $definition->scheduleLabel() }}
+                                    <div class="text-muted mt-1">{{ $definition->deliveryLabel() }}</div>
+                                    @if ($definition->last_delivery_at)
+                                        <div class="mt-1">
+                                            <span class="badge-soft {{ in_array($definition->last_delivery_status, ['sent', 'queued', 'uploaded', 'accepted'], true) ? 'green' : ($definition->last_delivery_status === 'partial' ? 'amber' : 'red') }}">{{ $definition->deliveryStatusLabel() }}</span>
+                                        </div>
+                                        <div class="text-muted">{{ $definition->last_delivery_at->format('d M Y H:i') }}</div>
+                                        @if ($definition->last_delivery_error)
+                                            <div class="text-danger">{{ \Illuminate\Support\Str::limit((string) $definition->last_delivery_error, 100) }}</div>
+                                        @endif
+                                    @endif
+                                </td>
                                 <td class="small">
                                     @if ($definition->last_status === 'generated')
                                         <span class="badge-soft green">Generated</span>
@@ -126,8 +138,8 @@
                 <ul class="mb-0">
                     <li>Definitions are scoped to your school and only query records belonging to the active school.</li>
                     <li>Previews are read-only dry runs. Filtered CSV exports stream live matching records.</li>
-                    <li>Snapshots are local CSV files on this server. Nothing is emailed, uploaded or sent to an external service.</li>
-                    <li>Changing a report type or filter clears any previous snapshot so stale files are not offered for download.</li>
+                    <li>Snapshots are local CSV files by default. When scheduled delivery is configured, the daily command emails the CSV (only after the mail transport accepts it) and/or uploads it plus a <code>.sha256</code> checksum to the configured off-site disk. Manual snapshots stay local only; delivery failures are recorded honestly.</li>
+                    <li>Configuring delivery requires the <code>reports.export</code> permission. Changing a report type or filter clears any previous snapshot and delivery status so stale files are not offered for download.</li>
                 </ul>
             </div>
         </div>
@@ -168,7 +180,34 @@
                                     <option value="{{ $value }}" @selected(old('schedule', $editing?->schedule ?? 'none') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <div class="form-text">Scheduled snapshots run daily at 02:45 via <code>reports:run-scheduled</code>. They are stored locally only.</div>
+                            <div class="form-text">Scheduled snapshots run daily at 02:45 via <code>reports:run-scheduled</code>. They are stored locally and delivered only when delivery options below are configured.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="border rounded p-3">
+                                <div class="fw-semibold mb-2">Scheduled delivery</div>
+                                <div class="form-text mb-3">Optional and off by default. Delivery runs only when <code>reports:run-scheduled</code> generates a scheduled snapshot; manual snapshots stay local. Emailed and uploaded CSVs contain report data, so handle them according to your school data-protection policy.</div>
+                                @if ($canExport)
+                                    <div class="mb-3">
+                                        <label class="form-label" for="report-delivery-email">Email snapshot to</label>
+                                        <input id="report-delivery-email" name="delivery_email" type="email" class="form-control form-control-sm @error('delivery_email') is-invalid @enderror" value="{{ old('delivery_email', $editing?->delivery_email) }}" maxlength="190" placeholder="reports@example.com">
+                                        <div class="form-text">Leave blank to skip email delivery. The email log records sent, queued, unconfigured or failed honestly.</div>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input type="checkbox" class="form-check-input" name="deliver_offsite" value="1" id="report-deliver-offsite" @checked((bool) old('deliver_offsite', $editing?->delivery_offsite ?? false))>
+                                        <label class="form-check-label small" for="report-deliver-offsite">Upload scheduled snapshots to the configured off-site disk</label>
+                                    </div>
+                                    <div class="form-text">
+                                        @if ($offsiteConfigured)
+                                            Off-site disk: <code>{{ $offsiteDisk }}</code>. The CSV and its <code>.sha256</code> checksum are uploaded during the scheduled run.
+                                        @else
+                                            No off-site report disk is configured (set <code>REPORT_OFFSITE_DISK</code> in <code>.env</code>). Uploads fail honestly until it is configured.
+                                        @endif
+                                    </div>
+                                @else
+                                    <p class="text-muted mb-0">Configuring report delivery requires the <code>reports.export</code> permission.</p>
+                                @endif
+                            </div>
                         </div>
 
                         <div class="col-12">

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ReportDefinition;
 use App\Models\School;
 use App\Services\ReportBuilderService;
+use App\Services\ReportDeliveryService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -13,11 +14,11 @@ class RunScheduledReportsCommand extends Command
 {
     protected $signature = 'reports:run-scheduled
         {--school= : School ID or code (defaults to all schools)}
-        {--dry-run : List due saved reports without writing snapshots}';
+        {--dry-run : List due saved reports without writing snapshots or delivering them}';
 
-    protected $description = 'Generate local CSV snapshots for due saved report definitions (never emails or uploads snapshots)';
+    protected $description = 'Generate local CSV snapshots for due saved report definitions and deliver them when email/off-site delivery is configured';
 
-    public function handle(ReportBuilderService $builder): int
+    public function handle(ReportBuilderService $builder, ReportDeliveryService $delivery): int
     {
         $schoolOption = $this->option('school');
 
@@ -44,6 +45,8 @@ class RunScheduledReportsCommand extends Command
         $due = 0;
         $generated = 0;
         $failed = 0;
+        $deliveryCompleted = 0;
+        $deliveryFailed = 0;
         $totalRows = 0;
 
         foreach ($schools as $school) {
@@ -67,11 +70,14 @@ class RunScheduledReportsCommand extends Command
                         $definition->typeLabel(),
                         $definition->scheduleLabel(),
                         $definition->last_run_at?->format('Y-m-d H:i') ?? 'never',
+                        $definition->deliveryLabel(),
                         'would_generate',
                     ];
 
                     continue;
                 }
+
+                $deliveryLabel = 'not_attempted';
 
                 try {
                     $count = $builder->generateSnapshot($definition);
@@ -79,6 +85,28 @@ class RunScheduledReportsCommand extends Command
                     $totalRows += $count;
                     $action = 'generated';
                     $countLabel = (string) $count;
+                    $deliveryLabel = 'local_only';
+
+                    if ($definition->hasDelivery()) {
+                        try {
+                            $result = $delivery->deliver($definition);
+                        } catch (Throwable $exception) {
+                            $result = $delivery->markDeliveryFailed(
+                                $definition,
+                                trim($exception->getMessage()) ?: $exception::class,
+                            );
+                        }
+
+                        if ($result !== null) {
+                            $deliveryLabel = $result['status'];
+
+                            if (in_array($result['status'], ['partial', 'failed'], true)) {
+                                $deliveryFailed++;
+                            } else {
+                                $deliveryCompleted++;
+                            }
+                        }
+                    }
                 } catch (Throwable $exception) {
                     $builder->markSnapshotFailed($definition, $exception);
                     $failed++;
@@ -92,6 +120,7 @@ class RunScheduledReportsCommand extends Command
                     $definition->typeLabel(),
                     $definition->scheduleLabel(),
                     $definition->last_run_at?->format('Y-m-d H:i') ?? 'never',
+                    $deliveryLabel,
                     $action,
                     $countLabel,
                 ];
@@ -105,22 +134,23 @@ class RunScheduledReportsCommand extends Command
         }
 
         $headers = $dryRun
-            ? ['School', 'Report', 'Type', 'Schedule', 'Last run', 'Action']
-            : ['School', 'Report', 'Type', 'Schedule', 'Last run', 'Action', 'Rows'];
+            ? ['School', 'Report', 'Type', 'Schedule', 'Last run', 'Delivery', 'Action']
+            : ['School', 'Report', 'Type', 'Schedule', 'Last run', 'Delivery', 'Action', 'Rows'];
 
         $this->table($headers, $rows);
 
         if ($dryRun) {
-            $this->info("{$due} saved report(s) are due. Dry run only; no snapshots or audits were written.");
+            $this->info("{$due} saved report(s) are due. Dry run only; no snapshots, deliveries or audits were written.");
 
             return self::SUCCESS;
         }
 
         $this->info(
-            "Processed {$due} due saved report(s): {$generated} snapshot(s) generated ({$totalRows} rows), {$failed} failed. "
-            .'Snapshots are stored locally only; they are never emailed or uploaded.'
+            "Processed {$due} due saved report(s): {$generated} snapshot(s) generated ({$totalRows} rows), {$failed} failed; "
+            ."{$deliveryCompleted} delivery(ies) accepted, {$deliveryFailed} delivery failure(s). "
+            .'Manual snapshots remain local only; configured deliveries record their honest outcome.'
         );
 
-        return $failed > 0 ? self::FAILURE : self::SUCCESS;
+        return ($failed > 0 || $deliveryFailed > 0) ? self::FAILURE : self::SUCCESS;
     }
 }

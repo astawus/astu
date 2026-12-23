@@ -286,6 +286,9 @@ class ReportBuilderService
             'last_status' => 'failed',
             'last_row_count' => 0,
             'last_error' => mb_substr($message, 0, 500),
+            'last_delivery_at' => null,
+            'last_delivery_status' => null,
+            'last_delivery_error' => null,
         ])->save();
 
         Audit::log('report.snapshot_failed', $definition, "Snapshot generation failed for report {$definition->name}", [], [
@@ -322,6 +325,18 @@ class ReportBuilderService
             'last_status' => null,
             'last_row_count' => null,
             'last_error' => null,
+            'last_delivery_at' => null,
+            'last_delivery_status' => null,
+            'last_delivery_error' => null,
+        ])->save();
+    }
+
+    public function clearDeliveryState(ReportDefinition $definition): void
+    {
+        $definition->forceFill([
+            'last_delivery_at' => null,
+            'last_delivery_status' => null,
+            'last_delivery_error' => null,
         ])->save();
     }
 
