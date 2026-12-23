@@ -19,7 +19,7 @@ The High items below are blocked external integrations, not regressions.
 | --- | --- | --- | --- | --- |
 | K-01 | High (feature) | No live Ethio telecom/Afromessage SMS credentials or official provider API document in this environment | Live adapters exist and are tested with `Http::fake()`; with no live/sandbox integration enabled outbox rows become `pending_configuration` with a readable reason and `sms_logs` records a `none` attempt; nothing is claimed delivered. Sandbox mode records honest `sandbox_accepted` (no network); signed delivery receipts (`X-IEMS-Signature`) and local simulation commands work. Bulk campaigns use the same provider `sendBulk` contract and are sandbox-tested only | Obtain credentials/authorization, configure Settings → Integrations with `mode=live`, run the queue worker, register the callback URL (`SMS_INTEGRATION_GUIDE.md`). Provider-specific payload/signature mapping may need adapter overrides once the official API document is supplied |
 | K-03 | High (feature) | No live Telebirr/CBE Birr/eBirr credentials, official wire specifications or public callback URL registration in this environment | Payment gateway layer is implemented and sandbox-tested: `PaymentManager`, `HttpPaymentGateway` (configurable `base_url`/`initiate_path`/`verify_path`), `SandboxPaymentGateway`, pending-only portal initiation, signed callback webhook with quarantine/idempotency, `payments:reconcile` flag-only job, local simulation commands + fixtures. Payments remain `pending` until a finance officer verifies manually; callbacks never verify or reject | Obtain merchant credentials + official API docs, configure live integration in Settings, register `POST /payments/callback/{provider}`, add provider-specific adapter subclasses if the wire format/signature differs (`PAYMENT_INTEGRATION_GUIDE.md` §4-7) |
-| K-43 | Medium (feature) — deferred/skipped for now | No real SMTP credentials or remote off-site storage bucket in this environment | Email transport reports `unconfigured` with a reason and logs it honestly; `SendEmailJob` retries up to 3 times then marks `failed`; real sends are tested with `Mail::fake()`. Off-site backup upload (pass 33 covers both `db:backup` dumps + sidecars and `backup:files` archives + sidecars) is tested with `Storage::fake('offsite')` and skips silently when `BACKUP_OFFSITE_DISK` is empty | Deliberately skipped for now; `.env`/`.env.example` configuration remains ready. Configure `MAIL_*` (SMTP) and `BACKUP_OFFSITE_DISK` with `BACKUP_OFFSITE_DATABASE_PATH`/`BACKUP_OFFSITE_PATH`; use Settings → Send test email and `php artisan db:backup`/`backup:files` to verify live delivery/copy |
+| K-43 | Medium (feature) — deferred/skipped for now | No real SMTP credentials or remote off-site storage bucket in this environment | Email transport reports `unconfigured` with a reason and logs it honestly; `SendEmailJob` retries up to 3 times then marks `failed`; real sends are tested with `Mail::fake()`. Off-site backup upload (pass 33 covers both `db:backup` dumps + sidecars and `backup:files` archives + sidecars) is tested with `Storage::fake('offsite')` and skips silently when `BACKUP_OFFSITE_DISK` is empty; pass 50 scheduled report snapshot email/off-site delivery is likewise tested with `Mail::fake()`/`Storage::fake('offsite')`, records honest `unconfigured`/failed/partial outcomes without claiming delivery, and requires `REPORT_OFFSITE_DISK` for off-site upload | Deliberately skipped for now; `.env`/`.env.example` configuration remains ready. Configure `MAIL_*` (SMTP) and `BACKUP_OFFSITE_DISK` with `BACKUP_OFFSITE_DATABASE_PATH`/`BACKUP_OFFSITE_PATH` (and optionally `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH` for pass 50 report snapshots); use Settings → Send test email and `php artisan db:backup`/`backup:files` or `reports:run-scheduled` to verify live delivery/copy |
 
 ## 2. Partial or unused features
 
@@ -112,10 +112,10 @@ The High items below are blocked external integrations, not regressions.
   (section 8) and webhooks (section 9); the authoritative list is
   `php artisan route:list --except-vendor` (362 routes: 306 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 25 migrations (22 application + 3 framework), 92 tables
+- `DATABASE_SCHEMA.md` reflects the 26 migrations (23 application + 3 framework), 92 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (292 tests / 6818 assertions / 51 test classes at last verification).
+  should match it (295 tests / 6953 assertions / 51 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -767,6 +767,29 @@ The High items below are blocked external integrations, not regressions.
   migrations/seeders + 292/6818, `lint`, `static`). Remaining scale items stay
   F-41/F-44/F-45 and Phase 7 items include scheduled report delivery by email/off-site
   upload, native client/OpenAPI, general-ledger adjustments and multi-language UI.
+- Pass 50 added opt-in scheduled custom report snapshot delivery by email CSV attachment
+  and/or off-site disk upload: new migration `2026_12_23_025535` adding `delivery_email`,
+  `delivery_offsite`, `last_delivery_at`, `last_delivery_status` and `last_delivery_error`
+  to `report_definitions`, new `ReportDeliveryService` using the existing
+  `EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail`
+  attachment pipeline and a `REPORT_OFFSITE_DISK` upload with `.sha256` sidecar and failure
+  cleanup, honest `sent|queued|uploaded|accepted|partial|failed` statuses/audits, per
+  definition delivery configuration requiring route access plus `reports.export`
+  (`reports.custom`-only updates preserve existing settings), and `reports:run-scheduled`
+  delivery reporting/failure exit while manual snapshots remain local only. Limits: live
+  SMTP/remote storage verification still waits on K-43 credentials; delivery remains opt-in
+  per definition with email/off-site channels only, schedule runs depend on the Laravel
+  scheduler, and the pass 49 report limits (four fixed report types/columns, CSV only, first
+  25 preview rows, no API v1 representation) remain. New `ReportDeliveryTest` 3 tests / 133
+  assertions; suite **295 tests / 6953 assertions** across 51 classes; 362 routes (306 web +
+  53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application + 3 framework), 92
+  tables, 88 permissions, 17 roles and 9 schedules; local MariaDB migration/rollback/re-apply
+  and seeder verified; dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/
+  `REPORT_OFFSITE_PATH` in `config/reports.php`. Pushed to `astawus/astu` (`main`, commit
+  `87d17e4`); GitHub Actions CI run `51234301313` passed all four jobs (`tests` 295/6953 on
+  SQLite, `database` MariaDB migrations/seeders + 295/6953, `lint`, `static`). Remaining
+  scale items stay F-41/F-44/F-45; Phase 7 items left include native client/OpenAPI,
+  general-ledger adjustments and multi-language UI.
 
 ## 8. How to report a new issue
 

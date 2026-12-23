@@ -1035,3 +1035,71 @@ API v1 + 2 callbacks + 1 CSP report); 25 migrations (22 application + 3 framewor
 seeder verified; no dependency or config/env key changes. Remaining product expansion:
 scheduled report delivery by email/off-site upload, mobile/PWA client, multi-language UI and
 general-ledger adjustments; scale items stay F-41/F-44/F-45.
+
+## 36. Scheduled report snapshot delivery (pass 50)
+
+```mermaid
+flowchart TD
+    A[reports.custom user edits definition in custom report builder] --> B{reports.export permission?}
+    B -- no --> C[Existing delivery settings preserved; attempting to set delivery returns 403]
+    B -- yes --> D[Validate trimmed delivery_email and boolean delivery_offsite]
+    D --> E[Save delivery settings; clear prior last_delivery_* state without clearing valid snapshot]
+    F[Scheduler daily 02:45 reports:run-scheduled] --> G{Definition schedule due and snapshot generated?}
+    G -- no --> H[No delivery attempt; snapshot failure clears delivery state and fails command]
+    G -- yes --> I[Generate local reports/{schoolId}/definition-{id}.csv snapshot]
+    I --> J{Delivery configured (delivery_email and/or delivery_offsite)?}
+    J -- no --> K[Manual/local-only snapshot; no email or upload]
+    J -- yes --> L[ReportDeliveryService delivers snapshot CSV]
+    L --> M{delivery_email set?}
+    M -- yes --> N[EmailNotifier::queueWithAttachment -> SendEmailJob -> SchoolNotificationMail with text/csv attachment]
+    N --> O{Mail transport configured?}
+    O -- no --> P[EmailLog unconfigured; channel not accepted]
+    O -- yes --> Q[Email accepted: sent or queued]
+    M -- no --> R[No email channel]
+    L --> S{delivery_offsite set and REPORT_OFFSITE_DISK configured?}
+    S -- yes --> T[Upload CSV + .sha256 sidecar to disk under REPORT_OFFSITE_PATH/school/definition/file]
+    T --> U{Upload succeeded?}
+    U -- no --> V[Remove uploaded artifacts; channel failed]
+    S -- no --> W[Off-site channel failed honestly when opted in without configured disk]
+    U -- yes --> X[Off-site accepted: uploaded]
+    Q --> Y{Classify combined honest outcome}
+    P --> Y
+    R --> Y
+    V --> Y
+    W --> Y
+    X --> Y
+    Y --> Z[Store last_delivery_at/status/error; audit report.delivery_completed, partial or failed]
+    Z --> AA{Any snapshot or delivery failure?}
+    AA -- yes --> AB[Command exits failure]
+    AA -- no --> AC[Command reports accepted/failed counts and exits success]
+```
+
+`ReportDefinition` stores per-definition delivery opt-in/state (`delivery_email`,
+`delivery_offsite`, `last_delivery_at`, `last_delivery_status`, `last_delivery_error`) on
+`report_definitions` (pass 50 migration `2026_12_23_025535`), with honest statuses
+`sent` (email sent), `queued` (email queued), `uploaded` (off-site only), `accepted` (both
+channels accepted), `partial` (one channel failed) and `failed`. `ReportDeliveryService`
+delivers only scheduled snapshots: email attaches the CSV (`text/csv`) through the existing
+`EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail`
+pipeline (attachment preserved across retries; unconfigured `log` mailer records `EmailLog`
+`unconfigured` and is not accepted); off-site upload uses `REPORT_OFFSITE_DISK` (empty
+default disables) and `REPORT_OFFSITE_PATH` (default `reports` from `config/reports.php`),
+writing `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` plus a `.sha256`
+checksum sidecar and removing uploaded artifacts on failure. Each attempt stores
+`last_delivery_*` and audits `report.delivery_completed`/`report.delivery_partial`/
+`report.delivery_failed`; manual snapshots stay local only. Delivery configuration requires
+both route access and `reports.export`; `reports.custom`-only updates preserve existing
+delivery settings and setting delivery returns 403; changing delivery settings clears prior
+delivery state without clearing a valid snapshot; type/filter changes and snapshot failures
+clear delivery state. `RunScheduledReportsCommand` (`reports:run-scheduled {--school=}
+{--dry-run}`, daily 02:45) shows delivery config/state, reports accepted/failed delivery
+counts and exits failure on any snapshot or delivery failure. `ReportDeliveryTest` is 3 tests
+/ 133 assertions. Pass 50 run `51234301313` on commit `87d17e4` passed all four jobs (`tests`
+295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953, `lint`,
+`static`). Suite **295 tests / 6953 assertions** across 51 classes; 362 routes unchanged (306
+web + 53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application + 3 framework),
+92 tables, 88 permissions, 17 roles and 9 schedules; local MariaDB migration/rollback/re-apply
+and seeder verified; dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/
+`REPORT_OFFSITE_PATH`. Remaining product expansion: mobile/PWA client, multi-language UI,
+general-ledger adjustments and further report sources/templates; real SMTP/remote storage
+verification remains K-43; scale items stay F-41/F-44/F-45.

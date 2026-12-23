@@ -101,8 +101,9 @@ entry / Windows Task Scheduler job running `php artisan schedule:run` every minu
 (the CLI decrypts and verifies dumps, but loading SQL into MariaDB remains manual — see §5),
 monthly restore drills, monitoring/alerting on backup failures, verifying real remote
 off-site copies (pass 33 uploads both database dumps and files archives when
-`BACKUP_OFFSITE_DISK` is configured, tested only with a faked disk, K-43), and configuring a
-real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
+`BACKUP_OFFSITE_DISK` is configured, tested only with a faked disk, K-43), scheduled report
+snapshot off-site uploads when `REPORT_OFFSITE_DISK` is configured (pass 50, also tested
+with a faked disk), and configuring a real remote disk/SMTP. The local MariaDB `mysqldump` path was verified manually
 against MariaDB 10.11 on 2026-12-19 with pass-20 encryption enabled (`IEMSENC1`): `db:backup`
 produced a 254,696-byte `iems-*.sql.enc`, `backup:verify --checksum` decrypted it and
 `backup:decrypt` wrote a 254,667-byte plaintext MariaDB dump starting with `-- MariaDB dump`;
@@ -160,7 +161,12 @@ not part of database/files backups. Pass 49 (custom report builder) changes no
 backup/restore behaviour; its CSV report snapshots live on the local disk under
 `reports/{schoolId}/definition-{id}.csv` and are not part of the database or files backup
 sets, so they can be regenerated from saved definitions (the `report_definitions` rows are
-covered by database backups).
+covered by database backups). Pass 50 (scheduled report snapshot delivery) changes no
+backup/restore behaviour; when a definition opts in, `reports:run-scheduled` emails the local
+snapshot CSV or uploads it with a `.sha256` sidecar to `REPORT_OFFSITE_DISK` under
+`REPORT_OFFSITE_PATH` (default `reports`), and the local snapshot remains regenerable from
+the saved definition; off-site upload is tested with `Storage::fake` and a real remote bucket
+remains K-43.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 
@@ -509,8 +515,9 @@ Implemented and tested:
 Remaining operator hardening (see `KNOWN_ISSUES.md` K-43 and K-60):
 
 - Configure and verify a real remote off-site disk (`BACKUP_OFFSITE_DISK`) for both database
-  dumps (`BACKUP_OFFSITE_DATABASE_PATH`) and files archives (`BACKUP_OFFSITE_PATH`), plus
-  alerts for failed scheduled backups.
+  dumps (`BACKUP_OFFSITE_DATABASE_PATH`) and files archives (`BACKUP_OFFSITE_PATH`), and
+  optionally `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH` for scheduled report snapshots
+  (pass 50), plus alerts for failed scheduled backups and report deliveries.
 - Database restore remains manual (there is no `backup:restore-db` command or web restore
   UI); verify decrypted dumps by importing into a scratch database during monthly drills.
 - Key loss makes encrypted backups unrecoverable (new `IEMSENC2` and legacy `IEMSENC1`

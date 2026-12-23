@@ -17,10 +17,10 @@ Laravel 13 ── routes/web.php (306) ── routes/api.php (53) ── callbac
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots)
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery)
         ├── Eloquent models (77) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
-        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots, pass 49)
+        ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
         └── MariaDB 10.11 (92 tables, incl. Sanctum/framework tables)
 ```
 
@@ -34,8 +34,8 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
 | `routes/api.php` | REST/JSON API v1 (`/api/v1`, 53 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
-| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `queue:health` every 15 minutes (pass 43), `sanctum:prune-expired --hours=24` daily at 02:30 and `reports:run-scheduled` daily at 02:45 (pass 49 local CSV snapshots) (all `withoutOverlapping()`) |
-| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`), read-only queue health check (`queue:health`, pass 43), scheduled custom report snapshots (`reports:run-scheduled`, pass 49) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
+| `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `queue:health` every 15 minutes (pass 43), `sanctum:prune-expired --hours=24` daily at 02:30 and `reports:run-scheduled` daily at 02:45 (pass 49 local CSV snapshots; pass 50 opt-in email/off-site delivery) (all `withoutOverlapping()`) |
+| `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`), read-only queue health check (`queue:health`, pass 43), scheduled custom report snapshots/delivery (`reports:run-scheduled`, passes 49-50) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
 | `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
@@ -49,7 +49,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -58,18 +58,19 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 25 migrations total: 22 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports) + 3 framework |
+| `database/migrations` | 26 migrations total: 23 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (88 permissions, 17 roles, super admin) |
 | `database/factories` | 31 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 51 feature test classes (292 tests) |
+| `tests/Feature` | 51 feature test classes (295 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51227228758`, pass 49, tests 292/6818 on SQLite and
-  292/6818 on MariaDB 10.11, commit `c33c0c1`; previous pass 48 run `51122509553`, tests
+  (`astawus/astu`; latest verified run `51234301313`, pass 50, tests 295/6953 on SQLite and
+  295/6953 on MariaDB 10.11, commit `87d17e4`; previous pass 49 run `51227228758`, tests
+  292/6818, commit `c33c0c1`; previous pass 48 run `51122509553`, tests
   288/6566, commit `d5190b8`; previous pass 47 run `51117215885`, tests
   284/6437, commit `167d3a3`; previous pass 46 run `51110008801`, tests
   280/6322, commit `050d9db`; previous pass 45 run `51105047369`, tests
@@ -524,9 +525,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51227228758` passed all four jobs
-  (pass 49, tests 292/6818 on SQLite and 292/6818 on MariaDB, commit `c33c0c1`; previous pass
-  48 run `51122509553`, tests 288/6566, commit `d5190b8`; previous pass 47 run
+  the `astawus/astu` repository; latest verified run `51234301313` passed all four jobs
+  (pass 50, tests 295/6953 on SQLite and 295/6953 on MariaDB, commit `87d17e4`; previous pass
+  49 run `51227228758`, tests 292/6818, commit `c33c0c1`; previous pass 48 run
+  `51122509553`, tests 288/6566, commit `d5190b8`; previous pass 47 run
   `51117215885`, tests 284/6437, commit `167d3a3`; previous pass 46 run
   `51110008801`, tests 280/6322, commit `050d9db`; previous pass 45 run
   `51105047369`, tests 280/6322, commit `11f369d`; previous pass 44 run
@@ -895,6 +897,30 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   seeder verified; no dependency or config/env changes. Commit `c33c0c1`; GitHub Actions CI
   run `51227228758` passed all four jobs (`tests` 292/6818 on SQLite, `database` MariaDB
   migrations/seeders + 292/6818, `lint`, `static`).
+
+  Pass 50 adds opt-in scheduled report snapshot delivery: `ReportDefinition` gains
+  `delivery_email`, `delivery_offsite`, `last_delivery_at`, `last_delivery_status` and
+  `last_delivery_error` (migration `2026_12_23_025535`), and `ReportDeliveryService` emails
+  the generated CSV through the existing `EmailNotifier::queueWithAttachment()`/
+  `SendEmailJob`/`EmailManager`/`SchoolNotificationMail` attachment plumbing (retries keep
+  the attachment; default `log` mailer records `EmailLog` `unconfigured` and is not accepted)
+  and/or uploads it with a `.sha256` sidecar to `REPORT_OFFSITE_DISK` under
+  `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` (`config/reports.php`,
+  default path `reports`; artifacts removed on failure). Honest outcomes
+  `sent|queued|uploaded|accepted|partial|failed` are stored on the definition and audited
+  `report.delivery_completed`/`partial`/`failed`; manual snapshots remain local only.
+  `ReportDefinitionController` requires route access plus `reports.export` to configure
+  delivery (`reports.custom`-only updates preserve settings; attempts to set delivery return
+  403), clears delivery state when settings change without clearing valid snapshots, and
+  clears snapshot plus delivery state on type/filter changes or failures.
+  `RunScheduledReportsCommand` reports delivery state/counts and exits failure on any
+  snapshot or delivery failure. New `ReportDeliveryTest` 3 tests / 133 assertions; suite
+  **295/6953** across 51 classes; 362 routes unchanged (306 web + 53 API v1 + 2 callbacks +
+  1 CSP report), 26 migrations (23 application + 3 framework), 92 tables, 88 permissions, 17
+  roles and 9 schedules; local MariaDB migration/rollback/re-apply and seeder verified;
+  dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`.
+  Commit `87d17e4`; GitHub Actions CI run `51234301313` passed all four jobs (`tests`
+  295/6953 on SQLite, `database` MariaDB migrations/seeders + 295/6953, `lint`, `static`).
 
 ## 12. Extension points
 

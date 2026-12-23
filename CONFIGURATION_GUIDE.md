@@ -38,6 +38,8 @@ Configuration is split into three layers:
 | `BACKUP_OFFSITE_DISK` | no | empty (off) | Name of a filesystem disk in `config/filesystems.php` (e.g. `s3`) for off-site copies of database dumps and files archives |
 | `BACKUP_OFFSITE_PATH` | no | `backups/files` | Remote path prefix for off-site files archives and `.sha256` sidecars |
 | `BACKUP_OFFSITE_DATABASE_PATH` | no | `backups/database` | Remote path prefix for `db:backup` dumps and `.sha256` sidecars when `BACKUP_OFFSITE_DISK` is set (`--no-offsite` skips) |
+| `REPORT_OFFSITE_DISK` | no | empty (off) | Pass 50: name of a filesystem disk in `config/filesystems.php` for off-site copies of scheduled custom report snapshots (with `.sha256` sidecars); empty disables off-site report upload and scheduled delivery fails honestly when a definition opts in without a configured disk (`config/reports.php`) |
+| `REPORT_OFFSITE_PATH` | no | `reports` | Pass 50: remote path prefix for scheduled custom report snapshot uploads (`{path}/{school_id}/definition-{id}/{filename}` plus `.sha256`; `config/reports.php`) |
 | `AUDIT_RETENTION_DAYS` | no | `365` | Audit entries older than this many days are removed by the scheduled `audit:prune` command; values below the 30-day minimum are refused unless `--force` is passed |
 | `AUDIT_EXPORT_MAX_ROWS` | no | `10000` | Maximum matching rows per audit CSV export (`GET /audit/export`); requests may lower it with `limit` and page with `after_id` (response headers `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated`, `X-IEMS-Export-Next-After-Id`); values below 1 are treated as 1 |
 | `UPLOAD_SCANNER_COMMAND` | no | empty (built-in checks only) | Optional external malware scanner command (e.g. `clamdscan --no-summary {file}`); `{file}` is replaced with the shell-escaped uploaded temp path; built-in content/signature/script/archive-entry checks always run first, and any non-zero exit, timeout or execution error rejects the upload (fail closed) |
@@ -701,6 +703,16 @@ optional `.env` settings are commented in `.env.example`:
   daily at 02:45 with `withoutOverlapping()` and processes due `daily|weekly|monthly`
   definitions (1/7/30-day intervals). No new config/env keys or dependencies; the new
   `reports.custom` permission is seeded by `AccessControlSeeder`.
+- Scheduled report snapshot delivery (pass 50): new `config/reports.php` reads optional
+  `REPORT_OFFSITE_DISK` (empty default disables off-site upload) and `REPORT_OFFSITE_PATH`
+  (default `reports`); `.env.example` documents both. Definitions opt in per school via
+  `delivery_email` and/or `delivery_offsite`, configurable only by users with both route
+  access and `reports.export`. Scheduled runs attach the CSV through the existing email
+  pipeline (default `log` mailer records `EmailLog` `unconfigured` and is not accepted as
+  delivered) and/or upload `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}`
+  plus a `.sha256` sidecar to the configured disk; honest outcomes `sent`, `queued`,
+  `uploaded`, `accepted`, `partial`, `failed` are stored on the definition and audited.
+  Manual snapshots remain local only; no new dependency, permission or role.
 
 ## 8. PDF configuration
 

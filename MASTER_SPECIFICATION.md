@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-23 (hardening pass 49 - custom report builder)
+Last updated: 2026-12-23 (hardening pass 50 - scheduled report delivery)
 
 ## 1. Vision
 
@@ -208,7 +208,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   CSV report exports remain streaming live/uncached. Pass 49 adds a custom report builder
   (section 3.38) with saved school-scoped definitions for students, attendance, finance and
   results, validated type-specific filters, dry-run previews, filtered streaming CSV
-  exports and local scheduled CSV snapshots.
+  exports and local scheduled CSV snapshots; pass 50 adds opt-in scheduled delivery of those
+  snapshots by email CSV attachment and/or off-site disk upload with honest statuses and
+  audits (section 3.39).
 - OLS regression: predicts student average from attendance rate, prior average, grade level
   and LMS enrolments. Requires at least 8 students with published marks and attendance.
   Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
@@ -1133,6 +1135,50 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   GitHub Actions CI run `51227228758` passed all four jobs (`tests` 292/6818 on SQLite,
   `database` MariaDB 10.11 migrations/seeders + 292/6818, `lint`, `static`).
 
+### 3.39 Scheduled custom report snapshot delivery (pass 50)
+
+- New migration `2026_12_23_025535_add_delivery_settings_to_report_definitions_table.php`
+  adds nullable `delivery_email` (string 190), boolean `delivery_offsite` (default false)
+  and nullable `last_delivery_at`/`last_delivery_status` (20)/`last_delivery_error` (500) to
+  `report_definitions`; `ReportDefinition` adds honest `hasDelivery()`, `deliveryLabel()`
+  and `deliveryStatusLabel()` helpers with statuses `sent|queued|uploaded|accepted|partial|failed`.
+  New `config/reports.php` reads optional `REPORT_OFFSITE_DISK` (empty default disables
+  off-site upload) and `REPORT_OFFSITE_PATH` (default `reports`); `.env.example` documents
+  both; no dependencies added.
+- New `App\Services\ReportDeliveryService` delivers only scheduled snapshot files for
+  definitions that opt in: email attaches the CSV (`text/csv`) through the existing
+  `EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail`
+  pipeline (attachment preserved across queue retries; default `log` mailer records
+  `EmailLog` status `unconfigured` and is not accepted); off-site upload writes
+  `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` plus a `.sha256` checksum
+  sidecar to `REPORT_OFFSITE_DISK` and removes uploaded artifacts on failure. Outcomes are
+  honestly classified (`sent`, `queued`, `uploaded`, `accepted`, `partial`, `failed`),
+  stored in `last_delivery_*` and audited `report.delivery_completed`/
+  `report.delivery_partial`/`report.delivery_failed`; manual snapshots remain local only.
+- `ReportDefinitionController` validates delivery email/offsite settings and requires both
+  route access and `reports.export` to configure delivery: `reports.custom`-only updates
+  preserve existing delivery settings and return 403 when attempting to set delivery;
+  changing delivery settings clears prior delivery state without clearing a valid snapshot;
+  type/filter changes clear snapshot and delivery state; snapshot failures clear delivery
+  state; cross-school 404 and unique-per-school name rules remain.
+- `RunScheduledReportsCommand` (`reports:run-scheduled {--school=} {--dry-run}`) reports
+  delivery configuration in dry-run/table output, delivers configured scheduled snapshots,
+  leaves manual snapshots local only, prints accepted/failed delivery counts and exits
+  failure on any snapshot or delivery failure; views `reports/custom/{index,preview}.blade.php`
+  display delivery configuration, last delivery status/error and honest wording (CSP-safe,
+  labelled controls).
+- New `ReportDeliveryTest` **3 tests / 133 assertions** covers delivery permission/
+  validation/preservation/tenant boundaries, scheduled email attachment + off-site upload
+  with `.sha256` sidecar and audits, manual snapshots staying local, and honest
+  unconfigured-mailer/missing-disk/partial-failure outcomes with cleanup and command
+  failure exit. Suite **295 tests / 6953 assertions** across 51 classes; **362 routes**
+  unchanged (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application
+  + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; local MariaDB
+  migration/rollback/re-apply and seeder verified. Pass 50 code pushed to `astawus/astu`
+  (`main`, commit `87d17e4`); GitHub Actions CI run `51234301313` passed all four jobs
+  (`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953,
+  `lint`, `static`).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1141,7 +1187,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots are local-only and record failures honestly rather than claiming delivery |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |

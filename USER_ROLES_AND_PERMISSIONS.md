@@ -104,7 +104,11 @@ one school.
   `exam_officer` and `finance_officer` (plus `super_admin`/`school_admin` via wildcard), so
   re-run `AccessControlSeeder` on existing databases; the 8 new report routes are gated by
   `reports.view` (index/preview), `reports.export` (CSV export and snapshot download) and
-  `reports.custom` (create/edit/delete and manual snapshots).
+  `reports.custom` (create/edit/delete and manual snapshots). Pass 50 (scheduled report
+  snapshot delivery) adds no permissions, roles or grants and no seeder re-run is required;
+  configuring delivery requires both the existing route access and `reports.export` (so
+  `reports.custom`-only updates preserve delivery settings and attempting to set delivery
+  returns 403), and the 8 report routes are unchanged.
 
 ## 2. Role catalogue
 
@@ -257,6 +261,11 @@ schedule custom reports), granted to `multi_school_admin`, `principal`, `academi
 wildcard). The custom report builder reuses `reports.view` for the saved list and dry-run
 preview, reuses `reports.export` for filtered streaming CSV downloads and local snapshot
 downloads, and uses `reports.custom` for create/edit/delete and manual snapshot generation.
+Pass 50 adds opt-in scheduled report snapshot delivery (email CSV attachment and/or off-site
+disk upload) with no new permission or role: delivery configuration requires both route
+access and `reports.export`, so `reports.custom`-only updates cannot set delivery settings,
+and scheduled delivery by `reports:run-scheduled` uses the existing grants and saved
+definition configuration.
 
 ### Administration
 `users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,
@@ -325,6 +334,7 @@ conversations) and allows opening threads the moderator does not participate in.
 | View custom reports / dry-run preview | `reports.custom.index`, `reports.custom.preview` | `reports.view` |
 | Create/edit/delete custom reports, generate manual snapshot | `reports.custom.store/update/destroy/snapshot` | `reports.custom` |
 | Download custom report CSV / local snapshot | `reports.custom.export`, `reports.custom.snapshot.download` | `reports.export` |
+| Configure scheduled report delivery (email/off-site) | `reports.custom.store/update` delivery fields | route access + `reports.export` (pass 50) |
 | Edit own profile | `profile.update` | any authenticated user |
 | Manage users | `users.*` | `users.view` / `users.manage` |
 | Create/edit/delete roles | `roles.store`, `roles.permissions`, `roles.destroy` | `roles.manage` |

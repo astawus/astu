@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-23 (hardening pass 49 - custom report builder) - Test suite: `php artisan test --compact` → **292 passed, 6818 assertions** across 51 classes on SQLite locally and on MariaDB 10.11 in CI; 362 routes (306 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 25 migrations (22 application + 3 framework); 92 tables; 88 permissions; 17 roles
+Last verified: 2026-12-23 (hardening pass 50 - scheduled report delivery) - Test suite: `php artisan test --compact` → **295 passed, 6953 assertions** across 51 classes on SQLite locally and on MariaDB 10.11 in CI; 362 routes (306 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 26 migrations (23 application + 3 framework); 92 tables; 88 permissions; 17 roles
 
 Status legend:
 
@@ -93,6 +93,7 @@ Status legend:
 | 72 | Exam marks CSV import wizard (pass 47) | **Verified** | New `App\Services\ExamMarkImportService` (BOM-stripping header parsing, mapping aliases for `student_number`, `roll_number`, `marks_obtained`, `absent`, `remarks`, duplicate/required mapping errors, dry-run row validation against active students enrolled in the exam's section/school, duplicate/mismatched/ambiguous roll checks, absence flag parsing, `0..max_marks` numeric marks, absent-with-marks refusal, remarks ≤255, local-disk state per school/user/exam with one-day pruning) and `App\Http\Controllers\ExamMarkImportController` with 6 web routes under `can:exams.marks` (`exams.marks.import.form`, `.template`, `.analyze` via the `student_csv` profile, `.preview` dry-run sample of 25 rows, `.confirm` upserting `exam_marks` on `exam_id` + `student_id` while preserving `entered_by`, setting `updated_by`, auditing `exam.marks_imported` and deleting state, `.errors` CSV report); locked/published exams block changes (403 on error report). New `resources/views/exams/marks-import.blade.php` three-stage wizard (no inline scripts/styles) and **Import CSV** link on `resources/views/exams/show.blade.php`; new `ExamMarkImportTest` **4 tests / 109 assertions**; suite **284/6437** across 49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules and dependencies unchanged; no new config/env keys; CI run `51117215885` on commit `167d3a3` passed all four jobs |
 | 73 | Guardians CSV import wizard (pass 48) | **Verified** | New `App\Services\GuardianImportService` (BOM-stripping header parsing, mapping aliases for `student_number`, `full_name`, `phone`, `relationship`, `alt_phone`, `email`, `address`, `language`, `preferred_channel`, `is_primary`, `is_emergency`, duplicate/required mapping errors, dry-run row validation against active students in the current school, duplicate student+phone detection, phone/email/length/boolean/channel checks, local-disk state per school/user with one-day pruning) and `App\Http\Controllers\GuardianImportController` with 6 web routes under `can:guardians.manage` (`students.guardians.import.form`, `.template`, `.analyze` via the `student_csv` profile, `.preview` dry-run sample of 25 rows, `.confirm` linking via `StudentAdmissionService::linkGuardian()` in per-row transactions while reusing guardians by phone, keeping the first guardian primary and `phone_verified_at` null, auditing `guardian.imported` and deleting state, `.errors` CSV report). New `resources/views/students/guardians-import.blade.php` three-stage wizard (no inline scripts/styles) and **Import guardians** link on `resources/views/students/index.blade.php`; new `GuardianImportWizardTest` **4 tests / 123 assertions**; suite **288/6566** across 50 classes; 354 routes (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules and dependencies unchanged; no new config/env keys; CI run `51122509553` on commit `d5190b8` passed all four jobs |
 | 74 | Custom report builder with saved definitions and local snapshots (pass 49) | **Verified** | New `report_definitions` table/model/factory (`2026_12_23_020656_create_report_definitions_table.php`, `App\Models\ReportDefinition`): school-scoped unique name, `type` (`students|attendance|finance|results`), JSON `filters`, `schedule` (`none|daily|weekly|monthly`), snapshot state (`last_run_at`, `last_status`, `last_row_count`, `last_error`), `created_by`/`updated_by`, 1/7/30-day `isDue()` intervals. New `App\Services\ReportBuilderService` validates school-scoped type-specific filters, normalizes allowed keys, describes filters, runs dry-run previews (first 25 rows plus total, no writes), streams filtered CSV in 500-row chunks and writes local-only snapshots under `reports/{schoolId}/definition-{id}.csv` (failures remove partial files, set `last_status=failed`/`last_error` and audit `report.snapshot_failed`; success audits `report.snapshot_generated`; never emailed/uploaded). New `App\Http\Controllers\ReportDefinitionController` adds 8 web routes: `reports.custom.index`/`preview` under `reports.view`, `export`/`snapshot.download` under `reports.export`, and `store`/`update`/`destroy`/`snapshot` under the new `reports.custom` permission; `ensureTenant()` returns 404 cross-school, type/filter changes clear stale snapshots, deletion clears snapshots, audits record `report.definition_created`/`updated`/`deleted`. New `RunScheduledReportsCommand` (`reports:run-scheduled {--school=} {--dry-run}`, daily 02:45, `withoutOverlapping()`) handles due school-scoped snapshots with failure exit code. Views `reports/custom/index.blade.php`/`preview.blade.php` plus **Custom reports** link on reports index; `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`, `principal`, `academic_director`, `registrar`, `exam_officer`, `finance_officer` (plus `school_admin`/`super_admin` wildcards). New `CustomReportBuilderTest` **4 tests / 228 assertions**; suite **292/6818** across 51 classes; 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 25 migrations (22 application + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; local MariaDB migration/rollback/re-apply and seeder verified; dependencies and config/env keys unchanged; CI run `51227228758` on commit `c33c0c1` passed all four jobs |
+| 75 | Scheduled custom report snapshot delivery by email and off-site upload (pass 50) | **Verified** | New migration `2026_12_23_025535_add_delivery_settings_to_report_definitions_table.php` adds nullable `delivery_email` (190), boolean `delivery_offsite` (default false) and nullable `last_delivery_at`/`last_delivery_status` (20)/`last_delivery_error` (500) to `report_definitions`; `ReportDefinition` adds `hasDelivery()`, `deliveryLabel()`, `deliveryStatusLabel()` with honest statuses (`sent|queued|uploaded|accepted|partial|failed`); new `config/reports.php` reads optional `REPORT_OFFSITE_DISK` (empty default disables upload) and `REPORT_OFFSITE_PATH` (default `reports`). New `App\Services\ReportDeliveryService` delivers only configured scheduled snapshot CSVs: email via `EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail` (attachment preserved across retries; default `log` mailer records `EmailLog` `unconfigured` and is not accepted), off-site upload writes `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` plus `.sha256` sidecar to `REPORT_OFFSITE_DISK` and removes artifacts on failure; audits `report.delivery_completed`/`partial`/`failed` and stores `last_delivery_*`. `ReportDefinitionController` validates delivery settings, requires route access plus `reports.export` to configure delivery (403 when non-export updates attempt to set delivery; existing settings preserved), resets delivery state on setting changes without clearing valid snapshots, and clears snapshot plus delivery state on type/filter changes or failures. `RunScheduledReportsCommand` reports delivery state/counts, keeps manual snapshots local only and exits failure on any snapshot or delivery failure; views show delivery configuration/status honestly. New `ReportDeliveryTest` **3 tests / 133 assertions**; suite **295/6953** across 51 classes; 362 routes unchanged (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; local MariaDB migration/rollback/re-apply and seeder verified; CI run `51234301313` on commit `87d17e4` passed all four jobs |
 
 ## 2. Detail per module
 
@@ -542,10 +543,11 @@ dry-run preview/no-write, error report, confirm guardian reuse/first-primary/unv
 audit/state deletion, confirm-before-preview rejection, row validation failures and
 inactive/cross-school rejection with confirm-time status recheck).
 
-### Custom report builder — Verified (pass 49)
-`ReportDefinition`, `ReportBuilderService`, `ReportDefinitionController`,
-`RunScheduledReportsCommand`, `resources/views/reports/custom/{index,preview}.blade.php` and
-the **Custom reports** link on `reports/index.blade.php`. Eight web routes:
+### Custom report builder and scheduled delivery — Verified (passes 49-50)
+`ReportDefinition`, `ReportBuilderService`, `ReportDeliveryService` (pass 50),
+`ReportDefinitionController`, `RunScheduledReportsCommand`,
+`resources/views/reports/custom/{index,preview}.blade.php` and the **Custom reports** link on
+`reports/index.blade.php`. Eight web routes:
 `GET /reports/custom` (`reports.custom.index`, `reports.view`) with saved definitions,
 create/edit builder form and filter descriptions; `POST /reports/custom`
 (`reports.custom.store`), `PUT /reports/custom/{definition}` (`reports.custom.update`),
@@ -573,7 +575,16 @@ command dry-run/due/school filter/failure exit, snapshot preservation/clearing/d
 cleanup). `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`,
 `principal`, `academic_director`, `registrar`, `exam_officer` and `finance_officer` (plus
 `school_admin`/`super_admin` wildcards), raising permissions to 88 with roles unchanged at
-17.
+17. Pass 50 adds opt-in scheduled snapshot delivery per definition (`delivery_email` and/or
+`delivery_offsite`, configured only with `reports.export` access; `reports.custom`-only
+updates preserve settings), a new `ReportDeliveryService` and `config/reports.php`
+(`REPORT_OFFSITE_DISK` default empty / `REPORT_OFFSITE_PATH` default `reports`). Scheduled
+runs attach the CSV through the existing email pipeline or upload it with a `.sha256` sidecar
+to the configured disk, record honest `sent|queued|uploaded|accepted|partial|failed` state
+and audit `report.delivery_completed`/`partial`/`failed`; unconfigured mailers and failed
+disks are reported honestly and fail the command, while manual snapshots remain local only.
+Covered by `ReportDeliveryTest` (3 tests / 133 assertions) in addition to pass 49
+`CustomReportBuilderTest` (4/228).
 
 ### Promotion — Verified
 `PromotionController::index/decide/approveAll`.
@@ -899,7 +910,11 @@ Pass 49 run `51227228758` on commit `c33c0c1` also passed all four jobs (`tests`
 292/6818 on SQLite, `database` MariaDB migrations/seeders + 292/6818, `lint`, `static`);
 local MariaDB applied `2026_12_23_020656_create_report_definitions_table`, rolled it back
 (step 1) and re-applied it, then re-seeded 25 migrations, 92 tables, 88 permissions and 17
-roles.
+roles. Pass 50 run `51234301313` on commit `87d17e4` passed all four jobs (`tests`
+295/6953 on SQLite, `database` MariaDB migrations/seeders + 295/6953, `lint`, `static`);
+local MariaDB applied `2026_12_23_025535_add_delivery_settings_to_report_definitions_table`,
+rolled it back (step 1) and re-applied it, re-ran `AccessControlSeeder` and confirmed 26
+migrations, 92 tables, 88 permissions and 17 roles.
 
 ## 3. Blocked items (external dependencies)
 

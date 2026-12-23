@@ -146,7 +146,11 @@ existing `guardians.manage` permission) with no API v1 route, payload, permissio
 changes. Pass 49 adds the web-only custom report builder (8 web routes under `reports.view`,
 `reports.export` and the new `reports.custom` permission, local CSV snapshots and the
 scheduled `reports:run-scheduled` command) with no API v1 route, payload or schema changes;
-the new `reports.custom` permission does not alter API tokens' existing ability checks.
+the new `reports.custom` permission does not alter API tokens' existing ability checks. Pass 50
+adds opt-in scheduled report snapshot delivery by email CSV attachment and/or off-site disk
+upload (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`) to the existing `reports:run-scheduled`
+command with honest statuses and audits, plus one `report_definitions` migration; it adds no
+API v1 route, payload or permission changes.
 
 ## 2. Authentication model
 

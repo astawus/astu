@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**292 tests / 6818 assertions**, 51 classes). Real SMS delivery and real online
+> passes (**295 tests / 6953 assertions**, 51 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -100,17 +100,22 @@ absence SMS and email templates, the student number format and an audit row.
   guardians to active same-school students via the admission service (existing guardians are
   reused by phone, the first guardian stays primary, phone verification is not bypassed);
   temporary uploads are private to the school and uploading user and the batch is audited.
-- Custom report builder (`/reports/custom`, pass 49): saved school-scoped definitions for
-  students, attendance, finance and results with validated type-specific filters, dry-run
-  previews (first 25 rows plus total count, no writes), filtered streaming CSV exports and
-  local CSV snapshots stored only under `reports/{schoolId}/definition-{id}.csv` (never
-  emailed or uploaded). `reports.view` gates the list/preview, `reports.export` gates CSV
-  export and snapshot download, and the new `reports.custom` permission gates create/edit/
-  delete and manual snapshots. Definitions are unique per school, changing type or filters
-  clears stale snapshots and deletes remove them; `reports:run-scheduled {--school=}
-  {--dry-run}` (scheduled daily 02:45) generates due daily/weekly/monthly snapshots, records
-  failures honestly and audits `report.definition_created`/`updated`/`deleted`,
-  `report.snapshot_generated` and `report.snapshot_failed`.
+- Custom report builder (`/reports/custom`, pass 49) with opt-in scheduled delivery (pass 50):
+  saved school-scoped definitions for students, attendance, finance and results with validated
+  type-specific filters, dry-run previews (first 25 rows plus total count, no writes), filtered
+  streaming CSV exports and local CSV snapshots stored under
+  `reports/{schoolId}/definition-{id}.csv` (manual snapshots remain local only). `reports.view`
+  gates the list/preview, `reports.export` gates CSV export and snapshot download as well as
+  delivery configuration, and the new `reports.custom` permission gates create/edit/delete and
+  manual snapshots. Definitions are unique per school, changing type or filters clears stale
+  snapshots and deletes remove them; `reports:run-scheduled {--school=} {--dry-run}` (scheduled
+  daily 02:45) generates due daily/weekly/monthly snapshots and, when configured, delivers them
+  by email CSV attachment and/or uploads the snapshot plus `.sha256` sidecar to
+  `REPORT_OFFSITE_DISK` (`{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}`) with
+  honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` outcomes, audit entries
+  (`report.definition_created`/`updated`/`deleted`, `report.snapshot_generated`/`failed`,
+  `report.delivery_completed`/`partial`/`failed`) and failure exit codes; the default `log`
+  mailer records `unconfigured` rather than claiming delivery.
 - File upload safety (F-38, pass 18; archive entry scanning pass 31): named profiles enforce
   allow-listed extensions, size limits, safe filenames, content signatures and UUID storage;
   the built-in scanner rejects EICAR/script payloads, decompresses and scans ZIP/Office Open
@@ -177,10 +182,12 @@ absence SMS and email templates, the student number format and an audit row.
   aggregates for analytics risk, promotion review and bulk approval, reuses eager-loaded
   guardians, and streams all four school report CSV exports in 500-row chunks. Pass 49 adds
   saved custom report definitions with validated filters, dry-run previews, filtered
-  streaming CSV exports and local-only scheduled snapshots (`reports:run-scheduled` daily
-  02:45) plus the `reports.custom` permission. Pass 27 adds
+  streaming CSV exports and scheduled snapshots (`reports:run-scheduled` daily 02:45) plus the
+  `reports.custom` permission; pass 50 adds opt-in scheduled snapshot delivery by email CSV
+  attachment and/or off-site disk upload with `.sha256` sidecars, honest statuses and audits
+  (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 25 after pass 49; 92 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 26 after pass 50; 92 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -304,8 +311,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51227228758` passed all four jobs (`tests` 292/6818, `database` 292/6818 on
-  MariaDB 10.11, `lint`, `static`) on commit `c33c0c1`, pass 49; previous pass 48 run
+  verified run `51234301313` passed all four jobs (`tests` 295/6953, `database` 295/6953 on
+  MariaDB 10.11, `lint`, `static`) on commit `87d17e4`, pass 50; previous pass 49 run
+  `51227228758` passed all four jobs (`tests` 292/6818, `database` 292/6818 on MariaDB
+  10.11, `lint`, `static`) on commit `c33c0c1`; previous pass 48 run
   `51122509553` passed all four jobs (`tests` 288/6566, `database` 288/6566 on MariaDB
   10.11, `lint`, `static`) on commit `d5190b8`; previous pass 47 run
   `51117215885` passed all four jobs (`tests` 284/6437, `database` 284/6437 on MariaDB
@@ -353,7 +362,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **292 tests** across 51 classes covering tenancy, RBAC, two-factor
+  **295 tests** across 51 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
@@ -377,7 +386,9 @@ absence SMS and email templates, the student number format and an audit row.
   locked/published blocking (pass 47), guardians CSV import dry-run/validation/guardian
   linking/audit and tenant/status boundaries (pass 48), custom report builder permissions,
   tenant isolation, filter validation, all four preview/CSV report types, local snapshot
-  lifecycle and scheduled `reports:run-scheduled` behaviour (pass 49), and accessibility document structure, labels,
+  lifecycle and scheduled `reports:run-scheduled` behaviour (pass 49), scheduled report
+  delivery by email attachment and off-site upload with honest failure states and audits
+  (pass 50), and accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
   alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
   tests.
@@ -401,15 +412,18 @@ absence SMS and email templates, the student number format and an audit row.
   credentials and official wire formats are still pending authorization. No payment is ever
   reported as verified without a finance officer's decision; callbacks never verify or
   reject.
-- **Email / off-site storage:** the email channel and off-site backup upload exist and are
-  tested with `Mail::fake()` / `Storage::fake()`, but no real SMTP or remote storage
-  credentials are configured here (K-43 deferred for now); with the default `log` mailer
-  email is recorded as `unconfigured`.
+- **Email / off-site storage:** the email channel, off-site backup upload and pass 50
+  scheduled report snapshot delivery (email CSV attachment and/or `REPORT_OFFSITE_DISK`
+  upload) exist and are tested with `Mail::fake()` / `Storage::fake()`, but no real SMTP or
+  remote storage credentials are configured here (K-43 deferred for now); with the default
+  `log` mailer email is recorded as `unconfigured` and snapshot delivery reports the honest
+  outcome rather than claiming success.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 292/6818, `database` 292/6818 on
-  MariaDB 10.11, `lint`, `static`; pass 49 latest verified run `51227228758`, commit
-  `c33c0c1`, tests 292/6818 on SQLite and MariaDB; previous pass 48 run `51122509553`,
+  GitHub in `astawus/astu` and passes all jobs (`tests` 295/6953, `database` 295/6953 on
+  MariaDB 10.11, `lint`, `static`; pass 50 latest verified run `51234301313`, commit
+  `87d17e4`, tests 295/6953 on SQLite and MariaDB; previous pass 49 run `51227228758`,
+  commit `c33c0c1`, tests 292/6818; previous pass 48 run `51122509553`,
   commit `d5190b8`, tests 288/6566; previous pass 47 run `51117215885`,
   commit `167d3a3`, tests 284/6437; previous pass 46 run `51110008801`,
   commit `050d9db`, tests 280/6322; previous pass 45 run `51105047369`,

@@ -211,7 +211,13 @@ each row belongs to one school (`school_id` cascade delete) and references `crea
 `(school_id, schedule)`. Stored filters reference existing school-scoped records
 (academic years, grades, sections, subjects, exams) by ID through validation, not foreign
 keys; generated CSV snapshots live on local disk under `reports/{schoolId}/definition-{id}.csv`
-and are not a database table. 25 migrations (22 application + 3 framework) / 92 tables.
+and are not a database table. Pass 50 (scheduled report delivery) adds only per-definition
+delivery opt-in/state columns (`delivery_email`, `delivery_offsite`, `last_delivery_at`,
+`last_delivery_status`, `last_delivery_error`) on `report_definitions`; off-site copies of
+scheduled snapshots (with `.sha256` sidecars) live outside the database on the configured
+`REPORT_OFFSITE_DISK` under `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}`,
+so no entity, relationship or new table is added. 26 migrations (23 application + 3 framework)
+/ 92 tables.
 
 ## Identity rule
 

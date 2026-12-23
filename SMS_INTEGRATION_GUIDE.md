@@ -238,7 +238,11 @@ CSV import wizard) also makes no SMS, queue or callback changes; it links guardi
 synchronously without notifications or SMS dispatch and leaves guardian phone verification
 unverified. Pass 49 (custom report builder) makes no SMS, queue or callback changes either;
 CSV snapshots are written to local disk only, are never emailed or uploaded, and
-`reports:run-scheduled` runs on the scheduler without queueing jobs.
+`reports:run-scheduled` runs on the scheduler without queueing jobs. Pass 50 (scheduled report
+delivery) makes no SMS provider or callback changes either; opt-in scheduled snapshots reuse
+the existing `SendEmailJob`/`SchoolNotificationMail` email attachment queue plumbing for
+email delivery and upload off-site files through a filesystem disk, audited as
+`report.delivery_*` with honest `unconfigured`/failure states and no SMS dispatch.
 
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each

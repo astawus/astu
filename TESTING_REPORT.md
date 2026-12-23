@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-23 (hardening pass 49 - custom report builder)
+Last run: 2026-12-23 (hardening pass 50 - scheduled report delivery)
 Command: `php artisan test --compact`
-Result: **292 passed, 6818 assertions, 0 failures** (51 classes, ~195 s, in-memory SQLite locally; the pass 49 CI `database` job also passes the same 292/6818 suite on MariaDB 10.11)
+Result: **295 passed, 6953 assertions, 0 failures** (51 classes, ~195 s, in-memory SQLite locally; the pass 50 CI `database` job also passes the same 295/6953 suite on MariaDB 10.11)
 
 ## 1. Test environment
 
@@ -46,6 +46,7 @@ Result: **292 passed, 6818 assertions, 0 failures** (51 classes, ~195 s, in-memo
 | `ExamResultsTest` | 4 | 41 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
+| `ReportDeliveryTest` | 3 | 133 | Pass 50 scheduled report delivery: delivery email/offsite configuration requires `reports.export` in addition to route access and is validated/trimmed, `reports.custom`-only updates preserve existing delivery settings and attempts to set delivery are refused (403), cross-school 404 isolation and unique names preserved; scheduled runs email the generated CSV attachment (`Mail::fake()` + sync queue → `sent`) and upload the snapshot plus `.sha256` checksum sidecar to `Storage::fake('offsite')` under `{path}/{school_id}/definition-{id}/{filename}` with `report.delivery_completed` audit and stored `last_delivery_*`; manual snapshots stay local only; honest failure coverage for unconfigured `log` mailer (`unconfigured` `EmailLog`), missing/failed off-site disk with artifact cleanup, partial delivery (`partial` audit), delivery reset when settings change without clearing a valid snapshot, snapshot/type-filter changes clearing delivery state and command failure exit code |
 | `CustomReportBuilderTest` | 4 | 228 | Pass 49 custom report builder: `reports.view` preview/index vs `reports.export` CSV/snapshot download vs `reports.custom` manage gates, cross-school 404 isolation for preview/export/snapshot/update/delete, unique name per school and trimmed duplicate rejection, invalid type/schedule and attendance date range validation, cross-school filter value rejection, stored filters restricted to type-allowed keys and audited creation; CRUD/edit form, active-default and `all` student status filters, attendance status/date range filters, finance category/status filters, results publication/subject filters, dry-run previews (25-row limit, totals, no writes) and streamed filtered CSV content for all four report types; local snapshot generation/download/failure audits, `reports:run-scheduled` dry-run no writes, school-scoped due runs, 1/7/30-day due windows, broken-definition failure exit/status/audit and unknown-school failure, snapshot preservation on name/schedule-only update, snapshot clearing on type/filter change, deletion cleanup and manual snapshot failures |
 | `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
@@ -86,7 +87,7 @@ Result: **292 passed, 6818 assertions, 0 failures** (51 classes, ~195 s, in-memo
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **292** | **6818** | 51 classes |
+| **Total** | **295** | **6953** | 51 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -413,7 +414,12 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   CRUD with type-restricted filters and school-scoped option validation, dry-run previews and
   filtered streaming CSV for students/attendance/finance/results, local snapshot lifecycle
   (manual generation/download, `reports:run-scheduled` dry-run/due/school filter/failure exit,
-  snapshot clearing on definition change, deletion cleanup and audit entries).
+  snapshot clearing on definition change, deletion cleanup and audit entries). Pass 50 adds
+  scheduled report delivery tests: delivery permission/validation/preservation boundaries,
+  `reports.export` gating of delivery configuration, email CSV attachment and off-site
+  upload with `.sha256` checksum sidecar plus audits, manual snapshots remaining local only,
+  honest unconfigured-email/missing-disk/partial-failure outcomes with artifact cleanup,
+  delivery-state reset rules and command failure exit codes.
 
 ## 5. What is not covered by automated tests
 
@@ -421,7 +427,7 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 | --- | --- | --- |
 | PDF visual layout | Binary output; tests assert 200 + `application/pdf` + key content, not pixel layout or Amharic glyphs (see `KNOWN_ISSUES.md` K-24) | Open each PDF in a browser and check formatting |
 | Real SMTP mail delivery | Tests use `Mail::fake()` or the `log` mailer; no SMTP credentials exist here | Configure `MAIL_*` and use Settings → Email delivery → Send test email; check the log status becomes `sent` |
-| Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps and `backup:files` archives) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip), verify the remote objects and checksums |
+| Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps, `backup:files` archives and pass 50 scheduled report snapshots) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`/`REPORT_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip) or `reports:run-scheduled`, verify the remote objects and checksums |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
 | Physical barcode/QR scanning hardware | Tests assert SVG encoding/rendering (Code 128B structure and QR finder/timing/alignment matrix); no printer or barcode scanner hardware is available in this environment | Open a copy label page, print it, scan the barcode with a USB/phone scanner or the QR payload `IEMS:CP:{id}` with a QR reader, then paste/enter it in circulation issue |
 | Live queue worker execution and queue scaling | Tests assert the `jobs`/`failed_jobs` database state, retry payload, audits and 404s with the `sync` queue and synthetic queue rows; no long-running worker daemon, scheduler loop, external paging/alerting, Redis/SQS/Horizon queue or sustained workload is exercised in tests | Run `php artisan queue:work` against the configured database queue, dispatch a job, watch Platform → Queue health counts change, run `php artisan queue:health --fail-on-warning`, fail/retry a job and confirm execution; scale/tuning remains F-41/F-44/F-45 |
@@ -452,7 +458,9 @@ vendor\bin\phpunit --filter=PromotionTest
   suite against MariaDB 10.11 (`DB_CONNECTION=mariadb`); local MariaDB migrations/seeders
   (24 migrations, 91 tables, 87 permissions, 17 roles) were verified in pass 46 and
   re-verified after pass 49 (25 migrations, 92 tables, 88 permissions, 17 roles, including
-  rollback/re-apply of the `report_definitions` migration).
+  rollback/re-apply of the `report_definitions` migration) and after pass 50 (26 migrations,
+  92 tables, 88 permissions, 17 roles, including rollback/re-apply of the delivery-settings
+  migration).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -539,6 +547,9 @@ vendor\bin\phpunit --filter=PromotionTest
   assertions, `lint`, `static`) on 2026-12-22; pass 49 commit `c33c0c1` run `51227228758`
   passed all four jobs (`tests` 292 passed / 6818 assertions on SQLite, `database` MariaDB
   10.11 migrations/seeders + 292 passed / 6818 assertions, `lint`, `static`) on 2026-12-23;
+  pass 50 commit `87d17e4` run `51234301313` passed all four jobs (`tests` 295 passed / 6953
+  assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 295 passed / 6953
+  assertions, `lint`, `static`) on 2026-12-23;
   earlier runs retained their three-job results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty

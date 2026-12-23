@@ -3,6 +3,19 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - hardening pass 50 (2026-12-23)
+
+### Added
+
+- **Opt-in scheduled report snapshot delivery (pass 50)**:
+  - New migration `2026_12_23_025535_add_delivery_settings_to_report_definitions_table.php` adds nullable `delivery_email` (190), boolean `delivery_offsite` (default false), and nullable `last_delivery_at`/`last_delivery_status` (20)/`last_delivery_error` (500) to `report_definitions`; `ReportDefinition` adds honest delivery labels (`Local only`, `Email: …`, `Off-site upload`), status labels (`sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed`), `hasDelivery()`, `deliveryLabel()` and `deliveryStatusLabel()`.
+  - New `App\Services\ReportDeliveryService` delivers a generated local snapshot only when the definition opts in: email attaches the CSV via the existing `EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail` pipeline (attachment preserved across retries; unconfigured `log` mailer records `EmailLog` status `unconfigured` and is not accepted); off-site upload writes `{REPORT_OFFSITE_PATH default reports}/{school_id}/definition-{id}/{filename}` plus a `.sha256` checksum sidecar to the configured `REPORT_OFFSITE_DISK` disk and removes uploaded artifacts on failure. Honest outcomes are `sent` (email sent), `queued` (email queued), `uploaded` (off-site only), `accepted` (both channels accepted), `partial` (one channel failed) and `failed`; each attempt stores `last_delivery_*` and audits `report.delivery_completed`/`report.delivery_partial`/`report.delivery_failed`.
+  - `ReportDefinitionController` validates delivery email/offsite settings, trims email addresses, requires both route access and `reports.export` to configure delivery (`reports.custom`-only updates preserve existing delivery settings and are refused with 403 when attempting to set delivery), resets prior delivery state when delivery settings change without clearing a valid snapshot, and clears snapshot plus delivery state on type/filter changes or snapshot failures.
+  - `RunScheduledReportsCommand` (`reports:run-scheduled {--school=} {--dry-run}`) now shows delivery configuration in dry-run/table output, delivers scheduled snapshots when configured, leaves manual snapshots local only, reports accepted/failed delivery counts and exits failure on any snapshot or delivery failure. `config/reports.php` and `.env.example` add optional `REPORT_OFFSITE_DISK` (empty default) and `REPORT_OFFSITE_PATH` (default `reports`); custom report views show delivery configuration and last delivery status honestly.
+  - New `tests/Feature/ReportDeliveryTest.php` (**3 tests / 133 assertions**) covers delivery permission/validation/preservation boundaries, scheduled email/off-site delivery with audits and statuses, and honest failure cases (unconfigured mailer, missing/failed disk, partial delivery, attachment/checksum cleanup and command failure exit).
+  - Full suite **295 tests / 6953 assertions** across 51 classes; 362 non-vendor routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; dependencies unchanged; new config key `config/reports.php` and env keys `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`.
+  - CI / repository: pass 50 code commit `87d17e4` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51234301313` passed all four jobs (`tests` 295/6953 on SQLite, `database` migrations/seeders + 295/6953 on MariaDB 10.11, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 49 (2026-12-23)
 
 ### Added

@@ -104,7 +104,7 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 25 migrations in total (22 application plus the 3 framework ones) -
+- `migrate` creates 26 migrations in total (23 application plus the 3 framework ones) -
   92 tables in total including framework/Sanctum tables.
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 88 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
@@ -183,7 +183,11 @@ C:\xampp\php\php.exe artisan storage:link
   migration/table, model/factory, service, controller, two views and a scheduled
   `reports:run-scheduled` command) with no config/env changes; re-run `AccessControlSeeder`
   to add the `reports.custom` permission (catalogue now 88 permissions, 17 roles; local
-  MariaDB re-verified 25 migrations, 92 tables, 88 permissions, 17 roles).
+  MariaDB re-verified 25 migrations, 92 tables, 88 permissions, 17 roles). Pass 50 adds
+  scheduled report snapshot delivery (new `config/reports.php` options `REPORT_OFFSITE_DISK`
+  and `REPORT_OFFSITE_PATH`, one `report_definitions` delivery-settings migration, no new
+  permission/role or dependency); local MariaDB re-verified 26 migrations, 92 tables, 88
+  permissions, 17 roles.
 
 ### 2.6 Serve the application
 
@@ -386,7 +390,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 292 passed / 6818 assertions (51 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 295 passed / 6953 assertions (51 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -403,7 +407,9 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51227228758` (commit `c33c0c1`, pass 49) passed all four jobs
+`51234301313` (commit `87d17e4`, pass 50) passed all four jobs
+(`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953, `lint`,
+`static`); previous pass 49 run `51227228758` (commit `c33c0c1`) passed all four jobs
 (`tests` 292/6818 on SQLite, `database` MariaDB 10.11 migrations/seeders + 292/6818, `lint`,
 `static`); pass 48 run `51122509553` (commit `d5190b8`) passed all four jobs
 (`tests` 288/6566 on SQLite, `database` MariaDB 10.11 migrations/seeders + 288/6566, `lint`,
