@@ -713,6 +713,13 @@ optional `.env` settings are commented in `.env.example`:
   plus a `.sha256` sidecar to the configured disk; honest outcomes `sent`, `queued`,
   `uploaded`, `accepted`, `partial`, `failed` are stored on the definition and audited.
   Manual snapshots remain local only; no new dependency, permission or role.
+- Explicit finance adjustment ledger records (pass 51; no `.env` options): 2 web routes
+  under `/finance/adjustments` (`finance.view` list/filters/stats; new `finance.adjust`
+  permission for recording manual credit/debit entries and approved-refund/active-scholarship
+  credit entries with source caps and audits, never mutating payments, receipts, refunds,
+  scholarships or invoice balances/status). New `finance_adjustments` migration/table; no new
+  config/env keys or dependencies; `finance.adjust` is seeded by `AccessControlSeeder` and
+  granted to `finance_officer` plus `school_admin`/`super_admin` wildcards.
 
 ## 8. PDF configuration
 

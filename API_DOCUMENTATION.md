@@ -27,8 +27,11 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **362 routes** (306 web + 53 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 49 added 8 web routes for the custom report builder
+Authoritative non-vendor route totals: **364 routes** (308 web + 53 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 51 added 2 web routes (`GET /finance/adjustments`
+`finance.adjustments.index` under `finance.view` and `POST /finance/adjustments`
+`finance.adjustments.store` under the new `finance.adjust` permission) with no API route
+changes. Pass 50 added no routes. Pass 49 added 8 web routes for the custom report builder
 (`reports.custom.index`, `.store`, `.update`, `.destroy`, `.preview`, `.export`, `.snapshot`
 and `.snapshot.download`) under `reports.view`, `reports.export` and the new `reports.custom`
 permission, with no API route changes. Pass 48 added 6 web routes under the existing
@@ -150,7 +153,12 @@ the new `reports.custom` permission does not alter API tokens' existing ability 
 adds opt-in scheduled report snapshot delivery by email CSV attachment and/or off-site disk
 upload (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`) to the existing `reports:run-scheduled`
 command with honest statuses and audits, plus one `report_definitions` migration; it adds no
-API v1 route, payload or permission changes.
+API v1 route, payload or permission changes. Pass 51 adds web-only explicit finance adjustment
+ledger records (2 web routes under `finance.view`/new `finance.adjust`, one
+`finance_adjustments` migration, explicit entries with source caps and audits that never
+mutate payments, receipts, refunds, scholarships or invoice balances/status); it adds no API
+v1 route or payload changes, and the new `finance.adjust` permission does not alter API
+tokens' existing ability checks.
 
 ## 2. Authentication model
 

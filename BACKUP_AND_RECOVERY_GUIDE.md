@@ -166,7 +166,9 @@ backup/restore behaviour; when a definition opts in, `reports:run-scheduled` ema
 snapshot CSV or uploads it with a `.sha256` sidecar to `REPORT_OFFSITE_DISK` under
 `REPORT_OFFSITE_PATH` (default `reports`), and the local snapshot remains regenerable from
 the saved definition; off-site upload is tested with `Storage::fake` and a real remote bucket
-remains K-43.
+remains K-43. Pass 51 (explicit finance adjustment ledger records) changes no backup/restore
+behaviour; `finance_adjustments` rows are covered by database backups and no files or
+snapshot storage is added.
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

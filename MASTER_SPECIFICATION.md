@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-23 (hardening pass 50 - scheduled report delivery)
+Last updated: 2026-12-23 (hardening pass 51 - explicit finance adjustment ledger records)
 
 ## 1. Vision
 
@@ -193,6 +193,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   payments only.
 - Refunds and scholarships are recorded; refund approval and scholarship application are
   administrative records, not automatic ledger movements.
+- Pass 51 adds explicit finance adjustment ledger records (section 3.40): auditable manual
+  credit/debit entries and approved-refund/active-scholarship credit entries (`finance_adjust`,
+  `/finance/adjustments`) with source caps, tenant validation and audit; entries never mutate
+  payments, receipts, refunds, scholarships or invoice balances/status automatically.
 - Finance reports: billed, collected, outstanding, collection rate, method breakdown.
 
 ### 3.10 Monitoring & evaluation
@@ -1179,6 +1183,50 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953,
   `lint`, `static`).
 
+### 3.40 Explicit finance adjustment ledger records (pass 51)
+
+- New migration `2026_12_23_123141_create_finance_adjustments_table.php` and
+  `App\Models\FinanceAdjustment` model/factory create `finance_adjustments`: `school_id` and
+  `student_id` cascade FKs; nullable `academic_year_id`/`fee_type_id`/`invoice_id`/`refund_id`/
+  `scholarship_id` FKs (null on delete; unique `refund_id` and `scholarship_id` allow one
+  adjustment per source); unique `reference_number` (`ADJ-{SCHOOLCODE}-{YYYYMM}-{5 random
+  uppercase}`); `source` (`manual|refund|scholarship`), `direction` (`credit|debit`), decimal
+  `amount`, `currency` (default `ETB`), `reason`, nullable `recorded_by`/`recorded_at`,
+  timestamps and `(school_id, student_id)`/`(school_id, source)` indexes;
+  `Refund::adjustment()` and `Scholarship::adjustment()` expose has-one relations.
+- New `App\Services\FinanceAdjustmentService` records explicit ledger entries only and never
+  mutates payments, receipts, refunds, scholarships or invoice balances/status. Refund
+  adjustments require an approved same-school refund with no existing adjustment, force
+  `credit`, derive student/year/invoice and cap amount at the approved refund; scholarship
+  adjustments require an active same-school scholarship with no existing adjustment, force
+  `credit`, derive student/year/fee type, enforce the fixed `discount_amount` cap when set
+  and accept an optional same-student invoice; manual adjustments require a same-school
+  student, explicit direction, positive amount (≤ 100,000,000), reason (≤ 1,000 chars) and
+  optional school-scoped year/fee type/same-student invoice. Transactions/locks reject
+  duplicates and invalid sources with `ValidationException`.
+- New `App\Http\Controllers\Finance\AdjustmentController` adds 2 web routes:
+  `GET /finance/adjustments` (`finance.adjustments.index`, gated by `finance.view`) with
+  source/direction/search filters, credit/debit/net stats, eligible approved-refund/active-
+  scholarship target lists and the ledger table; `POST /finance/adjustments`
+  (`finance.adjustments.store`, gated by `finance.adjust`) records entries and audits
+  `finance.adjustment_recorded`. View `resources/views/finance/adjustments/index.blade.php`
+  is CSP-safe, labelled, shows an explicit no-mutation notice (read-only for finance viewers)
+  and adds a sidebar Adjustments link.
+- `AccessControlSeeder` adds `finance.adjust` (Record finance adjustment entries) granted to
+  `finance_officer` plus `school_admin`/`super_admin` wildcards, raising permissions to 89
+  with roles unchanged at 17. New `FinanceAdjustmentTest` **4 tests / 157 assertions** covers
+  permission/role/tenant/validation boundaries, manual entries leaving invoices/payments
+  untouched, approved-refund and active-scholarship entries with caps/duplicate/cross-tenant
+  rejection and no invoice mutation, and direct service validation.
+- Suite **299 tests / 7128 assertions** across 52 classes; **364 routes** (308 web + 53 API
+  v1 + 2 callbacks + 1 CSP report); 27 migrations (24 application + 3 framework), 93 tables,
+  89 permissions, 17 roles, 9 schedules; local MariaDB migration/rollback/re-apply and seeder
+  verified. Pass 51 code pushed to `astawus/astu` (`main`, commit `b97744a`); GitHub Actions
+  CI run `51335504811` passed all four jobs (`tests` 299/7128 on SQLite, `database` MariaDB
+  10.11 migrations/seeders + 299/7128, `lint`, `static`). Limits: entries are explicit ledger
+  records only; no automatic payment/invoice mutation and no full double-entry
+  general-ledger/accounting module (K-42).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1186,7 +1234,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
 | Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
@@ -1215,6 +1263,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   encrypted file archives, `backup:verify`, `backup:decrypt` and `backup:restore-files` CLI
   exist; there is no web restore UI and loading a database dump remains a manual SQL import.
 - Payroll, transport and hostel management.
+- Full double-entry accounting/general-ledger module and automatic payment/invoice mutation
+  from refunds or scholarships — explicit finance adjustment ledger records exist (pass 51,
+  K-42) but postings are not automatic and are not a complete accounting system.
 - Biometric attendance hardware integration.
 
 ## 7. Acceptance criteria (met where stated)

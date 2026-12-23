@@ -1103,3 +1103,51 @@ and seeder verified; dependencies unchanged; new config/env keys `REPORT_OFFSITE
 `REPORT_OFFSITE_PATH`. Remaining product expansion: mobile/PWA client, multi-language UI,
 general-ledger adjustments and further report sources/templates; real SMTP/remote storage
 verification remains K-43; scale items stay F-41/F-44/F-45.
+
+## 37. Explicit finance adjustment ledger records (pass 51)
+
+```mermaid
+flowchart TD
+    A[Finance viewer opens /finance/adjustments] --> B{finance.view?}
+    B -- no --> C[403 forbidden]
+    B -- yes --> D[Show ledger filters/stats/eligible approved refunds and active scholarships]
+    D --> E{finance.adjust for recording?}
+    E -- no --> F[Read-only ledger view and no-mutation notice]
+    E -- yes --> G[Choose source: manual, refund or scholarship]
+    G --> H{Source?}
+    H -- manual --> I[Validate same-school student, credit/debit, positive amount <= 100000000, reason]
+    H -- refund --> J{Approved same-school refund without existing adjustment?}
+    J -- no --> K[Validation error; no entry written]
+    J -- yes --> L[Force credit; derive student/year/invoice; cap amount at refund amount]
+    H -- scholarship --> M{Active same-school scholarship without existing adjustment?}
+    M -- no --> K
+    M -- yes --> N[Force credit; derive student/year/fee type; enforce fixed discount cap; optional same-student invoice]
+    I --> O[Transaction: lock source, generate unique ADJ- reference, insert finance_adjustments row]
+    L --> O
+    N --> O
+    O --> P[Audit finance.adjustment_recorded]
+    P --> Q[Flash success; payments, receipts, refunds, scholarships and invoice balances/status remain unchanged]
+    Q --> R[Ledger lists/filters entry with credit/debit/net stats]
+```
+
+Pass 51 adds explicit adjustment ledger records via `finance_adjustments` (migration
+`2026_12_23_123141`) and `FinanceAdjustmentService`: manual entries require a same-school
+student, explicit `credit|debit` direction, positive amount ≤ 100,000,000 and reason;
+approved-refund entries derive student/year/invoice, force `credit`, allow one per refund
+and cap at the refund amount; active-scholarship entries derive student/year/fee type,
+force `credit`, allow one per scholarship, enforce the fixed `discount_amount` cap when set
+and accept an optional same-student invoice. Recording requires the new `finance.adjust`
+permission (granted to `finance_officer` plus wildcard admins; `finance.view` reads),
+runs in a transaction with unique `ADJ-` references and audits
+`finance.adjustment_recorded`. Entries are explicit ledger records only: payment, receipt,
+refund, scholarship and invoice balances/status are never mutated, and the view clearly
+states this. `FinanceAdjustmentTest` is 4 tests / 157 assertions. Pass 51 run `51335504811`
+on commit `b97744a` passed all four jobs (`tests` 299/7128 on SQLite, `database` MariaDB
+10.11 migrations/seeders + 299/7128, `lint`, `static`). Suite **299 tests / 7128 assertions**
+across 52 classes; 364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report); 27
+migrations (24 application + 3 framework), 93 tables, 89 permissions, 17 roles and 9
+schedules; local MariaDB migration/rollback/re-apply and seeder verified; dependencies and
+config/env keys unchanged. Remaining limits: no automatic payment/invoice mutation and no
+full double-entry general-ledger/accounting module (K-42); live SMS/payment credentials
+(K-01/K-03/K-52) and live SMTP/off-site verification (K-43) remain deferred; mobile/PWA
+client/OpenAPI and multi-language UI remain future product expansion (F-24/F-25).

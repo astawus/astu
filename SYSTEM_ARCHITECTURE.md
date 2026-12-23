@@ -11,17 +11,17 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (306) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 362 routes
+Laravel 13 ── routes/web.php (308) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 364 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery)
-        ├── Eloquent models (77) + BelongsToSchool global scope
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records)
+        ├── Eloquent models (78) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
-        └── MariaDB 10.11 (92 tables, incl. Sanctum/framework tables)
+        └── MariaDB 10.11 (93 tables, incl. Sanctum/framework tables)
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
@@ -43,13 +43,13 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services/Analytics/AnalyticsSummaryService.php` | Passes 40-42 cached M&E dashboard and `/api/v1/analytics/overview` aggregates per school/academic year (`CACHE_VERSION = 'v1'`, `OVERVIEW_CACHE_VERSION = 'v1'`, year- and generation-versioned keys), computed-at/cached/cache-failed metadata (`cached`/`generated_at` in API), `?refresh=1` recompute on both surfaces, TTL `0` disabling cache reads/writes, and cache-store exception fallback to live computation |
 | `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for analytics-relevant models (pass 42 adds `Course`, 18 models); bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
-| `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships and per-school payment instructions |
+| `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions |
 | `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -58,18 +58,19 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 26 migrations total: 23 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings) + 3 framework |
+| `database/migrations` | 27 migrations total: 24 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
-| `database/seeders` | `AccessControlSeeder` (88 permissions, 17 roles, super admin) |
-| `database/factories` | 31 factories used by tests |
+| `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) |
+| `database/factories` | 32 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 51 feature test classes (295 tests) |
+| `tests/Feature` | 52 feature test classes (299 tests) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51234301313`, pass 50, tests 295/6953 on SQLite and
-  295/6953 on MariaDB 10.11, commit `87d17e4`; previous pass 49 run `51227228758`, tests
+  (`astawus/astu`; latest verified run `51335504811`, pass 51, tests 299/7128 on SQLite and
+  299/7128 on MariaDB 10.11, commit `b97744a`; previous pass 50 run `51234301313`, tests
+  295/6953, commit `87d17e4`; previous pass 49 run `51227228758`, tests
   292/6818, commit `c33c0c1`; previous pass 48 run `51122509553`, tests
   288/6566, commit `d5190b8`; previous pass 47 run `51117215885`, tests
   284/6437, commit `167d3a3`; previous pass 46 run `51110008801`, tests
@@ -525,8 +526,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51234301313` passed all four jobs
-  (pass 50, tests 295/6953 on SQLite and 295/6953 on MariaDB, commit `87d17e4`; previous pass
+  the `astawus/astu` repository; latest verified run `51335504811` passed all four jobs
+  (pass 51, tests 299/7128 on SQLite and 299/7128 on MariaDB, commit `b97744a`; previous pass
+  50 run `51234301313`, tests 295/6953, commit `87d17e4`; previous pass
   49 run `51227228758`, tests 292/6818, commit `c33c0c1`; previous pass 48 run
   `51122509553`, tests 288/6566, commit `d5190b8`; previous pass 47 run
   `51117215885`, tests 284/6437, commit `167d3a3`; previous pass 46 run
@@ -921,6 +923,34 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`.
   Commit `87d17e4`; GitHub Actions CI run `51234301313` passed all four jobs (`tests`
   295/6953 on SQLite, `database` MariaDB migrations/seeders + 295/6953, `lint`, `static`).
+
+  Pass 51 adds explicit finance adjustment ledger records without automatic payment/invoice
+  mutation: new `finance_adjustments` migration `2026_12_23_123141` and `FinanceAdjustment`
+  model/factory (school/student cascade FKs, nullable academic_year/fee_type/invoice/refund/
+  scholarship FKs with unique refund/scholarship sources, unique `ADJ-` reference, source
+  `manual|refund|scholarship`, direction `credit|debit`, decimal amount/currency, reason,
+  `recorded_by`/`recorded_at`, school+student and school+source indexes),
+  `Refund::adjustment()`/`Scholarship::adjustment()` has-one relations. `FinanceAdjustmentService`
+  records explicit manual entries (same-school student, direction, positive amount and
+  reason), approved-refund credit-only entries (one per refund, capped at refund amount,
+  deriving student/year/invoice) and active-scholarship credit-only entries (one per
+  scholarship, fixed-discount cap when set, deriving student/year/fee type, optional
+  same-student invoice) in transactions with `ValidationException` errors and no mutation
+  of payments, receipts, refunds, scholarships or invoice balances/status.
+  `Finance\AdjustmentController` adds 2 web routes: `GET /finance/adjustments`
+  (`finance.adjustments.index`, `finance.view`) with filters/stats/eligible target lists and
+  `POST /finance/adjustments` (`finance.adjustments.store`, new `finance.adjust`) auditing
+  `finance.adjustment_recorded`; the CSP-safe labelled view
+  `resources/views/finance/adjustments/index.blade.php` shows a no-mutation notice and the
+  sidebar gains an Adjustments link. `AccessControlSeeder` adds `finance.adjust` granted to
+  `finance_officer` plus `school_admin`/`super_admin` wildcards (89 permissions, 17 roles).
+  New `FinanceAdjustmentTest` 4 tests / 157 assertions; suite **299/7128** across 52 classes;
+  364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report), 27 migrations (24
+  application + 3 framework), 93 tables, 89 permissions, 17 roles and 9 schedules; local
+  MariaDB migration/rollback/re-apply and seeder verified; dependencies and config/env keys
+  unchanged. Commit `b97744a`; GitHub Actions CI run `51335504811` passed all four jobs
+  (`tests` 299/7128 on SQLite, `database` MariaDB migrations/seeders + 299/7128, `lint`,
+  `static`).
 
 ## 12. Extension points
 

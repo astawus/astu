@@ -31,6 +31,12 @@ erDiagram
     SCHOOLS ||--o{ LIBRARY_LOANS : lends
     SCHOOLS ||--o{ REPORT_DEFINITIONS : defines
     USERS ||--o{ REPORT_DEFINITIONS : "creates/updates"
+    SCHOOLS ||--o{ FINANCE_ADJUSTMENTS : records
+    STUDENTS ||--o{ FINANCE_ADJUSTMENTS : adjusted_for
+    USERS ||--o{ FINANCE_ADJUSTMENTS : records
+    INVOICES ||--o{ FINANCE_ADJUSTMENTS : "optional invoice"
+    REFUNDS ||--o| FINANCE_ADJUSTMENTS : "optional source (max one)"
+    SCHOLARSHIPS ||--o| FINANCE_ADJUSTMENTS : "optional source (max one)"
     LIBRARY_TITLES ||--o{ LIBRARY_COPIES : has
     LIBRARY_COPIES ||--o{ LIBRARY_LOANS : lent_as
     STUDENTS ||--o{ LIBRARY_LOANS : borrows
@@ -146,6 +152,7 @@ erDiagram
 | Exam ↔ marks | 1:N | Unique per student; absent represented explicitly |
 | Course ↔ enrolments | 1:N | Unique per student; duplicates return the existing row |
 | Invoice ↔ payments | 1:N | Only verified payments affect `amount_paid`/`balance` |
+| Finance adjustments ↔ refunds/scholarships/students | 1:N / 0..1 per source | Pass 51 `finance_adjustments` rows record explicit manual/refund/scholarship credit/debit ledger entries for one school/student; `refund_id`/`scholarship_id` are unique and nullable, and optional academic year/fee type/invoice references are null on delete; entries never mutate payment, refund, scholarship or invoice rows |
 | Model ↔ predictions | 1:N | Train/test split retained for diagnostics |
 | SMS campaign ↔ outbox messages | 1:N | Morph `notifiable` (`SmsCampaign`); each recipient has an idempotent `sms.campaign` row (`campaign:{id}:{sha1(phone)}`); `scheduled_at`/`failure_reason` added in pass 9, scheduled campaigns have no outbox rows until queued |
 | School ↔ staff attendance locks | 1:N per date | One lock per `(school_id, date)` (unique); blocks direct register saves for that date |
@@ -216,8 +223,16 @@ delivery opt-in/state columns (`delivery_email`, `delivery_offsite`, `last_deliv
 `last_delivery_status`, `last_delivery_error`) on `report_definitions`; off-site copies of
 scheduled snapshots (with `.sha256` sidecars) live outside the database on the configured
 `REPORT_OFFSITE_DISK` under `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}`,
-so no entity, relationship or new table is added. 26 migrations (23 application + 3 framework)
-/ 92 tables.
+so no entity, relationship or new table is added. Pass 51 (explicit finance adjustment
+ledger records) adds the `FinanceAdjustment` entity/table `finance_adjustments`: each row
+belongs to one school and student (cascade deletes), optionally references one academic
+year, fee type, invoice, refund or scholarship (null on delete; unique `refund_id` and
+`scholarship_id` allow at most one adjustment per source), and stores the recording user
+(nullable, null on delete); `Refund`/`Scholarship` expose has-one `adjustment()` relations.
+`reference_number` is unique and entries carry `source` (`manual|refund|scholarship`),
+`direction` (`credit|debit`), amount/currency, reason and `recorded_at`; no payment,
+receipt, refund, scholarship or invoice row is mutated. 27 migrations (24 application + 3
+framework) / 93 tables.
 
 ## Identity rule
 

@@ -242,7 +242,9 @@ CSV snapshots are written to local disk only, are never emailed or uploaded, and
 delivery) makes no SMS provider or callback changes either; opt-in scheduled snapshots reuse
 the existing `SendEmailJob`/`SchoolNotificationMail` email attachment queue plumbing for
 email delivery and upload off-site files through a filesystem disk, audited as
-`report.delivery_*` with honest `unconfigured`/failure states and no SMS dispatch.
+`report.delivery_*` with honest `unconfigured`/failure states and no SMS dispatch. Pass 51
+(explicit finance adjustment ledger records) makes no SMS, queue or callback changes;
+adjustment entries are explicit finance ledger rows with no notifications or SMS dispatch.
 
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each

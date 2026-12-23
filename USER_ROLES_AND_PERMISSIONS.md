@@ -108,7 +108,13 @@ one school.
   snapshot delivery) adds no permissions, roles or grants and no seeder re-run is required;
   configuring delivery requires both the existing route access and `reports.export` (so
   `reports.custom`-only updates preserve delivery settings and attempting to set delivery
-  returns 403), and the 8 report routes are unchanged.
+  returns 403), and the 8 report routes are unchanged. Pass 51 (explicit finance adjustment
+  ledger records) adds the `finance.adjust` permission (catalogue 88 → 89; roles unchanged
+  at 17) granted to `finance_officer` (plus `super_admin`/`school_admin` via wildcard), so
+  re-run `AccessControlSeeder` on existing databases; `GET /finance/adjustments`
+  (`finance.adjustments.index`) is gated by the existing `finance.view` permission and
+  `POST /finance/adjustments` (`finance.adjustments.store`) by `finance.adjust`. Recording
+  entries never mutates payments, receipts, refunds, scholarships or invoice balances/status.
 
 ## 2. Role catalogue
 
@@ -124,7 +130,7 @@ one school.
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
 | `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/publish/grade/library, messages |
 | `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
-| `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export/custom, LMS enrol |
+| `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/adjust/configure/reports, reports export/custom, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
 | `librarian` | Librarian | School | LMS view/library manage, physical library catalogue manage + loans manage, students view, reports, messages |
 | `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit view/export, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
@@ -152,7 +158,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (88 entries)
+## 3. Permission catalogue (89 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -231,14 +237,20 @@ and loan renewals under `library.loans.manage`; both are granted to `librarian` 
 fine invoices remain under `finance.*` and manual verification under `finance.verify`.
 
 ### Finance
-`finance.view`, `finance.manage`, `finance.verify`, `finance.refund`, `finance.configure`,
-`finance.reports`
+`finance.view`, `finance.manage`, `finance.verify`, `finance.refund`, `finance.adjust`,
+`finance.configure`, `finance.reports`
 
 `finance.configure` guards `/finance/settings` (per-school `payment_instructions` and
 `payment_contact` stored in the school `settings` JSON, saved with `finance.settings_updated`
 audit and shown on student/parent portal invoice pages). Held by `finance_officer` and
 `school_admin` (wildcard). Payment gateway credentials remain under `integrations.manage`
-on the Settings screen.
+on the Settings screen. Pass 51 adds `finance.adjust` (Record finance adjustment entries),
+granted to `finance_officer` and `school_admin` (plus `super_admin` wildcard), guarding
+`POST /finance/adjustments` for manual credit/debit entries and approved-refund/active-
+scholarship credit entries (`recorded_by` audit `finance.adjustment_recorded`); the ledger
+list at `GET /finance/adjustments` uses existing `finance.view`, so users who only hold
+`finance.view` (or other finance read access) see a read-only ledger and no recording form.
+No other named role receives `finance.adjust`.
 
 ### Analytics and reporting
 `analytics.view`, `analytics.predict`, `indicators.manage`, `reports.view`, `reports.export`,
@@ -325,6 +337,8 @@ conversations) and allows opening threads the moderator does not participate in.
 | Release rejected payment transaction reference | `finance.payments.release-reference` | `finance.verify` |
 | Request refunds / record scholarships | `finance.refunds.store`, `finance.scholarships.store/toggle/destroy` | `finance.manage` |
 | Approve/reject refunds | `finance.refunds.approve/reject` | `finance.refund` |
+| View explicit finance adjustment ledger | `finance.adjustments.index` | `finance.view` |
+| Record manual/refund/scholarship finance adjustment entry (no automatic payment/invoice mutation) | `finance.adjustments.store` | `finance.adjust` |
 | Course discussions | `lms.discussions.index/store/reply` | `lms.view` + participant/manager rule |
 | Moderate discussions | `lms.discussions.moderate` | `discussions.moderate` |
 | View course certificate | `lms.course-certificates.show` | `lms.view` + owner/manager/instructor rule |

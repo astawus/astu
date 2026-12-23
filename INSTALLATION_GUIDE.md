@@ -104,17 +104,20 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 26 migrations in total (23 application plus the 3 framework ones) -
-  92 tables in total including framework/Sanctum tables.
-- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 88 permissions, 17 roles and one
+- `migrate` creates 27 migrations in total (24 application plus the 3 framework ones) -
+  93 tables in total including framework/Sanctum tables.
+- `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 89 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
-  database after upgrading so new permission grants such as pass 17 `audit.export` and pass
-  39 `platform.queue.manage` are applied; pass 19 and pass 18 made no permission or role
+  database after upgrading so new permission grants such as pass 17 `audit.export`, pass 39
+  `platform.queue.manage`, pass 49 `reports.custom` and pass 51 `finance.adjust` are applied;
+  pass 19 and pass 18 made no permission or role
   changes; pass 20, pass 21, pass 22, pass 23,
   pass 24, pass 25, pass 26, pass 27, pass 28, pass 29, pass 30, pass 31, pass 32, pass 33, pass 34, pass 35, pass 36, pass 37 and pass 38 made no
   permission or role changes; pass 39 adds `platform.queue.manage` granted to `super_admin`
   via wildcard and `multi_school_admin` via `platform.*` only, no school roles; passes 40
-  and 41 make no permission or role changes).
+  and 41 make no permission or role changes; pass 49 adds `reports.custom`; pass 50 makes
+  no permission/role changes; pass 51 adds `finance.adjust` granted to `finance_officer`
+  plus `school_admin`/`super_admin` wildcards).
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `style-src 'self'`, `report-uri`/`report-to`
@@ -187,7 +190,13 @@ C:\xampp\php\php.exe artisan storage:link
   scheduled report snapshot delivery (new `config/reports.php` options `REPORT_OFFSITE_DISK`
   and `REPORT_OFFSITE_PATH`, one `report_definitions` delivery-settings migration, no new
   permission/role or dependency); local MariaDB re-verified 26 migrations, 92 tables, 88
-  permissions, 17 roles.
+  permissions, 17 roles. Pass 51 adds explicit finance adjustment ledger records (new
+  `finance_adjustments` migration/table, model/factory, service, controller, view and the
+  `finance.adjust` permission granted to `finance_officer` plus wildcard admins; no
+  config/env or dependency changes); re-run `AccessControlSeeder` to apply the new
+  permission. Local MariaDB re-verified 27 migrations, 93 tables, 89 permissions, 17 roles
+  after applying, rolling back and re-applying
+  `2026_12_23_123141_create_finance_adjustments_table`.
 
 ### 2.6 Serve the application
 
@@ -390,8 +399,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 295 passed / 6953 assertions (51 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 299 passed / 7128 assertions (52 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
@@ -407,7 +416,9 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51234301313` (commit `87d17e4`, pass 50) passed all four jobs
+`51335504811` (commit `b97744a`, pass 51) passed all four jobs
+(`tests` 299/7128 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7128, `lint`,
+`static`); previous pass 50 run `51234301313` (commit `87d17e4`) passed all four jobs
 (`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953, `lint`,
 `static`); previous pass 49 run `51227228758` (commit `c33c0c1`) passed all four jobs
 (`tests` 292/6818 on SQLite, `database` MariaDB 10.11 migrations/seeders + 292/6818, `lint`,

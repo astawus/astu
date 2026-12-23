@@ -5,7 +5,7 @@ Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additiv
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php` and
 `database/migrations/2026_12_23_*.php`
-(26 migrations on disk: 23 application + 3 framework; 92 tables).
+(27 migrations on disk: 24 application + 3 framework; 93 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -70,7 +70,13 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   default false), `last_delivery_at` (nullable timestamp), `last_delivery_status` (nullable
   string 20) and `last_delivery_error` (nullable string 500); still 92 tables (26 migrations =
   23 application + 3 framework, 88 permissions, 17 roles). Local MariaDB applied, rolled back
-  (step 1) and re-applied the pass 50 migration and re-ran the seeder cleanly.
+  (step 1) and re-applied the pass 50 migration and re-ran the seeder cleanly. Pass 51
+  (explicit finance adjustment ledger records) adds
+  `2026_12_23_123141_create_finance_adjustments_table` creating the `finance_adjustments`
+  table (explicit manual/refund/scholarship credit/debit ledger entries; 27 migrations = 24
+  application + 3 framework, 93 tables, 89 permissions, 17 roles). Local MariaDB applied,
+  rolled back (step 1) and re-applied the pass 51 migration and re-ran the seeder cleanly
+  (89 permissions, 17 roles).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -538,6 +544,20 @@ matched confirmations keep the payment pending and set `processed=true`.
 `school_id`, `student_id`, `fee_type_id`, `name`, `discount_percent`, `discount_amount`,
 `academic_year_id`, `is_active`, `approved_by`.
 
+### `finance_adjustments` (migration `2026_12_23_123141`)
+`school_id` (FK → `schools`, cascade delete), `student_id` (FK → `students`, cascade
+delete), `academic_year_id`/`fee_type_id`/`invoice_id`/`refund_id`/`scholarship_id`
+(nullable FKs, null on delete; unique `refund_id` and unique `scholarship_id` enforce one
+adjustment per approved refund/active scholarship), `reference_number` (unique, `ADJ-`
+prefix), `source` (`manual|refund|scholarship`, default `manual`), `direction`
+(`credit|debit`, default `credit`), `amount` (`decimal(12,2)`), `currency` (default
+`ETB`), `reason`, `recorded_by` (nullable FK → `users`, null on delete), `recorded_at`
+(nullable timestamp), `created_at`/`updated_at`; indexes `(school_id, student_id)` and
+`(school_id, source)`. Records are explicit ledger entries only: refund/scholarship sources
+derive student/year/fee-type/invoice fields and force `credit` with caps, manual entries
+require a same-school student, direction, positive amount ≤ 100,000,000 and reason; no
+payment, receipt, refund, scholarship or invoice row is automatically mutated.
+
 ### `predictive_models`
 `school_id`, `name`, `version`, `target`, `features` (JSON), `sample_size`, `train_size`,
 `test_size`, `r_squared`, `mae`, `rmse`, `coefficients` (JSON), `intercept`, `notes`,
@@ -603,4 +623,5 @@ records honest delivery state/audits.
 | Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; profile regeneration requires the current password plus a valid TOTP/remaining recovery code (5 attempts/60 s per user+IP), replaces all 8 hashes while preserving the TOTP secret, and audits success/failure; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |
 | Queue health and failed-job integrity | `QueueHealthService` reads `jobs`/`failed_jobs` only when the configured drivers are `database`/`database-uuids` (other drivers show honest `n/a` warnings); failed-job retry requires a known non-`sync` connection and valid JSON payload, resets `attempts` to 0, clears an already-expired `retryUntil`, pushes the stored payload before deleting the failed row (failures leave the row intact), and neither retry nor forget claims delivery; actions require `platform.queue.manage` and audit `system.queue_job_retried`/`system.queue_job_forgotten`. Pass 43 adds read-only `oldest_reserved_at` and the scheduled `queue:health` command (stale pending, reserved beyond `retry_after`, failed-job and unmonitorable-driver warnings; logs codes only, never mutates queue rows) |
+| Finance adjustment ledger integrity (pass 51) | Unique `reference_number` (`ADJ-`), unique `refund_id` and `scholarship_id` prevent duplicate source entries; `FinanceAdjustmentService` runs in transactions with row locks, requires same-school approved refunds (credit only, capped at refund amount, derives student/year/invoice) or active same-school scholarships (credit only, fixed-discount cap when set, derives student/year/fee type, optional same-student invoice), and requires manual entries to use a same-school student with explicit `credit|debit` direction, positive amount ≤ 100,000,000 and reason. Entries are explicit ledger records only and never mutate payments, receipts, refunds, scholarships or invoice balances/status; recording audits `finance.adjustment_recorded` |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

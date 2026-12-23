@@ -719,10 +719,36 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > migration/rollback/re-apply and seeder verified; no dependency changes. Pushed to
 > `astawus/astu` (`main`, commit `87d17e4`); GitHub Actions CI run `51234301313` passed all
 > four jobs (`tests` 295/6953 on SQLite, `database` MariaDB migrations/seeders + 295/6953,
-> `lint`, `static`). Remaining product expansion: F-24/F-25, mobile/PWA client, multi-language
-> UI, general-ledger adjustments and more report data sources/formatting (F-27 scheduled
-> email/off-site delivery is now implemented; real SMTP/remote storage verification remains
-> K-43); scale items stay F-41/F-44/F-45.
+> `lint`, `static`).
+>
+> Pass 51 added explicit finance adjustment ledger records (Phase 7 finance follow-up):
+> new `finance_adjustments` table/migration `2026_12_23_123141_create_finance_adjustments_table.php`
+> and `FinanceAdjustment` model/factory (school/student cascade FKs, nullable academic_year/
+> fee_type/invoice/refund/scholarship FKs with unique refund/scholarship sources, unique
+> `ADJ-` reference, source `manual|refund|scholarship`, direction `credit|debit`, decimal
+> amount/currency, reason, `recorded_by`/`recorded_at` and school+student/school+source
+> indexes); `FinanceAdjustmentService` recording explicit manual entries (same-school student,
+> direction, positive amount and reason), approved-refund credit-only entries (one per
+> refund, capped at refund amount, deriving student/year/invoice) and active-scholarship
+> credit-only entries (one per scholarship, fixed-discount cap when set, deriving
+> student/year/fee type, optional same-student invoice) without mutating payments, receipts,
+> refunds, scholarships or invoice balances/status; `Finance\AdjustmentController` adding 2
+> web routes (`GET /finance/adjustments` under `finance.view`, `POST /finance/adjustments`
+> under new `finance.adjust` with audit `finance.adjustment_recorded`) and a CSP-safe
+> labelled view with a no-mutation notice; `finance.adjust` granted to `finance_officer`
+> plus `school_admin`/`super_admin` wildcards. New `FinanceAdjustmentTest` **4 tests / 157
+> assertions**; full suite **299 tests / 7128 assertions** across 52 classes; 364 routes (308
+> web + 53 API v1 + 2 callbacks + 1 CSP report); 27 migrations (24 application + 3
+> framework), 93 tables, 89 permissions, 17 roles and 9 schedules; local MariaDB
+> migration/rollback/re-apply and seeder verified; no dependency or config/env changes.
+> Pushed to `astawus/astu` (`main`, commit `b97744a`); GitHub Actions CI run `51335504811`
+> passed all four jobs (`tests` 299/7128 on SQLite, `database` MariaDB migrations/seeders +
+> 299/7128, `lint`, `static`). Remaining product expansion: F-24/F-25, mobile/PWA client,
+> multi-language UI, more report data sources/formatting (F-27 scheduled email/off-site
+> delivery is implemented; real SMTP/remote storage verification remains K-43) and a full
+> double-entry general-ledger/accounting module with automatic postings (pass 51 added only
+> explicit adjustment ledger records; automatic payment/invoice mutation is still
+> intentionally not done); scale items stay F-41/F-44/F-45.
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
@@ -786,9 +812,11 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > blocking), pass 48 added the guardians CSV import wizard (dry-run preview, error
 > report, guardian linking via the admission service), pass 49 added the custom report
 > builder (saved definitions, dry-run previews, filtered CSV exports and local scheduled
-> snapshots), and pass 50 added opt-in scheduled report snapshot delivery by email CSV
+> snapshots), pass 50 added opt-in scheduled report snapshot delivery by email CSV
 > attachment and/or off-site disk upload (honest statuses/audits, `REPORT_OFFSITE_DISK`/
-> `REPORT_OFFSITE_PATH`);
+> `REPORT_OFFSITE_PATH`), and pass 51 added explicit finance adjustment ledger records
+> (`finance_adjustments`, `finance.adjust`, manual/refund/scholarship credit-debit entries
+> with caps and audits, no automatic payment/invoice mutation);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-31-F-33, F-35, F-37, F-41-F-50 plus F-27 additional data sources/report
@@ -810,6 +838,12 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-22 | Payment gateway sandbox mode | Implemented (`mode=sandbox`, `SandboxPaymentGateway`, `sandbox_initiated`, `SBX-...`, no network); future provider sandbox environments can use the same mode with provider-specific adapters | Never silently treat sandbox as live |
 
 ## 3. Product expansion
+
+> Explicit finance adjustment ledger records for manual corrections and approved
+> refunds/scholarships were delivered in pass 51 (`finance_adjustments`, `finance.adjust`,
+> `/finance/adjustments`, capped/audited entries that never mutate payments or invoices).
+> A full double-entry general-ledger/accounting module with automatic postings remains a
+> future enhancement (K-42).
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |

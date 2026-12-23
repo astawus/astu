@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**295 tests / 6953 assertions**, 51 classes). Real SMS delivery and real online
+> passes (**299 tests / 7128 assertions**, 52 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -29,7 +29,7 @@ analytics.
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30 |
+| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30, `reports:run-scheduled` daily 02:45 (scheduled snapshots with opt-in delivery) |
 
 ## Quick start (XAMPP on Windows)
 
@@ -173,8 +173,17 @@ absence SMS and email templates, the student number format and an audit row.
   `/api/v1/portal/*/library-loans`) (`library.catalogue.manage`,
   `library.loans.manage`).
 - Finance: fee types/structures, invoice generation, payments with finance verification,
-  receipts, refunds/scholarships (records), LMS access fee gating, library fine invoices,
-  finance reports. Portal invoice pages show the school's online gateway state
+  receipts, refunds/scholarships (records), explicit adjustment ledger records (pass 51),
+  LMS access fee gating, library fine invoices, finance reports. Adjustment records
+  (`/finance/adjustments`, `finance.view` read, `finance.adjust` record) post auditable
+  `manual|refund|scholarship` credit/debit entries with unique `ADJ-` references; refund
+  adjustments require an approved same-school refund (one per refund, capped at the refund
+  amount), scholarship adjustments require an active same-school scholarship (fixed discount
+  cap when set), both force credit and derive student/year/invoice fields, while manual
+  entries require a same-school student, explicit direction and reason. Entries are explicit
+  ledger records only: payments, receipts, refunds, scholarships and invoice balances/status
+  are never changed automatically, and this is not a full accounting/general-ledger module.
+  Portal invoice pages show the school's online gateway state
   (live/sandbox/unconfigured reason) and offer pending-only online payment initiation
   alongside manual reference submission.
 - M&E: dashboards, per-school analytics, OLS regression training with persisted
@@ -185,9 +194,11 @@ absence SMS and email templates, the student number format and an audit row.
   streaming CSV exports and scheduled snapshots (`reports:run-scheduled` daily 02:45) plus the
   `reports.custom` permission; pass 50 adds opt-in scheduled snapshot delivery by email CSV
   attachment and/or off-site disk upload with `.sha256` sidecars, honest statuses and audits
-  (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`). Pass 27 adds
+  (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`). Pass 51 adds explicit finance adjustment
+  ledger records (`finance_adjustments`, `finance.adjust` permission, two web routes, no
+  automatic payment/invoice mutation). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 26 after pass 50; 92 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 27 after pass 51; 93 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -311,8 +322,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51234301313` passed all four jobs (`tests` 295/6953, `database` 295/6953 on
-  MariaDB 10.11, `lint`, `static`) on commit `87d17e4`, pass 50; previous pass 49 run
+  verified run `51335504811` passed all four jobs (`tests` 299/7128, `database` 299/7128 on
+  MariaDB 10.11, `lint`, `static`) on commit `b97744a`, pass 51; previous pass 50 run
+  `51234301313` passed all four jobs (`tests` 295/6953, `database` 295/6953 on MariaDB
+  10.11, `lint`, `static`) on commit `87d17e4`; previous pass 49 run
   `51227228758` passed all four jobs (`tests` 292/6818, `database` 292/6818 on MariaDB
   10.11, `lint`, `static`) on commit `c33c0c1`; previous pass 48 run
   `51122509553` passed all four jobs (`tests` 288/6566, `database` 288/6566 on MariaDB
@@ -362,7 +375,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **295 tests** across 51 classes covering tenancy, RBAC, two-factor
+  **299 tests** across 52 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
@@ -388,7 +401,9 @@ absence SMS and email templates, the student number format and an audit row.
   tenant isolation, filter validation, all four preview/CSV report types, local snapshot
   lifecycle and scheduled `reports:run-scheduled` behaviour (pass 49), scheduled report
   delivery by email attachment and off-site upload with honest failure states and audits
-  (pass 50), and accessibility document structure, labels,
+  (pass 50), explicit finance adjustment ledger permissions, validation, tenant boundaries,
+  approved-refund/scholarship caps and no payment/invoice mutation (pass 51), and
+  accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
   alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
   tests.
@@ -420,9 +435,10 @@ absence SMS and email templates, the student number format and an audit row.
   outcome rather than claiming success.
 - Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 295/6953, `database` 295/6953 on
-  MariaDB 10.11, `lint`, `static`; pass 50 latest verified run `51234301313`, commit
-  `87d17e4`, tests 295/6953 on SQLite and MariaDB; previous pass 49 run `51227228758`,
+  GitHub in `astawus/astu` and passes all jobs (`tests` 299/7128, `database` 299/7128 on
+  MariaDB 10.11, `lint`, `static`; pass 51 latest verified run `51335504811`, commit
+  `b97744a`, tests 299/7128 on SQLite and MariaDB; previous pass 50 run `51234301313`,
+  commit `87d17e4`, tests 295/6953; previous pass 49 run `51227228758`,
   commit `c33c0c1`, tests 292/6818; previous pass 48 run `51122509553`,
   commit `d5190b8`, tests 288/6566; previous pass 47 run `51117215885`,
   commit `167d3a3`, tests 284/6437; previous pass 46 run `51110008801`,
