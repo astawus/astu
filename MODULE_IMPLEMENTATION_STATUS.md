@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-22 (hardening pass 48 - guardians CSV import wizard) - Test suite: `php artisan test --compact` → **288 passed, 6566 assertions** across 50 classes on SQLite locally and on MariaDB 10.11 in CI; 354 routes (298 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 24 migrations (21 application + 3 framework); 91 tables; 87 permissions; 17 roles
+Last verified: 2026-12-23 (hardening pass 49 - custom report builder) - Test suite: `php artisan test --compact` → **292 passed, 6818 assertions** across 51 classes on SQLite locally and on MariaDB 10.11 in CI; 362 routes (306 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 25 migrations (22 application + 3 framework); 92 tables; 88 permissions; 17 roles
 
 Status legend:
 
@@ -92,6 +92,7 @@ Status legend:
 | 71 | MariaDB CI database job and portable database backup test (pass 46) | **Verified** | `.github/workflows/ci.yml` adds a fourth `database` job (`Database (PHP 8.3 · MariaDB 10.11)`) with a `mariadb:10.11` service container (`healthcheck.sh --connect --innodb_initialized`, `DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`, `DB_PORT='3306'`, database/user `iems`), `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`, `migrate:status` and the full `php artisan test --compact` suite on MariaDB; `DatabaseBackupTest::test_in_memory_sqlite_database_cannot_be_backed_up()` temporarily selects `sqlite` `:memory:` and restores the default (class remains 12/133); local MariaDB completed all 24 migrations (21 application + 3 framework), 91 tables, 87 permissions and 17 roles after resuming a timed-out `migrate:fresh`; CI run `51110008801` on commit `050d9db` passed all four jobs (`tests` 280/6322 SQLite, `database` MariaDB migrations/seeders + 280/6322, `lint`, `static`); no route (342), migration, table (91), permission (87), role (17), dependency, config/env or Blade view changes |
 | 72 | Exam marks CSV import wizard (pass 47) | **Verified** | New `App\Services\ExamMarkImportService` (BOM-stripping header parsing, mapping aliases for `student_number`, `roll_number`, `marks_obtained`, `absent`, `remarks`, duplicate/required mapping errors, dry-run row validation against active students enrolled in the exam's section/school, duplicate/mismatched/ambiguous roll checks, absence flag parsing, `0..max_marks` numeric marks, absent-with-marks refusal, remarks ≤255, local-disk state per school/user/exam with one-day pruning) and `App\Http\Controllers\ExamMarkImportController` with 6 web routes under `can:exams.marks` (`exams.marks.import.form`, `.template`, `.analyze` via the `student_csv` profile, `.preview` dry-run sample of 25 rows, `.confirm` upserting `exam_marks` on `exam_id` + `student_id` while preserving `entered_by`, setting `updated_by`, auditing `exam.marks_imported` and deleting state, `.errors` CSV report); locked/published exams block changes (403 on error report). New `resources/views/exams/marks-import.blade.php` three-stage wizard (no inline scripts/styles) and **Import CSV** link on `resources/views/exams/show.blade.php`; new `ExamMarkImportTest` **4 tests / 109 assertions**; suite **284/6437** across 49 classes; 348 routes (292 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules and dependencies unchanged; no new config/env keys; CI run `51117215885` on commit `167d3a3` passed all four jobs |
 | 73 | Guardians CSV import wizard (pass 48) | **Verified** | New `App\Services\GuardianImportService` (BOM-stripping header parsing, mapping aliases for `student_number`, `full_name`, `phone`, `relationship`, `alt_phone`, `email`, `address`, `language`, `preferred_channel`, `is_primary`, `is_emergency`, duplicate/required mapping errors, dry-run row validation against active students in the current school, duplicate student+phone detection, phone/email/length/boolean/channel checks, local-disk state per school/user with one-day pruning) and `App\Http\Controllers\GuardianImportController` with 6 web routes under `can:guardians.manage` (`students.guardians.import.form`, `.template`, `.analyze` via the `student_csv` profile, `.preview` dry-run sample of 25 rows, `.confirm` linking via `StudentAdmissionService::linkGuardian()` in per-row transactions while reusing guardians by phone, keeping the first guardian primary and `phone_verified_at` null, auditing `guardian.imported` and deleting state, `.errors` CSV report). New `resources/views/students/guardians-import.blade.php` three-stage wizard (no inline scripts/styles) and **Import guardians** link on `resources/views/students/index.blade.php`; new `GuardianImportWizardTest` **4 tests / 123 assertions**; suite **288/6566** across 50 classes; 354 routes (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91 tables, 87 permissions, 17 roles, 8 schedules and dependencies unchanged; no new config/env keys; CI run `51122509553` on commit `d5190b8` passed all four jobs |
+| 74 | Custom report builder with saved definitions and local snapshots (pass 49) | **Verified** | New `report_definitions` table/model/factory (`2026_12_23_020656_create_report_definitions_table.php`, `App\Models\ReportDefinition`): school-scoped unique name, `type` (`students|attendance|finance|results`), JSON `filters`, `schedule` (`none|daily|weekly|monthly`), snapshot state (`last_run_at`, `last_status`, `last_row_count`, `last_error`), `created_by`/`updated_by`, 1/7/30-day `isDue()` intervals. New `App\Services\ReportBuilderService` validates school-scoped type-specific filters, normalizes allowed keys, describes filters, runs dry-run previews (first 25 rows plus total, no writes), streams filtered CSV in 500-row chunks and writes local-only snapshots under `reports/{schoolId}/definition-{id}.csv` (failures remove partial files, set `last_status=failed`/`last_error` and audit `report.snapshot_failed`; success audits `report.snapshot_generated`; never emailed/uploaded). New `App\Http\Controllers\ReportDefinitionController` adds 8 web routes: `reports.custom.index`/`preview` under `reports.view`, `export`/`snapshot.download` under `reports.export`, and `store`/`update`/`destroy`/`snapshot` under the new `reports.custom` permission; `ensureTenant()` returns 404 cross-school, type/filter changes clear stale snapshots, deletion clears snapshots, audits record `report.definition_created`/`updated`/`deleted`. New `RunScheduledReportsCommand` (`reports:run-scheduled {--school=} {--dry-run}`, daily 02:45, `withoutOverlapping()`) handles due school-scoped snapshots with failure exit code. Views `reports/custom/index.blade.php`/`preview.blade.php` plus **Custom reports** link on reports index; `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`, `principal`, `academic_director`, `registrar`, `exam_officer`, `finance_officer` (plus `school_admin`/`super_admin` wildcards). New `CustomReportBuilderTest` **4 tests / 228 assertions**; suite **292/6818** across 51 classes; 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 25 migrations (22 application + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; local MariaDB migration/rollback/re-apply and seeder verified; dependencies and config/env keys unchanged; CI run `51227228758` on commit `c33c0c1` passed all four jobs |
 
 ## 2. Detail per module
 
@@ -541,6 +542,39 @@ dry-run preview/no-write, error report, confirm guardian reuse/first-primary/unv
 audit/state deletion, confirm-before-preview rejection, row validation failures and
 inactive/cross-school rejection with confirm-time status recheck).
 
+### Custom report builder — Verified (pass 49)
+`ReportDefinition`, `ReportBuilderService`, `ReportDefinitionController`,
+`RunScheduledReportsCommand`, `resources/views/reports/custom/{index,preview}.blade.php` and
+the **Custom reports** link on `reports/index.blade.php`. Eight web routes:
+`GET /reports/custom` (`reports.custom.index`, `reports.view`) with saved definitions,
+create/edit builder form and filter descriptions; `POST /reports/custom`
+(`reports.custom.store`), `PUT /reports/custom/{definition}` (`reports.custom.update`),
+`DELETE /reports/custom/{definition}` (`reports.custom.destroy`) and
+`POST /reports/custom/{definition}/snapshot` (`reports.custom.snapshot`) under
+`reports.custom`; `GET /reports/custom/{definition}/preview` (`reports.custom.preview`,
+`reports.view`); `GET /reports/custom/{definition}/export` (`reports.custom.export`) and
+`GET /reports/custom/{definition}/snapshot` (`reports.custom.snapshot.download`) under
+`reports.export`. All actions enforce tenant isolation via `ensureTenant()` (cross-school
+404). Saved definitions accept `students`, `attendance`, `finance` and `results` with
+school-scoped validated filters (`academic_year_id`, `grade_level_id`, `section_id`,
+`student_status`, `attendance_status`, `date_from`/`date_to`, `category`, `invoice_status`,
+`subject_id`, `exam_id`, `published`) and trimmed names unique per school. Previews are
+dry-run (first 25 rows + total, no writes); CSV exports stream in 500-row chunks. Snapshots
+are local-only files under `reports/{schoolId}/definition-{id}.csv`; `reports:run-scheduled
+{--school=} {--dry-run}` (daily 02:45) generates due `daily|weekly|monthly` snapshots,
+supports ID/code school filtering and dry-run listing, records failures honestly and exits
+failure when any snapshot fails. Updating type/filters clears stale snapshots (recording
+`snapshot_cleared` in the audit), deleting clears them, and audits record
+`report.definition_created`/`updated`/`deleted`, `report.snapshot_generated` and
+`report.snapshot_failed`. Covered by `CustomReportBuilderTest` (4 tests / 228 assertions:
+permission/tenant/validation boundaries, CRUD/filter validation/audits, dry-run preview and
+filtered streamed CSV for all four types, manual snapshot/download/failure, scheduled
+command dry-run/due/school filter/failure exit, snapshot preservation/clearing/delete
+cleanup). `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`,
+`principal`, `academic_director`, `registrar`, `exam_officer` and `finance_officer` (plus
+`school_admin`/`super_admin` wildcards), raising permissions to 88 with roles unchanged at
+17.
+
 ### Promotion — Verified
 `PromotionController::index/decide/approveAll`.
 Tests: `PromotionTest` (4 tests / 28 assertions: applied promote, same-year refusal, graduate, bulk approval decisions).
@@ -861,6 +895,11 @@ Pass 47 run `51117215885` on commit `167d3a3` also passed all four jobs (`tests`
 284/6437 on SQLite, `database` MariaDB migrations/seeders + 284/6437, `lint`, `static`).
 Pass 48 run `51122509553` on commit `d5190b8` also passed all four jobs (`tests`
 288/6566 on SQLite, `database` MariaDB migrations/seeders + 288/6566, `lint`, `static`).
+Pass 49 run `51227228758` on commit `c33c0c1` also passed all four jobs (`tests`
+292/6818 on SQLite, `database` MariaDB migrations/seeders + 292/6818, `lint`, `static`);
+local MariaDB applied `2026_12_23_020656_create_report_definitions_table`, rolled it back
+(step 1) and re-applied it, then re-seeded 25 migrations, 92 tables, 88 permissions and 17
+roles.
 
 ## 3. Blocked items (external dependencies)
 
@@ -876,9 +915,9 @@ Pass 48 run `51122509553` on commit `d5190b8` also passed all four jobs (`tests`
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 354 routes: 298 web + 53 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 362 routes: 306 web + 53 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
-php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30
+php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
 php artisan sms:simulate-delivery --help
 php artisan sms:dispatch-scheduled --help

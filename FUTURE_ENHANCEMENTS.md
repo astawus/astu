@@ -666,9 +666,39 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > permissions, 17 roles and 8 schedules unchanged; no dependency or config/env changes.
 > Pushed to `astawus/astu` (`main`, commit `d5190b8`); GitHub Actions CI run `51122509553`
 > passed all four jobs (`tests` 288/6566 on SQLite, `database` MariaDB migrations/seeders +
-> 288/6566, `lint`, `static`). Remaining product expansion: F-24/F-25/F-27, mobile/PWA
-> client, multi-language UI, general-ledger adjustments and report builder; scale items stay
-> F-41/F-44/F-45.
+> 288/6566, `lint`, `static`). Remaining product expansion at pass 48: F-24/F-25/F-27,
+> mobile/PWA client, multi-language UI, general-ledger adjustments and report builder;
+> scale items stay F-41/F-44/F-45.
+>
+> Pass 49 added the custom report builder with saved definitions and local snapshots (Phase 7
+> product expansion): new `report_definitions` table/model/factory (`2026_12_23_020656`) with
+> school-scoped unique names, `type` (`students|attendance|finance|results`), validated JSON
+> `filters`, `schedule` (`none|daily|weekly|monthly`), snapshot state and 1/7/30-day due
+> checks; new `ReportBuilderService` with school-scoped type-specific filters, allowed-key
+> normalization, filter descriptions, dry-run previews (first 25 rows plus total, no writes),
+> filtered streaming CSV exports in 500-row chunks and local-only snapshots under
+> `reports/{schoolId}/definition-{id}.csv` (failures delete partial files, set
+> `last_status=failed`/`last_error` and audit `report.snapshot_failed`; never emailed or
+> uploaded); new `ReportDefinitionController` with 8 web routes under `reports.view`
+> (index/preview), `reports.export` (CSV export and snapshot download) and the new
+> `reports.custom` permission (create/edit/delete and manual snapshot), cross-school 404s,
+> unique-per-school names, snapshot clearing on type/filter change and deletion cleanup with
+> audits `report.definition_created`/`updated`/`deleted`; new `reports:run-scheduled
+> {--school=} {--dry-run}` command (daily 02:45) processing due snapshots with honest
+> failures and failure exit code; new `reports/custom/{index,preview}.blade.php` views plus a
+> **Custom reports** link on the reports index; `AccessControlSeeder` adds `reports.custom`
+> granted to `multi_school_admin`, `principal`, `academic_director`, `registrar`,
+> `exam_officer` and `finance_officer` (plus `super_admin`/`school_admin` wildcards). New
+> `CustomReportBuilderTest` **4 tests / 228 assertions**; full suite **292 tests / 6818
+> assertions** across 51 classes; 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP
+> report); 25 migrations (22 application + 3 framework), 92 tables, 88 permissions, 17 roles
+> and 9 schedules; local MariaDB migration/rollback/re-apply and seeder verified; no
+> dependency or config/env changes. Pushed to `astawus/astu` (`main`, commit `c33c0c1`);
+> GitHub Actions CI run `51227228758` passed all four jobs (`tests` 292/6818 on SQLite,
+> `database` MariaDB migrations/seeders + 292/6818, `lint`, `static`). Remaining product
+> expansion: F-24/F-25, mobile/PWA client, multi-language UI, general-ledger adjustments and
+> scheduled report delivery by email/off-site upload (F-27 local report builder/snapshots are
+> delivered); scale items stay F-41/F-44/F-45.
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
@@ -729,11 +759,14 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > with freshness/refresh while CSV exports remain live, pass 46 added the MariaDB 10.11
 > `database` CI job (migrations/seeders/full-suite portability), pass 47 added the exam
 > marks CSV import wizard (dry-run preview, error report, confirmed upsert, locked/published
-> blocking), and pass 48 added the guardians CSV import wizard (dry-run preview, error
-> report, guardian linking via the admission service);
+> blocking), pass 48 added the guardians CSV import wizard (dry-run preview, error
+> report, guardian linking via the admission service), and pass 49 added the custom report
+> builder (saved definitions, dry-run previews, filtered CSV exports and local scheduled
+> snapshots);
 > remaining items are integration completion (credentials
 > pending), product expansion
-> (F-24, F-25, F-27, F-31-F-33, F-35, F-37, F-41-F-50; F-41 dashboard caching delivered in
+> (F-24, F-25, F-31-F-33, F-35, F-37, F-41-F-50 plus F-27 scheduled delivery by
+> email/off-site upload; F-27 local report builder delivered in pass 49, F-41 dashboard caching delivered in
 > pass 40, event-driven invalidation for normal Eloquent writes in pass 41, API overview
 > caching plus failure-path tests in pass 42 and reports index caching in pass 44, with
 > raw-write lag handling and tuning remaining) and later
@@ -756,7 +789,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 53 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
-| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Parameterised reports; email/WhatsApp delivery opt-in |
+| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; remaining: email/WhatsApp/off-site delivery opt-in, more data sources and report formatting/templates |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
 | F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |
 | F-33 | Enhanced predictive analytics | Current OLS is a screening tool | Cross-validation, feature selection, per-subject models, explainability, clear disclaimers |

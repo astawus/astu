@@ -29,6 +29,8 @@ erDiagram
     SCHOOLS ||--o{ LIBRARY_TITLES : catalogues
     SCHOOLS ||--o{ LIBRARY_COPIES : holds
     SCHOOLS ||--o{ LIBRARY_LOANS : lends
+    SCHOOLS ||--o{ REPORT_DEFINITIONS : defines
+    USERS ||--o{ REPORT_DEFINITIONS : "creates/updates"
     LIBRARY_TITLES ||--o{ LIBRARY_COPIES : has
     LIBRARY_COPIES ||--o{ LIBRARY_LOANS : lent_as
     STUDENTS ||--o{ LIBRARY_LOANS : borrows
@@ -155,6 +157,7 @@ erDiagram
 | Library title ↔ copies ↔ loans | 1:N / 1:N | A title has copies (`(school_id, barcode)` unique); a copy can have many loans but only one active `borrowed` loan; copies with loan history cannot be deleted; `library_titles.max_renews` (0-10, default 2) bounds active-loan renewals (`renewal_count`, `last_renewed_at`); pass 38 adds `library_titles.replacement_fee` (default 0) and `accrue_fines_daily` (default false) |
 | Student + library loans | 1:N | Only active same-school students can borrow; one active loan per title per student; overdue returns create or update one unpaid/partial `library_fine` invoice linked by `fine_invoice_id`; pass 36 adds loan status `lost` with `lost_at`/`lost_by` (marking an on-loan copy lost closes the loan and adds late fine + optional replacement fee); pass 37 exposes these existing rows read-only via `/api/v1` library and portal loan endpoints; pass 38 adds `accrued_fine_days` and daily accrual updating the same invoice in place while preserving verified payments |
 | User ↔ two-factor authentication | 1:0..1 | Pass 16 adds no new table: `users` carries encrypted `two_factor_secret`, encrypted JSON `two_factor_recovery_codes` (8 bcrypt hashes), `two_factor_confirmed_at` and `two_factor_last_timestep`; privileged roles require a confirmed secret |
+| School ↔ report definitions | 1:N | Pass 49: one row per saved custom report definition with `name` unique per school, `type` in `students|attendance|finance|results`, JSON `filters`, `schedule` in `none|daily|weekly|monthly`, snapshot state (`last_run_at`, `last_status`, `last_row_count`, `last_error`) and creator/updater user references; CSV snapshots are local files, not database rows |
 
 Platform settings (`platform_name`, `support_email`, `support_phone`, `maintenance_notice`)
 live in the standalone key/value `system_settings` table (no foreign keys) and are managed
@@ -201,7 +204,14 @@ marks CSV import wizard) upserts existing `ExamMark` rows (`exam_id` + `student_
 no entity, relationship or schema change either (still 24 migrations / 91 tables). Pass 48
 (guardians CSV import wizard) links existing or newly created `Guardian` rows to active
 students through `student_guardians` via `StudentAdmissionService::linkGuardian()` and adds
-no entity, relationship or schema change either (still 24 migrations / 91 tables).
+no entity, relationship or schema change either (still 24 migrations / 91 tables). Pass 49
+(custom report builder) adds the `ReportDefinition` entity/table `report_definitions`:
+each row belongs to one school (`school_id` cascade delete) and references `created_by`/
+`updated_by` users (nullable, null on delete), with unique `(school_id, name)` and index
+`(school_id, schedule)`. Stored filters reference existing school-scoped records
+(academic years, grades, sections, subjects, exams) by ID through validation, not foreign
+keys; generated CSV snapshots live on local disk under `reports/{schoolId}/definition-{id}.csv`
+and are not a database table. 25 migrations (22 application + 3 framework) / 92 tables.
 
 ## Identity rule
 

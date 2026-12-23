@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-22 (hardening pass 48 - guardians CSV import wizard)
+Last updated: 2026-12-23 (hardening pass 49 - custom report builder)
 
 ## 1. Vision
 
@@ -205,7 +205,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   300 s; `0` disables) with a displayed computed time, a manual Refresh (`?refresh=1`) on
   all three surfaces, event-driven invalidation on normal Eloquent writes and a visible
   live-compute fallback when the cache store fails (passes 40-44; F-41 partial, K-63).
-  CSV report exports remain streaming live/uncached.
+  CSV report exports remain streaming live/uncached. Pass 49 adds a custom report builder
+  (section 3.38) with saved school-scoped definitions for students, attendance, finance and
+  results, validated type-specific filters, dry-run previews, filtered streaming CSV
+  exports and local scheduled CSV snapshots.
 - OLS regression: predicts student average from attendance rate, prior average, grade level
   and LMS enrolments. Requires at least 8 students with published marks and attendance.
   Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
@@ -1069,6 +1072,67 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   passed all four jobs (`tests` 288/6566 on SQLite, `database` MariaDB 10.11 migrations/
   seeders + 288/6566, `lint`, `static`).
 
+### 3.38 Custom report builder with saved definitions and local snapshots (pass 49)
+
+- New `report_definitions` table/migration (`2026_12_23_020656_create_report_definitions_table.php`)
+  and `App\Models\ReportDefinition` model/factory: school-scoped `name` (trimmed, unique per
+  school), `type` in `students|attendance|finance|results`, JSON `filters`, `schedule` in
+  `none|daily|weekly|monthly`, snapshot state (`last_run_at`, `last_status` in
+  `generated|failed`, `last_row_count`, `last_error`), `created_by`/`updated_by` user
+  references, index `(school_id, schedule)` and `isDue()` using 1/7/30-day schedule
+  intervals.
+- New `App\Services\ReportBuilderService` validates filter values against school-scoped
+  records and type rules: `students` (academic year, grade level, section, student status
+  defaulting to active), `attendance` (those plus attendance status and `date_from`/`date_to`
+  range), `finance` (academic year, category, invoice status) and `results` (academic year,
+  grade, section, subject, exam, publication state); filters are normalized to the keys
+  allowed for the type, options and filter descriptions are built for the UI, dry-run
+  previews return the first 25 formatted rows plus total count with no writes, filtered CSV
+  exports stream in 500-row chunks, and snapshots are written only to local disk under
+  `reports/{schoolId}/definition-{id}.csv` (never emailed or uploaded). Snapshot success
+  audits `report.snapshot_generated`; failures delete partial files, record
+  `last_status=failed`/`last_row_count=0`/`last_error` and audit `report.snapshot_failed`.
+- New `App\Http\Controllers\ReportDefinitionController` adds 8 web routes:
+  `reports.custom.index` (`GET /reports/custom`, `reports.view`) with create/edit builder
+  form, saved definitions and filter descriptions; `reports.custom.preview`
+  (`GET /reports/custom/{definition}/preview`, `reports.view`, dry-run preview);
+  `reports.custom.store` (`POST /reports/custom`), `reports.custom.update`
+  (`PUT /reports/custom/{definition}`), `reports.custom.destroy`
+  (`DELETE /reports/custom/{definition}`) and `reports.custom.snapshot`
+  (`POST /reports/custom/{definition}/snapshot`, manual local snapshot) under the new
+  `reports.custom` permission; `reports.custom.export` (`GET /reports/custom/{definition}/export`,
+  filtered streaming CSV) and `reports.custom.snapshot.download`
+  (`GET /reports/custom/{definition}/snapshot`, local snapshot download) under
+  `reports.export`. All actions enforce tenant isolation via `ensureTenant()` (cross-school
+  definitions return 404). Creating/updating validates trimmed names unique per school and
+  filters; updating type or normalized filters clears any stale snapshot (recording
+  `snapshot_cleared` in `report.definition_updated`), deletion clears the snapshot and
+  audits `report.definition_deleted`. Manual snapshot failures redirect back with an error
+  flash and record the failure honestly.
+- New `App\Console\Commands\RunScheduledReportsCommand` (`reports:run-scheduled {--school=}
+  {--dry-run}`): supports all schools or a school ID/code (unknown returns failure), selects
+  only due scheduled definitions, dry-run lists `would_generate` without snapshots or
+  audits, non-dry-run generates snapshots, records failures and exits failure when any
+  snapshot fails. Scheduled daily at 02:45 with `withoutOverlapping()` in
+  `routes/console.php`.
+- New `resources/views/reports/custom/{index,preview}.blade.php` (CSP-safe, no inline
+  scripts/styles, labelled form controls, `data-confirm` on snapshot/delete actions) and a
+  **Custom reports** link on `resources/views/reports/index.blade.php`.
+  `AccessControlSeeder` adds `reports.custom` (Build and schedule custom reports) granted to
+  `multi_school_admin`, `principal`, `academic_director`, `registrar`, `exam_officer` and
+  `finance_officer` (plus `school_admin`/`super_admin` via wildcard), raising permissions to
+  88 with roles unchanged at 17.
+- New `CustomReportBuilderTest` **4 tests / 228 assertions** covers permission/tenant/
+  validation boundaries, CRUD/filtered previews/CSV exports for all four types, local
+  snapshot generation/download/failure, `reports:run-scheduled` dry-run/due/school filter/
+  failure exit, snapshot preservation/clearing on update, deletion cleanup and audits.
+  Suite **292 tests / 6818 assertions** across 51 classes; **362 routes** (306 web + 53 API
+  v1 + 2 callbacks + 1 CSP report); 25 migrations (22 application + 3 framework), 92 tables,
+  88 permissions, 17 roles, 9 schedules; local MariaDB migration/rollback/re-apply and
+  seeder verified. Pass 49 code pushed to `astawus/astu` (`main`, commit `c33c0c1`);
+  GitHub Actions CI run `51227228758` passed all four jobs (`tests` 292/6818 on SQLite,
+  `database` MariaDB 10.11 migrations/seeders + 292/6818, `lint`, `static`).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1077,7 +1141,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots are local-only and record failures honestly rather than claiming delivery |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |

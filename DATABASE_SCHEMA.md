@@ -3,8 +3,9 @@
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
-`database/migrations/2026_12_19_*.php` and `database/migrations/2026_12_21_*.php`
-(24 migrations on disk: 21 application + 3 framework; 91 tables).
+`database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php` and
+`database/migrations/2026_12_23_*.php`
+(25 migrations on disk: 22 application + 3 framework; 92 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -58,8 +59,11 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `exam_marks` table and makes no schema change either, storing only temporary per-user CSV
   state on the local disk; pass 48 (guardians CSV import wizard) reuses the existing
   `guardians` and `student_guardians` tables via `StudentAdmissionService::linkGuardian()`
-  and likewise makes no schema change; still 24 migrations (21 application + 3 framework)
-  and 91 tables.
+  and likewise makes no schema change; pass 49 (custom report builder) adds
+  `2026_12_23_020656_create_report_definitions_table` creating the `report_definitions`
+  table (school-scoped saved report definitions, schedules and snapshot state; 25
+  migrations = 22 application + 3 framework, 92 tables). Local MariaDB applied, rolled
+  back (step 1) and re-applied the migration and re-seeded 88 permissions / 17 roles.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -540,7 +544,22 @@ matched confirmations keep the payment pending and set `processed=true`.
 `school_id`, `code`, `name`, `definition`, `numerator_label`, `denominator_label`, `value`,
 `unit`, `period`, `data_source`, `data_quality`.
 
-## 10. Integrity rules enforced by the application
+## 10. Reporting (`2026_12_23_020656`)
+
+### `report_definitions`
+`school_id` (FK → `schools`, cascade delete), `name` (unique per school via
+`(school_id, name)`), `type` (`students|attendance|finance|results`), `filters` (JSON;
+allowed keys depend on `type`: `academic_year_id`, `grade_level_id`, `section_id`,
+`student_status` defaulting to active, `attendance_status`, `date_from`/`date_to`,
+`category`, `invoice_status`, `subject_id`, `exam_id`, `published`), `schedule`
+(`none|daily|weekly|monthly`, default `none`), `last_run_at` (nullable), `last_status`
+(nullable `generated|failed`), `last_row_count` (unsigned int, nullable), `last_error`
+(nullable text), `created_by`/`updated_by` (nullable FK → `users`, null on delete);
+index `(school_id, schedule)`. CSV snapshots are written on the local disk under
+`reports/{schoolId}/definition-{id}.csv` (not a database column; local-only, never emailed
+or uploaded).
+
+## 11. Integrity rules enforced by the application
 
 | Rule | Enforcement |
 | --- | --- |
@@ -571,3 +590,4 @@ matched confirmations keep the payment pending and set `processed=true`.
 | Two-factor authentication integrity | `two_factor_secret`/`two_factor_recovery_codes` are encrypted and hidden; `two_factor_last_timestep` rejects TOTP replay; recovery-code hashes are consumed on use; profile regeneration requires the current password plus a valid TOTP/remaining recovery code (5 attempts/60 s per user+IP), replaces all 8 hashes while preserving the TOTP secret, and audits success/failure; privileged accounts cannot disable 2FA; API/web 2FA failures are throttled 5 attempts/60 s per user+IP; admin reset is tenant-scoped, refuses self-reset and platform-admin targets for non-platform admins, and is audited |
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |
 | Queue health and failed-job integrity | `QueueHealthService` reads `jobs`/`failed_jobs` only when the configured drivers are `database`/`database-uuids` (other drivers show honest `n/a` warnings); failed-job retry requires a known non-`sync` connection and valid JSON payload, resets `attempts` to 0, clears an already-expired `retryUntil`, pushes the stored payload before deleting the failed row (failures leave the row intact), and neither retry nor forget claims delivery; actions require `platform.queue.manage` and audit `system.queue_job_retried`/`system.queue_job_forgotten`. Pass 43 adds read-only `oldest_reserved_at` and the scheduled `queue:health` command (stale pending, reserved beyond `retry_after`, failed-job and unmonitorable-driver warnings; logs codes only, never mutates queue rows) |
+| Custom report definition and snapshot integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv` only, type/filter changes clear stale snapshots, deletion removes them, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit, and `reports:run-scheduled` never emails or uploads snapshots |

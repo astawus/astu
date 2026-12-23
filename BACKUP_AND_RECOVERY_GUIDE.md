@@ -156,7 +156,11 @@ import wizard) also changes no backup/restore behaviour; its temporary upload st
 the local disk `imports/{schoolId}/exam-marks/` area and is not part of database/files
 backups. Pass 48 (guardians CSV import wizard) also changes no backup/restore behaviour; its
 temporary upload state lives in the local disk `imports/{schoolId}/guardians/` area and is
-not part of database/files backups.
+not part of database/files backups. Pass 49 (custom report builder) changes no
+backup/restore behaviour; its CSV report snapshots live on the local disk under
+`reports/{schoolId}/definition-{id}.csv` and are not part of the database or files backup
+sets, so they can be regenerated from saved definitions (the `report_definitions` rows are
+covered by database backups).
 
 ## 3. Manual backup procedure (Windows / XAMPP)
 

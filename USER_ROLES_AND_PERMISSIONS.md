@@ -98,23 +98,29 @@ one school.
   (exam marks CSV import wizard) adds 6 web routes under the existing `exams.marks` guard and
   changes no permissions, roles or grants, so no seeder re-run is required. Pass 48 (guardians
   CSV import wizard) adds 6 web routes under the existing `guardians.manage` guard and changes
-  no permissions, roles or grants, so no seeder re-run is required.
+  no permissions, roles or grants, so no seeder re-run is required. Pass 49 (custom report
+  builder) adds the `reports.custom` permission (catalogue 87 → 88; roles unchanged at 17)
+  granted to `multi_school_admin`, `principal`, `academic_director`, `registrar`,
+  `exam_officer` and `finance_officer` (plus `super_admin`/`school_admin` via wildcard), so
+  re-run `AccessControlSeeder` on existing databases; the 8 new report routes are gated by
+  `reports.view` (index/preview), `reports.export` (CSV export and snapshot download) and
+  `reports.custom` (create/edit/delete and manual snapshots).
 
 ## 2. Role catalogue
 
 | Slug | Name | Scope | Effective permissions |
 | --- | --- | --- | --- |
 | `super_admin` | Platform Super Administrator | Platform | All permissions (`*`) |
-| `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `users.view`, `audit.view`, `audit.export`, `announcements.manage` |
+| `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `reports.custom`, `users.view`, `audit.view`, `audit.export`, `announcements.manage` |
 | `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
-| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit view/export, timetable view |
+| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit view/export, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
-| `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports, analytics + indicators manage, LMS view/publish, certificates view, announcements |
-| `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports, LMS enrol, announcements, timetable view |
+| `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports/export/custom, analytics + indicators manage, LMS view/publish, certificates view, announcements |
+| `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports/export/custom, LMS enrol, announcements, timetable view |
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
 | `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/publish/grade/library, messages |
-| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports, analytics, timetable view |
-| `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export, LMS enrol |
+| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
+| `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/configure/reports, reports export/custom, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
 | `librarian` | Librarian | School | LMS view/library manage, physical library catalogue manage + loans manage, students view, reports, messages |
 | `ict_admin` | ICT Administrator | School | School settings, users view/manage, settings view/manage, integrations, SMS configure + view + campaigns, audit view/export, backups permission (platform backups screen also requires platform access, so in practice `super_admin`), LMS manage, reports |
@@ -142,7 +148,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (87 entries)
+## 3. Permission catalogue (88 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -231,7 +237,8 @@ audit and shown on student/parent portal invoice pages). Held by `finance_office
 on the Settings screen.
 
 ### Analytics and reporting
-`analytics.view`, `analytics.predict`, `indicators.manage`, `reports.view`, `reports.export`
+`analytics.view`, `analytics.predict`, `indicators.manage`, `reports.view`, `reports.export`,
+`reports.custom`
 
 `analytics.view` gates the analytics dashboard, indicator listing and report pages, and
 since pass 40 also the web `/analytics` **Refresh now** link (`?refresh=1`) that recomputes
@@ -244,7 +251,12 @@ with **Refresh now** (`?refresh=1`) on the reports page (existing `analytics.vie
 `reports.view` access; no additional permission). `indicators.manage` is required to
 create/update/delete educational indicators. Cached dashboard/API overview/reports index
 aggregates use the same existing grants; no new permission was added and `analytics.predict`
-remains required only for regression training.
+remains required only for regression training. Pass 49 adds `reports.custom` (Build and
+schedule custom reports), granted to `multi_school_admin`, `principal`, `academic_director`,
+`registrar`, `exam_officer` and `finance_officer` (plus `super_admin`/`school_admin` via
+wildcard). The custom report builder reuses `reports.view` for the saved list and dry-run
+preview, reuses `reports.export` for filtered streaming CSV downloads and local snapshot
+downloads, and uses `reports.custom` for create/edit/delete and manual snapshot generation.
 
 ### Administration
 `users.view`, `users.manage`, `roles.manage`, `settings.view`, `settings.manage`,
@@ -310,6 +322,9 @@ conversations) and allows opening threads the moderator does not participate in.
 | Train regression | `analytics.train` | `analytics.predict` |
 | Manage indicators | `indicators.index/store/update/destroy` | `analytics.view` (list) / `indicators.manage` (mutations) |
 | Export reports | `reports.export` | `reports.export` |
+| View custom reports / dry-run preview | `reports.custom.index`, `reports.custom.preview` | `reports.view` |
+| Create/edit/delete custom reports, generate manual snapshot | `reports.custom.store/update/destroy/snapshot` | `reports.custom` |
+| Download custom report CSV / local snapshot | `reports.custom.export`, `reports.custom.snapshot.download` | `reports.export` |
 | Edit own profile | `profile.update` | any authenticated user |
 | Manage users | `users.*` | `users.view` / `users.manage` |
 | Create/edit/delete roles | `roles.store`, `roles.permissions`, `roles.destroy` | `roles.manage` |

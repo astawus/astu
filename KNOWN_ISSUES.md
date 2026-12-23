@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (354 routes: 298 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (362 routes: 306 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 24 migrations (21 application + 3 framework) and
-  summarises framework tables including Sanctum `personal_access_tokens`.
+- `DATABASE_SCHEMA.md` reflects the 25 migrations (22 application + 3 framework), 92 tables
+  and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (288 tests / 6566 assertions / 50 test classes at last verification).
+  should match it (292 tests / 6818 assertions / 51 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -737,6 +737,36 @@ The High items below are blocked external integrations, not regressions.
   (`tests` 288/6566 on SQLite, `database` MariaDB migrations/seeders + 288/6566, `lint`,
   `static`). Remaining scale items stay F-41/F-44/F-45 and other Phase 7 items
   (native client/OpenAPI, general-ledger adjustments, multi-language UI, report builder).
+- Pass 49 added the custom report builder: new `report_definitions` table/model/factory
+  (`2026_12_23_020656`, school-scoped unique names, `students|attendance|finance|results`
+  types, JSON filters, `none|daily|weekly|monthly` schedules, snapshot state and
+  1/7/30-day due checks), `ReportBuilderService` (school-scoped type-specific filter
+  validation, allowed-key normalization, dry-run previews of the first 25 rows plus total
+  with no writes, filtered streaming CSV exports in 500-row chunks, local-only CSV snapshots
+  under `reports/{schoolId}/definition-{id}.csv` with honest failure state and
+  `report.snapshot_failed` audit, never emailed/uploaded), `ReportDefinitionController` with
+  8 web routes under `reports.view`/`reports.export`/the new `reports.custom` permission
+  (cross-school 404s, unique-per-school names, snapshot clearing on type/filter change,
+  deletion cleanup and `report.definition_created`/`updated`/`deleted` audits),
+  `reports:run-scheduled {--school=} {--dry-run}` (daily 02:45, due snapshot runs with
+  failure exit code), new `reports/custom/{index,preview}.blade.php` views plus a **Custom
+  reports** link on the reports index, and `reports.custom` in `AccessControlSeeder` granted
+  to `multi_school_admin`, `principal`, `academic_director`, `registrar`, `exam_officer` and
+  `finance_officer` (plus `super_admin`/`school_admin` wildcards). Limits: four fixed report
+  types with a fixed column set and no user-defined joins/groupings, preview capped at 25
+  rows (export streams full filtered results), CSV only (no XLSX/PDF/HTML report output and
+  no API v1 or webhook endpoint), snapshots are local-only and never delivered by email or
+  off-site upload, schedule runs depend on the Laravel scheduler, and filters validate only
+  school-scoped existing reference IDs (no arbitrary expressions). New
+  `CustomReportBuilderTest` 4 tests / 228 assertions; suite **292 tests / 6818 assertions**
+  across 51 classes; 362 routes (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 25
+  migrations (22 application + 3 framework), 92 tables, 88 permissions, 17 roles and 9
+  schedules; local MariaDB migration/rollback/re-apply and seeder verified; no dependency or
+  config/env changes. Pushed to `astawus/astu` (`main`, commit `c33c0c1`); GitHub Actions CI
+  run `51227228758` passed all four jobs (`tests` 292/6818 on SQLite, `database` MariaDB
+  migrations/seeders + 292/6818, `lint`, `static`). Remaining scale items stay
+  F-41/F-44/F-45 and Phase 7 items include scheduled report delivery by email/off-site
+  upload, native client/OpenAPI, general-ledger adjustments and multi-language UI.
 
 ## 8. How to report a new issue
 

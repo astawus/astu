@@ -632,7 +632,9 @@ optional `.env` settings are commented in `.env.example`:
   Pass 47 (exam marks CSV import wizard) makes no `.env` or asset changes either; temporary
   CSV import state uses the existing local disk and `student_csv` upload profile. Pass 48
   (guardians CSV import wizard) makes no `.env` or asset changes either; temporary CSV import
-  state uses the same existing local disk and `student_csv` upload profile.
+  state uses the same existing local disk and `student_csv` upload profile. Pass 49 (custom
+  report builder) makes no `.env` or asset changes either; CSV snapshots use the existing
+  local disk `reports/{schoolId}/` area.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -691,6 +693,14 @@ optional `.env` settings are commented in `.env.example`:
   day), dry-runs validation with no writes, downloads row errors as CSV, then links existing
   or new guardians to active students via `StudentAdmissionService::linkGuardian()` on
   confirm; no new config/env keys, table, permission or role.
+- Custom report builder (pass 49; no `.env` options): 8 web routes for saved school-scoped
+  report definitions (`students|attendance|finance|results`) with validated filters,
+  dry-run previews (first 25 rows) and filtered streaming CSV exports. Snapshots are written
+  only to the local disk under `reports/{schoolId}/definition-{id}.csv` and are never emailed
+  or uploaded; the scheduled `reports:run-scheduled {--school=} {--dry-run}` command runs
+  daily at 02:45 with `withoutOverlapping()` and processes due `daily|weekly|monthly`
+  definitions (1/7/30-day intervals). No new config/env keys or dependencies; the new
+  `reports.custom` permission is seeded by `AccessControlSeeder`.
 
 ## 8. PDF configuration
 

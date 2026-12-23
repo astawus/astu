@@ -976,5 +976,62 @@ by phone, keeping the first guardian primary and `phone_verified_at` null), audi
 migrations/seeders + 288/6566, `lint`, `static`). Suite **288 tests / 6566 assertions** across
 50 classes; 354 routes (298 web + 53 API v1 + 2 callbacks + 1 CSP report); 24 migrations, 91
 tables, 87 permissions and 17 roles unchanged; no dependency or config/env key changes.
-Remaining product expansion: mobile/PWA client, multi-language UI, report builder and
+Remaining product expansion at pass 48: mobile/PWA client, multi-language UI, report builder
+(delivered in pass 49) and general-ledger adjustments; scale items stay F-41/F-44/F-45.
+
+## 35. Custom report builder and local snapshots (pass 49)
+
+```mermaid
+flowchart TD
+    A[reports.view user opens Reports -> Custom reports] --> B[GET /reports/custom: saved school-scoped definitions + builder form]
+    B --> C{reports.custom permission?}
+    C -- no --> D[Read-only list; preview/export only]
+    C -- yes --> E[Create/edit definition: name, type, schedule, filters]
+    E --> F[POST /reports/custom or PUT /reports/custom/{definition}]
+    F --> G[Validate trimmed name unique per school + school-scoped type filters]
+    G --> H{Type or normalized filters changed?}
+    H -- yes --> I[Clear stale local snapshot; audit report.definition_updated snapshot_cleared]
+    H -- no --> J[Preserve snapshot]
+    I --> K[Audit report.definition_created/updated]
+    J --> K
+    K --> L[GET /reports/custom/{definition}/preview: dry-run first 25 rows + total, no writes]
+    L --> M{reports.export permission?}
+    M -- yes --> N[GET .../export: stream filtered CSV in 500-row chunks]
+    M -- yes --> O[POST .../snapshot manual: write local reports/{schoolId}/definition-{id}.csv]
+    O --> P{Snapshot write succeeded?}
+    P -- yes --> Q[Update last_run_at/last_status=generated/last_row_count; audit report.snapshot_generated]
+    P -- no --> R[Delete partial file; last_status=failed/last_error; audit report.snapshot_failed; error flash]
+    Q --> S[GET .../snapshot download local CSV under reports.export]
+    T[Scheduler daily 02:45 reports:run-scheduled] --> U{Definition schedule due (1/7/30 days)?}
+    U -- yes --> V{--dry-run?}
+    V -- yes --> W[Print would_generate; no snapshots or audits]
+    V -- no --> O
+    E --> X[DELETE /reports/custom/{definition}: clear snapshot, audit report.definition_deleted]
+```
+
+`ReportDefinition` stores school-scoped saved definitions (`reports.view` for list/preview,
+`reports.export` for CSV export and snapshot download, `reports.custom` for create/edit/delete
+and manual snapshots) with `type` in `students|attendance|finance|results`, validated JSON
+filters, `schedule` in `none|daily|weekly|monthly`, and snapshot state
+(`last_run_at`, `last_status`, `last_row_count`, `last_error`). `ReportBuilderService`
+validates school-scoped reference IDs and type-specific filters, normalizes allowed keys,
+builds filter descriptions/options, returns dry-run previews (first 25 rows plus total, no
+writes), streams filtered CSV in 500-row chunks and writes local-only snapshots under
+`reports/{schoolId}/definition-{id}.csv` (cross-school definitions return 404; snapshots are
+never emailed or uploaded). `RunScheduledReportsCommand` (`reports:run-scheduled {--school=}
+{--dry-run}`, scheduled daily at 02:45 with `withoutOverlapping()`) processes due snapshots,
+records failures honestly and exits failure when any snapshot fails; dry-run writes no
+snapshots or audits. New `ReportDefinitionController` adds 8 web routes under the new
+`reports.custom` permission (plus existing `reports.view`/`reports.export`), new
+`reports/custom/{index,preview}.blade.php` views and a **Custom reports** link on the reports
+index; `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`,
+`principal`, `academic_director`, `registrar`, `exam_officer` and `finance_officer` (plus
+`super_admin`/`school_admin` wildcards). `CustomReportBuilderTest` is 4 tests / 228
+assertions. Pass 49 run `51227228758` on commit `c33c0c1` passed all four jobs (`tests`
+292/6818 on SQLite, `database` MariaDB 10.11 migrations/seeders + 292/6818, `lint`,
+`static`). Suite **292 tests / 6818 assertions** across 51 classes; 362 routes (306 web + 53
+API v1 + 2 callbacks + 1 CSP report); 25 migrations (22 application + 3 framework), 92 tables,
+88 permissions, 17 roles and 9 schedules; local MariaDB migration/rollback/re-apply and
+seeder verified; no dependency or config/env key changes. Remaining product expansion:
+scheduled report delivery by email/off-site upload, mobile/PWA client, multi-language UI and
 general-ledger adjustments; scale items stay F-41/F-44/F-45.

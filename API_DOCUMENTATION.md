@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (286 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (306 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (53 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -27,8 +27,11 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **354 routes** (298 web + 53 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 48 added 6 web routes under the existing
+Authoritative non-vendor route totals: **362 routes** (306 web + 53 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 49 added 8 web routes for the custom report builder
+(`reports.custom.index`, `.store`, `.update`, `.destroy`, `.preview`, `.export`, `.snapshot`
+and `.snapshot.download`) under `reports.view`, `reports.export` and the new `reports.custom`
+permission, with no API route changes. Pass 48 added 6 web routes under the existing
 `guardians.manage` permission for the guardians CSV import wizard
 (`students.guardians.import.form`, `.template`, `.analyze`, `.preview`, `.confirm` and
 `.errors`) with no API route or permission changes. Pass 47 added 6 web routes under the
@@ -140,7 +143,10 @@ schema changes. Pass 47 adds the web-only exam marks CSV import wizard (6 web ro
 the existing `exams.marks` permission) with no API v1 route, payload, permission or schema
 changes. Pass 48 adds the web-only guardians CSV import wizard (6 web routes under the
 existing `guardians.manage` permission) with no API v1 route, payload, permission or schema
-changes.
+changes. Pass 49 adds the web-only custom report builder (8 web routes under `reports.view`,
+`reports.export` and the new `reports.custom` permission, local CSV snapshots and the
+scheduled `reports:run-scheduled` command) with no API v1 route, payload or schema changes;
+the new `reports.custom` permission does not alter API tokens' existing ability checks.
 
 ## 2. Authentication model
 

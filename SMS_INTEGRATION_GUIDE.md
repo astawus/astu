@@ -236,7 +236,9 @@ Pass 47 (exam marks CSV import wizard) also makes no SMS, queue or callback chan
 synchronous web-only marks import with no notifications or SMS dispatch. Pass 48 (guardians
 CSV import wizard) also makes no SMS, queue or callback changes; it links guardians
 synchronously without notifications or SMS dispatch and leaves guardian phone verification
-unverified.
+unverified. Pass 49 (custom report builder) makes no SMS, queue or callback changes either;
+CSV snapshots are written to local disk only, are never emailed or uploaded, and
+`reports:run-scheduled` runs on the scheduler without queueing jobs.
 
 Bulk campaigns dispatch `SendSmsCampaignJob` on the same queue. It marks recipient rows
 `processing`, increments `attempts` before calling `sendBulk()` in chunks of 50, records each
