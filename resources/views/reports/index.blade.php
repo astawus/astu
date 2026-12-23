@@ -146,11 +146,11 @@
                     <tbody>
                         @forelse ($finance as $row)
                             <tr>
-                                <td class="text-capitalize">{{ str_replace('_', ' ', $row->category) }}</td>
-                                <td class="text-end">{{ $row->invoices }}</td>
-                                <td class="text-end">{{ number_format((float) $row->billed, 2) }}</td>
-                                <td class="text-end text-success">{{ number_format((float) $row->collected, 2) }}</td>
-                                <td class="text-end text-danger">{{ number_format((float) $row->outstanding, 2) }}</td>
+                                <td class="text-capitalize">{{ str_replace('_', ' ', $row['category']) }}</td>
+                                <td class="text-end">{{ $row['invoices'] }}</td>
+                                <td class="text-end">{{ number_format((float) $row['billed'], 2) }}</td>
+                                <td class="text-end text-success">{{ number_format((float) $row['collected'], 2) }}</td>
+                                <td class="text-end text-danger">{{ number_format((float) $row['outstanding'], 2) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="text-muted small">No invoices.</td></tr>

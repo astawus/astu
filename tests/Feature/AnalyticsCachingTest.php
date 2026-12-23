@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\Invoice;
 use App\Models\School;
 use App\Services\Analytics\AnalyticsSummaryService;
+use Illuminate\Cache\DatabaseStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -62,6 +63,18 @@ class AnalyticsCachingTest extends TestCase
         $key = $service->cacheKey($school->id, $structure['year']->fresh());
         $this->assertTrue(Cache::has($key));
         $this->assertSame(300, config('analytics.cache_ttl'));
+
+        $this->swappingCache($this->databaseCache('analytics_test_'), function () use ($admin): void {
+            $this->actingAs($admin)->get(route('analytics.index'))
+                ->assertOk()
+                ->assertViewHas('cached', false)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 3);
+
+            $this->actingAs($admin)->get(route('analytics.index'))
+                ->assertOk()
+                ->assertViewHas('cached', true)
+                ->assertViewHas('byGrade', fn ($rows) => $rows->sum('students') === 3);
+        });
     }
 
     public function test_analytics_cache_ttl_zero_disables_caching(): void
@@ -374,6 +387,20 @@ class AnalyticsCachingTest extends TestCase
             ->assertSee('Computed live at');
 
         $this->assertTrue(Cache::has($service->reportCacheKey($school->id, $structure['year']->fresh())));
+
+        $this->swappingCache($this->databaseCache('reports_test_'), function () use ($admin): void {
+            $this->actingAs($admin)->get(route('reports.index'))
+                ->assertOk()
+                ->assertViewHas('cached', false)
+                ->assertViewHas('finance', fn ($rows) => (float) $rows->sum('billed') === 500.0)
+                ->assertSee('school fees');
+
+            $this->actingAs($admin)->get(route('reports.index'))
+                ->assertOk()
+                ->assertViewHas('cached', true)
+                ->assertViewHas('finance', fn ($rows) => (float) $rows->sum('billed') === 500.0)
+                ->assertSee('school fees');
+        });
     }
 
     public function test_reports_index_falls_back_to_live_when_cache_store_throws(): void
@@ -416,6 +443,19 @@ class AnalyticsCachingTest extends TestCase
 
         $key = app(AnalyticsSummaryService::class)->reportCacheKey($school->id, $structure['year']->fresh());
         $this->assertFalse(Cache::has($key));
+    }
+
+    private function databaseCache(string $prefix): Repository
+    {
+        return new Repository(new DatabaseStore(
+            app('db')->connection(),
+            'cache',
+            $prefix,
+            'cache_locks',
+            [2, 100],
+            86400,
+            false,
+        ));
     }
 
     /**

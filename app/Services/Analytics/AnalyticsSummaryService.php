@@ -18,6 +18,7 @@ use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\ResultService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
@@ -48,7 +49,13 @@ class AnalyticsSummaryService
             return $this->live($compute);
         }
 
-        return $this->cached($this->cacheKey($schoolId, $year), $ttl, $compute, $refresh);
+        return $this->cached(
+            $this->cacheKey($schoolId, $year),
+            $ttl,
+            $compute,
+            $refresh,
+            ['byGrade', 'attendanceByMonth', 'subjectPerformance', 'finance', 'risk'],
+        );
     }
 
     /**
@@ -82,7 +89,13 @@ class AnalyticsSummaryService
             return $this->live($compute);
         }
 
-        return $this->cached($this->reportCacheKey($schoolId, $year), $ttl, $compute, $refresh);
+        return $this->cached(
+            $this->reportCacheKey($schoolId, $year),
+            $ttl,
+            $compute,
+            $refresh,
+            ['byGrade', 'statusTotals', 'attendance', 'subjectRows', 'finance'],
+        );
     }
 
     /**
@@ -102,9 +115,10 @@ class AnalyticsSummaryService
 
     /**
      * @param  callable(): array<string, mixed>  $compute
+     * @param  array<int, string>  $collectionKeys  Top-level keys rehydrated as collections after a cache hit.
      * @return array{data: array<string, mixed>, computed_at: string, cached: bool, cache_ttl: int, cache_failed: bool}
      */
-    protected function cached(string $key, int $ttl, callable $compute, bool $refresh): array
+    protected function cached(string $key, int $ttl, callable $compute, bool $refresh, array $collectionKeys = []): array
     {
         $cacheFailed = false;
 
@@ -127,7 +141,7 @@ class AnalyticsSummaryService
 
         if (is_array($cached) && isset($cached['data'], $cached['computed_at']) && is_array($cached['data'])) {
             return [
-                'data' => $cached['data'],
+                'data' => $this->hydrateCachedData($cached['data'], $collectionKeys),
                 'computed_at' => (string) $cached['computed_at'],
                 'cached' => true,
                 'cache_ttl' => $ttl,
@@ -140,7 +154,7 @@ class AnalyticsSummaryService
 
         if (! $cacheFailed) {
             try {
-                Cache::put($key, ['data' => $data, 'computed_at' => $computedAt], $ttl);
+                Cache::put($key, ['data' => $this->cacheableData($data), 'computed_at' => $computedAt], $ttl);
             } catch (Throwable) {
                 $cacheFailed = true;
             }
@@ -153,6 +167,39 @@ class AnalyticsSummaryService
             'cache_ttl' => $ttl,
             'cache_failed' => $cacheFailed,
         ];
+    }
+
+    /**
+     * Cache stores may disable PHP object unserialization, so cached payloads
+     * must contain only arrays and scalars.
+     */
+    protected function cacheableData(mixed $value): mixed
+    {
+        if ($value instanceof Collection) {
+            return $value->map(fn (mixed $item): mixed => $this->cacheableData($item))->all();
+        }
+
+        if (is_array($value)) {
+            return array_map(fn (mixed $item): mixed => $this->cacheableData($item), $value);
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, string>  $collectionKeys
+     * @return array<string, mixed>
+     */
+    protected function hydrateCachedData(array $data, array $collectionKeys): array
+    {
+        foreach ($collectionKeys as $key) {
+            if (isset($data[$key]) && is_array($data[$key])) {
+                $data[$key] = collect($data[$key]);
+            }
+        }
+
+        return $data;
     }
 
     public function cacheKey(int $schoolId, ?AcademicYear $year): string
@@ -392,7 +439,7 @@ class AnalyticsSummaryService
                 'billed' => round((float) $row->billed, 2),
                 'collected' => round((float) $row->collected, 2),
                 'outstanding' => round((float) $row->outstanding, 2),
-            ])->values();
+            ])->values()->all();
 
         return [
             'school_id' => $schoolId,
@@ -489,7 +536,14 @@ class AnalyticsSummaryService
         $finance = Invoice::query()
             ->selectRaw('category, COUNT(*) as invoices, SUM(amount) as billed, SUM(amount_paid) as collected, SUM(balance) as outstanding')
             ->groupBy('category')
-            ->get();
+            ->get()
+            ->map(fn ($row) => [
+                'category' => $row->category,
+                'invoices' => (int) $row->invoices,
+                'billed' => (float) $row->billed,
+                'collected' => (float) $row->collected,
+                'outstanding' => (float) $row->outstanding,
+            ])->values();
 
         return [
             'byGrade' => $byGrade,

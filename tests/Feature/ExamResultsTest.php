@@ -72,6 +72,11 @@ class ExamResultsTest extends TestCase
             'action' => 'published',
         ]);
 
+        $this->actingAs($admin)->get(route('exams.show', $exam))
+            ->assertOk()
+            ->assertSee('Approved after moderation.')
+            ->assertSee($admin->name);
+
         $results = app(ResultService::class);
 
         $summary = $results->summary($top);
