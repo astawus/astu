@@ -118,6 +118,12 @@ C:\xampp\php\php.exe artisan storage:link
   and 41 make no permission or role changes; pass 49 adds `reports.custom`; pass 50 makes
   no permission/role changes; pass 51 adds `finance.adjust` granted to `finance_officer`
   plus `school_admin`/`super_admin` wildcards).
+- Optional local sample data: `php artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`
+  creates **Abadir Secondary School** (`ABADIR`) with 15 school demo users plus a platform
+  admin, 30 students, 8 teachers, guardians, courses, exams, finance, attendance, timetable,
+  library and announcements. It is local-only (refuses production), idempotent, not part of
+  `DatabaseSeeder`, and uses local demo credentials (`<username>@abadir.school.test`,
+  password `Abadir@Demo2026`); privileged demo accounts still require TOTP 2FA enrolment.
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `style-src 'self'`, `report-uri`/`report-to`
@@ -399,7 +405,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 299 passed / 7128 assertions (52 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 299 passed / 7145 assertions (52 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -416,7 +422,9 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51335504811` (commit `b97744a`, pass 51) passed all four jobs
+`51397849239` (commit `cba2ed3`, maintenance pass 52) passed all four jobs
+(`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145, `lint`,
+`static`); previous pass 51 run `51335504811` (commit `b97744a`) passed all four jobs
 (`tests` 299/7128 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7128, `lint`,
 `static`); previous pass 50 run `51234301313` (commit `87d17e4`) passed all four jobs
 (`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953, `lint`,

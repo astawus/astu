@@ -1019,6 +1019,29 @@ dependencies and config/env keys unchanged. Pushed to `astawus/astu` (`main`, co
 `b97744a`); GitHub Actions CI run `51335504811` passed all four jobs (`tests` 299/7128 on
 SQLite, `database` migrations/seeders + 299/7128 on MariaDB 10.11, `lint`, `static`).
 
+Maintenance pass 52 (2026-12-23) added local-only sample data for module exploration via
+`database/seeders/AbadirSecondarySchoolSeeder.php` (production guard, not in `DatabaseSeeder`,
+manual `db:seed --class=AbadirSecondarySchoolSeeder`): **Abadir Secondary School** (`ABADIR`)
+with 16 users (platform admin plus school admin/registrar/finance/librarian/8 teachers/
+2 students/parent at `@abadir.school.test`, local password `Abadir@Demo2026`; privileged roles
+still require TOTP 2FA), 30 students, 8 teachers, 30 guardians, 8 subjects, 6 sections, 48
+teacher assignments, 2 fee types, 7 fee structures, 60 invoices, 1 pending payment, 3 courses,
+5 course enrollments, 1 assignment, 2 submissions, 1 quiz, 2 questions, 1 attempt, 2 exams,
+2 attendance sessions/10 records, 30 timetable sessions, 3 library titles/7 copies/2 loans and
+3 announcements; two local MariaDB runs confirmed idempotence with unchanged counts. Fixed
+`ResultApproval::user()` (exam detail 500 with approval rows; `ExamResultsTest` 4/44) and made
+analytics/reports database-cache payloads array/scalar-only with collection rehydration so
+Laravel 13 `cache.serializable_classes=false` works (`AnalyticsCachingTest` 11/167). Seeded
+MariaDB GET smoke checks verified student/parent/teacher/librarian pages (200), privileged 2FA
+redirects and cross-role 403 denials. Full suite **299 tests / 7145 assertions** across 52
+classes; 364 routes, 27 migrations, 93 tables, 89 permissions, 17 roles and 9 schedules
+unchanged; code commit `cba2ed3` pushed to `astawus/astu` (`main`); GitHub Actions CI run
+`51397849239` passed all four jobs (`tests` 299/7145 on SQLite, `database` migrations/seeders
++ 299/7145 on MariaDB 10.11, `lint`, `static`). Course delivery remains file/video lessons
+(`lesson_material`: pdf/doc/docx/ppt/pptx/mp4/jpg/jpeg/png, max 50 MB, private disk, or external
+`video_url`) with no SCORM/H5P support; exams capture metadata then marks via entry/CSV import
+and the question bank, with no exam-paper document upload format.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio

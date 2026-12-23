@@ -1151,3 +1151,19 @@ config/env keys unchanged. Remaining limits: no automatic payment/invoice mutati
 full double-entry general-ledger/accounting module (K-42); live SMS/payment credentials
 (K-01/K-03/K-52) and live SMTP/off-site verification (K-43) remain deferred; mobile/PWA
 client/OpenAPI and multi-language UI remain future product expansion (F-24/F-25).
+
+Maintenance pass 52 adds the optional local-only, idempotent `AbadirSecondarySchoolSeeder`
+(production guard, manual `db:seed --class=AbadirSecondarySchoolSeeder`) for **Abadir
+Secondary School** (`ABADIR`): 16 users (platform admin plus school admin/registrar/finance/
+librarian/8 teachers/2 students/parent), 30 students, 8 teachers, 30 guardians, 8 subjects,
+6 sections, finance invoices, 3 courses, 2 exams, attendance, timetable, library loans and
+announcements; demo accounts use `@abadir.school.test` / `Abadir@Demo2026`, privileged roles
+still require TOTP 2FA. It also fixes the missing `ResultApproval::user()` relation (exam
+detail 500 with approval rows; `ExamResultsTest` 4/44) and makes analytics/reports
+database-cache payloads array/scalar-only with collection rehydration for Laravel 13
+`cache.serializable_classes=false` (`AnalyticsCachingTest` 11/167). Seeded MariaDB GET smoke
+checks verified student/parent/teacher/librarian pages (200), privileged 2FA redirects and
+cross-role 403 denials. Pass 52 run `51397849239` on commit `cba2ed3` passed all four jobs
+(`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145, `lint`,
+`static`). Suite **299 tests / 7145 assertions** across 52 classes; routes, migrations,
+permissions, schedules, dependencies and config/env keys unchanged.

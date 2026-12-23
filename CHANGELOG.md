@@ -3,6 +3,26 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - maintenance pass 52 (2026-12-23)
+
+### Added
+
+- **Local Abadir Secondary School demo seeder (pass 52)**:
+  - New local-only, idempotent `database/seeders/AbadirSecondarySchoolSeeder.php` (guarded against `production`, not registered in `DatabaseSeeder`; run manually with `php artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`). Seeds one school `Abadir Secondary School` (`ABADIR`) through `SchoolProvisioner::register` with an explicit local admin password and local demo accounts `abadir.admin`, `abadir.registrar`, `abadir.finance`, `abadir.librarian`, `abadir.teacher`-`abadir.teacher8`, `abadir.student`/`abadir.student2`, `abadir.parent` (`<username>@abadir.school.test`, password `Abadir@Demo2026`; local demo credentials only, never production secrets). Privileged roles remain subject to mandatory TOTP 2FA enrolment.
+  - Seed volumes: 16 users (1 platform admin + 15 school users), 30 students, 8 teachers, 30 guardians, 30 active enrollments, 8 subjects, 6 sections, 48 teacher assignments, 2 fee types, 7 fee structures, 60 invoices, 1 pending payment, 2 LMS categories, 3 courses (`MATH-G9-FREE` published free, `PHY-G10-PAID` paid/published, `ENG-G9-DRAFT` draft), 5 course enrollments, 1 assignment, 2 submissions, 1 quiz, 2 questions, 1 attempt, 2 exams (published Grade 9 Mathematics midterm with 5 marks, 3 questions, 6 responses and 3 approvals; draft Grade 10 Physics class test), 2 attendance sessions / 10 records, 30 timetable sessions, 3 library titles / 7 copies / 2 loans and 3 announcements. Re-running on local MariaDB confirms idempotence with unchanged counts.
+
+### Fixed
+
+- **Seeded-data regressions (pass 52)**:
+  - Added the missing `ResultApproval::user()` `BelongsTo` relation; exam detail (`GET /exams/{exam}`) previously returned 500 when approval rows existed (`Call to undefined relationship [user]`). `ExamResultsTest` now asserts approval history/approver rendering (4 tests / 44 assertions).
+  - Made analytics/report cache payloads cache-safe (`AnalyticsSummaryService::cacheableData()`/`hydrateCachedData()` store arrays/scalars and rehydrate collections, report finance rows mapped to arrays with `reports/index.blade.php` array access) so database-cache hits work with Laravel 13 `cache.serializable_classes=false`; previously reports/analytics failed with incomplete `Collection` objects. `AnalyticsCachingTest` now covers database-store non-serializable payloads (11 tests / 167 assertions).
+
+### Tests
+
+- Full suite **299 tests / 7145 assertions** across 52 classes; 364 non-vendor routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report); 27 migrations (24 application + 3 framework), 93 tables, 89 permissions, 17 roles, 9 schedules; no route, migration, permission, dependency or config/env changes.
+- Seeded MariaDB HTTP smoke checks verified student/parent/teacher/librarian routes (200 with seeded markers), privileged accounts redirected to `/profile/two-factor`, and cross-role denials returned 403 (teacher finance/analytics; librarian finance/announcements).
+- CI / repository: pass 52 code commit `cba2ed3` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51397849239` passed all four jobs (`tests` 299/7145 on SQLite, `database` migrations/seeders + 299/7145 on MariaDB 10.11, `lint`, `static`).
+
 ## [Unreleased] - hardening pass 51 (2026-12-23)
 
 ### Added

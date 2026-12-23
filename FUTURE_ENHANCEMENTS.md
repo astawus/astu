@@ -750,6 +750,22 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > explicit adjustment ledger records; automatic payment/invoice mutation is still
 > intentionally not done); scale items stay F-41/F-44/F-45.
 >
+> Maintenance pass 52 added the local-only, idempotent `AbadirSecondarySchoolSeeder`
+> (`ABADIR`; 16 users, 30 students, 8 teachers, 30 guardians, 3 courses, 2 exams, finance,
+> attendance, timetable, library and announcements; production guard, manual invocation via
+> `db:seed --class=AbadirSecondarySchoolSeeder`; demo credentials local only) and fixed two
+> seeded-data regressions: `ResultApproval::user()` missing relation (exam detail 500) and
+> database-cache payloads under Laravel 13 `cache.serializable_classes=false` (array/scalar-only
+> analytics/report cache payloads with collection rehydration; `ExamResultsTest` 4/44,
+> `AnalyticsCachingTest` 11/167). Seeded MariaDB GET smoke checks verified student/parent/
+> teacher/librarian pages, privileged 2FA redirects and cross-role 403 denials. Full suite
+> **299 tests / 7145 assertions** across 52 classes; routes/migrations/permissions/dependencies
+> unchanged. Commit `cba2ed3`; CI run `51397849239` passed all four jobs (`tests` 299/7145 on
+> SQLite, `database` MariaDB migrations/seeders + 299/7145, `lint`, `static`). LMS materials
+> remain `pdf/doc/docx/ppt/pptx/mp4/jpg/jpeg/png` uploads (max 50 MB) or external `video_url`
+> links with no SCORM/H5P package support; exams use metadata + marks/question bank with marks
+> CSV import and no exam-paper upload format.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in

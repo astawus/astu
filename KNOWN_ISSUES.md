@@ -115,7 +115,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 27 migrations (24 application + 3 framework), 93 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (299 tests / 7128 assertions / 52 test classes at last verification).
+  should match it (299 tests / 7145 assertions / 52 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -812,6 +812,22 @@ The High items below are blocked external integrations, not regressions.
   four jobs (`tests` 299/7128 on SQLite, `database` MariaDB migrations/seeders + 299/7128,
   `lint`, `static`). Remaining Phase 7 items include native client/OpenAPI, full
   general-ledger accounting and multi-language UI.
+- Maintenance pass 52 added a local-only, idempotent `AbadirSecondarySchoolSeeder` (production
+  guard, not in `DatabaseSeeder`; manual `db:seed --class=AbadirSecondarySchoolSeeder`) for
+  local UI/module checks: school `Abadir Secondary School` (`ABADIR`) with 16 users (incl.
+  demo teacher/student/parent/librarian/finance/registrar/admin accounts at
+  `@abadir.school.test`, local password `Abadir@Demo2026`; privileged accounts still require
+  TOTP 2FA), 30 students, 8 teachers, 30 guardians, 8 subjects, 6 sections, 3 courses, 2 exams,
+  finance invoices, attendance, timetable, library and announcements. Fixed the missing
+  `ResultApproval::user()` relation that caused exam detail 500 with approval rows
+  (`ExamResultsTest` 4/44) and made analytics/reports database-cache payloads array/scalar-only
+  with collection rehydration so Laravel 13 `cache.serializable_classes=false` works
+  (`AnalyticsCachingTest` 11/167). Seeded MariaDB GET smoke checks confirmed student/parent/
+  teacher/librarian pages (200), privileged 2FA redirects and cross-role 403 denials. Suite
+  **299 tests / 7145 assertions** across 52 classes; routes/migrations/permissions/dependencies
+  unchanged. Code commit `cba2ed3` pushed to `astawus/astu` (`main`); GitHub Actions CI run
+  `51397849239` passed all four jobs (`tests` 299/7145 on SQLite, `database` MariaDB
+  migrations/seeders + 299/7145, `lint`, `static`).
 
 ## 8. How to report a new issue
 

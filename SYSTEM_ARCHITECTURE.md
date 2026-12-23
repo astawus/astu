@@ -60,16 +60,17 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
 | `database/migrations` | 27 migrations total: 24 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
-| `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) |
+| `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 32 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom` and `notifications/index`) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 52 feature test classes (299 tests) |
+| `tests/Feature` | 52 feature test classes (299 tests / 7145 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51335504811`, pass 51, tests 299/7128 on SQLite and
-  299/7128 on MariaDB 10.11, commit `b97744a`; previous pass 50 run `51234301313`, tests
+  (`astawus/astu`; latest verified run `51397849239`, maintenance pass 52, tests 299/7145 on
+  SQLite and 299/7145 on MariaDB 10.11, commit `cba2ed3`; previous pass 51 run `51335504811`,
+  tests 299/7128, commit `b97744a`; previous pass 50 run `51234301313`, tests
   295/6953, commit `87d17e4`; previous pass 49 run `51227228758`, tests
   292/6818, commit `c33c0c1`; previous pass 48 run `51122509553`, tests
   288/6566, commit `d5190b8`; previous pass 47 run `51117215885`, tests
@@ -526,8 +527,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51335504811` passed all four jobs
-  (pass 51, tests 299/7128 on SQLite and 299/7128 on MariaDB, commit `b97744a`; previous pass
+  the `astawus/astu` repository; latest verified run `51397849239` passed all four jobs
+  (maintenance pass 52, tests 299/7145 on SQLite and 299/7145 on MariaDB, commit `cba2ed3`;
+  previous pass 51 run `51335504811`, tests 299/7128, commit `b97744a`; previous pass
   50 run `51234301313`, tests 295/6953, commit `87d17e4`; previous pass
   49 run `51227228758`, tests 292/6818, commit `c33c0c1`; previous pass 48 run
   `51122509553`, tests 288/6566, commit `d5190b8`; previous pass 47 run
@@ -951,6 +953,23 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   unchanged. Commit `b97744a`; GitHub Actions CI run `51335504811` passed all four jobs
   (`tests` 299/7128 on SQLite, `database` MariaDB migrations/seeders + 299/7128, `lint`,
   `static`).
+  Maintenance pass 52 added local-only `AbadirSecondarySchoolSeeder` (school `Abadir Secondary
+  School`/`ABADIR`, 16 users, 30 students, 8 teachers, 30 guardians, 8 subjects, 6 sections,
+  48 teacher assignments, finance invoices, 3 courses, 2 exams, attendance, timetable, library
+  and announcements; production guard, manual `db:seed --class=AbadirSecondarySchoolSeeder`,
+  local demo password `Abadir@Demo2026`, privileged accounts still require TOTP 2FA), fixed
+  `ResultApproval::user()` (exam detail 500 with approval rows; `ExamResultsTest` 4/44) and
+  made `AnalyticsSummaryService` database-cache payloads array/scalar-only with collection
+  rehydration plus array-backed report finance rows (`reports/index.blade.php`) for Laravel 13
+  `cache.serializable_classes=false` (`AnalyticsCachingTest` 11/167). Seeded MariaDB GET smoke
+  checks verified student/parent/teacher/librarian pages (200), privileged 2FA redirects and
+  cross-role 403 denials. Suite **299 tests / 7145 assertions** across 52 classes; 364 routes,
+  27 migrations, 93 tables, 89 permissions, 17 roles and 9 schedules unchanged. Commit
+  `cba2ed3`; GitHub Actions CI run `51397849239` passed all four jobs (`tests` 299/7145 on
+  SQLite, `database` MariaDB migrations/seeders + 299/7145, `lint`, `static`). LMS lesson
+  materials remain `pdf/doc/docx/ppt/pptx/mp4/jpg/jpeg/png` uploads (max 50 MB, private disk)
+  or external `video_url` links (no SCORM/H5P); exams capture metadata then marks/question-bank
+  entries (marks CSV import available) with no exam-paper document upload format.
 
 ## 12. Extension points
 

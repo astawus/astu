@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**299 tests / 7128 assertions**, 52 classes). Real SMS delivery and real online
+> passes (**299 tests / 7145 assertions**, 52 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -65,6 +65,13 @@ C:\xampp\php\php.exe artisan queue:work
 
 Full instructions (including Apache, production hardening and troubleshooting) are in
 `INSTALLATION_GUIDE.md`.
+
+For local UI exploration only, an optional idempotent sample school can be seeded with
+`C:\xampp\php\php.exe artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`
+(local/development environments only; it is not part of `DatabaseSeeder` and refuses to run
+in production). It creates **Abadir Secondary School** (`ABADIR`) with demo accounts such as
+`abadir.teacher`, `abadir.student` and `abadir.parent` (password `Abadir@Demo2026`);
+privileged demo accounts still require two-factor enrolment.
 
 ## First sign-in
 
@@ -322,8 +329,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51335504811` passed all four jobs (`tests` 299/7128, `database` 299/7128 on
-  MariaDB 10.11, `lint`, `static`) on commit `b97744a`, pass 51; previous pass 50 run
+  verified run `51397849239` passed all four jobs (`tests` 299/7145, `database` 299/7145 on
+  MariaDB 10.11, `lint`, `static`) on commit `cba2ed3`, maintenance pass 52; previous pass 51
+  run `51335504811` passed all four jobs (`tests` 299/7128, `database` 299/7128 on
+  MariaDB 10.11, `lint`, `static`) on commit `b97744a`; previous pass 50 run
   `51234301313` passed all four jobs (`tests` 295/6953, `database` 295/6953 on MariaDB
   10.11, `lint`, `static`) on commit `87d17e4`; previous pass 49 run
   `51227228758` passed all four jobs (`tests` 292/6818, `database` 292/6818 on MariaDB
@@ -375,7 +384,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **299 tests** across 52 classes covering tenancy, RBAC, two-factor
+  **299 tests / 7145 assertions** across 52 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
@@ -433,11 +442,13 @@ absence SMS and email templates, the student number format and an audit row.
   remote storage credentials are configured here (K-43 deferred for now); with the default
   `log` mailer email is recorded as `unconfigured` and snapshot delivery reports the honest
   outcome rather than claiming success.
-- Native mobile apps and seeded demo data are not implemented. The REST/JSON API v1
+- Native mobile apps are not implemented; only the local-only `AbadirSecondarySchoolSeeder`
+  supplies sample school data for local exploration. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 299/7128, `database` 299/7128 on
-  MariaDB 10.11, `lint`, `static`; pass 51 latest verified run `51335504811`, commit
-  `b97744a`, tests 299/7128 on SQLite and MariaDB; previous pass 50 run `51234301313`,
+  GitHub in `astawus/astu` and passes all jobs (`tests` 299/7145, `database` 299/7145 on
+  MariaDB 10.11, `lint`, `static`; maintenance pass 52 latest verified run `51397849239`,
+  commit `cba2ed3`, tests 299/7145 on SQLite and MariaDB; previous pass 51 run `51335504811`,
+  commit `b97744a`, tests 299/7128; previous pass 50 run `51234301313`,
   commit `87d17e4`, tests 295/6953; previous pass 49 run `51227228758`,
   commit `c33c0c1`, tests 292/6818; previous pass 48 run `51122509553`,
   commit `d5190b8`, tests 288/6566; previous pass 47 run `51117215885`,

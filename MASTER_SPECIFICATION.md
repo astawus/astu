@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-23 (hardening pass 51 - explicit finance adjustment ledger records)
+Last updated: 2026-12-23 (maintenance pass 52 - local Abadir demo seeder, seeded-data regression fixes and module smoke checks)
 
 ## 1. Vision
 
@@ -1226,6 +1226,26 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   10.11 migrations/seeders + 299/7128, `lint`, `static`). Limits: entries are explicit ledger
   records only; no automatic payment/invoice mutation and no full double-entry
   general-ledger/accounting module (K-42).
+- Maintenance pass 52 added local-only sample data (`database/seeders/AbadirSecondarySchoolSeeder.php`,
+  production guard, not in `DatabaseSeeder`, manual `db:seed --class=AbadirSecondarySchoolSeeder`)
+  for **Abadir Secondary School** (`ABADIR`): 16 users (platform admin plus school admin,
+  registrar, finance officer, librarian, 8 teachers, 2 students, parent; local demo credentials
+  `@abadir.school.test` / `Abadir@Demo2026`, privileged roles still require 2FA), 30 students,
+  8 teachers, 30 guardians, 8 subjects, 6 sections, 3 courses, 2 exams, finance invoices,
+  attendance, timetable, library loans and announcements. Fixed the missing
+  `ResultApproval::user()` relation (exam detail 500 with approvals; `ExamResultsTest` 4/44)
+  and cache-safe array/scalar-only analytics/reports payloads for Laravel 13
+  `cache.serializable_classes=false` (`AnalyticsCachingTest` 11/167). Seeded MariaDB GET
+  module checks verified student/parent/teacher/librarian pages, privileged 2FA redirects and
+  cross-role 403 denials. Suite **299 tests / 7145 assertions** across 52 classes; 364 routes,
+  27 migrations, 93 tables, 89 permissions, 17 roles and 9 schedules unchanged; pass 52 code
+  commit `cba2ed3` pushed to `astawus/astu` (`main`); CI run `51397849239` passed all four
+  jobs (`tests` 299/7145 on SQLite, `database` MariaDB migrations/seeders + 299/7145, `lint`,
+  `static`). No SCORM or H5P package support exists; LMS `lesson_material` uploads allow
+  `pdf`, `doc`, `docx`, `ppt`, `pptx`, `mp4`, `jpg`, `jpeg`, `png` (max 50 MB, private disk)
+  and video lessons may instead reference an external `video_url`; exams are created as
+  metadata then marked via entry/CSV marks import and the question bank, with no exam-paper
+  document upload format.
 
 ## 4. Non-functional requirements
 
