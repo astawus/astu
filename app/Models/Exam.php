@@ -22,7 +22,8 @@ class Exam extends Model
         'section_id', 'subject_id', 'title', 'type', 'exam_date', 'max_marks',
         'pass_marks', 'weight', 'duration_minutes', 'instructions', 'status',
         'created_by', 'submitted_by', 'submitted_at', 'approved_by', 'approved_at',
-        'published_at', 'locked_at',
+        'published_at', 'locked_at', 'paper_path', 'paper_original_name',
+        'paper_mime_type', 'paper_size_bytes', 'paper_uploaded_by', 'paper_uploaded_at',
     ];
 
     protected function casts(): array
@@ -36,6 +37,8 @@ class Exam extends Model
             'approved_at' => 'datetime',
             'published_at' => 'datetime',
             'locked_at' => 'datetime',
+            'paper_size_bytes' => 'integer',
+            'paper_uploaded_at' => 'datetime',
         ];
     }
 

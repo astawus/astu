@@ -312,6 +312,21 @@ main:focus, main:focus-visible { outline: none; }
 
 /* CSP-safe replacements for former inline style attributes (pass 22) */
 .iems-pre-line { white-space: pre-line; }
+
+.lms-package-frame-wrap {
+    border: 1px solid var(--iems-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.lms-package-frame {
+    display: block;
+    width: 100%;
+    min-height: 70vh;
+    border: 0;
+    background: #fff;
+}
 .iems-pre-wrap { white-space: pre-wrap; }
 .iems-text-navy { color: var(--iems-navy); }
 .iems-opacity-80 { opacity: .8; }

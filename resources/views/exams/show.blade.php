@@ -21,6 +21,20 @@
 @if ($errors->any())
     <div class="alert alert-danger"><ul class="mb-0 small">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
+@if (session('aiken_errors'))
+    <div class="alert alert-warning">
+        <div class="fw-semibold small mb-1">Aiken import validation errors</div>
+        <ul class="mb-0 small">
+            @foreach (session('aiken_errors') as $aikenError)
+                <li>
+                    @if (! empty($aikenError['question'])) Question {{ $aikenError['question'] }}@endif
+                    @if (! empty($aikenError['line'])) (line {{ $aikenError['line'] }})@endif
+                    {{ $aikenError['message'] }}
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@endif
 
 <div class="row g-4 mb-4">
     <div class="col-lg-8">
@@ -77,6 +91,56 @@
                 @endif
             </div>
         </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Exam paper</span>
+        @if ($exam->paper_path)
+            <span class="badge-soft green">Uploaded</span>
+        @else
+            <span class="badge-soft gray">Not uploaded</span>
+        @endif
+    </div>
+    <div class="card-body">
+        @if ($exam->paper_path)
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <div class="fw-semibold small">{{ $exam->paper_original_name ?: 'Exam paper' }}</div>
+                    <div class="small text-muted">
+                        {{ $exam->paper_mime_type ?: 'Document' }}
+                        @if ($exam->paper_size_bytes) · {{ number_format($exam->paper_size_bytes / 1024, 1) }} KB @endif
+                        @if ($exam->paper_uploaded_at) · uploaded {{ $exam->paper_uploaded_at->format('d M Y H:i') }} @endif
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @can('exams.view')
+                        <a href="{{ route('exams.paper.download', $exam) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1" aria-hidden="true"></i>Download paper</a>
+                    @endcan
+                    @can('exams.create')
+                        <form method="POST" action="{{ route('exams.paper.destroy', $exam) }}" data-confirm="Remove this exam paper?">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove paper</button>
+                        </form>
+                    @endcan
+                </div>
+            </div>
+        @else
+            <p class="small text-muted">Upload the official question paper as PDF, DOC or DOCX. Files are stored privately and can only be downloaded by authorised staff.</p>
+        @endif
+        @can('exams.create')
+            <form method="POST" action="{{ route('exams.paper.store', $exam) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-8">
+                    <label class="form-label" for="examPaperFile">{{ $exam->paper_path ? 'Replace exam paper' : 'Upload exam paper' }} (PDF, DOC, DOCX; max 20 MB)</label>
+                    <input type="file" name="paper" id="examPaperFile" class="form-control form-control-sm" accept=".pdf,.doc,.docx" required aria-label="Exam paper file">
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-sm btn-primary w-100"><i class="bi bi-upload me-1" aria-hidden="true"></i>{{ $exam->paper_path ? 'Replace paper' : 'Upload paper' }}</button>
+                </div>
+            </form>
+        @endcan
     </div>
 </div>
 
@@ -232,6 +296,30 @@
                         </div>
                         <div class="col-md-8 d-flex align-items-end">
                             <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add question</button>
+                        </div>
+                    </form>
+                </div>
+            @endcan
+            @can('question_bank.manage')
+                <div class="card-body border-top">
+                    <h6 class="small fw-bold text-uppercase text-muted">Import Aiken multiple-choice questions</h6>
+                    <p class="small text-muted mb-2">Paste questions using the Aiken format: question text, options such as <code>A)</code> or <code>A.</code>, then <code>ANSWER: B</code>. Separate questions with a blank line, or upload a UTF-8 .txt file.</p>
+                    <form method="POST" action="{{ route('exams.questions.import', $exam) }}" enctype="multipart/form-data" class="row g-2">
+                        @csrf
+                        <div class="col-12">
+                            <label class="form-label" for="aikenText">Aiken text</label>
+                            <textarea name="text" id="aikenText" rows="5" class="form-control form-control-sm" maxlength="500000" placeholder="What is 2 + 2?&#10;A) 3&#10;B) 4&#10;C) 5&#10;ANSWER: B" aria-label="Aiken text">{{ old('text') }}</textarea>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="aikenFile">Or upload .txt file (max 1 MB)</label>
+                            <input type="file" name="file" id="aikenFile" class="form-control form-control-sm" accept=".txt,text/plain" aria-label="Aiken text file">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="aikenMarks">Marks per question</label>
+                            <input type="number" step="0.5" min="0.5" max="100" name="marks" id="aikenMarks" value="{{ old('marks', 1) }}" class="form-control form-control-sm" aria-label="Marks per question">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-filetype-txt me-1" aria-hidden="true"></i>Import questions</button>
                         </div>
                     </form>
                 </div>

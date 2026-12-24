@@ -11,10 +11,12 @@ use App\Models\GradeLevel;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\LmsCategory;
+use App\Models\LmsPackageAttempt;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\LmsAccessService;
+use App\Services\LmsPackageService;
 use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,7 +142,7 @@ class CourseController extends Controller
 
         $course->load([
             'category', 'subject', 'gradeLevel', 'instructor',
-            'modules.lessons', 'lessons',
+            'modules.lessons.package', 'lessons.package',
             'assignments' => fn ($q) => $q->where('is_published', true),
             'quizzes' => fn ($q) => $q->where('is_published', true),
         ]);
@@ -190,7 +192,7 @@ class CourseController extends Controller
         ]);
     }
 
-    public function destroy(Request $request, Course $course): RedirectResponse
+    public function destroy(Request $request, Course $course, LmsPackageService $packages): RedirectResponse
     {
         $this->ensureTenant($course);
         abort_unless($request->user()->hasPermission('lms.manage'), 403);
@@ -201,11 +203,15 @@ class CourseController extends Controller
 
         $title = $course->title;
 
-        $course->loadMissing(['lessons', 'assignments.submissions']);
+        $course->loadMissing(['lessons.package', 'assignments.submissions']);
 
         foreach ($course->lessons as $lesson) {
             if ($lesson->file_path) {
                 Storage::disk('local')->delete($lesson->file_path);
+            }
+
+            if ($lesson->package) {
+                $packages->deleteFiles($lesson->package);
             }
         }
 
@@ -342,16 +348,26 @@ class CourseController extends Controller
 
         abort_unless($enrollment || $canManage, 403, 'Enrol in this course before accessing the lessons.');
 
-        $course->load(['modules.lessons', 'lessons', 'assignments', 'quizzes']);
+        $course->load(['modules.lessons.package', 'lessons.package', 'assignments', 'quizzes']);
 
         $progress = $student
             ? LessonProgress::query()->where('student_id', $student->id)->whereIn('lesson_id', $course->lessons->pluck('id'))->get()->keyBy('lesson_id')
+            : collect();
+
+        $packageIds = $course->lessons->pluck('package.id')->filter()->values();
+        $packageAttempts = ($student && $packageIds->isNotEmpty())
+            ? LmsPackageAttempt::query()
+                ->where('student_id', $student->id)
+                ->whereIn('lms_package_id', $packageIds)
+                ->get()
+                ->keyBy('lms_package_id')
             : collect();
 
         return view('lms.courses.learn', [
             'course' => $course,
             'enrollment' => $enrollment,
             'progress' => $progress,
+            'packageAttempts' => $packageAttempts,
             'isStudent' => $student !== null,
             'completedCount' => $progress->where('is_completed', true)->count(),
             'lessonCount' => $course->lessons->count(),
@@ -414,7 +430,7 @@ class CourseController extends Controller
         return back()->with('success', 'Lesson added.');
     }
 
-    public function destroyLesson(Lesson $lesson): RedirectResponse
+    public function destroyLesson(Lesson $lesson, LmsPackageService $packages): RedirectResponse
     {
         $this->ensureTenant($lesson);
         $course = $lesson->course;
@@ -423,6 +439,10 @@ class CourseController extends Controller
 
         if ($lesson->file_path) {
             Storage::disk('local')->delete($lesson->file_path);
+        }
+
+        if ($lesson->package) {
+            $packages->deleteFiles($lesson->package);
         }
 
         $lesson->delete();

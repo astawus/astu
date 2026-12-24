@@ -18,13 +18,31 @@ class UploadScanner
      */
     public function scan(string $path): ?string
     {
+        return $this->scanFile($path, false);
+    }
+
+    /**
+     * Scan a sandboxed learning package (SCORM/H5P).
+     *
+     * Client-side web assets such as HTML, JavaScript and SVG are expected
+     * inside these packages. They are only ever served from an opaque-origin
+     * sandboxed iframe, while server-side executables, traversal paths, nested
+     * archives and malware signatures remain blocked.
+     */
+    public function scanPackage(string $path): ?string
+    {
+        return $this->scanFile($path, true);
+    }
+
+    protected function scanFile(string $path, bool $allowActiveContent): ?string
+    {
         $builtIn = $this->scanBuiltIn($path);
 
         if ($builtIn !== null) {
             return $builtIn;
         }
 
-        $archive = $this->scanArchiveEntries($path);
+        $archive = $this->scanArchiveEntries($path, $allowActiveContent);
 
         if ($archive !== null) {
             return $archive;
@@ -101,7 +119,7 @@ class UploadScanner
         return null;
     }
 
-    protected function scanArchiveEntries(string $path): ?string
+    protected function scanArchiveEntries(string $path, bool $allowActiveContent = false): ?string
     {
         if (! in_array($this->head($path, 4), self::ZIP_MAGICS, true)) {
             return null;
@@ -141,7 +159,7 @@ class UploadScanner
                     continue;
                 }
 
-                $extensionError = $this->checkArchiveEntryExtension($name);
+                $extensionError = $this->checkArchiveEntryExtension($name, $allowActiveContent);
 
                 if ($extensionError !== null) {
                     return $extensionError;
@@ -234,19 +252,22 @@ class UploadScanner
         return null;
     }
 
-    protected function checkArchiveEntryExtension(string $name): ?string
+    protected function checkArchiveEntryExtension(string $name, bool $allowActiveContent = false): ?string
     {
         $basename = basename($name);
         $parts = array_map('strtolower', explode('.', $basename));
         $extension = (string) array_pop($parts);
         $blocked = (array) config('uploads.blocked_name_segments', []);
+        $packageSafe = $allowActiveContent
+            ? ['js', 'mjs', 'html', 'htm', 'svg']
+            : [];
 
-        if ($extension !== '' && in_array($extension, $blocked, true)) {
+        if ($extension !== '' && in_array($extension, $blocked, true) && ! in_array($extension, $packageSafe, true)) {
             return 'The archive contains an entry with a blocked script or executable extension.';
         }
 
         foreach ($parts as $part) {
-            if ($part !== '' && in_array($part, $blocked, true)) {
+            if ($part !== '' && in_array($part, $blocked, true) && ! ($allowActiveContent && in_array($part, $packageSafe, true))) {
                 return 'The archive contains an entry with a blocked script or executable extension.';
             }
         }

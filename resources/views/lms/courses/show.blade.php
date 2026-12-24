@@ -122,6 +122,9 @@
                             <div>
                                 <div class="fw-semibold small">{{ $lesson->title }}</div>
                                 <div class="small text-muted">{{ ucfirst($lesson->lesson_type) }}{{ $lesson->duration_minutes ? ' · '.$lesson->duration_minutes.' min' : '' }} @if (! $lesson->is_published)<span class="badge-soft amber">Draft</span>@endif</div>
+                                @if ($canManage)
+                                    @include('lms.courses._lesson_package', ['lesson' => $lesson])
+                                @endif
                             </div>
                             @if ($canManage)
                                 <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" data-confirm="Remove this lesson?">
@@ -150,6 +153,9 @@
                             <div>
                                 <div class="fw-semibold small">{{ $lesson->title }}</div>
                                 <div class="small text-muted">{{ ucfirst($lesson->lesson_type) }}{{ $lesson->duration_minutes ? ' · '.$lesson->duration_minutes.' min' : '' }}</div>
+                                @if ($canManage)
+                                    @include('lms.courses._lesson_package', ['lesson' => $lesson])
+                                @endif
                             </div>
                             @if ($canManage)
                                 <form method="POST" action="{{ route('lms.lessons.destroy', $lesson) }}" data-confirm="Remove this lesson?">

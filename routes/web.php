@@ -29,6 +29,7 @@ use App\Http\Controllers\Lms\CourseCertificateController;
 use App\Http\Controllers\Lms\CourseController;
 use App\Http\Controllers\Lms\DiscussionController;
 use App\Http\Controllers\Lms\LibraryController;
+use App\Http\Controllers\Lms\PackageController;
 use App\Http\Controllers\Lms\QuizController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NotificationController;
@@ -67,6 +68,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicSiteController::class, 'home'])->name('public.home');
 Route::get('/schools/{school:slug}', [PublicSiteController::class, 'school'])->name('public.school');
 Route::get('/verify/{number}', [PublicSiteController::class, 'verify'])->name('public.verify');
+
+// Learning package runtime assets are authenticated by a short-lived, package-bound
+// token rather than a session so sandboxed opaque-origin iframes can load them.
+Route::get('/lms/packages/{package}/runtime/{token}/{path?}', [PackageController::class, 'runtime'])
+    ->where('path', '.*')
+    ->name('lms.packages.runtime');
 
 /*
 |--------------------------------------------------------------------------
@@ -282,7 +289,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/exams/{exam}/invigilation', [ExamInvigilationController::class, 'index'])->middleware('can:exams.view')->name('exams.invigilation.index');
     Route::post('/exams/{exam}/invigilation', [ExamInvigilationController::class, 'store'])->middleware('can:exams.invigilation')->name('exams.invigilation.store');
     Route::delete('/exams/{exam}/invigilation/{invigilation}', [ExamInvigilationController::class, 'destroy'])->middleware('can:exams.invigilation')->name('exams.invigilation.destroy');
+    Route::post('/exams/{exam}/paper', [ExamController::class, 'uploadPaper'])->middleware('can:exams.create')->name('exams.paper.store');
+    Route::get('/exams/{exam}/paper', [ExamController::class, 'downloadPaper'])->middleware('can:exams.view')->name('exams.paper.download');
+    Route::delete('/exams/{exam}/paper', [ExamController::class, 'deletePaper'])->middleware('can:exams.create')->name('exams.paper.destroy');
     Route::post('/exams/{exam}/questions', [ExamController::class, 'storeQuestion'])->middleware('can:question_bank.manage')->name('exams.questions.store');
+    Route::post('/exams/{exam}/questions/import', [ExamController::class, 'importQuestions'])->middleware('can:question_bank.manage')->name('exams.questions.import');
     Route::delete('/exams/{exam}/questions/{question}', [ExamController::class, 'destroyQuestion'])->middleware('can:question_bank.manage')->name('exams.questions.destroy');
     Route::get('/exams/{exam}/responses', [ExamController::class, 'responses'])->middleware('can:exams.marks')->name('exams.responses');
     Route::post('/exams/{exam}/responses', [ExamController::class, 'storeResponses'])->middleware('can:exams.marks')->name('exams.responses.store');
@@ -325,6 +336,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/lms/courses/{course}/lessons', [CourseController::class, 'storeLesson'])->middleware('can:lms.courses.create')->name('lms.lessons.store');
     Route::delete('/lms/lessons/{lesson}', [CourseController::class, 'destroyLesson'])->middleware('can:lms.courses.create')->name('lms.lessons.destroy');
     Route::post('/lms/lessons/{lesson}/complete', [CourseController::class, 'completeLesson'])->middleware('can:lms.view')->name('lms.lessons.complete');
+    Route::post('/lms/lessons/{lesson}/package', [PackageController::class, 'store'])->middleware('can:lms.courses.create')->name('lms.packages.store');
+    Route::delete('/lms/packages/{package}', [PackageController::class, 'destroy'])->middleware('can:lms.courses.create')->name('lms.packages.destroy');
+    Route::get('/lms/packages/{package}/launch', [PackageController::class, 'launch'])->middleware('can:lms.view')->name('lms.packages.launch');
+    Route::post('/lms/packages/{package}/progress', [PackageController::class, 'progress'])->middleware('can:lms.view')->name('lms.packages.progress');
     Route::post('/lms/courses/{course}/modules', [CourseController::class, 'storeModule'])->middleware('can:lms.courses.create')->name('lms.modules.store');
 
     Route::post('/lms/courses/{course}/assignments', [AssignmentController::class, 'store'])->middleware('can:lms.courses.create')->name('lms.assignments.store');

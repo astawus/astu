@@ -33,7 +33,7 @@
                 <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> {{ $module->title }}</div>
                 <div class="card-body d-grid gap-3">
                     @forelse ($module->lessons as $lesson)
-                        @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'isStudent' => $isStudent])
+                        @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'packageAttempts' => $packageAttempts, 'isStudent' => $isStudent])
                     @empty
                         <div class="text-muted small">No lessons in this module yet.</div>
                     @endforelse
@@ -44,7 +44,7 @@
                 <div class="card-header"><i class="bi bi-collection-play me-1" aria-hidden="true"></i> Lessons</div>
                 <div class="card-body d-grid gap-3">
                     @forelse ($course->lessons->whereNull('course_module_id') as $lesson)
-                        @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'isStudent' => $isStudent])
+                        @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'packageAttempts' => $packageAttempts, 'isStudent' => $isStudent])
                     @empty
                         <div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No lessons have been published for this course yet.</div>
                     @endforelse

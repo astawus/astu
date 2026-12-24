@@ -1,4 +1,6 @@
 @php($lessonProgress = $progress[$lesson->id] ?? null)
+@php($lessonPackage = $lesson->package)
+@php($packageAttempt = ($lessonPackage && isset($packageAttempts)) ? ($packageAttempts[$lessonPackage->id] ?? null) : null)
 <div class="border rounded p-3">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
         <div>
@@ -37,6 +39,25 @@
     @if ($lesson->file_path)
         <div class="alert alert-light border small mt-3 mb-0">
             <i class="bi bi-paperclip me-1" aria-hidden="true"></i>A file is attached to this lesson. If the download is unavailable, ask your instructor to share the material through the e-library.
+        </div>
+    @endif
+
+    @if ($lessonPackage)
+        <div class="alert alert-light border small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="badge-soft blue">{{ $lessonPackage->typeLabel() }}</span>
+                {{ $lessonPackage->original_name }}
+                @if ($packageAttempt)
+                    · {{ ucfirst(str_replace('_', ' ', (string) $packageAttempt->completion_status)) }}
+                    @if ($packageAttempt->success_status && $packageAttempt->success_status !== 'unknown')
+                        · {{ ucfirst($packageAttempt->success_status) }}
+                    @endif
+                    @if ($packageAttempt->score_raw !== null)
+                        · score {{ rtrim(rtrim(number_format((float) $packageAttempt->score_raw, 2, '.', ''), '0'), '.') }}{{ $packageAttempt->score_max !== null ? ' / '.rtrim(rtrim(number_format((float) $packageAttempt->score_max, 2, '.', ''), '0'), '.') : '' }}
+                    @endif
+                @endif
+            </div>
+            <a href="{{ route('lms.packages.launch', $lessonPackage) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch package</a>
         </div>
     @endif
 </div>

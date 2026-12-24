@@ -30,20 +30,24 @@ class SecurityHeaders
      * Apply the headers to a response, including responses rendered by the
      * exception handler outside the middleware pipeline.
      */
-    public static function apply(Response $response, ?string $nonce = null): Response
+    public static function apply(Response $response, ?string $nonce = null, ?string $profile = null): Response
     {
         $nonce ??= self::currentNonce();
         $reportUri = self::reportUrl();
+        $profile ??= (string) request()->attributes->get('security_headers.profile', 'default');
+        $packageRuntime = $profile === 'package_runtime';
 
         $response->headers->remove('Content-Security-Policy');
         $response->headers->remove('Content-Security-Policy-Report-Only');
         $response->headers->set(
             self::reportOnly() ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy',
-            self::policy($nonce, $reportUri),
+            $packageRuntime
+                ? self::packageRuntimePolicy($nonce, $reportUri)
+                : self::policy($nonce, $reportUri),
         );
         $response->headers->set('Reporting-Endpoints', self::reportGroup().'="'.$reportUri.'"');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'DENY');
+        $response->headers->set('X-Frame-Options', $packageRuntime ? 'SAMEORIGIN' : 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
@@ -90,6 +94,54 @@ class SecurityHeaders
             "report-uri {$reportUri}",
             "report-to {$reportGroup}",
         ]);
+    }
+
+    /**
+     * CSP for authenticated SCORM/H5P runtime assets.
+     *
+     * Package content is untrusted active content served into an iframe with
+     * sandbox="allow-scripts" and no allow-same-origin, so it runs in an opaque
+     * origin. The profile keeps frame-ancestors limited to the same-origin player
+     * while allowing the package's own inline/eval scripts and styles, which the
+     * sandbox contains without granting access to IEMS cookies or storage.
+     */
+    public static function packageRuntimePolicy(string $nonce, ?string $reportUri = null): string
+    {
+        $reportUri ??= self::reportUrl();
+        $reportGroup = self::reportGroup();
+        $origin = self::currentOrigin();
+
+        return implode('; ', [
+            "default-src 'self' {$origin} data: blob:",
+            "script-src 'self' {$origin} 'nonce-{$nonce}' 'unsafe-inline' 'unsafe-eval' blob: data:",
+            "style-src 'self' {$origin} 'unsafe-inline' blob:",
+            "img-src 'self' {$origin} data: blob:",
+            "font-src 'self' {$origin} data:",
+            "connect-src 'self' {$origin}",
+            "media-src 'self' {$origin} data: blob:",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'none'",
+            "frame-ancestors 'self' {$origin}",
+            "worker-src 'self' {$origin} blob:",
+            "manifest-src 'self' {$origin}",
+            "report-uri {$reportUri}",
+            "report-to {$reportGroup}",
+        ]);
+    }
+
+    protected static function currentOrigin(): string
+    {
+        $request = request();
+        $scheme = $request->getScheme();
+        $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', $request->getHost()) ?: 'localhost';
+        $port = $request->getPort();
+
+        if (($scheme === 'http' && $port === 80) || ($scheme === 'https' && $port === 443)) {
+            return $scheme.'://'.$host;
+        }
+
+        return $scheme.'://'.$host.':'.$port;
     }
 
     public static function reportPath(): string

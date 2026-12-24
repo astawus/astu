@@ -72,6 +72,11 @@ class Course extends Model
         return $this->hasMany(Assignment::class)->orderByDesc('due_at');
     }
 
+    public function packages(): HasMany
+    {
+        return $this->hasMany(LmsPackage::class);
+    }
+
     public function quizzes(): HasMany
     {
         return $this->hasMany(Quiz::class);

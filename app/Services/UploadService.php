@@ -69,7 +69,9 @@ class UploadService
             return $contentError;
         }
 
-        $scanError = $this->scanner->scan($path);
+        $scanError = ! empty($config['allow_active_content'])
+            ? $this->scanner->scanPackage($path)
+            : $this->scanner->scan($path);
 
         if ($scanError !== null) {
             $this->auditThreat($originalName, $extension, $scanError);

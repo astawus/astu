@@ -15,12 +15,18 @@ use App\Models\StudentResponse;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
+use App\Rules\ValidUpload;
+use App\Services\AikenExamImporter;
 use App\Services\ItemAnalysisService;
+use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExamController extends Controller
 {
@@ -423,6 +429,143 @@ class ExamController extends Controller
         $question->delete();
 
         return back()->with('success', 'Question removed.');
+    }
+
+    public function uploadPaper(Request $request, Exam $exam, UploadService $uploads): RedirectResponse
+    {
+        $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
+
+        $validated = $request->validate([
+            'paper' => $uploads->rules('exam_paper', true),
+        ]);
+
+        $stored = $uploads->store($validated['paper'], 'exam_paper', 'exams/papers');
+        $oldPath = $exam->paper_path;
+
+        $exam->update([
+            'paper_path' => $stored['path'],
+            'paper_original_name' => $stored['original_name'],
+            'paper_mime_type' => $stored['mime_type'],
+            'paper_size_bytes' => $stored['size_bytes'],
+            'paper_uploaded_by' => $request->user()->id,
+            'paper_uploaded_at' => now(),
+        ]);
+
+        if ($oldPath && $oldPath !== $stored['path']) {
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        $this->audit('exam.paper_uploaded', $exam, "Paper uploaded for {$exam->title}", [
+            'paper_path' => $oldPath,
+        ], [
+            'paper_path' => $stored['path'],
+            'original_name' => $stored['original_name'],
+            'mime_type' => $stored['mime_type'],
+            'size_bytes' => $stored['size_bytes'],
+        ]);
+
+        return back()->with('success', 'Exam paper uploaded.');
+    }
+
+    public function downloadPaper(Request $request, Exam $exam): StreamedResponse|RedirectResponse
+    {
+        $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
+
+        abort_unless($exam->paper_path && Storage::disk('local')->exists($exam->paper_path), 404);
+
+        $filename = $exam->paper_original_name ?: basename($exam->paper_path);
+
+        return Storage::disk('local')->download($exam->paper_path, $filename, [
+            'Content-Type' => $exam->paper_mime_type ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function deletePaper(Request $request, Exam $exam): RedirectResponse
+    {
+        $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
+
+        if (! $exam->paper_path) {
+            return back()->with('error', 'No exam paper is attached.');
+        }
+
+        $oldPath = $exam->paper_path;
+        Storage::disk('local')->delete($oldPath);
+
+        $exam->update([
+            'paper_path' => null,
+            'paper_original_name' => null,
+            'paper_mime_type' => null,
+            'paper_size_bytes' => null,
+            'paper_uploaded_by' => null,
+            'paper_uploaded_at' => null,
+        ]);
+
+        $this->audit('exam.paper_deleted', $exam, "Paper removed from {$exam->title}", [
+            'paper_path' => $oldPath,
+        ]);
+
+        return back()->with('success', 'Exam paper removed.');
+    }
+
+    public function importQuestions(Request $request, Exam $exam, AikenExamImporter $importer): RedirectResponse
+    {
+        $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
+
+        $data = $request->validate([
+            'text' => ['nullable', 'string', 'max:500000'],
+            'file' => ['nullable', 'file', new ValidUpload('exam_aiken')],
+            'marks' => ['nullable', 'numeric', 'min:0.5', 'max:100'],
+        ]);
+
+        $text = trim((string) ($data['text'] ?? ''));
+
+        if ($request->hasFile('file')) {
+            $contents = @file_get_contents($request->file('file')->getRealPath() ?: '');
+
+            if ($contents === false) {
+                throw ValidationException::withMessages(['file' => 'The Aiken text file could not be read.']);
+            }
+
+            if (! mb_check_encoding($contents, 'UTF-8')) {
+                throw ValidationException::withMessages(['file' => 'The Aiken text file must be valid UTF-8.']);
+            }
+
+            $text = trim($contents);
+        }
+
+        if ($text === '') {
+            throw ValidationException::withMessages(['text' => 'Paste Aiken questions or upload a .txt file.']);
+        }
+
+        $marks = isset($data['marks']) && $data['marks'] !== '' ? (float) $data['marks'] : 1.0;
+        $result = $importer->import($exam, $text, $marks);
+
+        if ($result['errors'] !== []) {
+            $messages = array_map(
+                fn (array $error): string => ($error['question'] !== null ? "Question {$error['question']}" : 'Import')
+                    .($error['line'] !== null ? " (line {$error['line']})" : '')
+                    .': '.$error['message'],
+                $result['errors'],
+            );
+
+            return back()
+                ->withInput($request->only(['text', 'marks']))
+                ->with('aiken_errors', $result['errors'])
+                ->withErrors(['aiken' => $messages]);
+        }
+
+        $this->audit('exam.questions_imported', $exam, "Imported {$result['imported']} Aiken question(s) into {$exam->title}", new: [
+            'count' => $result['imported'],
+            'marks' => $marks,
+            'source' => $request->hasFile('file') ? $request->file('file')->getClientOriginalName() : 'pasted text',
+        ]);
+
+        return back()->with('success', 'Imported '.$result['imported'].' multiple-choice question(s) from Aiken text.');
     }
 
     public function responses(Request $request, Exam $exam): View
