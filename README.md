@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**315 tests / 7901 assertions**, 54 classes). Real SMS delivery and real online
+> passes (**320 tests / 9691 assertions**, 55 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -292,7 +292,7 @@ absence SMS and email templates, the student number format and an audit row.
   tests in `AnalyticsCachingTest`.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
-- REST/JSON API v1 (`/api/v1`, 53 routes): Sanctum bearer tokens (expiring, `api`-scoped
+- REST/JSON API v1 (`/api/v1`, 54 routes): Sanctum bearer tokens (expiring, `api`-scoped
   with scheduled pruning since pass 35) with login/logout/logout-all/token list/revoke,
   health check, school/academic/student/staff/attendance/
   exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
@@ -300,7 +300,10 @@ absence SMS and email templates, the student number format and an audit row.
   read-only physical-library catalogue/circulation endpoints (title `replacement_fee`/
   `accrue_fines_daily`, loan `accrued_fine_days`) plus student/linked-child library-loan
   listings, platform `X-School-Id` school context, per-endpoint permissions and
-  tenant isolation.
+  tenant isolation. Pass 54 adds a public machine-readable OpenAPI 3.1.0 contract at
+  `GET /api/v1/openapi.json` (`throttle:api`, no auth/tenant) generated from the registered
+  `api.v1.*` routes with route/security/permission/tenant metadata and live payload schema
+  tests.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -338,8 +341,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51539318724` passed all four jobs (`tests` 315/7901, `database` 315/7901 on
-  MariaDB 10.11, `lint`, `static`) on commit `42e43ee`, feature pass 53; previous pass 52
+  verified run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
+  MariaDB 10.11, `lint`, `static`) on commit `dc6f0ca`, feature pass 54; previous pass 53
+  run `51539318724` passed all four jobs (`tests` 315/7901, `database` 315/7901 on
+  MariaDB 10.11, `lint`, `static`) on commit `42e43ee`; previous pass 52
   run `51397849239` passed all four jobs (`tests` 299/7145, `database` 299/7145 on
   MariaDB 10.11, `lint`, `static`) on commit `cba2ed3`; previous pass 51
   run `51335504811` passed all four jobs (`tests` 299/7128, `database` 299/7128 on
@@ -395,8 +400,9 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **315 tests / 7901 assertions** across 54 classes covering tenancy, RBAC, two-factor
-  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), file upload safety and
+  **320 tests / 9691 assertions** across 55 classes covering tenancy, RBAC, two-factor
+  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
+  `api.v1.*` routes with live error/success schema checks (pass 54), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -455,10 +461,12 @@ absence SMS and email templates, the student number format and an audit row.
   outcome rather than claiming success.
 - Native mobile apps are not implemented; only the local-only `AbadirSecondarySchoolSeeder`
   supplies sample school data for local exploration. The REST/JSON API v1
-  (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 315/7901, `database` 315/7901 on
-  MariaDB 10.11, `lint`, `static`; feature pass 53 latest verified run `51539318724`,
-  commit `42e43ee`, tests 315/7901 on SQLite and MariaDB; previous pass 52 run `51397849239`,
+  (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`) are implemented
+  for future clients. The CI workflow (K-44 closed) runs on
+  GitHub in `astawus/astu` and passes all jobs (`tests` 320/9691, `database` 320/9691 on
+  MariaDB 10.11, `lint`, `static`; feature pass 54 latest verified run `51546954713`,
+  commit `dc6f0ca`, tests 320/9691 on SQLite and MariaDB; previous pass 53 run
+  `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,
   commit `cba2ed3`, tests 299/7145; previous pass 51 run `51335504811`,
   commit `b97744a`, tests 299/7128; previous pass 50 run `51234301313`,
   commit `87d17e4`, tests 295/6953; previous pass 49 run `51227228758`,
@@ -507,7 +515,7 @@ absence SMS and email templates, the student number format and an audit row.
 | `USER_ROLES_AND_PERMISSIONS.md` | Role catalogue and permission matrix |
 | `MODULE_IMPLEMENTATION_STATUS.md` | Honest per-module status |
 | `DEVELOPMENT_ROADMAP.md` | Completed work and next phases |
-| `API_DOCUMENTATION.md` | Web interface contract, REST/JSON API v1 (`/api/v1`) and provider webhooks |
+| `API_DOCUMENTATION.md` | Web interface contract, REST/JSON API v1 (`/api/v1`), public OpenAPI 3.1 contract and provider webhooks |
 | `INSTALLATION_GUIDE.md` | Local and production installation |
 | `CONFIGURATION_GUIDE.md` | School, grading, SMS, payment settings |
 | `PAYMENT_INTEGRATION_GUIDE.md` | Payment adapter/verification design |

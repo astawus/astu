@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-24 (feature pass 53 - exam-paper uploads, Aiken multiple-choice import and SCORM 1.2 / H5P learning packages) - Test suite: `php artisan test --compact` **315 passed, 7901 assertions** across 54 classes on SQLite locally and on MariaDB 10.11 in CI; 373 routes (317 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
+Last verified: 2026-12-24 (feature pass 54 - OpenAPI 3.1 contract for API v1) - Test suite: `php artisan test --compact` **320 passed, 9691 assertions** across 55 classes on SQLite locally and on MariaDB 10.11 in CI; 374 routes (317 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
 
 Status legend:
 
@@ -57,7 +57,7 @@ Status legend:
 | 36 | Audit log | **Verified** | Entries asserted for admission, promotion, settings, email, backups; viewer school-scoping/filtering tested; pass 17 adds filtered CSV export (`GET /audit/export`, `audit.export`, `throttle:exports` 10/min, tenant-scoped/platform-wide, formula neutralisation, `audit.exported` audit) and `audit:prune` retention command (config 365 days/min 30, `--dry-run`/`--days`/`--force`, chunked deletion, `system.audit_pruned` audit, daily 02:15); pass 30 caps exports (`AUDIT_EXPORT_MAX_ROWS` default 10000) with `limit`/`after_id` cursor paging and truncation headers; tested in `AuditLogExportAndRetentionTest` (8/117) |
 | 37 | Error pages | Implemented | 403/404/419/429/500/503 views; 404/403/422/429 asserted in tests |
 | 38 | Automated backups | **Verified** | Database `db:backup` (MySQL/MariaDB `mysqldump` manually verified locally, SQLite `VACUUM INTO` tested; encrypts dumps by default into `.sql.enc`/`.sqlite.enc` with authenticated `IEMSENC2` AES-256-GCM frames and `.sha256` sidecars, legacy `IEMSENC1` readable, `--no-encrypt` opt-out, pass 33 optional off-site upload of dump + sidecar with `--no-offsite`) + encrypted/checksummed `backup:files` archives (`IEMSENC2`), optional off-site upload, `backup:verify`/`backup:decrypt`/`backup:restore-files`, retention, schedules and platform-only `backups.manage` list/download screen tested; remaining legacy-format/key-loss/restore/unverified-bucket limits recorded as K-60/K-43 |
-| 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens (pass 35: `SANCTUM_TOKEN_EXPIRATION` default 43200 minutes, login tokens carry `api` ability + explicit `expires_at` returned in login JSON, `abilities:api` middleware enforces the ability, expired tokens 401, daily `sanctum:prune-expired --hours=24`), `/api/v1` (53 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), 15 API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview, pass 37 read-only library catalogue/circulation endpoints and student/linked-child library-loan listings; tested in `ApiV1Test` (16 tests/161 assertions), `LibraryCatalogueAndLendingTest` (8/438) and `TwoFactorAuthenticationTest` |
+| 39 | REST/JSON API v1 | **Verified** | Laravel Sanctum bearer tokens (pass 35: `SANCTUM_TOKEN_EXPIRATION` default 43200 minutes, login tokens carry `api` ability + explicit `expires_at` returned in login JSON, `abilities:api` middleware enforces the ability, expired tokens 401, daily `sanctum:prune-expired --hours=24`), `/api/v1` (53 routes), login/logout/logout-all/token management, school context + tenant isolation (`X-School-Id` for platform admins), permission middleware on every resource route, rate limiters (`api` 60/min, `api-auth` 5/min, `api-two-factor` 5/min per user+IP for failed 2FA), 15 API Resources, pass 16 2FA login enforcement (`two_factor_code` required for 2FA-enabled accounts, 403 for unenrolled privileged accounts, 422 validation errors, `two_factor_enabled`/`two_factor_enrollment_required` fields), student/parent portals, finance record/verify/reject/release + pending-only online initiation, SMS outbox/logs, analytics overview, pass 37 read-only library catalogue/circulation endpoints and student/linked-child library-loan listings; tested in `ApiV1Test` (16 tests/161 assertions), `LibraryCatalogueAndLendingTest` (8/438) and `TwoFactorAuthenticationTest`; pass 54 adds public `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth/tenant) serving the OpenAPI 3.1.0 contract built by `OpenApiSpecification` (row 80) |
 | 40 | Email notifications | **Verified** | School-scoped email templates, `EmailNotifier`, queued `SendEmailJob` with 3 attempts, honest `EmailLog` statuses (`queued`/`sending`/`sent`/`failed`/`unconfigured`), settings test email and recent log tested; real SMTP delivery requires configured transport |
 | 41 | Bulk SMS campaigns (F-18) | **Verified (sandbox/provider-contract)** | Campaign composer/history/detail (`sms.campaigns.*`), audiences parents/teachers/staff/students with grade/section/guardian-scope/verified/status filters, phone dedupe/counters, GSM-7/UCS-2 segment calculator, draft save/delete, scheduling (`scheduled` status, `scheduled_at`, early dispatch/cancel, every-minute `sms:dispatch-scheduled` with deferral/failure_reason), per-school campaign switch/max-recipients/daily limit (`SmsCampaignLimits`, Settings `settings.manage`, preview limits), `SmsCampaignService` + `SendSmsCampaignJob` chunked `sendBulk` dispatch into `notification_outbox` (`sms.campaign`), honest `dispatched`/`failed`/`pending_configuration` statuses, sandbox `sandbox_accepted` + signed-receipt `delivered`, RBAC (`sms.campaigns` + `sms.view`), tenant isolation tested (`SmsCampaignTest` 16/316). Live provider delivery still blocked (K-01) |
 | 42 | In-app notifications / inbox (F-26) | **Verified** | Framework `notifications` database inbox (K-09 closed): `AbsenceRecordedNotification`, `AnnouncementPublishedNotification`, `PaymentVerifiedNotification`, `PaymentRejectedNotification` + `NotificationService` triggers on register absence save (respects school switch, linked active same-school student/guardian users, dedupe per session/student), published announcements (audience scoping, author excluded, no edit duplicates) and finance verify/reject (linked portal accounts, pending payments silent, dedupe per payment/status); `/notifications` inbox for any authenticated user with unread badge, filter, mark read/read-all, ownership 404s and safe internal deep links tested (`NotificationInboxTest` 4/81). Local in-app only; no external delivery claim and no new permission |
@@ -99,6 +99,7 @@ Status legend:
 
 | 78 | Exam-paper uploads and Aiken multiple-choice question import (pass 53) | **Verified** | `ExamController` adds 3 tenant/section-authorised paper routes (`exams.paper.store` under `exams.create`, `exams.paper.download` under `exams.view`, `exams.paper.destroy` under `exams.create`) using the new private `exam_paper` profile (PDF/DOC/DOCX, 20 MB, `exams/papers`), safe replacement/cleanup, original-name/MIME streaming with `nosniff`, and `exam.paper_uploaded`/`exam.paper_deleted` audits; new `App\Services\AikenExamImporter` and `POST /exams/{exam}/questions/import` (`exams.questions.import`, `question_bank.manage` + section authorisation) parse pasted text or UTF-8 `.txt` (`exam_aiken` profile, 1 MB), require two or more options and one `ANSWER: X` line per block, continue numbering, cap at 500 questions, write `ExamQuestion`/`QuestionOption` rows in one transaction only when there are zero structured per-question/line errors, and audit `exam.questions_imported`; `exams.show` adds labelled paper upload/download/delete and Aiken import panels. New `ExamPaperAndAikenImportTest` **7 tests / 166 assertions**; suite **315/7901** across 54 classes |
 | 79 | SCORM 1.2 and H5P lesson packages (pass 53) | **Verified** | New migration `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds exam paper columns and `lms_packages`/`lms_package_attempts`; new `LmsPackage`, `LmsPackageAttempt`, factories and `Lesson::package()` relation; new `App\Services\LmsPackageService` and `App\Http\Controllers\Lms\PackageController` add install/delete/launch/progress plus public tokenised runtime asset route using new `config/uploads.php` profiles `scorm_package` (`.zip`) and `h5p_package` (`.h5p`, `h5p` extension) with `allow_active_content` package scanning. SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) and existing launchable entry point; H5P requires root `h5p.json` + `content/content.json`, transitive library/asset validation and dependency-cycle rejection with topologically ordered metadata. Runtime wraps package playback in a sandboxed iframe (`sandbox="allow-scripts"`), serves content only via short-lived HMAC tokens bound to package/school/user (revalidating active user/course/manager-or-enrolment access), injects `window.IEMS_SCORM_STATE` + nonce'd `scorm-api.js` API shim for SCORM, and uses locally vendored MIT `h5p-standalone` 3.8.2 with server-built `H5PIntegration` for H5P; `SecurityHeaders` `package_runtime` profile relaxes frame/CSP only for successful runtime assets while normal responses stay strict. Progress is accepted only from real runtime payloads, validates source/statuses/score/session bounds, never fakes completion, updates `LmsPackageAttempt` and marks `LessonProgress` complete only when the attempt completes; install/delete/launch/progress audit `lms.package_installed`/`deleted`/`launched`/`progress`. New `LmsPackagesTest` **9 tests / 572 assertions**; suite **315/7901** across 54 classes |
+| 80 | OpenAPI 3.1 contract for API v1 (pass 54) | **Verified** | New `App\Services\OpenApiSpecification` builds an OpenAPI 3.1.0 document (`IEMS REST API` 1.0.0, server `/api/v1`, 14 tags) from registered `api.v1.*` routes and declared operation metadata: sorted paths/operations, unique `operationId`s, path/query parameters, request bodies, `$ref` component schemas/responses, `bearerAuth` (`http`/`bearer`) security with empty `security` for public `openapi.json`/`health`/`auth/login`, `429` on every operation, `401`/`403` on secured routes, `404` where path parameters exist, `x-route-name`/`x-permission`/`x-tenant-scoped` metadata, and `LogicException` for any unannotated `api.v1.*` route; new `App\Http\Controllers\Api\OpenApiController@show` and public `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth/tenant) serve the document with normal API security headers/CSP; new `OpenApiSpecificationTest` **5 tests / 1790 assertions**; suite **320/9691** across 55 classes; 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new dependencies/config/env/keys/views/UI or payload changes; CI run `51546954713` on commit `dc6f0ca` passed all four jobs |
 
 ## 2. Detail per module
 
@@ -869,8 +870,8 @@ Tests: `NotificationInboxTest` (4 tests / 81 assertions: absence fan-out/dedupe/
 isolation/disabled switch, announcement audience/draft/edit rules, verified/rejected
 payment notices and pending silence, inbox auth/ownership/filter/read/read-all/safe open).
 
-### REST/JSON API v1 - Verified (pass 7; token lifecycle pass 35; library APIs pass 37 and 38)
-`routes/api.php` (53 routes, prefix `/api/v1`, named `api.v1.*`), Sanctum 4.5
+### REST/JSON API v1 - Verified (pass 7; token lifecycle pass 35; library APIs pass 37 and 38; OpenAPI contract pass 54)
+`routes/api.php` (54 routes, prefix `/api/v1`, named `api.v1.*`), Sanctum 4.5
 (`laravel/sanctum`, `HasApiTokens`, `personal_access_tokens`), `ResolveTenant` API-aware
 (JSON errors, `X-School-Id` for platform admins, 401/403/404 handling), controllers under
 `app/Http/Controllers/Api` (Auth, System, School, Academic, Student, Staff, Attendance, Exam,
@@ -896,6 +897,23 @@ rejection, login rate limit 429, 2FA-enabled admin login with TOTP codes, permis
 cross-school isolation, platform school context, endpoint responses, finance boundaries and
 duplicate references, portal ownership and staff-role restrictions, unknown token/orphan
 school context); 2FA API cases are also covered in `TwoFactorAuthenticationTest`.
+
+### OpenAPI 3.1 contract for API v1 — Verified (pass 54)
+`App\Services\OpenApiSpecification` builds an OpenAPI 3.1.0 document (`IEMS REST API`
+1.0.0, server `/api/v1`, 14 tags) from the registered `api.v1.*` routes and declared
+operation metadata: sorted paths/operations, unique `operationId`s, path/query parameters,
+request bodies, `$ref` component schemas/responses, `bearerAuth` (`http`/`bearer`) security
+(empty `security` for public `openapi.json`, `health`, `auth/login`), `x-route-name`,
+`x-permission` and `x-tenant-scoped` metadata, `429` on every operation, `401`/`403` on
+secured routes, `404` where path parameters exist, and a `LogicException` when an
+`api.v1.*` route lacks metadata. `App\Http\Controllers\Api\OpenApiController@show` and
+public `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth/tenant
+middleware) serve the document with normal API security headers/CSP. Tests:
+`OpenApiSpecificationTest` (5 tests / 1790 assertions: endpoint/CSP headers and document
+structure, full route/security/tenant/permission metadata coverage, `$ref` resolution and
+unique operationIds/path parameters, live error schemas and live success payload schemas
+for all 54 operations). No dependency, migration, permission, role, schedule, config/env,
+view/UI or existing payload changes.
 
 ### Public site — Verified
 `PublicSiteController`; tests cover active-only listing, inactive 404, certificate
@@ -982,7 +1000,10 @@ pages, privileged 2FA redirects and cross-role 403 denials. Feature pass 53 run 
 on commit `42e43ee` passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB
 migrations/seeders + 315/7901, `lint`, `static`); local MariaDB applied, rolled back
 (step 1) and re-applied `2026_12_24_040600_add_exam_paper_and_lms_packages_tables`, confirming
-28 migrations, 95 tables, 89 permissions and 17 roles.
+28 migrations, 95 tables, 89 permissions and 17 roles. Feature pass 54 run `51546954713`
+on commit `dc6f0ca` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB
+10.11 migrations/seeders + 320/9691, `lint`, `static`); no schema change (still 28
+migrations, 95 tables, 89 permissions, 17 roles).
 
 ## 3. Blocked items (external dependencies)
 
@@ -998,7 +1019,7 @@ migrations/seeders + 315/7901, `lint`, `static`); local MariaDB applied, rolled 
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 373 routes: 317 web + 53 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 374 routes: 317 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help

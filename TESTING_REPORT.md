@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-24 (feature pass 53 - exam-paper uploads, Aiken multiple-choice import and SCORM 1.2 / H5P learning packages)
+Last run: 2026-12-24 (feature pass 54 - OpenAPI 3.1 contract for API v1)
 Command: `php artisan test --compact`
-Result: **315 passed, 7901 assertions, 0 failures** (54 classes, in-memory SQLite locally; the pass 53 CI `database` job also passes the same 315/7901 suite on MariaDB 10.11)
+Result: **320 passed, 9691 assertions, 0 failures** (55 classes, in-memory SQLite locally; the pass 54 CI `database` job also passes the same 320/9691 suite on MariaDB 10.11)
 
 ## 1. Test environment
 
@@ -84,13 +84,14 @@ Result: **315 passed, 7901 assertions, 0 failures** (54 classes, in-memory SQLit
 | `DashboardRoutingTest` | 5 | 55 | `/dashboard` redirects `super_admin`/`multi_school_admin` to `platform.dashboard`, sample school roles to `school.dashboard`, `teacher`/`instructor`/`external_instructor` to `teacher.dashboard`, students to `student.dashboard` and parents to `parent.dashboard`; each target dashboard renders 200 with expected view content (platform, school, teacher, student, parent) |
 | `ExamPaperAndAikenImportTest` | 7 | 166 | Pass 53 exam paper upload/download/replace/delete lifecycle with old-file cleanup and `exam.paper_uploaded`/`exam.paper_deleted` audits, PDF/legacy DOC/DOCX-only validation, permission/section/tenant boundaries; Aiken parsing/numbering and `.txt` upload, structured per-question/line errors writing nothing, 500-question cap, UTF-8 validation and import authorization |
 | `LmsPackagesTest` | 9 | 572 | Pass 53 SCORM 1.2 upload/launch/runtime asset delivery/lifecycle, invalid archive cleanup, H5P transitive library ordering and resumable state, malformed H5P manifest/dependency/asset/cycle rejection, token expiry/binding/access revalidation, enrolled-student SCORM progress/completion/LessonProgress, progress payload/role validation, permissions/instructor access/tenant isolation and lesson/course deletion cleanup |
+| `OpenApiSpecificationTest` | 5 | 1790 | Pass 54 public `GET /api/v1/openapi.json` endpoint/CSP headers and OpenAPI 3.1.0 structure (`IEMS REST API` 1.0.0, `/api/v1` server, tags, bearerAuth, component schemas/responses, public vs bearer security); exact coverage of every `api.v1.*` route with matching tenant/permission/security metadata; `$ref` resolution, unique operationIds and path parameters; live error response schemas and live success payload schemas for all 54 operations |
 | `SecurityHeadersTest` | 13 | 445 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded, including pass 36 `library/pdf`); pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` emission, sanitised legacy `application/csp-report` logging, Reporting API batch filtering, malformed/unsupported/oversized/excessive rejection and per-IP throttling; pass 34 adds `Content-Security-Policy-Report-Only` in report-only mode on app and error responses and trusted-proxy versus untrusted-spoofed `X-Forwarded-Proto` HSTS detection |
 | `AccessibilityTest` | 14 | 1558 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure; pass 36 adds labelled library renew/status controls to the static scan; pass 45 adds two CSS contrast tests parsing `public/assets/app.css` variables/rules and computing relative-luminance ratios: text palette/body/muted/accent/button hover/navy titles/form labels/avatar/login brand ≥4.5:1, sidebar text on both gradient ends ≥4.5:1, six soft badges and five stat icons ≥4.5:1, and form control borders ≥3:1 on white and page background |
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **315** | **7901** | 54 classes |
+| **Total** | **320** | **9691** | 55 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -471,7 +472,8 @@ vendor\bin\phpunit --filter=PromotionTest
   migration) and after pass 51 (27 migrations, 93 tables, 89 permissions, 17 roles, including
   rollback/re-apply of the `finance_adjustments` migration), and after pass 53 (28 migrations,
   95 tables, 89 permissions, 17 roles, including rollback/re-apply of the
-  `add_exam_paper_and_lms_packages_tables` migration).
+  `add_exam_paper_and_lms_packages_tables` migration), and pass 54 (no schema change: still
+  28 migrations, 95 tables, 89 permissions, 17 roles).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -568,7 +570,9 @@ vendor\bin\phpunit --filter=PromotionTest
   passed / 7145 assertions, `lint`, `static`) on 2026-12-23; feature pass 53 commit `42e43ee`
   run `51539318724` passed all four jobs (`tests` 315 passed / 7901 assertions on SQLite,
   `database` MariaDB 10.11 migrations/seeders + 315 passed / 7901 assertions, `lint`,
-  `static`) on 2026-12-24;
+  `static`) on 2026-12-24; feature pass 54 commit `dc6f0ca` run `51546954713` passed all
+  four jobs (`tests` 320 passed / 9691 assertions on SQLite, `database` MariaDB 10.11
+  migrations/seeders + 320 passed / 9691 assertions, `lint`, `static`) on 2026-12-24;
   earlier runs retained their three-job results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
@@ -626,6 +630,10 @@ vendor\bin\phpunit --filter=PromotionTest
       progress/completion; confirm a manager can preview without recording progress, a
       malformed package is rejected without leftovers, and cross-school/cross-course access
       is denied.
+- [ ] OpenAPI contract (pass 54): fetch `GET /api/v1/openapi.json` without a token and
+      confirm `openapi` is `3.1.0`, `info.title` is `IEMS REST API`, `/api/v1` is listed as
+      the server, and `/openapi.json`, `/health` and `/auth/login` have empty `security`
+      while `/school` requires `bearerAuth`; confirm normal API security headers are present.
 - [ ] Report card, transcript, certificate and receipt PDFs render (check layout manually).
 - [ ] Paid LMS course is blocked; submit a payment from the portal; verify as finance;
       course unlocks.

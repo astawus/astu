@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 54 (2026-12-24)
+
+### Added
+
+- **OpenAPI 3.1 contract for API v1 (pass 54)**:
+  - New `App\Services\OpenApiSpecification` builds an OpenAPI 3.1.0 document (`info.title` `IEMS REST API`, `info.version` `1.0.0`, server `/api/v1`, 14 tags) from registered `api.v1.*` routes and declared operation metadata: sorted paths/operations, unique `operationId`s, path/query parameters, request bodies and `$ref` component schemas/responses, `bearerAuth` (`http`/`bearer`) security (empty `security` for public `openapi.json`, `health` and `auth/login`), `x-route-name`/`x-permission`/`x-tenant-scoped` metadata, `429` on every operation, `401`/`403` on secured routes and `404` where path parameters exist; a route without metadata fails fast with `LogicException`.
+  - New `App\Http\Controllers\Api\OpenApiController@show` and public route `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth or tenant middleware) serve the document with normal API security headers/CSP.
+  - No new dependencies, migrations, tables, models, factories, permissions, roles, schedules, config keys, env keys, views or UI; existing 53 API v1 operations, web routes and payloads are unchanged.
+
+### Tests
+
+- New `tests/Feature/OpenApiSpecificationTest.php` (**5 tests / 1790 assertions**) covers the public endpoint and OpenAPI 3.1 structure, exact coverage of every `api.v1.*` route with matching security/permission/tenant metadata, `$ref` resolution plus unique operationIds/path parameters, and live error/success payload schemas for all 54 operations.
+- Full suite **320 tests / 9691 assertions** across 55 classes; 374 non-vendor routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged.
+- CI / repository: pass 54 code commit `dc6f0ca` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51546954713` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691, `lint`, `static`).
+
 ## [Unreleased] - feature pass 53 (2026-12-24)
 
 ### Added

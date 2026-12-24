@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-24 (feature pass 53 - exam-paper uploads, Aiken multiple-choice import and SCORM 1.2 / H5P learning packages)
+Last updated: 2026-12-24 (feature pass 54 - OpenAPI 3.1 contract for API v1)
 
 ## 1. Vision
 
@@ -1345,6 +1345,30 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `51539318724` passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11
   migrations/seeders + 315/7901, `lint`, `static`).
 
+### 3.42 OpenAPI 3.1 contract for API v1 (pass 54)
+
+- New `App\Services\OpenApiSpecification` builds an OpenAPI **3.1.0** document (`info.title`
+  `IEMS REST API`, `info.version` `1.0.0`, server `/api/v1`, 14 tags) from the registered
+  `api.v1.*` routes and declared operation metadata: sorted paths/operations, unique
+  `operationId`s, path/query parameters, request bodies and `$ref` component schemas/responses,
+  `bearerAuth` (`http`/`bearer`) on secured operations with empty `security` on public
+  `openapi.json`/`health`/`auth/login`, `429` on every operation, `401`/`403` on secured
+  routes, `404` where path parameters exist, and `x-route-name`/`x-permission`/
+  `x-tenant-scoped` metadata; a route without metadata fails fast with `LogicException`.
+- New `App\Http\Controllers\Api\OpenApiController@show` and public
+  `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth or tenant middleware)
+  serve the document with the normal API security headers/CSP.
+- New `OpenApiSpecificationTest` **5 tests / 1790 assertions** cover the public endpoint/CSP
+  headers and OpenAPI 3.1 structure, exact route/security/tenant/permission metadata coverage,
+  `$ref` resolution and unique operationIds/path parameters, live error schemas and live
+  success payload schemas for all 54 operations. Full suite **320 tests / 9691 assertions**
+  across 55 classes; **374 routes** (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28
+  migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89
+  permissions, 17 roles and 9 schedules unchanged; no new dependencies/config/env keys/views/UI
+  or payload changes. Code commit `dc6f0ca` pushed to `astawus/astu` (`main`); GitHub Actions
+  CI run `51546954713` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB
+  10.11 migrations/seeders + 320/9691, `lint`, `static`).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1370,7 +1394,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 
 ## 6. Out of scope / deferred (current release)
 
-- Native mobile applications (the REST/JSON API v1 is implemented for future clients).
+- Native mobile applications and third-party client SDKs (the REST/JSON API v1 and its
+  public OpenAPI 3.1 contract at `/api/v1/openapi.json` are implemented for future clients).
 - Live payment initiation/callback handling and automatic reconciliation against real
   providers — the gateway contract, sandbox driver, signed callback/quarantine endpoint and
   hourly flag-only `payments:reconcile` are implemented locally; live credentials and
@@ -1477,3 +1502,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     only in a sandboxed iframe via short-lived token-authorised assets, progress/completion
     is recorded only from real runtime payloads, marks lesson progress only when actually
     completed and is audited.
+22. `GET /api/v1/openapi.json` is publicly served (rate-limited, no auth/tenant) as an
+    OpenAPI 3.1.0 document generated from registered `api.v1.*` routes with matching
+    security/permission/tenant metadata, resolvable `$ref`s, unique operationIds/path
+    parameters and live error/success payload schemas for every operation.

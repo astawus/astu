@@ -799,6 +799,22 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > MariaDB migrations/seeders + 315/7901, `lint`, `static`). SCORM 2004, external LRS/xAPI
 > reporting and package authoring remain unsupported.
 >
+> Feature pass 54 (2026-12-24) delivered the public OpenAPI 3.1.0 contract for API v1:
+> `App\Services\OpenApiSpecification` builds `GET /api/v1/openapi.json` (`api.v1.openapi`,
+> `throttle:api`, no auth/tenant) from registered `api.v1.*` routes and declared operation
+> metadata with sorted paths/operations, unique `operationId`s, path/query parameters, request
+> bodies, `$ref` component schemas/responses, `bearerAuth` security (empty `security` for
+> `openapi.json`/`health`/`auth/login`), `x-route-name`/`x-permission`/`x-tenant-scoped`
+> metadata, `429` on every operation, `401`/`403` on secured routes, `404` on path-parameter
+> routes and `LogicException` for unannotated routes; `OpenApiController@show` serves the
+> document with normal API security headers/CSP. New `OpenApiSpecificationTest` 5 tests / 1790
+> assertions; suite **320 tests / 9691 assertions** across 55 classes; 374 routes (317 web + 54
+> API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95
+> tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new
+> dependencies/config/env keys/views/UI or payload changes. Commit `dc6f0ca`; CI run
+> `51546954713` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB
+> migrations/seeders + 320/9691, `lint`, `static`). Client SDKs and mobile/PWA client remain.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -899,7 +915,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 53 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; future work is client SDKs, an OpenAPI spec and mobile/PWA client (F-24) |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 54 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; future work is client SDKs and a mobile/PWA client (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and XLSX/PDF/HTML report output/templates |
@@ -950,7 +966,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    drivers, signed callback endpoints and `payments:reconcile` already exist and are
    tested locally).
 2. **F-24 mobile/PWA client (against the existing `/api/v1`)** — the REST/JSON API (F-23),
-   campaign composer/audience filters and campaign scheduling/rate controls (F-18) are
+   its public OpenAPI 3.1 contract at `/api/v1/openapi.json` (pass 54), campaign
+   composer/audience filters and campaign scheduling/rate controls (F-18) are
    implemented; a mobile/PWA client can now consume `/api/v1`. Live campaign delivery still
    waits on K-01 credentials.
 3. Everything else as school demand dictates.

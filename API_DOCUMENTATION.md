@@ -7,10 +7,12 @@ IEMS exposes two HTTP interfaces:
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
    `routes/web.php` (317 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
-   `routes/api.php` (53 routes), documented in Section 8. It uses Laravel Sanctum
+   `routes/api.php` (54 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
-   middleware and named rate limiters. There is no generated OpenAPI specification file;
-   this document plus `php artisan route:list` are authoritative.
+   middleware and named rate limiters. Pass 54 adds a public machine-readable OpenAPI
+   3.1.0 contract at `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`), built
+   from the registered `api.v1.*` routes by `App\Services\OpenApiSpecification`; this
+   document and `php artisan route:list` remain the human-readable contract.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -27,8 +29,10 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **373 routes** (317 web + 53 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 51 added 2 web routes (`GET /finance/adjustments`
+Authoritative non-vendor route totals: **374 routes** (317 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 54 added 1 public API route (`GET /api/v1/openapi.json`,
+`api.v1.openapi`, `throttle:api`) serving the OpenAPI 3.1.0 contract, raising API v1 from 53
+to 54 routes with no other route changes. Pass 51 added 2 web routes (`GET /finance/adjustments`
 `finance.adjustments.index` under `finance.view` and `POST /finance/adjustments`
 `finance.adjustments.store` under the new `finance.adjust` permission) with no API route
 changes. Pass 50 added no routes. Pass 49 added 8 web routes for the custom report builder
@@ -165,7 +169,11 @@ SCORM 1.2/H5P lesson packages (5 authenticated routes plus the token-authorised
 `GET /lms/packages/{package}/runtime/{token}/{path?}` runtime asset route), alongside one
 migration extending `exams` and creating `lms_packages`/`lms_package_attempts`; it adds no
 API v1 route or payload changes and no permission changes (reusing `exams.create`,
-`exams.view`, `question_bank.manage`, `lms.courses.create` and `lms.view`).
+`exams.view`, `question_bank.manage`, `lms.courses.create` and `lms.view`). Pass 54 adds
+the public `GET /api/v1/openapi.json` OpenAPI 3.1.0 contract endpoint (built from registered
+`api.v1.*` routes by `OpenApiSpecification`), raising API v1 routes to 54 and total
+non-vendor routes to 374; it adds no migration, table, permission, role, dependency,
+config/env key, view or payload change, and the existing API v1 operations are unchanged.
 
 ## 2. Authentication model
 
@@ -785,10 +793,17 @@ All routes are prefixed `/api/v1` and named `api.v1.*`. Unless noted, routes req
 another school return `404`. Validation failures return `422` JSON with `message` and
 `errors`; authorization failures return `403`; unauthenticated requests return `401`.
 
+The machine-readable OpenAPI 3.1.0 contract is served publicly at `GET /api/v1/openapi.json`
+(`api.v1.openapi`, `throttle:api`, no authentication or tenant context). It is generated
+from the registered `api.v1.*` routes and declared operation metadata, so paths,
+parameters, request/response schemas, security requirements, `x-route-name`,
+`x-permission` and `x-tenant-scoped` match the live routes (see section 8.6).
+
 ### 8.1 Public and authentication
 
 | Method | URI | Name | Access / notes |
 | --- | --- | --- | --- |
+| GET | `/api/v1/openapi.json` | `api.v1.openapi` | Public, `throttle:api`. OpenAPI 3.1.0 contract for every API v1 route; no auth or tenant context (section 8.6) |
 | GET | `/api/v1/health` | `api.v1.health` | Public. `{status: ok, api_version: v1, database: connected}`; reports `503`/degraded if the DB check fails |
 | POST | `/api/v1/auth/login` | `api.v1.auth.login` | Public, `throttle:api-auth` + `throttle:api`. Payload: `login`, `password`, `device_name?`, `two_factor_code?` (required when 2FA is enabled: 6-digit TOTP or recovery code). Returns `token_type`, `token`, `expires_at`, `user` (`201`); the token carries the `api` ability and expires per `SANCTUM_TOKEN_EXPIRATION` (default 30 days; `0` disables). Privileged accounts without 2FA → `403` (enrol via web first); missing/invalid `two_factor_code` → `422`; failures throttled at 5 attempts/60 s per user+IP (`api-two-factor:`). `user` includes `two_factor_enabled` and `two_factor_enrollment_required` |
 | GET | `/api/v1/auth/me` | `api.v1.auth.me` | Current user with roles/permissions and school |
@@ -880,6 +895,24 @@ Online initiation responds `201` with `message`, `gateway: {name, mode, status}`
 with `SBX-`, and no network request is made. If no usable gateway is configured the
 response is `422` with a `payment` validation error explaining why (manual payment
 recording remains available).
+
+### 8.6 OpenAPI 3.1 contract
+
+`GET /api/v1/openapi.json` (`api.v1.openapi`) is public, uses `throttle:api` (60/min) and
+requires no bearer token or tenant context; it still receives the normal security headers
+and CSP (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`). `App\Services\OpenApiSpecification`
+builds an OpenAPI **3.1.0** document (`info.title` `IEMS REST API`, `info.version` `1.0.0`,
+server `/api/v1`) from the registered `api.v1.*` routes: sorted paths/operations, unique
+`operationId`s, path parameters, declared query parameters, request bodies and `$ref`
+component schemas/responses, `bearerAuth` (`http`/`bearer`) security on secured routes
+(empty `security` for public `openapi.json`, `health` and `auth/login`), `x-route-name`,
+`x-permission` and `x-tenant-scoped` metadata, `429` on every operation, plus `401`/`403`
+on secured routes and `404` where path parameters exist. `OpenApiSpecificationTest`
+verifies the endpoint/CSP headers and document structure, full route/security/permission
+metadata coverage, `$ref` resolution and unique operation IDs/path parameters, live error
+schemas and live success payload schemas for all 54 operations. No API v1 payload,
+permission, migration or schema changed in pass 54.
 
 ## 9. Webhooks and callbacks
 
@@ -988,6 +1021,10 @@ $apiLogin = Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/auth/log
 $headers = @{ Authorization = "Bearer $($apiLogin.token)"; Accept = "application/json" }
 Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/auth/me" -Headers $headers
 Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/students?per_page=10" -Headers $headers
+
+# Fetch the public OpenAPI 3.1 contract
+$openapi = Invoke-RestMethod -Uri "http://localhost/iems/public/api/v1/openapi.json"
+$openapi.openapi   # 3.1.0
 
 # List routes in the current build
 php artisan route:list --except-vendor

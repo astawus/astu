@@ -11,13 +11,13 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (317) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 373 routes
+Laravel 13 ── routes/web.php (317) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 374 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
-        ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts)
+        ├── Controllers: web + 16 API controllers + 15 API Resources
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes)
         ├── Eloquent models (80) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
@@ -32,11 +32,11 @@ Blade forms. There is no SPA or mobile app in this repository.
 | Path | Purpose |
 | --- | --- |
 | `routes/web.php` | Web HTTP surface (public, auth, platform, school modules, portals) |
-| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 53 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles) |
+| `routes/api.php` | REST/JSON API v1 (`/api/v1`, 54 routes, Sanctum token auth with `abilities:api`, expiring tokens from `SANCTUM_TOKEN_EXPIRATION`, permissions, throttles, plus public pass 54 `GET /api/v1/openapi.json` `throttle:api` OpenAPI 3.1 contract) |
 | `bootstrap/app.php` | Global `SecurityHeaders` middleware + exception response headers, middleware priority, API routing and the three routes outside web/api middleware (`/sms/callback/{provider}`, `/payments/callback/{provider}`, `POST /security/csp-report`) |
 | `routes/console.php` | Console routes; schedules `db:backup` daily at 01:30 (encrypted dumps), `backup:files` daily at 01:45, `library:accrue-fines` daily at 02:00, `audit:prune` daily at 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `queue:health` every 15 minutes (pass 43), `sanctum:prune-expired --hours=24` daily at 02:30 and `reports:run-scheduled` daily at 02:45 (pass 49 local CSV snapshots; pass 50 opt-in email/off-site delivery) (all `withoutOverlapping()`) |
 | `app/Console/Commands` | Backup/restore commands (`db:backup`, `backup:files`, `backup:verify`, `backup:decrypt`, `backup:restore-files`), audit retention (`audit:prune`), daily library fine accrual (`library:accrue-fines`), scheduled SMS dispatcher (`sms:dispatch-scheduled`), read-only queue health check (`queue:health`, pass 43), scheduled custom report snapshots/delivery (`reports:run-scheduled`, passes 49-50) and sandbox/local simulation commands (`sandbox:configure`, `sms:simulate-delivery`, `sms:simulate-bulk`, `payments:simulate-callback`, `payments:reconcile`) |
-| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController`; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
+| `app/Http/Controllers` | Request handling and validation; thin controllers delegating to services; `Api/` contains REST v1 controllers incl. `WebhookController` and pass 54 `OpenApiController` serving the public OpenAPI 3.1 contract; `NotificationController` serves the in-app inbox; `AuditLogController` serves the audit screen and capped/cursor-paged CSV export |
 | `app/Notifications` | Database notifications for absences, published announcements and verified/rejected payments |
 | `app/Services/NotificationService.php` | In-app notification fan-out (linked students/guardians, announcement audiences, payment status) with school/active-user checks and dedupe |
 | `app/Services/Queue/QueueHealthService.php` | Platform queue health: database `jobs` pending/reserved/delayed counts and oldest waiting/reservation timestamps (pass 43 adds `oldest_reserved_at`), `database-uuids` failed count/latest failure and 50 recent failed jobs with sanitised/truncated first exception line only; failed-job retry (requeue stored payload on its configured connection/queue, attempts reset, stale expired `retryUntil` cleared) and forget; honest warnings/`n/a` for other drivers; read by `QueueHealthCommand` (`queue:health`) without mutating queue state |
@@ -49,7 +49,7 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers; pass 53 `package_runtime` profile for successful token-authorised SCORM/H5P runtime assets only), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), pass 54 `OpenApiSpecification` (OpenAPI 3.1 contract generated from registered `api.v1.*` routes), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -64,12 +64,13 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/factories` | 35 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index` and pass 53 `lms/packages` / exam paper panels) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets` |
-| `tests/Feature` | 54 feature test classes (315 tests / 7901 assertions) |
+| `tests/Feature` | 55 feature test classes (320 tests / 9691 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51539318724`, feature pass 53, tests 315/7901 on
-  SQLite and 315/7901 on MariaDB 10.11, commit `42e43ee`; previous maintenance pass 52 run
+  (`astawus/astu`; latest verified run `51546954713`, feature pass 54, tests 320/9691 on
+  SQLite and 320/9691 on MariaDB 10.11, commit `dc6f0ca`; previous feature pass 53 run
+  `51539318724`, tests 315/7901, commit `42e43ee`; previous maintenance pass 52 run
   `51397849239`, tests 299/7145, commit `cba2ed3`; previous pass 51 run `51335504811`, tests
   299/7128, commit `b97744a`; previous pass 50 run `51234301313`, tests 295/6953, commit
   `87d17e4`; previous pass 49 run `51227228758`, tests
@@ -255,6 +256,7 @@ account can reach platform routes or platform-wide data.
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
 | `AikenExamImporter` | Pass 53 Aiken multiple-choice parser/importer: structured per-question/line errors, max 500 questions, transactional write-only-when-clean imports |
 | `LmsPackageService` | Pass 53 SCORM 1.2/H5P validation, extraction/cleanup, short-lived HMAC runtime access tokens, sandbox launch payloads and runtime-only attempt/progress recording |
+| `OpenApiSpecification` | Pass 54 OpenAPI 3.1.0 contract builder from registered `api.v1.*` routes and declared operation metadata (sorted paths, `$ref` schemas/responses, bearer security, `x-route-name`/`x-permission`/`x-tenant-scoped`, error responses); fails fast on unannotated routes |
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
 | `LibraryService` | Transactional physical library issue/return/renewal, copy status transitions, barcode generation, single active title loan guard and overdue/lost fine invoicing |
 | `TwoFactorService` | TOTP setup/confirm/disable, recovery-code generation/regeneration/hashing/consumption, replay-checked verification and session pending/enrollment keys |
@@ -538,6 +540,11 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 - Custom error views for 403, 404, 419, 429, 500, 503.
 - JSON rendering is selected automatically for `api/*` or JSON-aware requests. API errors
   return JSON `{message, errors?}`; `/api/v1/health` reports database connectivity.
+- `GET /api/v1/openapi.json` (pass 54, `api.v1.openapi`, `throttle:api`, no auth/tenant) is
+  built by `OpenApiSpecification` from registered `api.v1.*` routes and served by
+  `Api\OpenApiController@show` with normal security/CSP headers; adding an `api.v1.*`
+  route requires operation metadata or the builder throws `LogicException` (tested by
+  `OpenApiSpecificationTest`).
 - `/up` framework health endpoint is enabled; the full health check is `/api/v1/health`.
 - `QUEUE_CONNECTION=database` is required for queued SMS and email jobs;
   `SESSION_DRIVER=database` is configured locally. Tests use sync queue and array session.
@@ -547,9 +554,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51539318724` passed all four jobs
-  (feature pass 53, tests 315/7901 on SQLite and 315/7901 on MariaDB, commit `42e43ee`;
-  previous maintenance pass 52 run `51397849239`, tests 299/7145, commit `cba2ed3`; previous
+  the `astawus/astu` repository; latest verified run `51546954713` passed all four jobs
+  (feature pass 54, tests 320/9691 on SQLite and 320/9691 on MariaDB, commit `dc6f0ca`;
+  previous feature pass 53 run `51539318724`, tests 315/7901, commit `42e43ee`; previous
+  maintenance pass 52 run `51397849239`, tests 299/7145, commit `cba2ed3`; previous
   pass 51 run `51335504811`, tests 299/7128, commit `b97744a`; previous pass
   50 run `51234301313`, tests 295/6953, commit `87d17e4`; previous pass
   49 run `51227228758`, tests 292/6818, commit `c33c0c1`; previous pass 48 run
@@ -1026,6 +1034,25 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `42e43ee`; GitHub Actions CI run `51539318724` passed all four jobs (`tests` 315/7901 on
   SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901, `lint`, `static`). SCORM
   2004, external LRS/xAPI reporting and package authoring remain unsupported.
+
+  Pass 54 adds the public OpenAPI 3.1.0 contract for API v1: new
+  `App\Services\OpenApiSpecification` builds a document (`IEMS REST API` 1.0.0, server
+  `/api/v1`, 14 tags) from registered `api.v1.*` routes and declared operation metadata with
+  sorted paths/operations, unique `operationId`s, path/query parameters, request bodies, `$ref`
+  component schemas/responses, `bearerAuth` (`http`/`bearer`) security with empty `security` for
+  public `openapi.json`/`health`/`auth/login`, `x-route-name`/`x-permission`/`x-tenant-scoped`
+  metadata, `429` on every operation, `401`/`403` on secured routes, `404` on path-parameter
+  routes and a `LogicException` for unannotated `api.v1.*` routes. New
+  `App\Http\Controllers\Api\OpenApiController@show` and public `GET /api/v1/openapi.json`
+  (`api.v1.openapi`, `throttle:api`, no auth/tenant middleware) serve the document with normal
+  API security headers/CSP. New `OpenApiSpecificationTest` 5/1790; suite **320 tests / 9691
+  assertions** across 55 classes; 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP
+  report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89
+  permissions, 17 roles and 9 schedules unchanged; no new dependencies/config/env keys/views/UI
+  or existing payload changes. Commit `dc6f0ca`; GitHub Actions CI run `51546954713` passed
+  all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders +
+  320/9691, `lint`, `static`). Client SDKs and mobile/PWA clients remain future work.
+
 ## 12. Extension points
 
 | Need | Where to extend |
@@ -1035,7 +1062,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Live payments | Extend `PaymentGateway` / subclass `HttpPaymentGateway` for provider-specific payload/signature rules; register in `PaymentManager`; configure `base_url`/paths in Settings |
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
 | New report | Controller + Blade view + optional CSV branch in `ReportController` |
-| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`; extend routes/resources there |
+| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`, public OpenAPI 3.1 contract (`GET /api/v1/openapi.json`); extend routes/resources there and add operation metadata/schemas/parameters/responses in `App\Services\OpenApiSpecification` for new `api.v1.*` routes (`OpenApiSpecificationTest` enforces exact route coverage) |
 | Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |

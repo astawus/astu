@@ -1079,6 +1079,28 @@ verified; no permission, role, schedule, env or config key changes; `vendor/bin/
 four jobs (`tests` 315/7901 on SQLite, `database` migrations/seeders + 315/7901 on MariaDB
 10.11, `lint`, `static`).
 
+Feature pass 54 (2026-12-24) delivered the public OpenAPI 3.1.0 contract for API v1:
+`App\Services\OpenApiSpecification` builds `GET /api/v1/openapi.json` (`api.v1.openapi`,
+`throttle:api`, no auth/tenant) from the registered `api.v1.*` routes and declared operation
+metadata (`IEMS REST API` 1.0.0, server `/api/v1`, 14 tags): sorted paths/operations, unique
+`operationId`s, path/query parameters, request bodies, `$ref` component schemas/responses,
+`bearerAuth` (`http`/`bearer`) security with empty `security` for public
+`openapi.json`/`health`/`auth/login`, `x-route-name`/`x-permission`/`x-tenant-scoped`
+metadata, `429` on every operation, `401`/`403` on secured routes, `404` on path-parameter
+routes, and a `LogicException` if an `api.v1.*` route has no metadata.
+`App\Http\Controllers\Api\OpenApiController@show` serves the document with normal API
+security headers/CSP. New `OpenApiSpecificationTest` (**5 tests / 1790 assertions**) covers
+the endpoint/CSP headers and OpenAPI 3.1 structure, exact route/security/tenant/permission
+metadata coverage, `$ref` resolution and unique operationIds/path parameters, live error
+response schemas and live success payload schemas for all 54 operations. Full suite **320
+tests / 9691 assertions** across 55 classes; 374 non-vendor routes (317 web + 54 API v1 + 2
+callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80
+models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new dependencies,
+config/env keys, views/UI or existing payload changes; `vendor/bin/pint --dirty --format
+agent` clean, `view:cache` compiled and cleared. Pushed to `astawus/astu` (`main`, commit
+`dc6f0ca`); GitHub Actions CI run `51546954713` passed all four jobs (`tests` 320/9691 on
+SQLite, `database` migrations/seeders + 320/9691 on MariaDB 10.11, `lint`, `static`).
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -1090,7 +1112,8 @@ Priority order for remaining work:
    exist. K-44 is closed (CI passes on GitHub); pass 46 added the MariaDB 10.11 service
    `database` job to `.github/workflows/ci.yml` (migrations, seeders and full suite on
    MariaDB) and re-verified local MariaDB migrations/seeders (pass 53 re-verified 28
-   migrations, 95 tables, 89 permissions and 17 roles).
+   migrations, 95 tables, 89 permissions and 17 roles); pass 54 made no schema change
+   (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
    baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
    focus trapping, pass 25 labelled all 439 non-GET form controls including inline row
@@ -1156,7 +1179,11 @@ Priority order for remaining work:
    tokenised runtime), one migration/three schema units (`exams` paper columns,
    `lms_packages`, `lms_package_attempts`), `ExamPaperAndAikenImportTest` 7/166 and
    `LmsPackagesTest` 9/572 with no permission/role/schedule/config/dependency changes (the
-   locally vendored MIT `h5p-standalone` 3.8.2 is a self-hosted front-end asset only).
+   locally vendored MIT `h5p-standalone` 3.8.2 is a self-hosted front-end asset only);
+   pass 54 adds 1 public API route (`GET /api/v1/openapi.json`, `api.v1.openapi`,
+   `throttle:api`), `OpenApiSpecification`/`OpenApiController` and
+   `OpenApiSpecificationTest` 5/1790 with no schema/permission/role/schedule/config/env/
+   dependency changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -1164,8 +1191,14 @@ Priority order for remaining work:
   endpoints — **implemented and tested in pass 7** (`ApiV1Test`); pass 35 added expiring
   `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api`
   enforcement and daily expired-token pruning; pass 37 adds read-only library catalogue,
-  circulation and portal loan API endpoints; future work is client SDKs / OpenAPI spec
-  and a mobile/PWA client against `/api/v1`.
+  circulation and portal loan API endpoints; pass 54 adds a public OpenAPI 3.1.0
+  contract at `GET /api/v1/openapi.json`; future work is client SDKs and a mobile/PWA
+  client against `/api/v1`.
+- OpenAPI 3.1 contract for API v1 — **implemented and tested in pass 54**
+  (`GET /api/v1/openapi.json`, public `throttle:api`, generated from registered
+  `api.v1.*` routes by `OpenApiSpecification` with route/security/permission/tenant
+  metadata and live error/success schema tests). Client SDKs and a mobile/PWA client
+  remain future work.
 - Explicit finance adjustment ledger records for manual corrections and approved
   refunds/scholarships — **implemented and tested in pass 51** (`finance_adjustments`,
   `finance.adjust`, `/finance/adjustments`); entries are explicit ledger records with
@@ -1201,7 +1234,7 @@ Priority order for remaining work:
 | M4 Assessment integrity | Published-result gating tested | Done |
 | M5 Finance integrity | Verified-payment gating tested | Done |
 | M6 M&E | Regression training tested | Done |
-| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), WCAG AA custom CSS contrast palette and regression tests (pass 45, K-61 remaining limits), MariaDB 10.11 CI `database` job verifying migrations, seeders and full suite (pass 46), exam marks CSV import wizard with dry-run preview and locked/published blocking (pass 47), guardians CSV import wizard with dry-run preview and guardian linking (pass 48), custom report builder with saved definitions, dry-run previews, filtered CSV exports and local scheduled snapshots (pass 49), opt-in scheduled report snapshot delivery by email attachment and off-site disk upload with honest statuses/audits (pass 50), explicit finance adjustment ledger records for manual/refund/scholarship credit-debit entries with caps, tenant validation, audit and no automatic payment/invoice mutation (pass 51), exam paper PDF/DOC/DOCX uploads and Aiken multiple-choice question imports with structured validation and audit (pass 53), SCORM 1.2/H5P lesson package playback via sandboxed iframe with validated manifests/libraries, token-authorised runtime assets, local `h5p-standalone` 3.8.2 and honest runtime-only progress/attempt tracking (pass 53), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
+| M7 Operations | Analytics portable, backups, provider callbacks, PDF tests | In progress (analytics, PDF tests, encrypted DB dumps + files backups, verify/decrypt/restore, backups UI, email channel, throttles, REST API v1, bulk SMS campaign UI/audience filters/scheduling/per-school opt-in and rate controls, portal web online payment initiation, staff attendance lock/correction workflow, two-factor authentication for privileged roles (pass 16, TOTP/recovery codes/web enrolment/API enforcement), credential/session revocation on resets/suspension/password changes and own-2FA-disable token revocation (pass 28), profile recovery-code regeneration (pass 29), audit CSV export row caps and cursor paging (pass 30), ZIP/Office archive entry scanning with entry-count/expansion limits and decompressed EICAR/script/path checks (pass 31), CSP violation report collection with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only `POST /security/csp-report` endpoint (pass 32), database backup off-site copies for both `db:backup` and `backup:files` through shared `BackupOffsiteUploader` with `BACKUP_OFFSITE_DATABASE_PATH`/`--no-offsite` (pass 33), CSP report-only rollout (`CSP_REPORT_ONLY`) and trusted-proxy HTTPS detection (`TRUSTED_PROXIES`, `config/trustedproxy.php`) (pass 34), API token expiry (`SANCTUM_TOKEN_EXPIRATION`), `api`-ability enforcement (`abilities:api`) and daily `sanctum:prune-expired --hours=24` pruning (pass 35), physical-library renewals, copy status lifecycle and PDF label sheets (pass 36), read-only physical-library/portal APIs (pass 37), library replacement fees and daily overdue accrual via `library:accrue-fines` (pass 38), platform queue health monitoring and failed-job retry/forget controls (`platform.queue.manage`, K-62 remaining limits; pass 39) with scheduled read-only `queue:health` checks every 15 minutes (pass 43), analytics dashboard aggregate caching with freshness/refresh and `ANALYTICS_CACHE_TTL` (pass 40) with event-driven invalidation for normal Eloquent writes (pass 41) and cached API overview/failure-path tests (pass 42) with cached reports index summary/freshness (pass 44, K-63 remaining limits), WCAG AA custom CSS contrast palette and regression tests (pass 45, K-61 remaining limits), MariaDB 10.11 CI `database` job verifying migrations, seeders and full suite (pass 46), exam marks CSV import wizard with dry-run preview and locked/published blocking (pass 47), guardians CSV import wizard with dry-run preview and guardian linking (pass 48), custom report builder with saved definitions, dry-run previews, filtered CSV exports and local scheduled snapshots (pass 49), opt-in scheduled report snapshot delivery by email attachment and off-site disk upload with honest statuses/audits (pass 50), explicit finance adjustment ledger records for manual/refund/scholarship credit-debit entries with caps, tenant validation, audit and no automatic payment/invoice mutation (pass 51), exam paper PDF/DOC/DOCX uploads and Aiken multiple-choice question imports with structured validation and audit (pass 53), SCORM 1.2/H5P lesson package playback via sandboxed iframe with validated manifests/libraries, token-authorised runtime assets, local `h5p-standalone` 3.8.2 and honest runtime-only progress/attempt tracking (pass 53), public OpenAPI 3.1.0 contract at `/api/v1/openapi.json` generated from registered `api.v1.*` routes with security/permission/tenant metadata and live payload schema coverage (pass 54), CI workflow `.github/workflows/ci.yml` passing on GitHub (`astawus/astu` (`main`), signed SMS/payment callback endpoints with sandbox drivers and local simulation commands/fixtures, flag-only reconciliation scheduled hourly, authenticated `IEMSENC2` backup encryption with legacy `IEMSENC1` readable, and `style-src 'self'` CSP with no inline styles in CSP-covered views and passes 23-25 accessibility hardening (skip links, landmarks, focus styles, labels, live regions, sidebar ARIA/dialog/focus trap, GET filter and 439 non-GET form labels; K-61 remaining) - all done; K-43 live SMTP/off-site verification waits on credentials; K-44 closed; K-60 legacy-format/key-loss/manual-restore limits documented (off-site copies now cover both backup commands); K-59 narrowed to proxy configuration/progressive enhancement/escaping/log-only collector gaps; K-55 narrowed to mutable one-invoice-per-loan fines with manual-only payment verification and scheduler-dependent accrual; K-61 accessibility follow-up documented; live provider credential validation pending) |
 | M8 Integration live | SMS delivered and payment captured with real credentials | Blocked externally |
 
 ## Risks
@@ -1210,6 +1243,6 @@ Priority order for remaining work:
 | --- | --- | --- |
 | Provider credentials unavailable | SMS/payments remain manual | Honest states, adapters, clear runbooks |
 | Non-portable SQL added later | New raw queries could break SQLite tests or MariaDB | Keep driver-aware expressions / query builder; pass 46 MariaDB 10.11 CI `database` job runs migrations, seeders and the full suite on MariaDB; verify locally against MariaDB as well |
-| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh, pass 45 WCAG AA contrast palette/regression tests, pass 46 MariaDB CI verification, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 custom report builder, pass 50 scheduled report delivery, pass 51 finance adjustment ledger records, pass 53 exam papers/Aiken imports and SCORM 1.2/H5P package support exist; measure real volume and add workload tuning after measurement |
+| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh, pass 45 WCAG AA contrast palette/regression tests, pass 46 MariaDB CI verification, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 custom report builder, pass 50 scheduled report delivery, pass 51 finance adjustment ledger records, pass 53 exam papers/Aiken imports and SCORM 1.2/H5P package support and pass 54 public OpenAPI 3.1 contract exist; measure real volume and add workload tuning after measurement |
 | Multi-tenant data leak | Severe | Scoped traits + tests; keep new tenant tables covered |
 | dompdf memory on large transcripts | PDF failure | Limit rows per PDF, queue generation if needed |

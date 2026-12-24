@@ -387,6 +387,7 @@ never grants more than the user's roles. Token routes (`login`, `logout`, `logou
 
 | API area | Permission |
 | --- | --- |
+| `GET /api/v1/openapi.json` | Public, no authentication, tenant context or permission (`throttle:api`); serves the OpenAPI 3.1 contract |
 | `GET /api/v1/school` | Any authenticated tenant user with a resolved school (no `school.view` permission exists) |
 | `/api/v1/academic/*` | `academic.view` |
 | `/api/v1/students`, `/students/{student}` | `students.view`; `/students/{student}/results` also `results.view` |
@@ -414,7 +415,8 @@ are unauthenticated by design and rely on the signed integration secret (`webhoo
 The CSP report route (`POST /security/csp-report`) is likewise unauthenticated by design
 (browser-reported violations) and relies on throttling, payload validation and log-only
 handling rather than a permission.
-See `API_DOCUMENTATION.md` §8-9.
+Pass 54 adds no permission or role changes; its public OpenAPI contract endpoint requires no
+permission. See `API_DOCUMENTATION.md` §8-9.
 
 ## 5. Adding or changing access
 

@@ -84,7 +84,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `paper_size_bytes`, `paper_uploaded_by` FK to `users` null on delete, `paper_uploaded_at`)
   and new `lms_packages` / `lms_package_attempts` tables (28 migrations = 25 application + 3
   framework, 95 tables, 89 permissions, 17 roles). Local MariaDB applied, rolled back
-  (step 1) and re-applied the pass 53 migration cleanly.
+  (step 1) and re-applied the pass 53 migration cleanly. Pass 54 (OpenAPI 3.1 contract) adds
+  no migration or schema change (still 28 migrations = 25 application + 3 framework, 95
+  tables, 89 permissions, 17 roles).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

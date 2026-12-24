@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (373 routes: 317 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (374 routes: 317 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 28 migrations (25 application + 3 framework), 95 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (315 tests / 7901 assertions / 54 test classes at last verification).
+  should match it (320 tests / 9691 assertions / 55 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -864,6 +864,26 @@ The High items below are blocked external integrations, not regressions.
   packages/vendored runtime, not H5P Hub/CDN; manual WCAG/PDF audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52) and optional ClamAV/CSP
   hardening (K-58/K-59) remain outstanding.
+
+- Feature pass 54 (2026-12-24) delivered the public OpenAPI 3.1.0 contract for API v1:
+  `App\Services\OpenApiSpecification` builds `GET /api/v1/openapi.json` (`api.v1.openapi`,
+  `throttle:api`, no auth/tenant) from registered `api.v1.*` routes and declared operation
+  metadata with sorted paths/operations, unique `operationId`s, path/query parameters, request
+  bodies, `$ref` component schemas/responses, `bearerAuth` security (empty `security` for
+  public `openapi.json`/`health`/`auth/login`), `x-route-name`/`x-permission`/`x-tenant-scoped`
+  metadata, `429` on every operation, `401`/`403` on secured routes, `404` on path-parameter
+  routes and a `LogicException` for unannotated `api.v1.*` routes; `OpenApiController@show`
+  serves it with normal API security headers/CSP. New `OpenApiSpecificationTest` 5 tests /
+  1790 assertions; suite **320 tests / 9691 assertions** across 55 classes; 374 routes (317 web
+  + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95
+  tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; no new
+  dependencies/config/env keys/views/UI or payload changes. Code commit `dc6f0ca` pushed to
+  `astawus/astu` (`main`); GitHub Actions CI run `51546954713` passed all four jobs (`tests`
+  320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691, `lint`, `static`).
+  Limits: client SDKs/mobile/PWA (F-23/F-24 remaining), manual WCAG/PDF audits (K-61/K-40),
+  live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52) and optional ClamAV/CSP
+  hardening (K-58/K-59) remain outstanding.
+
 ## 8. How to report a new issue
 
 Add a row to the relevant table with an ID (`K-42`, …), severity, reproduction steps,

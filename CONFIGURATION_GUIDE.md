@@ -660,7 +660,10 @@ optional `.env` settings are commented in `.env.example`:
   use the `package_runtime` CSP/frame profile (`frame-ancestors 'self' origin`,
   `X-Frame-Options: SAMEORIGIN`, relaxed script/style sources) so the sandboxed iframe can
   load package assets; all normal pages, API responses, runtime failures and errors retain
-  strict `frame-ancestors 'none'`/`X-Frame-Options: DENY` headers.
+  strict `frame-ancestors 'none'`/`X-Frame-Options: DENY` headers. Pass 54 adds no `.env`
+  keys or asset changes: the public `GET /api/v1/openapi.json` contract endpoint
+  (`api.v1.openapi`, no auth/tenant) reuses the existing `api` 60/min limiter and normal
+  security/CSP headers; no upload profile, config key or dependency changes.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for

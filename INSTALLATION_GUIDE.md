@@ -214,7 +214,10 @@ C:\xampp\php\php.exe artisan storage:link
   `h5p-standalone` 3.8.2 asset under `public/vendor/h5p-standalone`; no new
   permission/role, config/env key or Composer/npm dependency change. Local MariaDB
   re-verified 28 migrations, 95 tables, 89 permissions, 17 roles after applying,
-  rolling back and re-applying that migration.
+  rolling back and re-applying that migration. Pass 54 adds the public
+  `GET /api/v1/openapi.json` OpenAPI 3.1.0 contract endpoint (`api.v1.openapi`,
+  `throttle:api`, no auth/tenant) with no migration, schema, permission, config/env, asset
+  or dependency change (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 
 ### 2.6 Serve the application
 
@@ -417,13 +420,16 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 315 passed / 7901 assertions (54 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 373 routes (317 web + 53 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 320 passed / 9691 assertions (55 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
 C:\xampp\php\php.exe artisan about
 ```
+
+Manual API contract check: `GET /api/v1/openapi.json` should return HTTP 200 with
+`openapi: 3.1.0` and `info.title: IEMS REST API` without a bearer token.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
@@ -434,9 +440,11 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51539318724` (commit `42e43ee`, feature pass 53) passed all four jobs
-(`tests` 315/7901 on SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901, `lint`,
-`static`); previous maintenance pass 52 run `51397849239` (commit `cba2ed3`) passed all four
+`51546954713` (commit `dc6f0ca`, feature pass 54) passed all four jobs
+(`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691, `lint`,
+`static`); previous feature pass 53 run `51539318724` (commit `42e43ee`) passed all four
+jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901,
+`lint`, `static`); previous maintenance pass 52 run `51397849239` (commit `cba2ed3`) passed all four
 jobs (`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145,
 `lint`, `static`); previous pass 51 run `51335504811` (commit `b97744a`) passed all four jobs
 (`tests` 299/7128 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7128, `lint`,
