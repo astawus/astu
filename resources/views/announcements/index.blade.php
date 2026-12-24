@@ -70,7 +70,7 @@
                     <div class="modal-dialog modal-lg">
                         <form method="POST" action="{{ route('announcements.update', $announcement) }}" class="modal-content">
                             @csrf @method('PUT')
-                            <div class="modal-header"><h5 class="modal-title">Edit announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                            <div class="modal-header"><h5 class="modal-title">Edit announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                             <div class="modal-body row g-3">
                                 <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ $announcement->title }}" class="form-control" required maxlength="150" aria-label="Title"></div>
                                 <div class="col-md-4">
@@ -104,7 +104,7 @@
     <div class="modal-dialog modal-lg">
         <form method="POST" action="{{ route('announcements.store') }}" class="modal-content">
             @csrf
-            <div class="modal-header"><h5 class="modal-title">New announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header"><h5 class="modal-title">New announcement</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body row g-3">
                 <div class="col-md-8"><label class="form-label">Title *</label><input name="title" value="{{ old('title') }}" class="form-control" required maxlength="150" aria-label="Title"></div>
                 <div class="col-md-4">

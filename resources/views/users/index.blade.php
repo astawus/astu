@@ -103,7 +103,7 @@
                                     <div class="modal-dialog">
                                         <form method="POST" action="{{ route('users.update', $user) }}" class="modal-content">
                                             @csrf @method('PUT')
-                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $user->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $user->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                                             <div class="modal-body row g-2">
                                                 <div class="col-12"><label class="form-label">Name *</label><input name="name" value="{{ $user->name }}" class="form-control form-control-sm" required maxlength="120" aria-label="Name"></div>
                                                 <div class="col-12"><label class="form-label">Email *</label><input type="email" name="email" value="{{ $user->email }}" class="form-control form-control-sm" required maxlength="150" aria-label="Email"></div>
@@ -175,7 +175,7 @@
                                         <div class="modal-dialog modal-lg">
                                             <form method="POST" action="{{ route('roles.permissions', $role) }}" class="modal-content">
                                                 @csrf
-                                                <div class="modal-header"><h5 class="modal-title">{{ $role->name }} permissions</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                                <div class="modal-header"><h5 class="modal-title">{{ $role->name }} permissions</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                                                 <div class="modal-body">
                                                     @php($assigned = $role->permissions->pluck('slug')->all())
                                                     @foreach ($permissions as $group => $groupPermissions)
@@ -214,7 +214,7 @@
     <div class="modal-dialog">
         <form method="POST" action="{{ route('users.store') }}" class="modal-content">
             @csrf
-            <div class="modal-header"><h5 class="modal-title">New user account</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header"><h5 class="modal-title">New user account</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body row g-2">
                 <div class="col-12"><label class="form-label">Full name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Full name"></div>
                 <div class="col-12">
@@ -241,7 +241,7 @@
         <div class="modal-dialog modal-lg">
             <form method="POST" action="{{ route('roles.store') }}" class="modal-content">
                 @csrf
-                <div class="modal-header"><h5 class="modal-title">New custom role</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header"><h5 class="modal-title">New custom role</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                 <div class="modal-body row g-2">
                     <div class="col-md-6"><label class="form-label">Role name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="120" aria-label="Role name"></div>
                     <div class="col-md-6"><label class="form-label">Slug</label><input name="slug" value="{{ old('slug') }}" class="form-control form-control-sm" maxlength="60" placeholder="Auto from name" aria-label="Slug"></div>

@@ -669,6 +669,98 @@ class AccessibilityTest extends TestCase
         $this->assertContrastAtLeast($formBorder, $background, 3.0, 'Form control border on page background');
     }
 
+    public function test_blade_views_label_modal_close_controls(): void
+    {
+        $closeButtons = 0;
+
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $contents = $file->getContents();
+            preg_match_all('/<button\b[^>]*\bclass="[^"]*\bbtn-close\b[^"]*"[^>]*>/i', $contents, $matches);
+
+            foreach ($matches[0] as $button) {
+                $closeButtons++;
+                $this->assertMatchesRegularExpression(
+                    '/\baria-label(?:ledby)?\s*=\s*"[^"]+"/i',
+                    $button,
+                    $file->getPathname().' modal close button lacks an accessible name: '.$button
+                );
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(20, $closeButtons);
+    }
+
+    public function test_pdf_templates_use_semantic_tables_and_print_layout_rules(): void
+    {
+        $templates = [
+            'results/pdf/report-card.blade.php' => true,
+            'results/pdf/transcript.blade.php' => true,
+            'finance/payments/receipt-pdf.blade.php' => false,
+            'library/pdf/labels.blade.php' => false,
+        ];
+
+        foreach ($templates as $template => $hasDataTable) {
+            $contents = File::get(resource_path('views/'.$template));
+
+            $this->assertStringContainsString('<html lang="en">', $contents, $template.' is missing the document language.');
+            $this->assertMatchesRegularExpression('/<title>[^<]+<\/title>/', $contents, $template.' is missing a document title.');
+            $this->assertStringContainsString('@page {', $contents, $template.' is missing print page margins.');
+            $this->assertStringContainsString('page-break-inside: avoid', $contents, $template.' is missing page-break protection.');
+            $this->assertStringContainsString('tr { page-break-inside: avoid; }', $contents, $template.' is missing row page-break protection.');
+            $this->assertStringNotContainsString('style="', $contents, $template.' should keep print styles in its style block.');
+
+            if ($hasDataTable) {
+                $this->assertStringContainsString('thead { display: table-header-group; }', $contents, $template.' is missing repeating table headers.');
+                $this->assertStringContainsString('scope="col"', $contents, $template.' is missing column header scope.');
+                $this->assertStringContainsString('scope="row"', $contents, $template.' is missing row header scope.');
+            }
+        }
+    }
+
+    public function test_pdf_template_colors_meet_wcag_aa_contrast_ratios(): void
+    {
+        $templates = [
+            'results/pdf/report-card.blade.php',
+            'results/pdf/transcript.blade.php',
+            'finance/payments/receipt-pdf.blade.php',
+            'library/pdf/labels.blade.php',
+        ];
+
+        foreach ($templates as $template) {
+            $contents = File::get(resource_path('views/'.$template));
+            $this->assertSame(1, preg_match('/<style>(.*?)<\/style>/s', $contents, $styleMatch), $template.' is missing a style block.');
+
+            preg_match_all('/([^{}]+)\{([^{}]+)\}/', $styleMatch[1], $rules, PREG_SET_ORDER);
+            $checked = 0;
+
+            foreach ($rules as $rule) {
+                $selector = trim($rule[1]);
+
+                if (str_starts_with($selector, '@page')) {
+                    continue;
+                }
+
+                if (! preg_match('/(?<![a-z-])color\s*:\s*(#[0-9a-fA-F]{3,6})/', $rule[2], $colorMatch)) {
+                    continue;
+                }
+
+                $background = preg_match('/(?<![a-z-])background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})/', $rule[2], $backgroundMatch)
+                    ? $backgroundMatch[1]
+                    : '#ffffff';
+
+                $this->assertContrastAtLeast(
+                    $colorMatch[1],
+                    $background,
+                    4.5,
+                    $template.' '.$selector
+                );
+                $checked++;
+            }
+
+            $this->assertGreaterThan(0, $checked, $template.' has no color declarations to check.');
+        }
+    }
+
     private function cssVariable(string $css, string $name): string
     {
         $pattern = '/--'.preg_quote($name, '/').'\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/';

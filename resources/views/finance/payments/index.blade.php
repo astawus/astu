@@ -92,7 +92,7 @@
                                     <div class="modal-dialog">
                                         <form method="POST" action="{{ route('finance.payments.reject', $payment) }}" class="modal-content">
                                             @csrf
-                                            <div class="modal-header"><h5 class="modal-title">Reject {{ number_format((float) $payment->amount, 2) }} ETB payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <div class="modal-header"><h5 class="modal-title">Reject {{ number_format((float) $payment->amount, 2) }} ETB payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                                             <div class="modal-body"><label class="form-label">Reason *</label><textarea name="rejection_reason" rows="3" class="form-control" required maxlength="500" aria-label="Reason"></textarea></div>
                                             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-danger">Reject payment</button></div>
                                         </form>

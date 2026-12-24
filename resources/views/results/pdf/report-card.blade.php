@@ -4,27 +4,35 @@
     <meta charset="utf-8">
     <title>Report card · {{ $student->student_number }}</title>
     <style>
+        @page { margin: 18px 22px; }
         * { font-family: DejaVu Sans, sans-serif; }
         body { color: #1f2d3d; font-size: 11px; margin: 0; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
         .header { border-bottom: 3px solid #0f2b46; padding-bottom: 10px; margin-bottom: 16px; }
         .header h1 { color: #0f2b46; font-size: 20px; margin: 0; }
-        .header .muted { color: #64748b; font-size: 10px; }
+        .header .muted { color: #475569; font-size: 10px; }
+        .eyebrow { margin-top: 4px; font-size: 12px; color: #2563d9; font-weight: bold; }
+        .text-right { text-align: right; }
         .meta { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
         .meta td { padding: 4px 0; vertical-align: top; }
-        .meta .label { color: #64748b; width: 110px; }
+        .meta .label { color: #475569; width: 110px; }
         table.results { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
         table.results th { background: #0f2b46; color: #fff; padding: 6px; text-align: left; font-size: 10px; }
-        table.results td { border-bottom: 1px solid #e3e8f0; padding: 5px 6px; }
+        table.results td, table.results tbody th { border-bottom: 1px solid #e3e8f0; padding: 5px 6px; }
+        table.results tbody th { background: transparent; color: #1f2d3d; font-weight: bold; text-align: left; }
         table.results td.num, table.results th.num { text-align: right; }
         table.results tfoot td { font-weight: bold; background: #f4f6fb; border-top: 2px solid #0f2b46; }
+        .empty-cell { text-align: center; color: #475569; }
         .summary { width: 100%; border-collapse: collapse; margin-top: 12px; }
         .summary td { width: 25%; padding: 8px; border: 1px solid #e3e8f0; text-align: center; }
         .summary .value { font-size: 16px; font-weight: bold; color: #0f2b46; }
-        .summary .label { color: #64748b; font-size: 9px; text-transform: uppercase; }
+        .summary .label { color: #475569; font-size: 9px; text-transform: uppercase; }
         .signatures { margin-top: 40px; width: 100%; }
-        .signatures td { width: 50%; padding-top: 30px; border-top: 1px solid #94a3b8; font-size: 9px; color: #64748b; }
-        .footer { margin-top: 18px; font-size: 9px; color: #94a3b8; text-align: center; }
-        .note { margin-top: 8px; font-size: 9px; color: #64748b; }
+        .signatures td { width: 50%; padding-top: 30px; border-top: 1px solid #64748b; font-size: 9px; color: #475569; }
+        .footer { margin-top: 18px; font-size: 9px; color: #475569; text-align: center; }
+        .note { margin-top: 8px; font-size: 9px; color: #475569; }
+        .header, .meta, .summary, .note, .signatures, .footer { page-break-inside: avoid; }
     </style>
 </head>
 <body>
@@ -38,9 +46,9 @@
                         @if ($school?->telephone) · Tel: {{ $school->telephone }} @endif
                         @if ($school?->official_email) · {{ $school->official_email }} @endif
                     </div>
-                    <div class="muted" style="margin-top:4px;font-size:12px;color:#2f6fed;font-weight:bold">STUDENT REPORT CARD</div>
+                    <div class="eyebrow">STUDENT REPORT CARD</div>
                 </td>
-                <td style="text-align:right" class="muted">
+                <td class="muted text-right">
                     <div><strong>{{ $year?->name ?? 'Academic year not set' }}</strong></div>
                     <div>{{ $term?->name ?? 'Full academic year' }}</div>
                     <div>Generated {{ $generatedAt->format('d M Y H:i') }}</div>
@@ -74,7 +82,7 @@
         <tbody>
             @forelse ($summary['rows'] as $row)
                 <tr>
-                    <td>{{ $row['subject_name'] }}</td>
+                    <th scope="row">{{ $row['subject_name'] }}</th>
                     <td class="num">{{ number_format($row['obtained'], 2) }}</td>
                     <td class="num">{{ number_format($row['maximum'], 2) }}</td>
                     <td class="num">{{ $row['percentage'] !== null ? number_format($row['percentage'], 2).'%' : '—' }}</td>
@@ -82,7 +90,7 @@
                     <td>{{ $row['grade']['remark'] ?? '—' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6" style="text-align:center;color:#64748b">No published results for this period.</td></tr>
+                <tr><td colspan="6" class="empty-cell">No published results for this period.</td></tr>
             @endforelse
         </tbody>
         @if ($summary['rows'] !== [])
@@ -115,7 +123,7 @@
     <table class="signatures">
         <tr>
             <td>Class teacher signature</td>
-            <td style="text-align:right">Principal / school stamp</td>
+            <td class="text-right">Principal / school stamp</td>
         </tr>
     </table>
 

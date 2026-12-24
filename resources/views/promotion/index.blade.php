@@ -96,7 +96,7 @@
                                             <input type="hidden" name="academic_year_id" value="{{ $year->id }}">
                                             <div class="modal-header">
                                                 <h5 class="modal-title">Promotion decision · {{ $student->fullName() }}</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                             </div>
                                             <div class="modal-body">
                                                 <p class="small text-muted">Average {{ $row['average'] !== null ? number_format($row['average'], 2).'%' : '—' }} · Attendance {{ $row['attendance'] !== null ? number_format($row['attendance'], 1).'%' : '—' }} · Proposed: <strong>{{ ucfirst($row['proposed']) }}</strong></p>

@@ -7,20 +7,22 @@
         @page { margin: 22px; }
         * { font-family: DejaVu Sans, sans-serif; }
         body { color: #1f2d3d; font-size: 9px; margin: 0; }
+        tr { page-break-inside: avoid; }
         .sheet-header { border-bottom: 2px solid #0f2b46; margin-bottom: 12px; padding-bottom: 6px; }
         .sheet-header h1 { color: #0f2b46; font-size: 15px; margin: 0; }
-        .sheet-header .meta { color: #64748b; font-size: 8px; margin-top: 3px; }
+        .sheet-header .meta { color: #475569; font-size: 8px; margin-top: 3px; }
         table.labels { width: 100%; border-collapse: separate; border-spacing: 8px; margin-bottom: 4px; }
-        td.label-cell { width: 50%; border: 1px solid #94a3b8; padding: 9px; vertical-align: top; }
-        .school { color: #64748b; font-size: 7px; font-weight: bold; letter-spacing: 0.4px; text-align: center; text-transform: uppercase; }
-        .title { color: #0f2b46; font-size: 11px; font-weight: bold; margin: 4px 0 2px; text-align: center; }
-        .book-meta { color: #64748b; font-size: 7.5px; text-align: center; }
+        td.label-cell { width: 50%; border: 1px solid #64748b; padding: 9px; vertical-align: top; }
+        .school { color: #475569; font-size: 8px; font-weight: bold; letter-spacing: 0.4px; text-align: center; text-transform: uppercase; }
+        .title { color: #0f2b46; font-size: 12px; font-weight: bold; margin: 4px 0 2px; text-align: center; }
+        .book-meta { color: #475569; font-size: 8px; text-align: center; }
         table.codes { width: 100%; border-collapse: collapse; margin-top: 7px; }
         table.codes td { text-align: center; vertical-align: middle; }
         td.barcode-cell { width: 70%; }
         td.qr-cell { width: 30%; }
-        .barcode-text { font-size: 9px; font-weight: bold; margin-top: 2px; text-align: center; }
-        .copy-meta { color: #64748b; font-size: 7px; margin-top: 5px; text-align: center; }
+        .barcode-text { font-size: 10px; font-weight: bold; margin-top: 2px; text-align: center; }
+        .copy-meta { color: #475569; font-size: 8px; margin-top: 5px; text-align: center; }
+        .sheet-header { page-break-inside: avoid; }
     </style>
 </head>
 <body>

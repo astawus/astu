@@ -4,19 +4,26 @@
     <meta charset="utf-8">
     <title>Payment receipt · {{ $payment->receipt_number }}</title>
     <style>
+        @page { margin: 16px 20px; }
         * { font-family: DejaVu Sans, sans-serif; }
         body { color: #1f2d3d; font-size: 10px; margin: 0; }
+        tr { page-break-inside: avoid; }
         .header { border-bottom: 2px solid #0f2b46; padding-bottom: 8px; margin-bottom: 12px; }
         .header h1 { color: #0f2b46; font-size: 16px; margin: 0; }
-        .muted { color: #64748b; font-size: 9px; }
+        .muted { color: #475569; font-size: 9px; }
         table { width: 100%; border-collapse: collapse; }
         .meta td { padding: 3px 0; vertical-align: top; }
-        .meta .label { color: #64748b; width: 95px; }
-        .receipt-box { border: 1px solid #e3e8f0; border-radius: 6px; padding: 10px; margin: 10px 0; }
+        .meta .label { color: #475569; width: 95px; }
+        .receipt-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin: 10px 0; }
+        .details { margin-top: 8px; }
+        .details .label { width: 105px; }
         .amount { font-size: 20px; font-weight: bold; color: #0f2b46; }
         .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #dff5e7; color: #146c43; font-size: 9px; font-weight: bold; }
-        .footer { margin-top: 14px; border-top: 1px solid #e3e8f0; padding-top: 8px; font-size: 8px; color: #64748b; }
-        .signature { margin-top: 22px; width: 45%; border-top: 1px solid #94a3b8; padding-top: 4px; font-size: 8px; color: #64748b; }
+        .eyebrow { font-size: 12px; font-weight: bold; color: #2563d9; }
+        .text-right { text-align: right; }
+        .footer { margin-top: 14px; border-top: 1px solid #e3e8f0; padding-top: 8px; font-size: 9px; color: #475569; }
+        .signature { margin-top: 22px; width: 45%; border-top: 1px solid #64748b; padding-top: 4px; font-size: 9px; color: #475569; }
+        .header, .meta, .receipt-box, .signature, .footer { page-break-inside: avoid; }
     </style>
 </head>
 <body>
@@ -27,8 +34,8 @@
                     <h1>{{ $school?->name ?? 'School' }}</h1>
                     <div class="muted">{{ collect([$school?->address, $school?->city, $school?->region])->filter()->implode(', ') }}@if ($school?->telephone) · Tel: {{ $school->telephone }} @endif</div>
                 </td>
-                <td style="text-align:right">
-                    <div style="font-size:12px;font-weight:bold;color:#2f6fed">OFFICIAL PAYMENT RECEIPT</div>
+                <td class="text-right">
+                    <div class="eyebrow">OFFICIAL PAYMENT RECEIPT</div>
                     <div class="muted">Issued {{ $generatedAt->format('d M Y H:i') }}</div>
                 </td>
             </tr>
@@ -53,19 +60,19 @@
                     <div class="muted">Amount received</div>
                     <div class="amount">{{ number_format((float) $payment->amount, 2) }} {{ $invoice?->currency ?? 'ETB' }}</div>
                 </td>
-                <td style="text-align:right">
+                <td class="text-right">
                     <div class="muted">Payment method</div>
-                    <div style="font-weight:bold">{{ ucfirst(str_replace('_', ' ', $payment->method)) }}</div>
+                    <div><strong>{{ ucfirst(str_replace('_', ' ', $payment->method)) }}</strong></div>
                 </td>
             </tr>
         </table>
-        <table style="margin-top:8px">
-            <tr><td class="muted" style="width:95px">Payment date</td><td>{{ $payment->paid_at?->format('d M Y H:i') ?? '—' }}</td></tr>
-            <tr><td class="muted">Reference</td><td>{{ $payment->reference ?: '—' }}</td></tr>
-            <tr><td class="muted">Provider txn ID</td><td>{{ $payment->provider_transaction_id ?: '—' }}</td></tr>
-            <tr><td class="muted">Description</td><td>{{ $invoice?->description }}</td></tr>
-            <tr><td class="muted">Invoice balance after</td><td>{{ number_format((float) ($invoice?->balance ?? 0), 2) }} {{ $invoice?->currency ?? 'ETB' }}</td></tr>
-            <tr><td class="muted">Verified by</td><td>{{ $payment->verifier?->name ?? '—' }} {{ $payment->verified_at ? 'on '.$payment->verified_at->format('d M Y H:i') : '' }}</td></tr>
+        <table class="details">
+            <tr><td class="muted label">Payment date</td><td>{{ $payment->paid_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+            <tr><td class="muted label">Reference</td><td>{{ $payment->reference ?: '—' }}</td></tr>
+            <tr><td class="muted label">Provider txn ID</td><td>{{ $payment->provider_transaction_id ?: '—' }}</td></tr>
+            <tr><td class="muted label">Description</td><td>{{ $invoice?->description }}</td></tr>
+            <tr><td class="muted label">Invoice balance after</td><td>{{ number_format((float) ($invoice?->balance ?? 0), 2) }} {{ $invoice?->currency ?? 'ETB' }}</td></tr>
+            <tr><td class="muted label">Verified by</td><td>{{ $payment->verifier?->name ?? '—' }} {{ $payment->verified_at ? 'on '.$payment->verified_at->format('d M Y H:i') : '' }}</td></tr>
         </table>
     </div>
 

@@ -7,6 +7,7 @@
     <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
+    @include('partials.pwa')
 </head>
 <body class="bg-light">
 <a class="skip-link" href="#main-content">Skip to main content</a>

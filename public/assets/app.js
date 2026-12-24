@@ -182,4 +182,25 @@
             first.focus();
         }
     });
+
+    function registerServiceWorker() {
+        const manifestLink = document.querySelector('link[rel="manifest"]');
+
+        if (!manifestLink || !('serviceWorker' in navigator)) {
+            return;
+        }
+
+        const serviceWorkerUrl = new URL('sw.js', manifestLink.href).href;
+        const scopeUrl = new URL('./', manifestLink.href).href;
+
+        navigator.serviceWorker.register(serviceWorkerUrl, { scope: scopeUrl }).catch(function () {
+            // Offline support is an enhancement; normal browsing continues if registration fails.
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', registerServiceWorker);
+    } else {
+        registerServiceWorker();
+    }
 })();

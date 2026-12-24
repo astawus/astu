@@ -85,7 +85,7 @@
                                     <div class="modal-dialog modal-lg">
                                         <form method="POST" action="{{ route('indicators.update', $indicator) }}" class="modal-content">
                                             @csrf @method('PUT')
-                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $indicator->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $indicator->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                                             <div class="modal-body row g-2">
                                                 <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ $indicator->code }}" class="form-control form-control-sm" required maxlength="40" aria-label="Code"></div>
                                                 <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ $indicator->name }}" class="form-control form-control-sm" required maxlength="150" aria-label="Name"></div>
@@ -135,7 +135,7 @@
         <div class="modal-dialog modal-lg">
             <form method="POST" action="{{ route('indicators.store') }}" class="modal-content">
                 @csrf
-                <div class="modal-header"><h5 class="modal-title">New educational indicator</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header"><h5 class="modal-title">New educational indicator</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                 <div class="modal-body row g-2">
                     <div class="col-md-4"><label class="form-label">Code *</label><input name="code" value="{{ old('code') }}" class="form-control form-control-sm" required maxlength="40" placeholder="e.g. dropout_rate" aria-label="Code"></div>
                     <div class="col-md-8"><label class="form-label">Name *</label><input name="name" value="{{ old('name') }}" class="form-control form-control-sm" required maxlength="150" aria-label="Name"></div>

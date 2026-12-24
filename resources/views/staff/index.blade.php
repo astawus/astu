@@ -77,7 +77,7 @@
                                     <div class="modal-dialog">
                                         <form method="POST" action="{{ route('staff.update', $member) }}" class="modal-content">
                                             @csrf @method('PUT')
-                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $member->fullName() }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <div class="modal-header"><h5 class="modal-title">Edit {{ $member->fullName() }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                                             <div class="modal-body">
                                                 <div class="row g-2">
                                                     <div class="col-4"><label class="form-label">First name</label><input name="first_name" value="{{ $member->first_name }}" class="form-control form-control-sm" required aria-label="First name"></div>
@@ -134,7 +134,7 @@
         <div class="modal-dialog modal-lg">
             <form method="POST" action="{{ route('staff.store') }}" class="modal-content">
                 @csrf
-                <div class="modal-header"><h5 class="modal-title">Add staff member</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header"><h5 class="modal-title">Add staff member</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-4"><label class="form-label">First name *</label><input name="first_name" value="{{ old('first_name') }}" class="form-control form-control-sm" required aria-label="First name"></div>

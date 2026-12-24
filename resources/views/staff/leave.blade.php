@@ -106,7 +106,7 @@
         <div class="modal-dialog">
             <form method="POST" action="{{ route('staff.leave.store') }}" class="modal-content">
                 @csrf
-                <div class="modal-header"><h5 class="modal-title">Record leave request</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header"><h5 class="modal-title">Record leave request</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
                 <div class="modal-body row g-3">
                     <div class="col-12">
                         <label class="form-label">Staff member *</label>

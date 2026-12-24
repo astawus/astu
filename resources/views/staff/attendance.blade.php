@@ -102,7 +102,7 @@
                                                     @csrf
                                                     <div class="modal-header">
                                                         <h5 class="modal-title">Request correction &middot; {{ $member->fullName() }}</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                     </div>
                                                     <div class="modal-body">
                                                         <p class="small text-muted mb-3">Current status: <strong>{{ $statuses[$record->status] ?? ucfirst($record->status) }}</strong>. Corrections are reviewed by a staff attendance approver.</p>
