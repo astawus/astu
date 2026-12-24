@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**299 tests / 7145 assertions**, 52 classes). Real SMS delivery and real online
+> passes (**315 tests / 7901 assertions**, 54 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` and app assets in `public/assets` (`app.css`, delegated `app.js`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, package player scripts); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -156,13 +156,20 @@ absence SMS and email templates, the student number format and an audit row.
   scheduled campaigns deferred on temporary blocks and failed with `failure_reason` on
   permanent ones.
 - Examinations: marks entry, submission, approval, publication, locking, item analysis,
-  report cards, transcripts, certificates with public verification, and invigilation
+  report cards, transcripts, certificates with public verification, exam-paper uploads
+  (PDF/DOC/DOCX, private storage, section-authorised download/delete and audit), Aiken
+  multiple-choice question import (pasted text or UTF-8 `.txt`, structured per-question/line
+  errors, all-or-nothing transactional writes, max 500 questions) and invigilation
   rosters (lead invigilator/invigilator/reliever roles, optional room/notes, single lead
   per exam, duplicate-teacher rejection and same-date cross-exam warnings).
 - Promotion decisions with criteria snapshots and applied enrolment changes.
 - LMS: categories, courses, modules, lessons, progress, materials/library, assignments and
   grading, quizzes, course discussions with moderation, course-completion certificates,
-  messaging.
+  messaging, and SCORM 1.2 (`.zip`) / H5P (`.h5p`) lesson packages with validated
+  manifests, server-built H5P integration using locally vendored `h5p-standalone` 3.8.2,
+  sandboxed iframe playback (`sandbox="allow-scripts"`), short-lived HMAC token-authorised
+  runtime assets, honest runtime-only progress/attempt tracking and audit trails (no faked
+  completion).
 - Physical library (separate from LMS e-library materials): catalogue browse/search/filter,
   librarian title/copy management with configurable `loan_days`/`max_renews` (0-10, default
   2)/`fine_per_day`/`replacement_fee` (0-100000, default 0)/`accrue_fines_daily` (default
@@ -205,7 +212,7 @@ absence SMS and email templates, the student number format and an audit row.
   ledger records (`finance_adjustments`, `finance.adjust` permission, two web routes, no
   automatic payment/invoice mutation). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 27 after pass 51; 93 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 28 after pass 53; 95 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -319,8 +326,10 @@ absence SMS and email templates, the student number format and an audit row.
   overlay close (in `public/assets/app.js`), `:focus-visible` and skip-link styles with
   reduced-motion support in `public/assets/app.css`, decorative icons hidden from assistive
   technology, scoped table headers, live-region flash/alert roles, labelled public
-  verification input, all GET search/filter control labels and all 439 non-GET form
-  controls, chart `role="img"` names with data tables/disclosures; pass 45 darkens
+  verification input, all GET search/filter and non-GET form control labels (pass 25
+  covered 439 non-GET controls; `AccessibilityTest` guards >80 GET and >400 non-GET, with
+  pass 53 adding labelled exam paper/Aiken and package controls), chart `role="img"` names
+  with data tables/disclosures; pass 45 darkens
   low-contrast custom CSS colors in `public/assets/app.css` (`--iems-accent`, `--iems-muted`,
   sidebar section label, amber badge, green/amber stat icons, form-control borders) to
   WCAG AA ratios with automated contrast regression tests in `AccessibilityTest`;
@@ -329,8 +338,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51397849239` passed all four jobs (`tests` 299/7145, `database` 299/7145 on
-  MariaDB 10.11, `lint`, `static`) on commit `cba2ed3`, maintenance pass 52; previous pass 51
+  verified run `51539318724` passed all four jobs (`tests` 315/7901, `database` 315/7901 on
+  MariaDB 10.11, `lint`, `static`) on commit `42e43ee`, feature pass 53; previous pass 52
+  run `51397849239` passed all four jobs (`tests` 299/7145, `database` 299/7145 on
+  MariaDB 10.11, `lint`, `static`) on commit `cba2ed3`; previous pass 51
   run `51335504811` passed all four jobs (`tests` 299/7128, `database` 299/7128 on
   MariaDB 10.11, `lint`, `static`) on commit `b97744a`; previous pass 50 run
   `51234301313` passed all four jobs (`tests` 295/6953, `database` 295/6953 on MariaDB
@@ -384,8 +395,8 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **299 tests / 7145 assertions** across 52 classes covering tenancy, RBAC, two-factor
-  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, file upload safety and
+  **315 tests / 7901 assertions** across 54 classes covering tenancy, RBAC, two-factor
+  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -445,9 +456,10 @@ absence SMS and email templates, the student number format and an audit row.
 - Native mobile apps are not implemented; only the local-only `AbadirSecondarySchoolSeeder`
   supplies sample school data for local exploration. The REST/JSON API v1
   (`/api/v1`) is implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 299/7145, `database` 299/7145 on
-  MariaDB 10.11, `lint`, `static`; maintenance pass 52 latest verified run `51397849239`,
-  commit `cba2ed3`, tests 299/7145 on SQLite and MariaDB; previous pass 51 run `51335504811`,
+  GitHub in `astawus/astu` and passes all jobs (`tests` 315/7901, `database` 315/7901 on
+  MariaDB 10.11, `lint`, `static`; feature pass 53 latest verified run `51539318724`,
+  commit `42e43ee`, tests 315/7901 on SQLite and MariaDB; previous pass 52 run `51397849239`,
+  commit `cba2ed3`, tests 299/7145; previous pass 51 run `51335504811`,
   commit `b97744a`, tests 299/7128; previous pass 50 run `51234301313`,
   commit `87d17e4`, tests 295/6953; previous pass 49 run `51227228758`,
   commit `c33c0c1`, tests 292/6818; previous pass 48 run `51122509553`,

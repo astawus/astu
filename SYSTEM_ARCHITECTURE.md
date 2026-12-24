@@ -11,17 +11,17 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (308) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 364 routes
+Laravel 13 ── routes/web.php (317) ── routes/api.php (53) ── callbacks (2) + CSP report (1) = 373 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 15 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records)
-        ├── Eloquent models (78) + BelongsToSchool global scope
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts)
+        ├── Eloquent models (80) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
-        └── MariaDB 10.11 (93 tables, incl. Sanctum/framework tables)
+        └── MariaDB 10.11 (95 tables, incl. Sanctum/framework tables)
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
@@ -44,12 +44,12 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for analytics-relevant models (pass 42 adds `Course`, 18 models); bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions |
-| `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates |
+| `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
-| `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers; pass 53 `package_runtime` profile for successful token-authorised SCORM/H5P runtime assets only), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -58,20 +58,21 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 27 migrations total: 24 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries) + 3 framework |
+| `database/migrations` | 28 migrations total: 25 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries, pass 53 exam paper columns and lms_packages/lms_package_attempts) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
-| `database/factories` | 32 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom` and `notifications/index`) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`) |
-| `tests/Feature` | 52 feature test classes (299 tests / 7145 assertions) |
+| `database/factories` | 35 factories used by tests |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index` and pass 53 `lms/packages` / exam paper panels) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets` |
+| `tests/Feature` | 54 feature test classes (315 tests / 7901 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51397849239`, maintenance pass 52, tests 299/7145 on
-  SQLite and 299/7145 on MariaDB 10.11, commit `cba2ed3`; previous pass 51 run `51335504811`,
-  tests 299/7128, commit `b97744a`; previous pass 50 run `51234301313`, tests
-  295/6953, commit `87d17e4`; previous pass 49 run `51227228758`, tests
+  (`astawus/astu`; latest verified run `51539318724`, feature pass 53, tests 315/7901 on
+  SQLite and 315/7901 on MariaDB 10.11, commit `42e43ee`; previous maintenance pass 52 run
+  `51397849239`, tests 299/7145, commit `cba2ed3`; previous pass 51 run `51335504811`, tests
+  299/7128, commit `b97744a`; previous pass 50 run `51234301313`, tests 295/6953, commit
+  `87d17e4`; previous pass 49 run `51227228758`, tests
   292/6818, commit `c33c0c1`; previous pass 48 run `51122509553`, tests
   288/6566, commit `d5190b8`; previous pass 47 run `51117215885`, tests
   284/6437, commit `167d3a3`; previous pass 46 run `51110008801`, tests
@@ -118,6 +119,10 @@ Blade forms. There is no SPA or mobile app in this repository.
    `EnsurePasswordIsCurrent`. `bootstrap/app.php` prepends `ResolveTenant` before
    `SubstituteBindings` in the middleware priority list, so tenant context is resolved
    before implicit route-model binding (cross-school bindings resolve to 404).
+   Successful token-authorised SCORM/H5P runtime asset responses (pass 53) are the only
+   responses using the relaxed `package_runtime` CSP/frame profile (`frame-ancestors 'self'
+   origin`, `X-Frame-Options: SAMEORIGIN`); failed runtime requests and normal pages, API and
+   error responses keep strict `frame-ancestors 'none'` / `X-Frame-Options: DENY`.
 3. `ResolveTenant` inspects the authenticated user:
    - Suspended users are logged out and redirected to login with an explanation.
    - Platform admins receive the school selected in session (`active_school_id`) or a
@@ -153,6 +158,15 @@ CSRF or token authentication. The controller passes raw headers/body to
 verify the HMAC signature with the stored encrypted secret, persist evidence/logs, and
 return a JSON status. They never require an authenticated user; audit rows carry the
 explicit `school_id`.
+
+**Package runtime lifecycle (pass 53):** `GET /lms/packages/{package}/runtime/{token}/{path?}`
+(`lms.packages.runtime`) is public only in the sense that it has no session auth; it requires
+an HMAC token issued by `LmsPackageService::issueAccessToken()` bound to package/school/user,
+verifies the active user, package course and current manager-or-enrolled access on every
+asset request, and serves files from the package extraction area only. Parent launch pages
+are authenticated and render package playback inside a sandboxed iframe
+(`sandbox="allow-scripts"`, no `allow-same-origin`) with `postMessage`; progress
+(`POST /lms/packages/{package}/progress`) remains authenticated and CSRF protected.
 
 ## 4. Multi-tenancy
 
@@ -239,6 +253,8 @@ account can reach platform routes or platform-wide data.
 | `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate, and pass 26 grouped batch aggregates (`averagesForStudents`, `attendanceRatesForStudents`) with tenant scoping |
 | `ItemAnalysisService` | Classical test theory statistics from marks and responses |
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
+| `AikenExamImporter` | Pass 53 Aiken multiple-choice parser/importer: structured per-question/line errors, max 500 questions, transactional write-only-when-clean imports |
+| `LmsPackageService` | Pass 53 SCORM 1.2/H5P validation, extraction/cleanup, short-lived HMAC runtime access tokens, sandbox launch payloads and runtime-only attempt/progress recording |
 | `FinanceService` | Invoice numbering/generation, payment recording, receipt numbering; late library fines create unpaid `library_fine` invoices through the same numbering |
 | `LibraryService` | Transactional physical library issue/return/renewal, copy status transitions, barcode generation, single active title loan guard and overdue/lost fine invoicing |
 | `TwoFactorService` | TOTP setup/confirm/disable, recovery-code generation/regeneration/hashing/consumption, replay-checked verification and session pending/enrollment keys |
@@ -248,7 +264,7 @@ account can reach platform routes or platform-wide data.
 | `EmailManager` / `EmailNotifier` | Mail transport readiness diagnostics, honest `email_logs`, template rendering and dispatch |
 | `BackupFileService` | Database dump and files archive authenticated encryption (`IEMSENC2` magic + random 12-byte base nonce + streamed AES-256-GCM frames with per-frame nonce/AAD), decryption including legacy `IEMSENC1` AES-256-CBC, SHA-256 sidecars, ZIP access |
 | `Audit` (support) | Central audit-log writer with school/user/request context |
-| `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning, pass 31 decompressed ZIP/Office entry scanning with entry-count/expansion limits and optional fail-closed external scanner |
+| `UploadService` / `UploadScanner` | Named upload profiles (`config/uploads.php`), safe filename/extension/size/content-signature validation, UUID storage with canonical MIME, built-in chunked EICAR/script-tag scanning, pass 31 decompressed ZIP/Office entry scanning with entry-count/expansion limits and optional fail-closed external scanner; pass 53 adds `exam_paper` (`pdf/doc/docx`, 20 MB), `exam_aiken` (`txt`, 1 MB), `scorm_package` (`.zip`, 50 MB) and `h5p_package` (`.h5p`, 50 MB) profiles plus `scanPackage()` allowing required HTML/JS/SVG package assets under `allow_active_content` while still blocking PHP/server scripts, traversal, nested/encrypted archives, limits and malware |
 
 Services are resolved from the container; there are no facades wrapping domain logic.
 
@@ -489,7 +505,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   prompts, auto-submit selects, print buttons, mark-all, sidebar toggle, refund form action,
   public verify redirect) lives in `public/assets/app.js` loaded by every HTML layout. Blade
   views emit matching `data-*` attributes instead of inline event handlers; inline script
-  blocks carry the request nonce (`nonce="@cspNonce"`).
+  blocks carry the request nonce (`nonce="@cspNonce"`). Pass 53 adds locally vendored
+  `public/vendor/h5p-standalone` 3.8.2 plus `h5p-player.js`, `h5p-bridge.js`,
+  `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` for sandboxed package playback.
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
   `aria-atomic="true"`; pagination uses Bootstrap 5.
@@ -501,8 +519,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   (`role="dialog"`/`aria-modal="true"`) with focus moved inside, Tab/Shift+Tab trapped and
   focus restored to the toggle on Escape/toggle/overlay close; decorative icons are
   `aria-hidden="true"`; all table headers use `scope="col"`; icon-only controls have
-  accessible names; public verification input, all 87 GET filter/search controls and all 439
-  non-GET form controls are labelled; analytics/attendance canvases expose `role="img"`,
+  accessible names; public verification input, all GET filter/search and non-GET form
+  controls are labelled (pass 25 covered 87 GET and 439 non-GET; `AccessibilityTest` guards
+  >80 and >400, with pass 53 adding labelled exam paper/Aiken and package controls);
+  analytics/attendance canvases expose `role="img"`,
   names and `aria-describedby` data tables; focus-visible/skip-link/reduced-motion styles live
   in `app.css`. Pass 45 darkens low-contrast custom CSS colors (`--iems-accent` `#2563d9`,
   `--iems-muted` `#566375`, `.nav-section` `#8fa5ba`, `.stat-icon.green` `#117a46`,
@@ -527,9 +547,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51397849239` passed all four jobs
-  (maintenance pass 52, tests 299/7145 on SQLite and 299/7145 on MariaDB, commit `cba2ed3`;
-  previous pass 51 run `51335504811`, tests 299/7128, commit `b97744a`; previous pass
+  the `astawus/astu` repository; latest verified run `51539318724` passed all four jobs
+  (feature pass 53, tests 315/7901 on SQLite and 315/7901 on MariaDB, commit `42e43ee`;
+  previous maintenance pass 52 run `51397849239`, tests 299/7145, commit `cba2ed3`; previous
+  pass 51 run `51335504811`, tests 299/7128, commit `b97744a`; previous pass
   50 run `51234301313`, tests 295/6953, commit `87d17e4`; previous pass
   49 run `51227228758`, tests 292/6818, commit `c33c0c1`; previous pass 48 run
   `51122509553`, tests 288/6566, commit `d5190b8`; previous pass 47 run
@@ -971,6 +992,40 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   or external `video_url` links (no SCORM/H5P); exams capture metadata then marks/question-bank
   entries (marks CSV import available) with no exam-paper document upload format.
 
+  Pass 53 adds exam paper documents, Aiken imports and SCORM 1.2/H5P learning packages: new
+  migration `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds nullable
+  `paper_path`, `paper_original_name`, `paper_mime_type`, `paper_size_bytes`,
+  `paper_uploaded_by` and `paper_uploaded_at` to `exams`, and creates `lms_packages` (one per
+  lesson, `package_type` `scorm|h5p`, paths/entry point/manifest version/metadata/size/uploader)
+  and `lms_package_attempts` (school/package/student, completion/success status, score bounds,
+  location/suspend/session time, attempt count and timestamps) with `LmsPackage`,
+  `LmsPackageAttempt` and `Lesson::package()`. `ExamController` adds private PDF/DOC/DOCX
+  section/tenant-authorised upload/download/delete (`exam_paper` profile, `exams/papers`, max
+  20 MB, `nosniff` streaming, safe old-file cleanup, `exam.paper_uploaded`/`exam.paper_deleted`
+  audits); `AikenExamImporter` + `POST /exams/{exam}/questions/import` (`question_bank.manage`,
+  `exam_aiken` profile, 1 MB) parse pasted/`.txt` multiple-choice blocks requiring two or more
+  options and one `ANSWER: X`, continue numbering, cap at 500 questions, return structured
+  errors and write transactionally only when error-free (audit `exam.questions_imported`).
+  `LmsPackageService`/`Lms\PackageController` add package install/delete/launch/progress and
+  public tokenised runtime assets with new `scorm_package`/`h5p_package` active-content
+  profiles; SCORM requires valid root `imsmanifest.xml` (no DOCTYPE/ENTITY or SCORM 2004) and
+  existing entry point, H5P requires root `h5p.json` + `content/content.json` with transitive
+  library/asset/cycle validation and topological sorting; playback uses sandboxed iframes
+  (`sandbox="allow-scripts"`, no same-origin) with `postMessage`, server-built `H5PIntegration`
+  using locally vendored MIT `h5p-standalone` 3.8.2 (self-hosted, no CDN/npm/Vite change) and
+  a SCORM `window.API` state shim. Runtime assets require short-lived HMAC tokens bound to
+  package/school/user with per-request access revalidation; successful runtime responses use
+  `SecurityHeaders` `package_runtime` (relaxed frame/CSP) while all others stay strict. Progress
+  is recorded only from actual runtime payloads (validated source/statuses/score bounds), never
+  fakes completion, marks `LessonProgress` complete only on real completion and audits
+  install/delete/launch/progress. New `ExamPaperAndAikenImportTest` 7/166 and `LmsPackagesTest`
+  9/572; suite **315 tests / 7901 assertions** across 54 classes; 373 routes (317 web + 53 API
+  v1 + 2 callbacks + 1 CSP report), 28 migrations (25 application + 3 framework), 95 tables, 80
+  models, 35 factories, 89 permissions, 17 roles and 9 schedules; local MariaDB
+  migration/rollback/re-apply verified; no permission/role/schedule/config/env changes. Commit
+  `42e43ee`; GitHub Actions CI run `51539318724` passed all four jobs (`tests` 315/7901 on
+  SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901, `lint`, `static`). SCORM
+  2004, external LRS/xAPI reporting and package authoring remain unsupported.
 ## 12. Extension points
 
 | Need | Where to extend |

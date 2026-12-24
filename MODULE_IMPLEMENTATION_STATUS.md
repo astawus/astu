@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-23 (maintenance pass 52 - local Abadir demo seeder, seeded-data regression fixes and module smoke checks) - Test suite: `php artisan test --compact` → **299 passed, 7145 assertions** across 52 classes on SQLite locally and on MariaDB 10.11 in CI; 364 routes (308 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 27 migrations (24 application + 3 framework); 93 tables; 89 permissions; 17 roles
+Last verified: 2026-12-24 (feature pass 53 - exam-paper uploads, Aiken multiple-choice import and SCORM 1.2 / H5P learning packages) - Test suite: `php artisan test --compact` **315 passed, 7901 assertions** across 54 classes on SQLite locally and on MariaDB 10.11 in CI; 373 routes (317 web + 53 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
 
 Status legend:
 
@@ -30,12 +30,12 @@ Status legend:
 | 10 | Attendance registers / corrections / locking | **Verified** | Alert test covers submission + correction; school-level SMS suppression, register lock (423/422) and reports tested |
 | 11 | Absence SMS outbox + test SMS + sandbox/receipts | **Verified** | Idempotency, verified-guardian filter, queue assertions, pending_configuration, disabled toggle tested; Settings test SMS action (`sms.configure`) records `sms.test` outbox/`sms_logs`/audit, reports `accepted`/`sandbox_accepted`/`failed`/`pending_configuration` honestly; sandbox driver (`sandbox:{provider}`, no network), signed delivery-receipt webhook (`POST /sms/callback/{provider}`) with idempotent `delivered` updates, invalid-signature rejection, inbound `sms_logs`, and `sandbox:configure`/`sms:simulate-delivery`/`sms:simulate-bulk` tested (`SmsSandboxWebhookTest`) |
 | 12 | SMS live delivery / provider credentials | **Blocked** | No Ethio telecom/Afromessage credentials or authorization; live HTTP adapters tested only with fakes; campaign dispatch uses the provider `sendBulk` contract and is sandbox-verified only (real per-recipient provider credentials still pending K-01) |
-| 13 | Examinations lifecycle | **Verified** | draft→submitted→approved→published and immutability tested; invigilation roster roles, active same-school teachers/classrooms, duplicate/single-lead rules, same-date warnings and audit tested |
+| 13 | Examinations lifecycle | **Verified** | draft→submitted→approved→published and immutability tested; invigilation roster roles, active same-school teachers/classrooms, duplicate/single-lead rules, same-date warnings and audit tested ; pass 53 adds private exam-paper upload/download/delete (PDF/DOC/DOCX, section-authorised, audit) and Aiken multiple-choice text/`.txt` import (structured errors, all-or-nothing, max 500, audit) |
 | 14 | Item analysis | Implemented | Descriptive stats tested; discrimination needs question responses |
 | 15 | Report cards / transcripts (PDF) | **Verified** | dompdf views wired; smoke tests assert PDF responses for report cards, transcripts and receipts; visual layout manual |
 | 16 | Certificates + public verification | **Verified** | Issuance record + valid/invalid verify pages tested |
 | 17 | Promotion / graduation | **Verified** | Apply promote, same-year refusal, graduate tested |
-| 18 | LMS courses / lessons / progress | **Verified** | Course create, edit form on course screen, admin-only delete (blocked when enrolled, cleans lesson/assignment/submission files), modules, lessons, completion route; enrolment gating, validation, tenant and permission rules tested |
+| 18 | LMS courses / lessons / progress | **Verified** | Course create, edit form on course screen, admin-only delete (blocked when enrolled, cleans lesson/assignment/submission files), modules, lessons, completion route; enrolment gating, validation, tenant and permission rules tested ; pass 53 adds SCORM 1.2 `.zip` and H5P `.h5p` lesson packages with manifest validation, sandboxed iframe playback, token-authorised runtime assets and honest runtime-only progress/attempt tracking |
 | 19 | LMS assignments | **Verified** | Create/submit, outsider 403, student grading forbidden, teacher grading, graded replacement 422, validation tested |
 | 20 | LMS quizzes | **Verified** | MCQ/true-false/short-answer creation validation, auto-grading, attempt limit, other-student 403 tested |
 | 21 | LMS library / materials | **Verified** | Upload, download, count, cross-tenant 404 tested |
@@ -96,6 +96,9 @@ Status legend:
 | 75 | Scheduled custom report snapshot delivery by email and off-site upload (pass 50) | **Verified** | New migration `2026_12_23_025535_add_delivery_settings_to_report_definitions_table.php` adds nullable `delivery_email` (190), boolean `delivery_offsite` (default false) and nullable `last_delivery_at`/`last_delivery_status` (20)/`last_delivery_error` (500) to `report_definitions`; `ReportDefinition` adds `hasDelivery()`, `deliveryLabel()`, `deliveryStatusLabel()` with honest statuses (`sent|queued|uploaded|accepted|partial|failed`); new `config/reports.php` reads optional `REPORT_OFFSITE_DISK` (empty default disables upload) and `REPORT_OFFSITE_PATH` (default `reports`). New `App\Services\ReportDeliveryService` delivers only configured scheduled snapshot CSVs: email via `EmailNotifier::queueWithAttachment()`/`SendEmailJob`/`EmailManager`/`SchoolNotificationMail` (attachment preserved across retries; default `log` mailer records `EmailLog` `unconfigured` and is not accepted), off-site upload writes `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` plus `.sha256` sidecar to `REPORT_OFFSITE_DISK` and removes artifacts on failure; audits `report.delivery_completed`/`partial`/`failed` and stores `last_delivery_*`. `ReportDefinitionController` validates delivery settings, requires route access plus `reports.export` to configure delivery (403 when non-export updates attempt to set delivery; existing settings preserved), resets delivery state on setting changes without clearing valid snapshots, and clears snapshot plus delivery state on type/filter changes or failures. `RunScheduledReportsCommand` reports delivery state/counts, keeps manual snapshots local only and exits failure on any snapshot or delivery failure; views show delivery configuration/status honestly. New `ReportDeliveryTest` **3 tests / 133 assertions**; suite **295/6953** across 51 classes; 362 routes unchanged (306 web + 53 API v1 + 2 callbacks + 1 CSP report); 26 migrations (23 application + 3 framework), 92 tables, 88 permissions, 17 roles, 9 schedules; dependencies unchanged; new config/env keys `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; local MariaDB migration/rollback/re-apply and seeder verified; CI run `51234301313` on commit `87d17e4` passed all four jobs |
 | 76 | Explicit finance adjustment ledger records (pass 51) | **Verified** | New migration `2026_12_23_123141_create_finance_adjustments_table.php` and `App\Models\FinanceAdjustment` model/factory: school/student cascade FKs, nullable academic_year/fee_type/invoice/refund/scholarship FKs (null on delete; unique `refund_id`/`scholarship_id` enforce one entry per source), unique `reference_number` (`ADJ-` prefix), `source` (`manual|refund|scholarship`), `direction` (`credit|debit`), decimal amount/currency, reason, `recorded_by`/`recorded_at`, `(school_id, student_id)` and `(school_id, source)` indexes; `Refund::adjustment()`/`Scholarship::adjustment()` has-one relations. New `App\Services\FinanceAdjustmentService` records explicit ledger entries only and never mutates payments, receipts, refunds, scholarships or invoice balances/status: refund entries require a same-school approved refund with no existing adjustment, force `credit`, derive student/year/invoice and cap at the refund amount; scholarship entries require a same-school active scholarship with no existing adjustment, force `credit`, derive student/year/fee type, enforce a fixed `discount_amount` cap when set and accept an optional same-student invoice; manual entries require a same-school student, explicit direction, reason and positive amount (optional school-scoped year/fee type/same-student invoice). Amounts are positive up to 100,000,000 with a reason up to 1,000 chars; transactional duplicate/reference checks throw `ValidationException`. New `App\Http\Controllers\Finance\AdjustmentController` adds 2 web routes (`GET /finance/adjustments` `finance.adjustments.index` under `finance.view`, `POST /finance/adjustments` `finance.adjustments.store` under new `finance.adjust`) with source/direction/search filters, credit/debit/net stats, eligible approved-refund/active-scholarship target lists, CSP-safe labelled view `resources/views/finance/adjustments/index.blade.php` and sidebar Adjustments link; recording audits `finance.adjustment_recorded`. `AccessControlSeeder` adds `finance.adjust` granted to `finance_officer` (plus wildcard admins), raising permissions 88 -> 89 with roles unchanged at 17. New `FinanceAdjustmentTest` **4 tests / 157 assertions**; suite **299/7128** across 52 classes; 364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report); 27 migrations (24 application + 3 framework), 93 tables, 89 permissions, 17 roles, 9 schedules; local MariaDB migration/rollback/re-apply and seeder verified; dependencies and config/env keys unchanged; CI run `51335504811` on commit `b97744a` passed all four jobs |
 | 77 | Local Abadir demo seeder, seeded-data regression fixes and module smoke checks (maintenance pass 52) | **Verified** | New local-only, idempotent `database/seeders/AbadirSecondarySchoolSeeder.php` (production guard, not in `DatabaseSeeder`, run with `php artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`) seeds school `Abadir Secondary School` (`ABADIR`), 16 users (1 platform admin + 15 school demo users; `<username>@abadir.school.test`, local password `Abadir@Demo2026`), 30 students, 8 teachers, 30 guardians, 30 active enrollments, 8 subjects, 6 sections, 48 teacher assignments, 2 fee types, 7 fee structures, 60 invoices, 1 pending payment, 2 LMS categories, 3 courses (published free, published paid, draft), 5 course enrollments, 1 assignment, 2 submissions, 1 quiz, 2 questions, 1 attempt, 2 exams (published Grade 9 Mathematics midterm with 5 marks/3 questions/6 responses/3 approvals; draft Grade 10 Physics class test), 2 attendance sessions/10 records, 30 timetable sessions, 3 library titles/7 copies/2 loans and 3 announcements; two local MariaDB runs confirmed idempotence with unchanged counts. Fixed missing `ResultApproval::user()` `BelongsTo` relation (exam detail 500 with approval rows) with `ExamResultsTest` approval-history assertions (4/44), and made `AnalyticsSummaryService` database-cache payloads array/scalar-only with collection rehydration plus array-backed report finance rows (`reports/index.blade.php`) so Laravel 13 `cache.serializable_classes=false` works (`AnalyticsCachingTest` 11/167). Seeded MariaDB HTTP GET smoke checks verified student/parent/teacher/librarian module pages (200 with seeded markers), privileged accounts redirecting to `/profile/two-factor`, and teacher/librarian cross-role 403 denials; no seeded data was mutated by smoke checks. Suite **299/7145** across 52 classes; no route/migration/permission/dependency/config changes; CI run `51397849239` on commit `cba2ed3` passed all four jobs |
+
+| 78 | Exam-paper uploads and Aiken multiple-choice question import (pass 53) | **Verified** | `ExamController` adds 3 tenant/section-authorised paper routes (`exams.paper.store` under `exams.create`, `exams.paper.download` under `exams.view`, `exams.paper.destroy` under `exams.create`) using the new private `exam_paper` profile (PDF/DOC/DOCX, 20 MB, `exams/papers`), safe replacement/cleanup, original-name/MIME streaming with `nosniff`, and `exam.paper_uploaded`/`exam.paper_deleted` audits; new `App\Services\AikenExamImporter` and `POST /exams/{exam}/questions/import` (`exams.questions.import`, `question_bank.manage` + section authorisation) parse pasted text or UTF-8 `.txt` (`exam_aiken` profile, 1 MB), require two or more options and one `ANSWER: X` line per block, continue numbering, cap at 500 questions, write `ExamQuestion`/`QuestionOption` rows in one transaction only when there are zero structured per-question/line errors, and audit `exam.questions_imported`; `exams.show` adds labelled paper upload/download/delete and Aiken import panels. New `ExamPaperAndAikenImportTest` **7 tests / 166 assertions**; suite **315/7901** across 54 classes |
+| 79 | SCORM 1.2 and H5P lesson packages (pass 53) | **Verified** | New migration `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds exam paper columns and `lms_packages`/`lms_package_attempts`; new `LmsPackage`, `LmsPackageAttempt`, factories and `Lesson::package()` relation; new `App\Services\LmsPackageService` and `App\Http\Controllers\Lms\PackageController` add install/delete/launch/progress plus public tokenised runtime asset route using new `config/uploads.php` profiles `scorm_package` (`.zip`) and `h5p_package` (`.h5p`, `h5p` extension) with `allow_active_content` package scanning. SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) and existing launchable entry point; H5P requires root `h5p.json` + `content/content.json`, transitive library/asset validation and dependency-cycle rejection with topologically ordered metadata. Runtime wraps package playback in a sandboxed iframe (`sandbox="allow-scripts"`), serves content only via short-lived HMAC tokens bound to package/school/user (revalidating active user/course/manager-or-enrolment access), injects `window.IEMS_SCORM_STATE` + nonce'd `scorm-api.js` API shim for SCORM, and uses locally vendored MIT `h5p-standalone` 3.8.2 with server-built `H5PIntegration` for H5P; `SecurityHeaders` `package_runtime` profile relaxes frame/CSP only for successful runtime assets while normal responses stay strict. Progress is accepted only from real runtime payloads, validates source/statuses/score/session bounds, never fakes completion, updates `LmsPackageAttempt` and marks `LessonProgress` complete only when the attempt completes; install/delete/launch/progress audit `lms.package_installed`/`deleted`/`launched`/`progress`. New `LmsPackagesTest` **9 tests / 572 assertions**; suite **315/7901** across 54 classes |
 
 ## 2. Detail per module
 
@@ -490,6 +493,21 @@ limit controls, dispatch and per-recipient delivery-status history wired to the 
 provider-specific payload formats remain blocked (K-01). Scheduled dispatch requires the
 Laravel scheduler to run every minute.
 
+### Exam paper uploads and Aiken question import — Verified (pass 53)
+`ExamController` adds private exam-paper storage (`exams/papers`, `exam_paper` profile) with
+`POST /exams/{exam}/paper`, `GET /exams/{exam}/paper` and `DELETE /exams/{exam}/paper`
+(`exams.create`/`exams.view` plus section and tenant authorisation), replacing/deleting old
+files only after validation, streaming downloads with stored name/MIME and `nosniff`, and
+auditing `exam.paper_uploaded`/`exam.paper_deleted`. `App\Services\AikenExamImporter`
+parses Aiken blocks and returns valid questions plus structured per-question/line errors;
+`POST /exams/{exam}/questions/import` (`question_bank.manage`, section authorisation) accepts
+pasted `aiken_text` and/or a UTF-8 `.txt` `aiken_file` through the `exam_aiken` profile,
+optional per-question marks (`0.5`-`100`, default 1), caps at 500 questions, continues
+existing numbering and writes nothing transactionally when any error exists; success audits
+`exam.questions_imported`. `exams/show.blade.php` renders labelled paper and import panels
+with `data-confirm` removal and structured error display. Covered by
+`ExamPaperAndAikenImportTest` (7 tests / 166 assertions).
+
 ### Examinations, results and PDFs — Verified
 `ExamController` (create, marks, submit, approve, publish, lock, questions, responses,
 analysis), `ResultService`, `ItemAnalysisService`, `ResultController`, `CertificateController`.
@@ -595,7 +613,7 @@ Tests: `PromotionTest` (4 tests / 28 assertions: applied promote, same-year refu
 ### LMS — Verified
 `Lms\CourseController`, `AssignmentController`, `QuizController`, `LibraryController`,
 `CategoryController`, `DiscussionController`, `CourseCertificateController`,
-`LmsAccessService`.
+`PackageController`, `LmsAccessService`, `LmsPackageService`.
 Tests: `LmsFinanceAccessTest` (free enrolment, paid course blocked until verified payment,
 portal payment submission, cross-student invoice forbidden), `LmsModulesTest` (assignments,
 quizzes, library and messaging), `LmsDiscussionsAndCertificatesTest` (course threads/replies,
@@ -603,7 +621,26 @@ participants vs outsiders, draft course restriction, hidden thread visibility/re
 moderation toggle, announcement flag only for moderators, auto-issued course certificate on
 lesson completion, ownership view access, public verification by number/code),
 `FeeAndCourseCrudTest` (course edit form, update validation/tenant/role rules, admin-only
-delete with enrollment guard, file cleanup, audit).
+delete with enrollment guard, file cleanup, audit). Pass 53 adds SCORM 1.2/H5P packages
+(`lms_packages`/`lms_package_attempts`): `POST /lms/lessons/{lesson}/package`,
+`DELETE /lms/packages/{package}`, `GET /lms/packages/{package}/launch`,
+`POST /lms/packages/{package}/progress` and tokenised
+`GET /lms/packages/{package}/runtime/{token}/{path?}`; package scanning allows required
+HTML/JS/SVG assets while blocking server scripts/traversal/nested or encrypted archives and
+malware; SCORM manifest and H5P transitive library validation fail closed without leftover
+files; playback uses a sandboxed iframe (`sandbox="allow-scripts"`), parent/iframe
+`postMessage`, nonce'd `lms-package-player.js`/`scorm-api.js`/`h5p-player.js`/
+`h5p-bridge.js` and locally vendored MIT `h5p-standalone` 3.8.2; runtime assets require
+short-lived HMAC tokens revalidating active user/course/manager-or-enrolment access, and only
+successful runtime responses use the `package_runtime` CSP/frame profile. Attempts/progress
+are recorded only from real runtime payloads, validate source/statuses/score bounds, never
+fake completion, and mark `LessonProgress` complete only on actual completion; install/delete/
+launch/progress audit actions. Replacing or deleting packages and deleting lessons/courses
+clean up archives and extracted files. Covered by `LmsPackagesTest` (9 tests / 572
+assertions: upload/launch/runtime/lifecycle, invalid archive cleanup, H5P library order and
+resumable state, malformed manifest/dependency/asset/cycle rejection, token expiry/binding/
+access revalidation, progress/completion/LessonProgress, payload/role validation, permissions/
+instructor/tenant boundaries and deletion cleanup).
 
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -941,7 +978,11 @@ it, re-ran `AccessControlSeeder` and confirmed 27 migrations, 93 tables, 89 perm
 (`tests` 299/7145 on SQLite, `database` MariaDB migrations/seeders + 299/7145, `lint`,
 `static`); the local-only `AbadirSecondarySchoolSeeder` was run twice on local MariaDB with
 unchanged counts and seeded-data HTTP smoke checks verified student/parent/teacher/librarian
-pages, privileged 2FA redirects and cross-role 403 denials.
+pages, privileged 2FA redirects and cross-role 403 denials. Feature pass 53 run `51539318724`
+on commit `42e43ee` passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB
+migrations/seeders + 315/7901, `lint`, `static`); local MariaDB applied, rolled back
+(step 1) and re-applied `2026_12_24_040600_add_exam_paper_and_lms_packages_tables`, confirming
+28 migrations, 95 tables, 89 permissions and 17 roles.
 
 ## 3. Blocked items (external dependencies)
 
@@ -957,7 +998,7 @@ pages, privileged 2FA redirects and cross-role 403 denials.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 364 routes: 308 web + 53 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 373 routes: 317 web + 53 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help

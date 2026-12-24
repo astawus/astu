@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (364 routes: 308 web + 53 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (373 routes: 317 web + 53 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 27 migrations (24 application + 3 framework), 93 tables
+- `DATABASE_SCHEMA.md` reflects the 28 migrations (25 application + 3 framework), 95 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (299 tests / 7145 assertions / 52 test classes at last verification).
+  should match it (315 tests / 7901 assertions / 54 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -829,6 +829,41 @@ The High items below are blocked external integrations, not regressions.
   `51397849239` passed all four jobs (`tests` 299/7145 on SQLite, `database` MariaDB
   migrations/seeders + 299/7145, `lint`, `static`).
 
+- Feature pass 53 (2026-12-24) delivered exam-paper uploads, Aiken multiple-choice question
+  import and SCORM 1.2/H5P lesson packages: new migration
+  `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds nullable paper metadata
+  on `exams` and creates `lms_packages`/`lms_package_attempts` with `LmsPackage`/
+  `LmsPackageAttempt` models/factories and `Lesson::package()`; private PDF/DOC/DOCX exam-paper
+  upload/download/delete (`exam_paper` profile, `exams/papers`, max 20 MB) with section/tenant
+  authorisation, old-file cleanup, `nosniff` streaming and audits; `AikenExamImporter` +
+  `POST /exams/{exam}/questions/import` (`question_bank.manage`, `exam_aiken` profile max 1 MB)
+  requires two or more options and one `ANSWER: X` per block, continues numbering, caps at 500
+  questions, returns structured per-question/line errors and writes transactionally only when
+  error-free (audit `exam.questions_imported`); `LmsPackageService`/`Lms\PackageController`
+  add SCORM 1.2 `.zip` and H5P `.h5p` package install/delete/launch/progress plus public
+  tokenised runtime asset route with `scorm_package`/`h5p_package` active-content profiles;
+  SCORM requires valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) and existing
+  entry point, H5P requires root `h5p.json` + `content/content.json` with transitive
+  libraries/assets/cycle validation; playback is a sandboxed iframe (`sandbox="allow-scripts"`,
+  no same-origin) with `postMessage`, server-built `H5PIntegration` using locally vendored MIT
+  `h5p-standalone` 3.8.2 (self-hosted, no CDN/npm/Vite change) and a SCORM `window.API` shim;
+  runtime assets require short-lived HMAC tokens bound to package/school/user and revalidate
+  access, only successful runtime responses use the `package_runtime` CSP/frame profile, and
+  progress is recorded only from actual runtime payloads (never fake completion) with
+  `LessonProgress` marked complete only on real completion and install/delete/launch/progress
+  audits. New `ExamPaperAndAikenImportTest` 7 tests / 166 assertions and `LmsPackagesTest` 9
+  tests / 572 assertions; `SecurityHeadersTest` 13/445 and `AccessibilityTest` 14/1558; suite
+  **315 tests / 7901 assertions** across 54 classes; 373 routes (317 web + 53 API v1 + 2
+  callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80
+  models, 35 factories, 89 permissions, 17 roles and 9 schedules; local MariaDB
+  migration/rollback/re-apply verified; no permission/role/schedule/config/env changes. Code
+  commit `42e43ee` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51539318724`
+  passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11
+  migrations/seeders + 315/7901, `lint`, `static`). Limits: SCORM 2004, external LRS/xAPI
+  reporting and package authoring remain unsupported; H5P content is served only from local
+  packages/vendored runtime, not H5P Hub/CDN; manual WCAG/PDF audits (K-61/K-40), live
+  SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52) and optional ClamAV/CSP
+  hardening (K-58/K-59) remain outstanding.
 ## 8. How to report a new issue
 
 Add a row to the relevant table with an ID (`K-42`, …), severity, reproduction steps,

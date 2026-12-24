@@ -104,8 +104,8 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 27 migrations in total (24 application plus the 3 framework ones) -
-  93 tables in total including framework/Sanctum tables.
+- `migrate` creates 28 migrations in total (25 application plus the 3 framework ones) -
+  95 tables in total including framework/Sanctum tables.
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 89 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export`, pass 39
@@ -178,8 +178,10 @@ C:\xampp\php\php.exe artisan storage:link
   `prefers-reduced-motion` rules; `public/assets/app.js` keeps the mobile sidebar toggle's
   `aria-expanded` in sync, opens the sidebar as a modal dialog (`role="dialog"`/`aria-modal`)
   with a Tab/Shift+Tab focus trap and closes on Escape/toggle/overlay with focus returned to
-  the toggle; all GET filter controls and all 439 non-GET form controls are labelled and
-  chart canvases have names/data tables; pass 45 darkens low-contrast custom CSS colors in
+  the toggle; all GET filter/search controls and non-GET form controls are labelled (pass 25
+  covered 87 GET and 439 non-GET controls; `AccessibilityTest` guards >80 and >400, with
+  pass 53 adding labelled exam paper/Aiken and package controls) and chart canvases have
+  names/data tables; pass 45 darkens low-contrast custom CSS colors in
   `public/assets/app.css` to WCAG AA ratios with contrast regression tests. Remaining manual
   WCAG audit, Bootstrap component states outside `app.css` and PDF accessibility limits are
   recorded as K-61. Pass 46 makes no application/config changes (CI MariaDB job and test
@@ -202,7 +204,17 @@ C:\xampp\php\php.exe artisan storage:link
   config/env or dependency changes); re-run `AccessControlSeeder` to apply the new
   permission. Local MariaDB re-verified 27 migrations, 93 tables, 89 permissions, 17 roles
   after applying, rolling back and re-applying
-  `2026_12_23_123141_create_finance_adjustments_table`.
+  `2026_12_23_123141_create_finance_adjustments_table`. Pass 53 adds private exam-paper
+  PDF/DOC/DOCX uploads/downloads/deletes, Aiken multiple-choice question import and SCORM
+  1.2/H5P lesson packages (exam-paper columns `exams.paper_*`, `lms_packages` and
+  `lms_package_attempts`) via
+  `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php`, plus `exam_paper`,
+  `exam_aiken`, `scorm_package` and `h5p_package` upload profiles (including `h5p`
+  extension and `allow_active_content` scanning) and a self-hosted MIT
+  `h5p-standalone` 3.8.2 asset under `public/vendor/h5p-standalone`; no new
+  permission/role, config/env key or Composer/npm dependency change. Local MariaDB
+  re-verified 28 migrations, 95 tables, 89 permissions, 17 roles after applying,
+  rolling back and re-applying that migration.
 
 ### 2.6 Serve the application
 
@@ -405,8 +417,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 299 passed / 7145 assertions (52 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 364 routes (308 web + 53 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 315 passed / 7901 assertions (54 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 373 routes (317 web + 53 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
@@ -422,9 +434,11 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51397849239` (commit `cba2ed3`, maintenance pass 52) passed all four jobs
-(`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145, `lint`,
-`static`); previous pass 51 run `51335504811` (commit `b97744a`) passed all four jobs
+`51539318724` (commit `42e43ee`, feature pass 53) passed all four jobs
+(`tests` 315/7901 on SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901, `lint`,
+`static`); previous maintenance pass 52 run `51397849239` (commit `cba2ed3`) passed all four
+jobs (`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145,
+`lint`, `static`); previous pass 51 run `51335504811` (commit `b97744a`) passed all four jobs
 (`tests` 299/7128 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7128, `lint`,
 `static`); previous pass 50 run `51234301313` (commit `87d17e4`) passed all four jobs
 (`tests` 295/6953 on SQLite, `database` MariaDB 10.11 migrations/seeders + 295/6953, `lint`,

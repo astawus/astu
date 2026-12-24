@@ -3,9 +3,9 @@
 Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
-`database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php` and
-`database/migrations/2026_12_23_*.php`
-(27 migrations on disk: 24 application + 3 framework; 93 tables).
+`database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
+`database/migrations/2026_12_23_*.php` and `database/migrations/2026_12_24_*.php`
+(28 migrations on disk: 25 application + 3 framework; 95 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -76,7 +76,15 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   table (explicit manual/refund/scholarship credit/debit ledger entries; 27 migrations = 24
   application + 3 framework, 93 tables, 89 permissions, 17 roles). Local MariaDB applied,
   rolled back (step 1) and re-applied the pass 51 migration and re-ran the seeder cleanly
-  (89 permissions, 17 roles).
+  (89 permissions, 17 roles). Pass 52 (local Abadir demo seeder and seeded-data regression
+  fixes) adds no schema change (still 27 migrations = 24 application + 3 framework, 93 tables,
+  89 permissions, 17 roles). Pass 53 (exam papers, Aiken imports and SCORM/H5P packages) adds
+  `2026_12_24_040600_add_exam_paper_and_lms_packages_tables`: six nullable paper metadata
+  columns on `exams` (`paper_path`, `paper_original_name`, `paper_mime_type` length 150,
+  `paper_size_bytes`, `paper_uploaded_by` FK to `users` null on delete, `paper_uploaded_at`)
+  and new `lms_packages` / `lms_package_attempts` tables (28 migrations = 25 application + 3
+  framework, 95 tables, 89 permissions, 17 roles). Local MariaDB applied, rolled back
+  (step 1) and re-applied the pass 53 migration cleanly.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -365,7 +373,9 @@ E 50–59.99 (0.5), F 0–49.99 (0).
 `created_by`, `submitted_by`, `submitted_at`, `approved_by`, `approved_at`, `published_at`,
 `locked_at`; indexes `(school_id, academic_year_id, section_id)`,
 `(school_id, academic_year_id, academic_term_id, published_at)` and `(school_id, status)`
-(pass 27).
+(pass 27). Pass 53 adds nullable paper metadata `paper_path`, `paper_original_name`,
+`paper_mime_type` (150), `paper_size_bytes`, `paper_uploaded_by` (FK `users`, null on delete)
+and `paper_uploaded_at`.
 
 ### `exam_marks`
 `exam_id`, `school_id`, `student_id`, `marks_obtained` (nullable when absent), `is_absent`,
@@ -454,6 +464,25 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 ### `course_certificates`
 `school_id`, `student_id`, `course_id`, `certificate_number` (unique),
 `verification_code` (unique), `issued_at`.
+
+### `lms_packages` (migration `2026_12_24_040600`)
+`school_id`, `course_id`, `lesson_id` (unique, cascade deletes), `package_type`
+(`scorm|h5p`), `original_name`, `file_path` (private archive), `extract_path` (private
+extracted directory), `entry_point`, `manifest_version` (nullable), `metadata` (JSON: H5P
+library order/styles/scripts/main version or SCORM metadata), `size_bytes`, `uploaded_by`
+(nullable FK users, null on delete), `created_at`, `updated_at`; index `(school_id,
+package_type)`. One package per lesson; replacing/deleting removes the old archive and
+extracted files. Runtime asset URLs use short-lived HMAC tokens issued per package/school/
+user and revalidate current access; package content is never public.
+
+### `lms_package_attempts` (migration `2026_12_24_040600`)
+`school_id`, `lms_package_id`, `student_id`, `completion_status` (default `not_attempted`;
+`not_attempted|incomplete|completed`), `success_status` (nullable; `passed|failed|unknown`),
+`score_raw`, `score_min`, `score_max` (nullable decimals), `lesson_location` (nullable),
+`suspend_data` (nullable text), `session_time` (nullable), `attempt_count` (default 0),
+`started_at`, `last_committed_at`, `completed_at` (nullable); unique `(lms_package_id,
+student_id)`, index `(school_id, student_id)`. Progress is written only from actual runtime
+payloads and updates the linked `LessonProgress` only when the attempt is completed.
 
 ### `discussions`
 `school_id`, `course_id`, `user_id`, `parent_id`, `title`, `body`, `is_announcement`,
@@ -624,4 +653,6 @@ records honest delivery state/audits.
 | Audit export and retention integrity | Exports require `audit.export`, reuse audit filters and tenant scope, neutralise leading spreadsheet formula characters in text cells, and write `audit.exported`; `audit:prune` refuses windows below the 30-day minimum unless `--force` is passed, deletes in 1,000-row chunks, and records `system.audit_pruned` with cutoff, retention days and deleted count |
 | Queue health and failed-job integrity | `QueueHealthService` reads `jobs`/`failed_jobs` only when the configured drivers are `database`/`database-uuids` (other drivers show honest `n/a` warnings); failed-job retry requires a known non-`sync` connection and valid JSON payload, resets `attempts` to 0, clears an already-expired `retryUntil`, pushes the stored payload before deleting the failed row (failures leave the row intact), and neither retry nor forget claims delivery; actions require `platform.queue.manage` and audit `system.queue_job_retried`/`system.queue_job_forgotten`. Pass 43 adds read-only `oldest_reserved_at` and the scheduled `queue:health` command (stale pending, reserved beyond `retry_after`, failed-job and unmonitorable-driver warnings; logs codes only, never mutates queue rows) |
 | Finance adjustment ledger integrity (pass 51) | Unique `reference_number` (`ADJ-`), unique `refund_id` and `scholarship_id` prevent duplicate source entries; `FinanceAdjustmentService` runs in transactions with row locks, requires same-school approved refunds (credit only, capped at refund amount, derives student/year/invoice) or active same-school scholarships (credit only, fixed-discount cap when set, derives student/year/fee type, optional same-student invoice), and requires manual entries to use a same-school student with explicit `credit|debit` direction, positive amount ≤ 100,000,000 and reason. Entries are explicit ledger records only and never mutate payments, receipts, refunds, scholarships or invoice balances/status; recording audits `finance.adjustment_recorded` |
+| Exam paper and Aiken import integrity (pass 53) | Exam paper uploads accept only PDF/legacy DOC/DOCX via `exam_paper` content validation, replace/delete stored files after validation, require tenant/section authorisation, stream downloads with `nosniff`, and audit upload/delete. Aiken imports cap at 500 questions, require at least two options and one `ANSWER: X` per block, continue question numbering, and write nothing in one transaction when any structured per-question/line error exists |
+| SCORM/H5P package and progress integrity (pass 53) | One package per lesson; package scanner allows only HTML/JS/SVG active assets while blocking PHP/server scripts, traversal, nested/encrypted archives, expansion limits and malware; SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) with an existing launchable entry; H5P requires root `h5p.json` + `content/content.json`, valid transitive libraries and no dependency cycles. Runtime assets require a valid short-lived HMAC token bound to package/school/user and revalidate active user plus current course-manager/enrolment access; playback is a sandboxed iframe (`sandbox="allow-scripts"`). Progress validates source/statuses/score bounds and student enrolment, never fakes completion, marks the lesson complete only when completed, and audits install/delete/launch/progress |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

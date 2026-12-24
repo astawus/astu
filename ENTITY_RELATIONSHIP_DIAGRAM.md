@@ -114,11 +114,16 @@ erDiagram
     COURSES ||--o{ COURSE_ENROLLMENTS : enrols
     COURSES ||--o{ ASSIGNMENTS : sets
     COURSES ||--o{ QUIZZES : sets
+    COURSES ||--o{ LMS_PACKAGES : hosts
     COURSES ||--o{ LMS_MATERIALS : stores
     COURSES ||--o{ DISCUSSIONS : hosts
     COURSE_MODULES ||--o{ LESSONS : groups
 
     LESSONS ||--o{ LESSON_PROGRESS : tracked
+    LESSONS ||--o| LMS_PACKAGES : embeds
+    LMS_PACKAGES ||--o{ LMS_PACKAGE_ATTEMPTS : tracked_as
+    STUDENTS ||--o{ LMS_PACKAGE_ATTEMPTS : attempts
+    USERS ||--o{ LMS_PACKAGES : uploads
     ASSIGNMENTS ||--o{ ASSIGNMENT_SUBMISSIONS : receives
     QUIZZES ||--o{ QUIZ_QUESTIONS : contains
     QUIZZES ||--o{ QUIZ_ATTEMPTS : attempted
@@ -231,8 +236,18 @@ year, fee type, invoice, refund or scholarship (null on delete; unique `refund_i
 (nullable, null on delete); `Refund`/`Scholarship` expose has-one `adjustment()` relations.
 `reference_number` is unique and entries carry `source` (`manual|refund|scholarship`),
 `direction` (`credit|debit`), amount/currency, reason and `recorded_at`; no payment,
-receipt, refund, scholarship or invoice row is mutated. 27 migrations (24 application + 3
-framework) / 93 tables.
+receipt, refund, scholarship or invoice row is mutated. Pass 52 (local Abadir demo seeder)
+adds no entity, relationship or schema change (still 27 migrations / 93 tables). Pass 53
+(exam papers, Aiken imports and SCORM/H5P packages) adds nullable exam-paper metadata on
+`exams` (`paper_path`, `paper_original_name`, `paper_mime_type`, `paper_size_bytes`,
+`paper_uploaded_by` FK users null on delete, `paper_uploaded_at`) and two entities:
+`LmsPackage` (`lms_packages`: school/course/lesson cascade FKs with unique `lesson_id`,
+`package_type` `scorm|h5p`, original name, archive/extract paths, entry point, nullable
+manifest version, JSON metadata, size, uploader, school+type index) and `LmsPackageAttempt`
+(`lms_package_attempts`: school/package/student cascade FKs, `completion_status`,
+`success_status`, score raw/min/max, lesson location, suspend data, session time, attempt
+count, started/last-committed/completed timestamps, unique package+student and school+student
+index). 28 migrations (25 application + 3 framework) / 95 tables.
 
 ## Identity rule
 

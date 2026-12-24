@@ -766,6 +766,39 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > links with no SCORM/H5P package support; exams use metadata + marks/question bank with marks
 > CSV import and no exam-paper upload format.
 >
+> Feature pass 53 (2026-12-24) delivered exam-paper uploads, Aiken multiple-choice question
+> import and SCORM 1.2/H5P lesson packages: new migration
+> `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds nullable paper metadata
+> on `exams` and creates `lms_packages`/`lms_package_attempts` with `LmsPackage`/
+> `LmsPackageAttempt` models/factories and `Lesson::package()`; section/tenant-authorised
+> private PDF/DOC/DOCX exam-paper upload/download/delete (`exam_paper` profile, `exams/papers`,
+> max 20 MB), safe old-file cleanup, `nosniff` streaming and audits; `AikenExamImporter` and
+> `POST /exams/{exam}/questions/import` (`question_bank.manage`, `exam_aiken` profile max 1 MB)
+> parse pasted/`.txt` blocks requiring two or more options and one `ANSWER: X`, continue
+> numbering, cap at 500 questions, return structured per-question/line errors and write
+> transactionally only when error-free; `LmsPackageService`/`Lms\PackageController` add
+> SCORM 1.2 `.zip` and H5P `.h5p` package install/delete/launch/progress plus a public
+> tokenised runtime asset route with new `scorm_package`/`h5p_package` active-content profiles;
+> SCORM requires valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) with an
+> existing entry point, H5P requires root `h5p.json` + `content/content.json` with transitive
+> library/asset/cycle validation and topological sort; playback is a sandboxed iframe
+> (`sandbox="allow-scripts"`, no same-origin) with `postMessage`, server-built `H5PIntegration`
+> using locally vendored MIT `h5p-standalone` 3.8.2 (self-hosted, no CDN/npm/Vite change) and a
+> SCORM `window.API` state shim; runtime assets require short-lived HMAC tokens bound to
+> package/school/user with access revalidation, and only successful runtime responses use the
+> `package_runtime` CSP/frame profile while normal responses remain strict. Progress is
+> recorded only from actual runtime payloads in attempts (validated source/statuses/score
+> bounds), never fakes completion, marks `LessonProgress` complete only when actually
+> completed and audits install/delete/launch/progress. New `ExamPaperAndAikenImportTest`
+> (**7 tests / 166 assertions**) and `LmsPackagesTest` (**9 tests / 572 assertions**); full
+> suite **315 tests / 7901 assertions** across 54 classes; 373 routes (317 web + 53 API v1 + 2
+> callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80
+> models, 35 factories, 89 permissions, 17 roles, 9 schedules; local MariaDB
+> migration/rollback/re-apply verified; no permission/role/schedule/config/env changes. Commit
+> `42e43ee`; CI run `51539318724` passed all four jobs (`tests` 315/7901 on SQLite, `database`
+> MariaDB migrations/seeders + 315/7901, `lint`, `static`). SCORM 2004, external LRS/xAPI
+> reporting and package authoring remain unsupported.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in
@@ -830,9 +863,12 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > builder (saved definitions, dry-run previews, filtered CSV exports and local scheduled
 > snapshots), pass 50 added opt-in scheduled report snapshot delivery by email CSV
 > attachment and/or off-site disk upload (honest statuses/audits, `REPORT_OFFSITE_DISK`/
-> `REPORT_OFFSITE_PATH`), and pass 51 added explicit finance adjustment ledger records
+> `REPORT_OFFSITE_PATH`), pass 51 added explicit finance adjustment ledger records
 > (`finance_adjustments`, `finance.adjust`, manual/refund/scholarship credit-debit entries
-> with caps and audits, no automatic payment/invoice mutation);
+> with caps and audits, no automatic payment/invoice mutation), pass 52 added the local
+> Abadir demo seeder and seeded-data regression fixes, and pass 53 added exam-paper
+> uploads/Aiken imports and SCORM 1.2/H5P lesson packages (sandboxed playback, tokenised
+> runtime assets and honest runtime-only progress);
 > remaining items are integration completion (credentials
 > pending), product expansion
 > (F-24, F-25, F-31-F-33, F-35, F-37, F-41-F-50 plus F-27 additional data sources/report

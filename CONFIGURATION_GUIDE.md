@@ -528,6 +528,10 @@ MIME type; profiles set allowed extensions, maximum size and disk:
 | `assignment_attachment` | LMS assignment attachment | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
 | `assignment_submission` | Student assignment submission | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
 | `student_csv` | Legacy CSV import and CSV import wizard analyze | `csv`, `txt` | 4 MB | validated in place |
+| `exam_paper` | Exam paper upload/replace (pass 53) | `pdf`, `doc`, `docx` | 20 MB | `local` (private, `exams/papers`) |
+| `exam_aiken` | Aiken question import `.txt` upload (pass 53) | `txt` | 1 MB | `local` (private, temporary import state) |
+| `scorm_package` | SCORM 1.2 lesson package upload (pass 53) | `zip` | 50 MB | `local` (private, extracted safely) |
+| `h5p_package` | H5P lesson package upload (pass 53) | `h5p` | 50 MB | `local` (private, extracted safely) |
 
 Validation and storage enforce the same policy:
 
@@ -559,6 +563,16 @@ Validation and storage enforce the same policy:
 - Stored files use randomized UUID names with the verified extension (`UploadService::store`);
   controller metadata stores the sanitized original name and canonical MIME type. Replacing a
   file deletes the old stored file only after the replacement validates and stores.
+- Pass 53 adds the `h5p` extension (`application/zip` content kind) and package profiles
+  `scorm_package`/`h5p_package` with `allow_active_content => true`. Package scanning allows
+  HTML/JS/SVG assets needed by SCORM 1.2/H5P but still rejects PHP/server scripts, unsafe
+  traversal paths, nested archives, encrypted entries, expansion/entry limits and
+  malware/EICAR signatures; SCORM requires a valid root `imsmanifest.xml` with an existing
+  launchable entry point, and H5P requires root `h5p.json` and `content/content.json` with
+  valid transitive `preloadedDependencies` and library assets. Package installs are capped
+  at 50 MB and stored privately; runtime assets are served only through short-lived HMAC
+  token URLs authorising the active user, package course and current manager/enrolment
+  access. This adds no `.env` variables (limits live in `config/uploads.php`).
 - Limitations (K-58, narrowed by pass 31): no antivirus engine is bundled and detection is
   signature/heuristic-based; legacy Office types share the OLE signature; encrypted entries
   and nested archives are rejected rather than recursively inspected; public logos remain
@@ -621,9 +635,11 @@ optional `.env` settings are commented in `.env.example`:
   `prefers-reduced-motion` rules and `/assets/app.js` keeps the mobile sidebar toggle's
   `aria-expanded` in sync, opens it as a modal dialog (`role="dialog"`/`aria-modal="true"`),
   moves focus inside, traps Tab/Shift+Tab and closes on Escape/toggle/overlay with focus
-  returned to the toggle. All 87 GET filter/search controls across views have explicit
-  `aria-label` names; pass 25 labelled all 439 previously unlabelled non-GET form controls
-  across 45 views; chart canvases expose `role="img"`, descriptive names and
+  returned to the toggle. All GET filter/search controls across views have explicit
+  `aria-label` names (pass 25 covered 87; `AccessibilityTest` guards >80); all non-GET form
+  controls are labelled (pass 25 added 439 labels across 45 views; `AccessibilityTest` guards
+  >400, with pass 53 adding labelled exam paper/Aiken and package controls); chart canvases
+  expose `role="img"`, descriptive names and
   `aria-describedby` data tables. Pass 45 darkens low-contrast custom colors in `app.css`
   (accent `#2563d9`, muted `#566375`, sidebar section label `#8fa5ba`, amber badge/stat
   icon `#8a5708`, green stat icon `#117a46`, form-control border `#7f8da0`) so text,
@@ -636,7 +652,15 @@ optional `.env` settings are commented in `.env.example`:
   (guardians CSV import wizard) makes no `.env` or asset changes either; temporary CSV import
   state uses the same existing local disk and `student_csv` upload profile. Pass 49 (custom
   report builder) makes no `.env` or asset changes either; CSV snapshots use the existing
-  local disk `reports/{schoolId}/` area.
+  local disk `reports/{schoolId}/` area. Pass 52 adds no `.env` or asset changes. Pass 53
+  adds package runtime assets `public/assets/h5p-bridge.js`, `h5p-player.js`,
+  `h5p-runtime.css`, `lms-package-player.js` and `scorm-api.js` plus the locally vendored
+  MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN, no
+  npm/Vite change) and no `.env` keys. Successful token-authorised package runtime responses
+  use the `package_runtime` CSP/frame profile (`frame-ancestors 'self' origin`,
+  `X-Frame-Options: SAMEORIGIN`, relaxed script/style sources) so the sandboxed iframe can
+  load package assets; all normal pages, API responses, runtime failures and errors retain
+  strict `frame-ancestors 'none'`/`X-Frame-Options: DENY` headers.
 - Query efficiency (passes 26-27; no `.env` options): `ResultService` grouped aggregates for
   result averages and attendance rates (tenant-scoped), batched analytics risk and promotion
   review/bulk approval with eager loading and guardian reuse, and 500-row lazy streaming for
@@ -741,7 +765,7 @@ notes:
 | Password policy | `ProfileController` validation (`Password::defaults()`) |
 | Session invalidation | `SESSION_DRIVER=database`; pass 28 revokes stored database sessions, remember tokens and Sanctum tokens on admin password/2FA resets and suspension, and on profile password changes (other sessions/tokens); suspension also logs the user out on next request |
 | CSRF | Framework `web` middleware (no exemptions) |
-| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); pass 34 optional `CSP_REPORT_ONLY` report-only header rollout and `TRUSTED_PROXIES` (`config/trustedproxy.php`) proxy-aware HTTPS/HSTS detection (HSTS on HTTPS only); limitations K-59 |
+| CSP / browser security headers | `App\Http\Middleware\SecurityHeaders` (global middleware + exception responder); per-request nonce shared with `@cspNonce`; `style-src 'self'` with styles in `public/assets/app.css`; `public/assets/app.js` handles delegated UI behavior; pass 32 report collection via `report-uri`/`report-to`/`Reporting-Endpoints` and `POST /security/csp-report` (`CspReportController`/`CspReportService`, `config/security.php`, daily `csp` log channel); pass 34 optional `CSP_REPORT_ONLY` report-only header rollout and `TRUSTED_PROXIES` (`config/trustedproxy.php`) proxy-aware HTTPS/HSTS detection (HSTS on HTTPS only); pass 53 adds a `package_runtime` profile only for successful token-authorised SCORM/H5P runtime assets (`frame-ancestors 'self' origin`, `X-Frame-Options: SAMEORIGIN`, relaxed script/style CSP for sandboxed iframe playback) while normal pages/API/errors stay strict; limitations K-59 |
 | Accessibility assets | No `.env` option; skip-link/focus-visible/reduced-motion and pass 45 AA contrast palette styles in `public/assets/app.css` and sidebar dialog/focus-trap/dialog behaviour in `public/assets/app.js` must be deployed; limitations K-61 |
 | HTTPS | Terminate at the web server; set `APP_URL` to `https://…`; for a TLS-terminating reverse proxy list its IPs in `TRUSTED_PROXIES` (comma-separated, `config/trustedproxy.php`) so forwarded HTTPS enables HSTS; untrusted forwarded headers are ignored |
 | Encryption of provider secrets | `integrations.config` cast `encrypted:array` (uses `APP_KEY`) |

@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (306 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (317 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (53 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -27,7 +27,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **364 routes** (308 web + 53 API v1 + 2 provider
+Authoritative non-vendor route totals: **373 routes** (317 web + 53 API v1 + 2 provider
 callbacks + 1 CSP report endpoint). Pass 51 added 2 web routes (`GET /finance/adjustments`
 `finance.adjustments.index` under `finance.view` and `POST /finance/adjustments`
 `finance.adjustments.store` under the new `finance.adjust` permission) with no API route
@@ -158,7 +158,14 @@ ledger records (2 web routes under `finance.view`/new `finance.adjust`, one
 `finance_adjustments` migration, explicit entries with source caps and audits that never
 mutate payments, receipts, refunds, scholarships or invoice balances/status); it adds no API
 v1 route or payload changes, and the new `finance.adjust` permission does not alter API
-tokens' existing ability checks.
+tokens' existing ability checks. Pass 52 adds the local Abadir demo seeder and seeded-data
+regressions with no API v1 route, payload, permission or schema changes. Pass 53 adds
+web-only exam-paper upload/download/delete (3 routes), Aiken question import (1 route) and
+SCORM 1.2/H5P lesson packages (5 authenticated routes plus the token-authorised
+`GET /lms/packages/{package}/runtime/{token}/{path?}` runtime asset route), alongside one
+migration extending `exams` and creating `lms_packages`/`lms_package_attempts`; it adds no
+API v1 route or payload changes and no permission changes (reusing `exams.create`,
+`exams.view`, `question_bank.manage`, `lms.courses.create` and `lms.view`).
 
 ## 2. Authentication model
 
@@ -489,6 +496,10 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 | POST/DELETE | `/exams/{exam}/questions…` | `exams.questions.*` | question_bank.manage |
 | GET/POST | `/exams/{exam}/responses` | `exams.responses.*` | exams.marks |
 | GET | `/exams/{exam}/analysis` | `exams.analysis` | exams.item_analysis |
+| POST | `/exams/{exam}/paper` | `exams.paper.store` | exams.create + section authorisation |
+| GET | `/exams/{exam}/paper` | `exams.paper.download` | exams.view + section authorisation |
+| DELETE | `/exams/{exam}/paper` | `exams.paper.destroy` | exams.create + section authorisation |
+| POST | `/exams/{exam}/questions/import` | `exams.questions.import` | question_bank.manage + section authorisation |
 | GET | `/results` | `results.index` | results.view |
 | GET | `/results/students/{student}` | `results.student` | results.view |
 | GET | `/results/students/{student}/report-card` | `results.report-card` | results.view |
@@ -510,6 +521,17 @@ Invigilation payload: `teacher_id` (active same-school teacher), `role`
 second lead are rejected with validation errors; cross-school exams/records return 404.
 Marks payload: `marks[student_id][marks]`, `marks[student_id][absent]`.
 
+Exam paper payload: multipart `paper` (PDF, legacy DOC or DOCX, max 20 MB, private local disk
+under `exams/papers`); downloads stream the stored original name/MIME with
+`X-Content-Type-Options: nosniff`, and deleting/uploading removes the previous stored file
+after validation. Aiken import payload: `aiken_text` pasted text and/or `aiken_file` UTF-8
+`.txt` upload (max 1 MB), optional `marks` per question (`0.5`-`100`, default `1`); multiple
+choice blocks require at least two options and one `ANSWER: X` line, are capped at 500
+questions per import, continue existing question numbering, and write nothing when any
+structured per-question/line validation error is returned. Both actions audit their changes
+(`exam.paper_uploaded`, `exam.paper_deleted`, `exam.questions_imported`) and enforce tenant
+and section authorisation.
+
 Promotion payload: `academic_year_id`, `decision` (`promote|repeat|graduate`),
 `target_academic_year_id` (required when applying a non-graduation decision), `section_id?`,
 `apply?`, `remarks?`.
@@ -528,6 +550,11 @@ Promotion payload: `academic_year_id`, `decision` (`promote|repeat|graduate`),
 | GET | `/lms/courses/{course}/learn` | `lms.courses.learn` | lms.view + enrolment/management |
 | POST/DELETE | `/lms/courses/{course}/lessons…` | `lms.lessons.*` | lms.courses.create |
 | POST | `/lms/lessons/{lesson}/complete` | `lms.lessons.complete` | lms.view |
+| POST | `/lms/lessons/{lesson}/package` | `lms.packages.store` | lms.courses.create (course manager) |
+| DELETE | `/lms/packages/{package}` | `lms.packages.destroy` | lms.courses.create (course manager) |
+| GET | `/lms/packages/{package}/launch` | `lms.packages.launch` | lms.view + course manager or enrolled student |
+| POST | `/lms/packages/{package}/progress` | `lms.packages.progress` | lms.view (enrolled student) |
+| GET | `/lms/packages/{package}/runtime/{token}/{path?}` | `lms.packages.runtime` | public short-lived HMAC token bound to package/school/user; revalidates active user, package course and current manager/enrolment access on every asset request |
 | POST | `/lms/courses/{course}/modules` | `lms.modules.store` | lms.courses.create |
 | POST | `/lms/courses/{course}/assignments` | `lms.assignments.store` | lms.courses.create |
 | GET | `/lms/assignments/{assignment}` | `lms.assignments.show` | lms.view |
@@ -551,7 +578,18 @@ only for moderators), `body` for replies, and no payload for moderation (the end
 `hidden`/`visible`). Course
 certificates are issued automatically (`CRS-` number + 10-char verification code) when a
 student completes all lessons of a course; the show route renders the ownership-checked view
-and the public `/verify/{number}` page confirms it.
+and the public `/verify/{number}` page confirms it. Learning package payloads: install
+(`package_type` `scorm|h5p` and `package_file` `.zip`/`.h5p`, max 50 MB) validates and
+installs one package per lesson after safe extraction; progress accepts `source`
+(`scorm|h5p` matching the package), `completion_status` (`not_attempted|incomplete|completed`),
+`success_status` (`passed|failed|unknown`), optional bounded score (`raw`, `min`, `max`),
+lesson location, suspend data and session time, is recorded only from actual runtime payloads
+and marks the lesson complete only when the attempt is actually completed. Launch runs the
+package in a sandboxed iframe (`sandbox="allow-scripts"`, no `allow-same-origin`) with
+parent/iframe `postMessage` communication; SCORM 1.2 manifest validation and H5P transitive
+library validation reject malformed packages without leaving files behind. Install, delete,
+launch and progress audit `lms.package_installed`, `lms.package_deleted`,
+`lms.package_launched` and `lms.package_progress`.
 
 ### 7.6b Physical library (F-30, pass 15; expanded pass 36; read-only API pass 37; replacement fee/daily accrual pass 38)
 

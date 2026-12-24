@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-23 (maintenance pass 52 - local Abadir demo seeder, seeded-data regression fixes and module smoke checks)
+Last updated: 2026-12-24 (feature pass 53 - exam-paper uploads, Aiken multiple-choice import and SCORM 1.2 / H5P learning packages)
 
 ## 1. Vision
 
@@ -126,6 +126,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   invigilator, invigilator or reliever with optional same-school classroom and notes; one
   lead per exam; duplicate teacher per exam rejected; warnings (non-blocking) when a teacher
   is also assigned to another exam on the same date; audited and tenant-scoped.
+- Exam paper documents (pass 53): private upload/replace/download/delete of PDF, legacy
+  DOC or DOCX papers (max 20 MB, `exam_paper` allow-list profile) under `exams/papers`,
+  section/tenant authorisation, audit rows and streaming downloads with original name/MIME
+  plus `nosniff`; removal/replacement deletes the old stored file after validation.
+- Aiken multiple-choice question import (pass 53): paste text or upload UTF-8 `.txt`
+  (`exam_aiken` profile, max 1 MB) with optional per-question marks; each block needs a
+  question, at least two options and one `ANSWER: X` line; imports up to 500 questions in
+  one transaction, continues existing numbering, reports structured per-question/line
+  errors and writes nothing if any error exists; audited and section-authorised.
 
 ### 3.7 Promotion and graduation
 
@@ -146,6 +155,17 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Discussions and internal messaging threads.
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
   defaults to 500 ETB and is configurable. Only **verified** payments count.
+- SCORM 1.2 (`.zip`) and H5P (`.h5p`) lesson packages (pass 53): one package per lesson,
+  validated manifests/manifests and transitive H5P libraries, safe extraction through
+  `allow_active_content` scanning, private storage and cleanup on replace/delete. Playback
+  uses a sandboxed iframe (`sandbox="allow-scripts"`, no same-origin) with parent/iframe
+  `postMessage`, server-built H5P integration from locally vendored MIT `h5p-standalone`
+  3.8.2 (self-hosted, no CDN), and SCORM `window.API` state shim; runtime assets are served
+  only via short-lived HMAC tokens bound to package/school/user and revalidate active user
+  plus current manager/enrolment access. Progress is recorded only from actual runtime
+  payloads in `lms_package_attempts`, marks `LessonProgress` complete only on real
+  completion, never fakes completion and is audited. SCORM 2004 and external LRS/xAPI are
+  not supported.
 
 ### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions; pass 37 read-only APIs; pass 38 replacement fee and daily accrual)
 
@@ -1241,21 +1261,99 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   27 migrations, 93 tables, 89 permissions, 17 roles and 9 schedules unchanged; pass 52 code
   commit `cba2ed3` pushed to `astawus/astu` (`main`); CI run `51397849239` passed all four
   jobs (`tests` 299/7145 on SQLite, `database` MariaDB migrations/seeders + 299/7145, `lint`,
-  `static`). No SCORM or H5P package support exists; LMS `lesson_material` uploads allow
-  `pdf`, `doc`, `docx`, `ppt`, `pptx`, `mp4`, `jpg`, `jpeg`, `png` (max 50 MB, private disk)
-  and video lessons may instead reference an external `video_url`; exams are created as
-  metadata then marked via entry/CSV marks import and the question bank, with no exam-paper
-  document upload format.
+  `static`). At pass 52 no SCORM or H5P package support existed and there was no exam-paper
+  document upload format; pass 53 adds SCORM 1.2/H5P packages (section 3.41) and exam-paper
+  PDF/DOC/DOCX uploads plus Aiken question imports, while SCORM 2004 and external LRS/xAPI
+  remain unsupported. LMS `lesson_material` uploads still allow `pdf`, `doc`, `docx`, `ppt`,
+  `pptx`, `mp4`, `jpg`, `jpeg`, `png` (max 50 MB, private disk) and video lessons may reference
+  an external `video_url`.
+
+### 3.41 Exam paper uploads, Aiken imports and SCORM 1.2 / H5P learning packages (pass 53)
+
+- New migration `2026_12_24_040600_add_exam_paper_and_lms_packages_tables.php` adds nullable
+  `paper_path`, `paper_original_name`, `paper_mime_type` (150), `paper_size_bytes`,
+  `paper_uploaded_by` (FK `users`, null on delete) and `paper_uploaded_at` to `exams`; creates
+  `lms_packages` (school/course/lesson cascade FKs, unique `lesson_id`, `package_type`
+  `scorm|h5p`, original name, archive/extract paths, entry point, nullable manifest version,
+  JSON metadata, size, uploader, `(school_id, package_type)` index) and
+  `lms_package_attempts` (school/package/student cascade FKs, `completion_status` default
+  `not_attempted`, nullable `success_status`, score raw/min/max, lesson location, suspend
+  data, session time, attempt count, started/last-committed/completed timestamps, unique
+  `(lms_package_id, student_id)` and `(school_id, student_id)` index). New `LmsPackage`/
+  `LmsPackageAttempt` models/factories and `Lesson::package()` relation; models clean up
+  stored package files on replace/delete/lesson/course deletion. No permission, role,
+  schedule, `.env` or config key changes.
+- Exam paper routes: `POST /exams/{exam}/paper` (`exams.paper.store`, `exams.create`),
+  `GET /exams/{exam}/paper` (`exams.paper.download`, `exams.view`) and
+  `DELETE /exams/{exam}/paper` (`exams.paper.destroy`, `exams.create`) with tenant/section
+  authorisation. Uploads use `config/uploads.php` profile `exam_paper` (`pdf`, `doc`, `docx`,
+  max 20 MB, private local disk `exams/papers`), validate actual content through
+  `UploadService`/`UploadScanner`, replace old files only after validation, stream downloads
+  with stored original name/MIME and `X-Content-Type-Options: nosniff`, delete stored files
+  on removal, return 404 when absent and audit `exam.paper_uploaded`/`exam.paper_deleted`.
+- Aiken import: new `App\Services\AikenExamImporter` and `POST /exams/{exam}/questions/import`
+  (`exams.questions.import`, `question_bank.manage` + section authorisation) accepts pasted
+  `aiken_text` and/or UTF-8 `.txt` `aiken_file` via `exam_aiken` profile (1 MB) with optional
+  per-question marks (`0.5`-`100`, default 1). Parses blocks with a question, at least two
+  `A)`/`A.` options and one case-insensitive `ANSWER: X` line, caps imports at 500 questions,
+  continues existing numbering, writes `ExamQuestion`/`QuestionOption` rows transactionally
+  only when there are zero structured per-question/line errors (`question`, `line`,
+  `message`) and audits `exam.questions_imported`. `exams.show` adds labelled paper upload/
+  download/delete (with `data-confirm`) and Aiken import panels with structured error display.
+- SCORM 1.2/H5P packages: new `App\Services\LmsPackageService` and
+  `App\Http\Controllers\Lms\PackageController` add `POST /lms/lessons/{lesson}/package`
+  (`lms.packages.store`), `DELETE /lms/packages/{package}` (`lms.packages.destroy`),
+  `GET /lms/packages/{package}/launch` (`lms.packages.launch` plus manager/enrolled access),
+  `POST /lms/packages/{package}/progress` (`lms.packages.progress`, enrolled students only)
+  and public tokenised `GET /lms/packages/{package}/runtime/{token}/{path?}`. Install accepts
+  `scorm_package` (`.zip`) or `h5p_package` (`.h5p`, new `h5p` extension to `application/zip`)
+  profiles with `allow_active_content` package scanning in `UploadScanner::scanPackage()`/
+  `UploadService`: required HTML/JS/SVG assets are allowed while PHP/server scripts,
+  traversal paths, nested/encrypted archives, expansion/entry limits and malware/EICAR are
+  blocked. One package per lesson; replacement/deletion/lesson/course deletion cleans up
+  archives and extracted files.
+- Validation/runtime: SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no
+  SCORM 2004) and an existing launchable entry point; H5P requires root `h5p.json` +
+  `content/content.json`, validates transitive `preloadedDependencies`, every
+  `library.json`/asset and dependency cycles, topologically sorts libraries and stores
+  `metadata.libraries`/`styles`/`scripts`/`mainLibraryVersion` for server-built
+  `H5PIntegration`. Launch renders in a sandboxed iframe (`sandbox="allow-scripts"`, no
+  `allow-same-origin`) with `postMessage`; SCORM entry HTML gets `window.IEMS_SCORM_STATE`
+  plus nonce'd `scorm-api.js` `window.API` shim, and H5P uses locally vendored MIT
+  `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN/npm/Vite
+  change) with `h5p-player.js`/`h5p-bridge.js`/`h5p-runtime.css`/`lms-package-player.js`.
+  Runtime assets require short-lived HMAC tokens bound to package/school/user and revalidate
+  active user, package course and current manager/enrolment access on every asset request.
+  Successful runtime responses use `SecurityHeaders` profile `package_runtime`
+  (`frame-ancestors 'self' origin`, `X-Frame-Options: SAMEORIGIN`, relaxed script/style CSP);
+  failed runtime requests and normal pages/API/errors keep strict `frame-ancestors 'none'`/
+  `X-Frame-Options: DENY`.
+- Progress honesty: launch creates/updates `lms_package_attempts` (`attempt_count`/`started_at`);
+  progress validates `source` matches package type, statuses (`not_attempted|incomplete|completed`,
+  `passed|failed|unknown`), score/location/suspend/session bounds, student enrolment and
+  tenant scope. Only actual runtime payloads are recorded (never faked); passed/failed marks
+  completion, `completed_at` is set and `LessonProgress` is marked complete only when the
+  attempt is completed; install/delete/launch/progress audit `lms.package_installed`/
+  `lms.package_deleted`/`lms.package_launched`/`lms.package_progress`.
+- New `ExamPaperAndAikenImportTest` **7 tests / 166 assertions** and `LmsPackagesTest`
+  **9 tests / 572 assertions**; `SecurityHeadersTest` 13/445 and `AccessibilityTest` 14/1558
+  updated for new CSP-safe/labelled views. Full suite **315 tests / 7901 assertions** across
+  54 classes; **373 routes** (317 web + 53 API v1 + 2 callbacks + 1 CSP report); 28
+  migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89
+  permissions, 17 roles, 9 schedules; local MariaDB migration applied, rolled back and
+  re-applied. Code commit `42e43ee` pushed to `astawus/astu` (`main`); GitHub Actions CI run
+  `51539318724` passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11
+  migrations/seeders + 315/7901, `lint`, `static`).
 
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
@@ -1287,6 +1385,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   from refunds or scholarships — explicit finance adjustment ledger records exist (pass 51,
   K-42) but postings are not automatic and are not a complete accounting system.
 - Biometric attendance hardware integration.
+- SCORM 2004 packages, external LRS/xAPI reporting and SCORM/H5P authoring (pass 53
+  supports local SCORM 1.2 and H5P package playback with IEMS attempt progress only).
 
 ## 7. Acceptance criteria (met where stated)
 
@@ -1316,7 +1416,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     refuses windows below the minimum unless `--force` is given, and records its own
     `system.audit_pruned` entry.
 14. Every upload surface (student photo, school logo, LMS library material, lesson file,
-    assignment attachment/submission and student CSV) enforces a named allow-list profile on
+    assignment attachment/submission, student CSV, pass 53 exam papers/Aiken `.txt` and
+    SCORM 1.2/H5P packages) enforces a named allow-list profile on
     extension, size, filename and actual content signature; scanner-blocked uploads (built-in
     EICAR/script-tag checks, decompressed ZIP/Office entry checks with entry-count/expansion
     limits, unsafe-path/extension/nested/encrypted entry rejection, or optional external
@@ -1333,7 +1434,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     violation reports are accepted at `POST /security/csp-report` (throttled, sanitised and
     log-only). CSP is enforced by default; `CSP_REPORT_ONLY=true` switches responses to
     `Content-Security-Policy-Report-Only`, and `TRUSTED_PROXIES` configures reverse proxies
-    whose forwarded HTTPS scheme enables HSTS.
+    whose forwarded HTTPS scheme enables HSTS. Pass 53 adds a single documented exception:
+    successful token-authorised SCORM/H5P runtime asset responses use the `package_runtime`
+    profile (`frame-ancestors 'self' origin`, `X-Frame-Options: SAMEORIGIN`, relaxed
+    script/style CSP for sandboxed iframe playback), while failed runtime requests and all
+    normal pages/API/errors keep strict `frame-ancestors 'none'`/`X-Frame-Options: DENY`.
 16. `GET /dashboard` redirects each authenticated user to the valid dashboard route for
     their primary role (`platform.dashboard`, `school.dashboard`, `teacher.dashboard`,
     `student.dashboard` or `parent.dashboard`) and each target renders for its role.
@@ -1362,3 +1467,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     `/api/v1` routes require the `api` ability (403 otherwise), expired tokens are rejected
     (401), and `sanctum:prune-expired --hours=24` runs daily to remove tokens expired for
     more than a day.
+20. Exam papers can be privately uploaded, downloaded and removed by authorised school users
+    (PDF/DOC/DOCX only, section/tenant checks, old files cleaned up and actions audited); an
+    Aiken multiple-choice text/`.txt` import validates blocks, requires `ANSWER: X`, caps at
+    500 questions, continues numbering and writes nothing when any per-question/line error is
+    present.
+21. SCORM 1.2 `.zip` and H5P `.h5p` packages validate manifests/libraries before installation
+    with one package per lesson and clean up files on replace/delete; runtime playback occurs
+    only in a sandboxed iframe via short-lived token-authorised assets, progress/completion
+    is recorded only from real runtime payloads, marks lesson progress only when actually
+    completed and is audited.

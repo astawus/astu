@@ -1167,3 +1167,75 @@ cross-role 403 denials. Pass 52 run `51397849239` on commit `cba2ed3` passed all
 (`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145, `lint`,
 `static`). Suite **299 tests / 7145 assertions** across 52 classes; routes, migrations,
 permissions, schedules, dependencies and config/env keys unchanged.
+
+## 38. Exam paper upload, Aiken import and SCORM 1.2 / H5P package flows (pass 53)
+
+```mermaid
+flowchart TD
+    A[Exam detail: authorised school user] --> B{Action?}
+    B -- upload paper --> C[POST /exams/{exam}/paper: exams.create + section/tenant authorisation]
+    C --> D[exam_paper profile: PDF/DOC/DOCX only, max 20 MB, private exams/papers disk]
+    D --> E{UploadService/UploadScanner clean?}
+    E -- no --> F[422 validation error; previous paper/file unchanged]
+    E -- yes --> G[Store new file, replace exam paper metadata, delete old stored file safely]
+    G --> H[Audit exam.paper_uploaded; paper panel shows download/delete]
+    H --> I[GET /exams/{exam}/paper streams stored file with original name/MIME + nosniff]
+    I --> J[DELETE /exams/{exam}/paper: exams.create; delete stored file, clear columns, audit exam.paper_deleted]
+    B -- Aiken import --> K[POST /exams/{exam}/questions/import: question_bank.manage + section/tenant authorisation]
+    K --> L[Read pasted aiken_text and/or UTF-8 .txt aiken_file via exam_aiken profile max 1 MB]
+    L --> M[AikenExamImporter parses blocks: question + >=2 options + one ANSWER: X; cap 500]
+    M --> N{Any structured per-question/line errors?}
+    N -- yes --> O[Show structured errors; transaction writes nothing]
+    N -- no --> P[Transaction creates ExamQuestion/QuestionOption rows continuing numbering; audit exam.questions_imported]
+```
+
+```mermaid
+flowchart TD
+    A[Instructor package upload: POST /lms/lessons/{lesson}/package] --> B{Authorised course manager and package profile?}
+    B -- no --> C[403/422; nothing stored]
+    B -- yes --> D[scorm_package .zip or h5p_package .h5p max 50 MB, allow_active_content scan]
+    D --> E{Archive safe? HTML/JS/SVG allowed; PHP/server scripts, traversal, nested/encrypted archives, limits, malware blocked}
+    E -- no --> C
+    E -- yes --> F{Type validation}
+    F -- SCORM --> G[Require root imsmanifest.xml: no DOCTYPE/ENTITY, no SCORM 2004, existing entry point]
+    F -- H5P --> H[Require root h5p.json + content/content.json; validate transitive libraries, library.json/assets, reject cycles; topo-sort metadata]
+    G --> I[Extract private storage; one package per lesson; replace/delete cleans old archive/extracted files; audit lms.package_installed]
+    H --> I
+    I --> J[GET /lms/packages/{package}/launch: manager or enrolled student; create/update attempt; audit lms.package_launched]
+    J --> K[Launch view renders sandboxed iframe sandbox=allow-scripts WITHOUT allow-same-origin]
+    K --> L[Runtime asset route /lms/packages/{package}/runtime/{token}/{path?}: verify short-lived HMAC token bound to package/school/user and revalidate active user/course/access on every asset request]
+    L --> M{Successful runtime asset response?}
+    M -- yes --> N[Serve file with SecurityHeaders package_runtime profile: frame-ancestors self origin, X-Frame-Options SAMEORIGIN, relaxed script/style CSP]
+    M -- no --> O[Strict failure headers: X-Frame-Options DENY, frame-ancestors none]
+    N --> P{SCORM or H5P?}
+    P -- SCORM --> Q[Injected nonce scorm-api.js exposes window.API and IEMS_SCORM_STATE; postMessage state to parent]
+    P -- H5P --> R[Server-built H5PIntegration + locally vendored h5p-standalone 3.8.2; h5p-bridge listens xAPI and H5P.init; postMessage state to parent]
+    Q --> S[Parent posts state to POST /lms/packages/{package}/progress, authenticated + CSRF]
+    R --> S
+    S --> T[Validate source matches type, statuses, score/location/suspend/session bounds, enrolment/tenant; record only actual runtime payload in lms_package_attempts; audit lms.package_progress]
+    T --> U{Attempt completed/passed/failed?}
+    U -- yes --> V[Set completed_at and mark LessonProgress completed]
+    U -- no --> W[Keep incomplete/not_attempted; never fake completion]
+```
+
+Pass 53 adds private exam-paper PDF/DOC/DOCX uploads/downloads/deletes (new `exam_paper`
+profile, `exams/papers`, max 20 MB, section/tenant authorisation, old-file cleanup, `nosniff`
+streaming, `exam.paper_uploaded`/`exam.paper_deleted` audits) and transactional Aiken
+multiple-choice import (`AikenExamImporter`, `exam_aiken` profile max 1 MB, pasted or `.txt`,
+>=2 options and one `ANSWER: X` per block, 500-question cap, continued numbering, structured
+per-question/line errors with zero writes, `exam.questions_imported` audit). SCORM 1.2/H5P
+packages use `lms_packages`/`lms_package_attempts`, validated manifests/transitive libraries,
+sandboxed iframes (`sandbox="allow-scripts"`, no same-origin), short-lived HMAC runtime asset
+tokens with access revalidation, the `package_runtime` CSP/frame profile only on successful
+runtime responses, locally vendored MIT `h5p-standalone` 3.8.2 (self-hosted, no CDN/npm/Vite
+change) and honest runtime-payload-only progress/completion with audits. New
+`ExamPaperAndAikenImportTest` 7 tests / 166 assertions and `LmsPackagesTest` 9 tests / 572
+assertions; `SecurityHeadersTest` 13/445 and `AccessibilityTest` 14/1558; full suite **315
+tests / 7901 assertions** across 54 classes; 373 routes (317 web + 53 API v1 + 2 callbacks + 1
+CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories,
+89 permissions, 17 roles and 9 schedules; local MariaDB migration/rollback/re-apply verified;
+no permission/role/schedule/config/env changes. Pass 53 run `51539318724` on commit `42e43ee`
+passed all four jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11
+migrations/seeders + 315/7901, `lint`, `static`). Limits: SCORM 2004, external LRS/xAPI
+reporting and package authoring remain unsupported; H5P content is not fetched from H5P Hub or
+any CDN.
