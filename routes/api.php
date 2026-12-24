@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ExamController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\LmsController;
+use App\Http\Controllers\Api\OpenApiController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\SchoolController;
 use App\Http\Controllers\Api\SmsController;
@@ -18,6 +19,10 @@ use App\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
+    Route::get('openapi.json', [OpenApiController::class, 'show'])
+        ->middleware('throttle:api')
+        ->name('openapi');
+
     Route::get('health', [SystemController::class, 'health'])
         ->middleware('throttle:api')
         ->name('health');
