@@ -7,20 +7,26 @@
 @section('actions')
     <a href="{{ route('portal.parent.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Overview</a>
     <a href="{{ route('portal.parent.attendance', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Attendance</a>
+    <a href="{{ route('portal.parent.report-card', array_filter(['student' => $student, 'academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download report card (PDF)</a>
 @endsection
 
 @section('content')
+@include('portal.parent._nav', ['student' => $student])
+
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Academic year</label>
                 <select name="academic_year_id" class="form-select form-select-sm" data-auto-submit aria-label="Academic year">
-                    @foreach ($years as $item)
-                        <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}</option>
-                    @endforeach
+                    @forelse ($years as $item)
+                        <option value="{{ $item->id }}" @selected($year?->id == $item->id)>{{ $item->name }}{{ $item->is_current ? ' (current)' : '' }}</option>
+                    @empty
+                        <option value="">No academic year</option>
+                    @endforelse
                 </select>
             </div>
+            <div class="col-md-8 small text-muted">Published results only. Download the report card to share or print the selected academic year's results.</div>
         </form>
     </div>
 </div>
@@ -48,7 +54,7 @@
                         <td class="small text-muted">{{ $row['grade']['remark'] ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results for this academic year.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results for this academic year. Results appear after teachers' marks are approved and published.</div></td></tr>
                 @endforelse
             </tbody>
             @if ($annual['rows'] !== [])
@@ -57,6 +63,81 @@
         </table>
     </div>
 </div>
+
+@if ($annual['rows'] !== [])
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i> Performance graph — subject percentages</div>
+        <div class="card-body">
+            @php
+                $chartRows = $annual['rows'];
+                $chartRowHeight = 34;
+                $chartHeight = count($chartRows) * $chartRowHeight + 8;
+                $chartLabelWidth = 150;
+                $chartBarMax = 400;
+                $chartSummary = collect($chartRows)->map(fn ($row) => $row['subject_name'].' '.($row['percentage'] !== null ? number_format($row['percentage'], 1).'%' : 'no marks'))->implode(', ');
+            @endphp
+            <div class="table-responsive">
+                <svg viewBox="0 0 640 {{ $chartHeight }}" width="640" height="{{ $chartHeight }}" role="img" aria-label="Subject performance chart: {{ $chartSummary }}">
+                    <title>Subject performance chart: {{ $chartSummary }}</title>
+                    @foreach ($chartRows as $index => $row)
+                        @php
+                            $percentage = $row['percentage'] !== null ? max(0, min(100, (float) $row['percentage'])) : 0;
+                            $barWidth = round($percentage / 100 * $chartBarMax, 1);
+                            $barY = 8 + ($index * $chartRowHeight);
+                            $barColor = $percentage >= 50 ? '#1f6f5c' : '#b42318';
+                        @endphp
+                        <text x="0" y="{{ $barY + 13 }}" font-size="12" fill="#1f2d3d">{{ \Illuminate\Support\Str::limit($row['subject_name'], 22) }}</text>
+                        <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $chartBarMax }}" height="18" rx="3" fill="#e9eef5"></rect>
+                        @if ($row['percentage'] !== null)
+                            <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $barWidth }}" height="18" rx="3" fill="{{ $barColor }}"></rect>
+                        @endif
+                        <text x="632" y="{{ $barY + 13 }}" font-size="12" text-anchor="end" fill="#1f2d3d">{{ $row['percentage'] !== null ? number_format($row['percentage'], 1).'%' : '—' }}</text>
+                    @endforeach
+                </svg>
+            </div>
+            <p class="small text-muted mt-2 mb-0">Bars show each subject's published percentage for {{ $year?->name ?? 'the selected academic year' }}. Grades and marks are listed in the table above.</p>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-list-check me-1" aria-hidden="true"></i> Examination results breakdown</div>
+        <div class="card-body">
+            @foreach ($annual['rows'] as $row)
+                <details class="mb-2">
+                    <summary class="fw-semibold small">{{ $row['subject_name'] }} — {{ $row['percentage'] !== null ? number_format($row['percentage'], 2).'%' : '—' }}{{ isset($row['grade']['grade']) ? ' · '.$row['grade']['grade'] : '' }}</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Exam</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col" class="text-end">Obtained</th>
+                                    <th scope="col" class="text-end">Maximum</th>
+                                    <th scope="col" class="text-end">Percent</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($row['exams'] as $exam)
+                                    <tr>
+                                        <td class="small">{{ $exam['title'] }}</td>
+                                        <td class="small text-capitalize">{{ str_replace('_', ' ', (string) $exam['type']) }}</td>
+                                        <td class="small text-nowrap">{{ $exam['date']?->format('d M Y') ?? '—' }}</td>
+                                        <td class="text-end small">{{ $exam['absent'] ? 'Absent' : ($exam['marks'] !== null ? number_format((float) $exam['marks'], 2) : '—') }}</td>
+                                        <td class="text-end small">{{ number_format((float) $exam['max'], 2) }}</td>
+                                        <td class="text-end small">{{ $exam['percentage'] !== null ? number_format((float) $exam['percentage'], 1).'%' : '—' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="6" class="small text-muted">No examination details published for this subject.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            @endforeach
+        </div>
+    </div>
+@endif
 
 @if ($terms->isNotEmpty())
     <div class="card">

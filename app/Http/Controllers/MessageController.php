@@ -55,9 +55,18 @@ class MessageController extends Controller
     {
         $schoolId = $this->schoolId();
         $user = $request->user();
+        $recipients = $recipientService->allowedRecipients($user, $schoolId);
+
+        $prefillIds = collect((array) $request->query('to', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->intersect($recipients->pluck('id'))
+            ->values()
+            ->all();
 
         return view('messages.create', [
-            'recipients' => $recipientService->allowedRecipients($user, $schoolId),
+            'recipients' => $recipients,
+            'selectedRecipientIds' => $prefillIds,
         ]);
     }
 

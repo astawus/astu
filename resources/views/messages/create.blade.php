@@ -29,7 +29,7 @@
                         <div class="border rounded p-2 iems-scroll-280">
                             @forelse ($recipients as $recipient)
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="recipients[]" value="{{ $recipient->id }}" id="recipient-{{ $recipient->id }}" @checked(in_array($recipient->id, old('recipients', [])))>
+                                    <input class="form-check-input" type="checkbox" name="recipients[]" value="{{ $recipient->id }}" id="recipient-{{ $recipient->id }}" @checked(in_array($recipient->id, old('recipients', $selectedRecipientIds ?? [])))>
                                     <label class="form-check-label small" for="recipient-{{ $recipient->id }}">
                                         <span class="fw-semibold">{{ $recipient->name }}</span>
                                         <span class="text-muted">{{ $recipient->roles->pluck('name')->implode(', ') ?: 'No role' }}</span>

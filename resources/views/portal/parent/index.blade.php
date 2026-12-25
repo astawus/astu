@@ -51,6 +51,8 @@
                     <a href="{{ route('portal.parent.show', $child) }}" class="btn btn-sm btn-outline-primary flex-grow-1">Overview</a>
                     <a href="{{ route('portal.parent.results', $child) }}" class="btn btn-sm btn-outline-secondary flex-grow-1">Results</a>
                     <a href="{{ route('portal.parent.attendance', $child) }}" class="btn btn-sm btn-outline-secondary flex-grow-1">Attendance</a>
+                    <a href="{{ route('portal.parent.timetable', $child) }}" class="btn btn-sm btn-outline-secondary flex-grow-1">Timetable</a>
+                    <a href="{{ route('portal.parent.payments', $child) }}" class="btn btn-sm btn-outline-secondary flex-grow-1">Payments</a>
                 </div>
             </div>
         </div>

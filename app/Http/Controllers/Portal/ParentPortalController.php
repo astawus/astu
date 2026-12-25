@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\TimetableController;
 use App\Http\Requests\PortalOnlinePaymentRequest;
 use App\Http\Requests\PortalPaymentRequest;
 use App\Models\AcademicTerm;
@@ -13,11 +14,15 @@ use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\Student;
 use App\Services\FinanceService;
+use App\Services\ParentPortalService;
 use App\Services\Payments\PaymentManager;
 use App\Services\Payments\PaymentService;
 use App\Services\ResultService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ParentPortalController extends Controller
@@ -33,22 +38,22 @@ class ParentPortalController extends Controller
         ]);
     }
 
-    public function show(Request $request, Student $student, ResultService $results): View
+    public function show(Request $request, Student $student, ResultService $results, ParentPortalService $portal): View
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'overview');
 
         $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
 
-        $year = AcademicYear::query()->where('is_current', true)->first()
-            ?? AcademicYear::query()->orderByDesc('start_date')->first();
-
+        $year = $this->currentYear();
         $term = $year ? AcademicTerm::query()->where('academic_year_id', $year->id)->where('is_current', true)->first() : null;
 
         $invoices = Invoice::query()
             ->where('student_id', $student->id)
             ->latest()
             ->get();
+
+        $link = $guardian->students()->where('students.id', $student->id)->first();
 
         return view('portal.parent.show', [
             'guardian' => $guardian,
@@ -57,20 +62,31 @@ class ParentPortalController extends Controller
             'term' => $term,
             'summary' => $results->summary($student, $year?->id),
             'attendanceRate' => $results->attendanceRate($student, $year),
+            'attendanceTotals' => AttendanceRecord::query()
+                ->where('student_id', $student->id)
+                ->selectRaw('status, COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status'),
             'invoices' => $invoices,
             'outstanding' => (float) $invoices->sum('balance'),
+            'relationship' => $link?->pivot?->relationship,
+            'isPrimary' => (bool) ($link?->pivot?->is_primary ?? false),
             'courses' => CourseEnrollment::query()
                 ->where('student_id', $student->id)
                 ->with('course')
                 ->latest('enrolled_at')
                 ->get(),
+            'assignmentSummary' => $portal->assignments($student),
+            'learningSummary' => $portal->learning($student),
+            'latestAnnouncements' => $portal->latestAnnouncements($student, 3),
+            'smsCount' => $portal->smsHistoryCount($guardian, $student),
         ]);
     }
 
     public function results(Request $request, Student $student, ResultService $results): View
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'results');
 
         $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
 
@@ -88,6 +104,7 @@ class ParentPortalController extends Controller
             'year' => $year,
             'terms' => $terms,
             'annual' => $results->summary($student, $year?->id),
+            'marks' => $results->publishedMarks($student, $year?->id),
             'termSummaries' => $terms->mapWithKeys(fn (AcademicTerm $term) => [
                 $term->id => $results->summary($student, $year?->id, $term->id),
             ]),
@@ -95,16 +112,67 @@ class ParentPortalController extends Controller
         ]);
     }
 
+    public function reportCard(Request $request, Student $student, ResultService $results): Response
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'report-card');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        $years = AcademicYear::query()->orderByDesc('start_date')->get();
+        $requestedYearId = $request->integer('academic_year_id');
+        $year = $requestedYearId
+            ? $years->firstWhere('id', $requestedYearId)
+            : ($years->firstWhere('is_current', true) ?? $years->first());
+
+        abort_if($requestedYearId && ! $year, 404, 'The requested academic year was not found.');
+
+        $requestedTermId = $request->integer('academic_term_id');
+        $term = $requestedTermId && $year
+            ? AcademicTerm::query()->where('academic_year_id', $year->id)->find($requestedTermId)
+            : null;
+
+        abort_if($requestedTermId && ! $term, 404, 'The requested academic term was not found for this academic year.');
+
+        $summary = $results->summary($student, $year?->id, $term?->id);
+
+        $pdf = Pdf::loadView('results.pdf.report-card', [
+            'student' => $student,
+            'school' => $student->school,
+            'year' => $year,
+            'term' => $term,
+            'summary' => $summary,
+            'attendanceRate' => $results->attendanceRate($student, $year),
+            'generatedAt' => now(),
+        ])->setPaper('a4');
+
+        return $pdf->download('report-card-'.$student->student_number.'.pdf');
+    }
+
     public function attendance(Request $request, Student $student): View
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'attendance');
+
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['present', 'late', 'absent', 'excused'])],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
+
+        $status = $filters['status'] ?? null;
+        $from = $filters['from'] ?? null;
+        $to = $filters['to'] ?? null;
 
         $records = AttendanceRecord::query()
             ->where('student_id', $student->id)
             ->with(['session.subject', 'session.section.gradeLevel'])
+            ->when($status, fn ($query, $status) => $query->where('status', $status))
+            ->when($from, fn ($query, $from) => $query->whereHas('session', fn ($session) => $session->whereDate('date', '>=', $from)))
+            ->when($to, fn ($query, $to) => $query->whereHas('session', fn ($session) => $session->whereDate('date', '<=', $to)))
             ->latest('id')
-            ->paginate(30);
+            ->paginate(30)
+            ->withQueryString();
 
         $totals = AttendanceRecord::query()
             ->where('student_id', $student->id)
@@ -119,16 +187,130 @@ class ParentPortalController extends Controller
             'student' => $student,
             'records' => $records,
             'totals' => $totals,
+            'filters' => compact('status', 'from', 'to'),
             'percentage' => $total > 0
                 ? round(((int) ($totals['present'] ?? 0) + (int) ($totals['late'] ?? 0)) / $total * 100, 1)
                 : null,
         ]);
     }
 
+    public function timetable(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'timetable');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.timetable', [
+            'guardian' => $guardian,
+            'student' => $student,
+            'days' => TimetableController::DAYS,
+            ...$portal->timetable($student),
+        ]);
+    }
+
+    public function assignments(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'assignments');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.assignments', [
+            'guardian' => $guardian,
+            'student' => $student,
+            'assignmentSummary' => $portal->assignments($student),
+        ]);
+    }
+
+    public function learning(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'learning');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.learning', [
+            'guardian' => $guardian,
+            'student' => $student,
+            'learningSummary' => $portal->learning($student),
+        ]);
+    }
+
+    public function resources(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'resources');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.resources', [
+            'guardian' => $guardian,
+            'student' => $student,
+            ...$portal->resources($student),
+        ]);
+    }
+
+    public function payments(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'payments');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.payments', [
+            'guardian' => $guardian,
+            'student' => $student,
+            ...$portal->payments($student),
+        ]);
+    }
+
+    public function announcements(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'announcements');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.announcements', [
+            'guardian' => $guardian,
+            'student' => $student,
+            'announcements' => $portal->announcements($student),
+        ]);
+    }
+
+    public function teachers(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'teachers');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.teachers', [
+            'guardian' => $guardian,
+            'student' => $student,
+            ...$portal->teachers($student, $request->user(), (int) $student->school_id),
+        ]);
+    }
+
+    public function notifications(Request $request, Student $student, ParentPortalService $portal): View
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'sms-history');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+
+        return view('portal.parent.notifications', [
+            'guardian' => $guardian,
+            'student' => $student,
+            'messages' => $portal->smsHistory($guardian, $student),
+        ]);
+    }
+
     public function invoice(Request $request, Student $student, Invoice $invoice, PaymentManager $payments): View
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'invoice');
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice does not belong to the selected child.');
 
@@ -147,7 +329,7 @@ class ParentPortalController extends Controller
     public function payInvoice(PortalPaymentRequest $request, Student $student, Invoice $invoice, FinanceService $finance): RedirectResponse
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'invoice-payment');
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice does not belong to the selected child.');
 
@@ -166,7 +348,7 @@ class ParentPortalController extends Controller
     public function initiatePayment(PortalOnlinePaymentRequest $request, Student $student, Invoice $invoice, PaymentService $payments): RedirectResponse
     {
         $guardian = $this->guardian($request);
-        $this->authorizeChild($guardian, $student);
+        $this->authorizeChild($guardian, $student, 'invoice-payment');
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice does not belong to the selected child.');
 
@@ -203,6 +385,12 @@ class ParentPortalController extends Controller
         return $guardian;
     }
 
+    protected function currentYear(): ?AcademicYear
+    {
+        return AcademicYear::query()->where('is_current', true)->first()
+            ?? AcademicYear::query()->orderByDesc('start_date')->first();
+    }
+
     /**
      * @return array{available: bool, gateway: ?string, mode: ?string, reason: ?string}
      */
@@ -219,12 +407,20 @@ class ParentPortalController extends Controller
         ];
     }
 
-    protected function authorizeChild(Guardian $guardian, Student $student): void
+    protected function authorizeChild(Guardian $guardian, Student $student, string $section = 'portal'): void
     {
         abort_unless(
             $guardian->students()->where('students.id', $student->id)->exists(),
             403,
             'This student is not linked to your guardian account.',
+        );
+
+        $this->ensureTenant($student);
+
+        $this->audit(
+            'portal.parent.child_accessed',
+            $student,
+            "Guardian {$guardian->full_name} accessed {$student->fullName()} ({$section})",
         );
     }
 }

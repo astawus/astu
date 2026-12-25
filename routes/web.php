@@ -499,6 +499,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [ParentPortalController::class, 'index'])->name('index');
         Route::get('/children/{student}', [ParentPortalController::class, 'show'])->name('show');
         Route::get('/children/{student}/results', [ParentPortalController::class, 'results'])->name('results');
+        Route::get('/children/{student}/results/report-card', [ParentPortalController::class, 'reportCard'])->name('report-card');
+        Route::get('/children/{student}/timetable', [ParentPortalController::class, 'timetable'])->name('timetable');
+        Route::get('/children/{student}/assignments', [ParentPortalController::class, 'assignments'])->name('assignments');
+        Route::get('/children/{student}/learning', [ParentPortalController::class, 'learning'])->name('learning');
+        Route::get('/children/{student}/resources', [ParentPortalController::class, 'resources'])->name('resources');
+        Route::get('/children/{student}/payments', [ParentPortalController::class, 'payments'])->name('payments');
+        Route::get('/children/{student}/announcements', [ParentPortalController::class, 'announcements'])->name('announcements');
+        Route::get('/children/{student}/teachers', [ParentPortalController::class, 'teachers'])->name('teachers');
+        Route::get('/children/{student}/notifications', [ParentPortalController::class, 'notifications'])->name('notifications');
         Route::get('/children/{student}/attendance', [ParentPortalController::class, 'attendance'])->name('attendance');
         Route::get('/children/{student}/invoices/{invoice}', [ParentPortalController::class, 'invoice'])->name('invoices.show');
         Route::post('/children/{student}/invoices/{invoice}/payments', [ParentPortalController::class, 'payInvoice'])->name('invoices.pay');
