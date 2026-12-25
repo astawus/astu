@@ -149,9 +149,10 @@ class ExamController extends Controller
         return redirect()->route('exams.show', $exam)->with('success', 'Examination created. Enter marks for the class roster below.');
     }
 
-    public function show(Exam $exam): View
+    public function show(Request $request, Exam $exam): View
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         $exam->load(['subject', 'gradeLevel', 'section', 'academicTerm', 'academicYear', 'questions.options']);
 
@@ -182,6 +183,7 @@ class ExamController extends Controller
     public function storeMarks(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         if ($exam->isLocked() || $exam->published_at !== null) {
             return back()->with('error', 'Marks cannot be changed after results are published or locked.');
@@ -236,6 +238,7 @@ class ExamController extends Controller
     public function submit(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         if (! in_array($exam->status, ['draft'], true)) {
             return back()->with('error', 'Only draft examinations can be submitted for approval.');
@@ -277,6 +280,7 @@ class ExamController extends Controller
     public function approve(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         if ($exam->status !== 'submitted') {
             return back()->with('error', 'Only submitted examinations can be approved.');
@@ -306,6 +310,7 @@ class ExamController extends Controller
     public function publish(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         if ($exam->status !== 'approved') {
             return back()->with('error', 'Results must be approved before they can be published.');
@@ -331,6 +336,7 @@ class ExamController extends Controller
     public function lock(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         if ($exam->published_at === null) {
             return back()->with('error', 'Publish the results before locking them.');
@@ -353,6 +359,7 @@ class ExamController extends Controller
     public function storeQuestion(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         $data = $request->validate([
             'question_type' => ['required', Rule::in(['mcq', 'true_false', 'short_answer', 'essay', 'fill_blank'])],
@@ -421,9 +428,10 @@ class ExamController extends Controller
         return back()->with('success', 'Question added to the item bank.');
     }
 
-    public function destroyQuestion(Exam $exam, ExamQuestion $question): RedirectResponse
+    public function destroyQuestion(Request $request, Exam $exam, ExamQuestion $question): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
         abort_unless((int) $question->exam_id === (int) $exam->id, 404);
 
         $question->delete();
@@ -571,6 +579,7 @@ class ExamController extends Controller
     public function responses(Request $request, Exam $exam): View
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         $exam->load(['questions.options', 'section.gradeLevel', 'subject']);
         $studentId = $request->integer('student_id');
@@ -591,6 +600,7 @@ class ExamController extends Controller
     public function storeResponses(Request $request, Exam $exam): RedirectResponse
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         $data = $request->validate([
             'student_id' => ['required', 'integer'],
@@ -598,6 +608,8 @@ class ExamController extends Controller
         ]);
 
         $exam->load('questions.options');
+
+        $this->validateResponseMarks($exam, $data['answers']);
 
         $enrolled = StudentEnrollment::withoutGlobalScopes()
             ->where('section_id', $exam->section_id)->where('student_id', $data['student_id'])->where('status', 'active')->exists();
@@ -649,14 +661,44 @@ class ExamController extends Controller
             ->with('success', 'Responses recorded. Objective items were scored automatically.');
     }
 
-    public function analysis(Exam $exam, ItemAnalysisService $service): View
+    public function analysis(Request $request, Exam $exam, ItemAnalysisService $service): View
     {
         $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
 
         return view('exams.analysis', [
             'exam' => $exam->load(['subject', 'gradeLevel', 'section']),
             'analysis' => $service->analyse($exam),
         ]);
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $answers
+     */
+    protected function validateResponseMarks(Exam $exam, array $answers): void
+    {
+        $errors = [];
+
+        foreach ($exam->questions as $question) {
+            if ($question->isObjective()) {
+                continue;
+            }
+
+            $answer = $answers[$question->id] ?? [];
+            $marks = is_array($answer) ? ($answer['marks'] ?? null) : null;
+
+            if ($marks === null || $marks === '') {
+                continue;
+            }
+
+            if (! is_numeric($marks) || (float) $marks < 0 || (float) $marks > (float) $question->marks) {
+                $errors["answers.{$question->id}.marks"] = "Marks for question {$question->question_no} must be between 0 and ".(float) $question->marks.'.';
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     protected function canManageAll(Request $request): bool

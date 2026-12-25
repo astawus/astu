@@ -44,6 +44,7 @@ class ItemAnalysisService
 
         $responses = StudentResponse::withoutGlobalScopes()
             ->where('exam_id', $exam->id)
+            ->whereIn('student_id', $totals->keys())
             ->get()
             ->groupBy('exam_question_id');
 
