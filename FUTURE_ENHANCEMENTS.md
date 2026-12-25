@@ -850,7 +850,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > assertions** across 61 classes; 390 routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report);
 > 30 migrations (27 app + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17
 > roles and 9 schedules; migration verified SQLite fresh/rollback/re-apply and fresh temp DB;
-> no new permissions/roles/dependencies/config/env keys. MariaDB CI run pending a push. Manual
+> no new permissions/roles/dependencies/config/env keys. CI run 51838485917 passed all four jobs including MariaDB 10.11. Manual
 > WCAG/PDF audits and live provider credentials remain open.
 >
 > Feature pass 58 (2026-12-25) expanded the parent monitoring portal and guardian boundaries:
@@ -868,7 +868,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > assertions** across 60 classes; 386 routes (329 web + 54 API v1 + 2 callbacks + 1 CSP
 > report); 29 migrations (26 app + 3 framework), 95 tables, 80 models, 35 factories, 89
 > permissions, 17 roles and 9 schedules; no schema/permission/dependency/config changes.
-> Commit `eff3a47`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live provider
+> Commit `eff3a47`; CI run 51838485917 passed all four jobs including MariaDB 10.11. Manual WCAG/PDF audits and live provider
 > credentials remain open.
 >
 > Feature pass 57 (2026-12-25) added explicit course publication approval and internal
@@ -887,7 +887,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > assertions** across 59 classes; 377 routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report);
 > 29 migrations (26 app + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17
 > roles and 9 schedules; migration verified SQLite fresh/rollback/re-apply; no dependency/config/
-> env changes. Commit `516ccb3`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live
+> env changes. Commit `516ccb3`; CI run 51838485917 passed all four jobs including MariaDB 10.11. Manual WCAG/PDF audits and live
 > provider credentials remain open.
 >
 > Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController`
@@ -899,7 +899,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > percentages/unanswered counts, `<4` marked warning, absent/unmarked edge cases, mark
 > bounds, permissions, section authorization and tenant isolation. Suite **336 tests /
 > 10131 assertions** across 58 classes; no route/schema/permission/dependency/config/view
-> changes; pass 56 CI pending a push. Manual WCAG/PDF audits and live provider credentials
+> changes; CI run 51838485917 passed all four jobs. Manual WCAG/PDF audits and live provider credentials
 > remain open.
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;

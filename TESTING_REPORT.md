@@ -2,7 +2,7 @@
 
 Last run: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42)
 Command: `php artisan test --compact`
-Result: **351 passed, 10741 assertions, 0 failures** (61 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56, pass 57, pass 58 and pass 59 CI runs are pending a push)
+Result: **351 passed, 10741 assertions, 0 failures** (61 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -547,7 +547,8 @@ vendor\bin\phpunit --filter=PromotionTest
   `2026_12_25_070000_add_billing_policy_and_reporting_support.php` (30 migrations = 27
   application + 3 framework, 96 tables, 81 models, 36 factories, unchanged 89 permissions /
   17 roles) verified on SQLite fresh/rollback/re-apply and a fresh temp database. MariaDB CI
-  verification for passes 56-59 is pending a push.
+  verification for passes 56-59 was provided by CI run 51838485917 (commit `641ede4`),
+  which passed all four jobs.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable

@@ -912,7 +912,7 @@ The High items below are blocked external integrations, not regressions.
 - Feature pass 59 (2026-12-25) implemented modules 40 and 42: migration
   `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `fee_exemptions` and
   billing/reporting columns (30 migrations, 96 tables; verified on SQLite fresh/rollback/re-apply
-  and fresh temp database; MariaDB CI pending a push). Fee structures use
+  and fresh temp database; CI run 51838485917 passed all four jobs including MariaDB 10.11). Fee structures use
   admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/
   LMS/other categories with effective dates; invoice generation separates LMS (`category=lms`)
   from school fees, applies active exemptions/discounts/scholarships and skips future-dated
@@ -949,7 +949,7 @@ The High items below are blocked external integrations, not regressions.
   5 tests / 179 assertions; suite **343 tests / 10490 assertions** across 60 classes; 386
   routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations, 95 tables, 80
   models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged. No migration,
-  permission, dependency or config/env changes; MariaDB CI run pending a push. Limits
+  permission, dependency or config/env changes; CI run 51838485917 passed all four jobs including MariaDB 10.11. Limits
   unchanged: manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site credentials
   (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding; parent
   views are read-only summaries plus existing pending-only invoice payment submission, and
@@ -970,8 +970,8 @@ The High items below are blocked external integrations, not regressions.
   (`message.thread_oversight_viewed`) with participant-only replies. New
   `CoursePublicationAndMessagingTest` 2 tests / 139 assertions; suite **338 tests / 10272
   assertions** across 59 classes; 377 routes (320 web + 54 API v1 + 2 callbacks + 1 CSP
-  report). Migration verified on SQLite fresh/rollback/re-apply; MariaDB CI run pending a
-  push. Limits unchanged: manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site
+  report). Migration verified on SQLite fresh/rollback/re-apply and by CI run 51838485917
+  (MariaDB 10.11). Limits unchanged: manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site
   credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain
   outstanding; publication approval is a single status workflow without versioned drafts or
   reviewer comments beyond one rejection note.
@@ -986,7 +986,7 @@ The High items below are blocked external integrations, not regressions.
   unanswered counts, `<4` marked-student warning, absent/unmarked edge cases, mark bounds,
   permissions, section authorization and tenant isolation; suite **336 tests / 10131
   assertions** across 58 classes; no route, migration, permission, dependency, config or view
-  changes; CI run for pass 56 pending a push. Limits unchanged: manual WCAG/PDF audits
+  changes; CI run 51838485917 passed all four jobs. Limits unchanged: manual WCAG/PDF audits
   (K-61/K-40), live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52),
   real-volume tuning and restore drills remain outstanding; item analysis remains classical
   test theory on recorded responses (no adaptive testing or predictive analytics).

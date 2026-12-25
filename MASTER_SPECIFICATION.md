@@ -1465,7 +1465,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   section authorization, tenant 404 isolation and rendered views.
 - Full suite **336 tests / 10131 assertions** across 58 classes; 374 routes, 28 migrations,
   95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; no
-  view/config/env/dependency changes. Code commit `3e64e7c`; CI run pending a push.
+  view/config/env/dependency changes. Code commit `3e64e7c`; CI run 51838485917 (commit `641ede4`) passed all four jobs.
 
 ### 3.45 Course publication approval and messaging recipient restrictions (pass 57)
 
@@ -1502,8 +1502,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3
   framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules;
   migration verified on SQLite fresh/rollback/re-apply; `pint` clean, `view:cache` compiled
-  and cleared; no dependency/config/env changes. Code commit `516ccb3`; MariaDB CI run
-  pending a push. Manual WCAG/PDF audits and live external credentials remain outstanding.
+  and cleared; no dependency/config/env changes. Code commit `516ccb3`; CI run 51838485917
+  passed all four jobs. Manual WCAG/PDF audits and live external credentials remain outstanding.
 
 ### 3.46 Parent monitoring portal breadth and guardian boundaries (pass 58)
 
@@ -1537,8 +1537,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   across 60 classes; **386 routes** (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29
   migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89
   permissions, 17 roles and 9 schedules; no migration, permission, dependency or config/env
-  changes. `pint` clean, `view:cache` compiled and cleared. Code commit `eff3a47`; MariaDB CI
-  run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  changes. `pint` clean, `view:cache` compiled and cleared. Code commit `eff3a47`; CI run
+  51838485917 passed all four jobs. Manual WCAG/PDF audits and live provider credentials remain
   outstanding.
 
 ### 3.47 School-fee/LMS billing separation, LMS fee policy and separate finance reporting (modules 40 and 42, pass 59)
@@ -1599,7 +1599,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories,
   89 permissions, 17 roles and 9 schedules unchanged; no new permissions/roles/dependencies/
   config/env keys. Migration verified on SQLite fresh/rollback/re-apply and fresh temp
-  database; `pint` clean, `view:cache` compiled and cleared. MariaDB CI run pending a push.
+  database; `pint` clean, `view:cache` compiled and cleared. CI run 51838485917 passed all four jobs including MariaDB 10.11.
   Manual WCAG/PDF audits and live provider credentials remain outstanding.
 
 ## 4. Non-functional requirements

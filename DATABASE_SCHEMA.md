@@ -96,8 +96,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `courses.submitted_by` and `courses.approved_by` user FKs (`nullOnDelete`), plus
   `submitted_at`, `approved_at` and `publication_note` (text nullable) on `courses`
   (29 migrations = 26 application + 3 framework, 95 tables, unchanged 89 permissions / 17
-  roles); verified on SQLite fresh/rollback/re-apply, with MariaDB CI verification pending a
-  push. Pass 58 (parent monitoring portal breadth and guardian boundaries) adds no migration
+  roles); verified on SQLite fresh/rollback/re-apply and by CI run 51838485917 (MariaDB
+  10.11). Pass 58 (parent monitoring portal breadth and guardian boundaries) adds no migration
   or schema change (still 29 migrations = 26 application + 3 framework, 95 tables, 80 models,
   35 factories, 89 permissions / 17 roles); it reads existing guardian-student, enrolment,
   attendance, exam, LMS, library, finance, timetable and message tables and adds no new
@@ -110,8 +110,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `invoices_student_category_course_index` on `(school_id, student_id, category, course_id)`,
   and the new `fee_exemptions` table (30 migrations = 27 application + 3 framework, 96
   tables, 81 models, 36 factories, unchanged 89 permissions / 17 roles); verified on SQLite
-  fresh/rollback/re-apply and fresh temp database, with MariaDB CI verification pending a
-  push.
+  fresh/rollback/re-apply and fresh temp database, and by CI run 51838485917 (MariaDB
+  10.11).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

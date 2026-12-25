@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42) - Test suite: `php artisan test --compact` **351 passed, 10741 assertions** across 61 classes on SQLite locally (CI MariaDB verified through pass 55; passes 56-59 CI runs pending a push); 390 routes (333 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
+Last verified: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42) - Test suite: `php artisan test --compact` **351 passed, 10741 assertions** across 61 classes on SQLite locally (CI MariaDB verified through pass 55; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59); 390 routes (333 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
 
 Status legend:
 
@@ -1164,14 +1164,14 @@ migrations, 95 tables, 89 permissions, 17 roles). Feature pass 55 run `516393046
 migrations/seeders + 331/9994, `lint`, `static`); no schema, route, permission, role,
 schedule, config/env or dependency changes (still 28 migrations, 95 tables, 89 permissions,
 17 roles). Feature pass 56 was verified locally only so far (`tests` 336/10131 across 58
-classes on SQLite; CI for pass 56 pending a push); no schema/route/permission/dependency
+classes on SQLite; CI run 51838485917 passed all four jobs); no schema/route/permission/dependency
 changes (still 28 migrations, 95 tables, 89 permissions, 17 roles). Feature pass 57 was
 verified locally (`tests` 338/10272 across 59 classes; 29 SQLite-verified migrations, 95
 tables), feature pass 58 was verified locally (`tests` 343/10490 across 60 classes; 386
 routes, 29 migrations, 95 tables, 89 permissions, 17 roles), and feature pass 59 was verified
 locally (`tests` 351/10741 across 61 classes; 390 routes, 30 SQLite-verified migrations, 96
 tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh temp DB);
-CI runs for passes 57-59 remain pending a push.
+CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
 
 ## 3. Blocked items (external dependencies)
 

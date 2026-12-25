@@ -1098,7 +1098,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   still count as zero) so response/unanswered/distractor statistics match the marked cohort.
   New `ItemAnalysisTest` 5/137; suite **336 tests / 10131 assertions** across 58 classes; no
   route, migration, permission, dependency, config or view changes. Commit `3e64e7c`; CI run
-  pending a push.
+  51838485917 passed all four jobs.
 
   Pass 57 adds explicit course publication approval and internal messaging recipient
   restrictions: migration `2026_12_25_042212_add_publication_approval_to_courses_table` adds
@@ -1126,7 +1126,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17
   roles and 9 schedules; migration verified on SQLite fresh/rollback/re-apply; `pint` clean,
   `view:cache` compiled/cleared; no dependency/config/env changes. Commit `516ccb3`; MariaDB
-  CI run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  CI run 51838485917 (commit `641ede4`) passed all four jobs. Manual WCAG/PDF audits and live provider credentials remain
   outstanding.
 
   Pass 58 expands the parent monitoring portal and guardian boundaries: new
@@ -1144,7 +1144,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80
   models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; `pint` clean,
   `view:cache` compiled/cleared; no schema, permission, dependency or config/env changes.
-  Code commit `eff3a47`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live
+  Code commit `eff3a47`; CI run 51838485917 passed all four jobs including MariaDB 10.11. Manual WCAG/PDF audits and live
   provider credentials remain outstanding.
 
   Pass 59 implements modules 40 and 42: migration
@@ -1176,7 +1176,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; migration
   verified on SQLite fresh/rollback/re-apply and fresh temp database; `pint` clean,
   `view:cache` compiled/cleared; no new permissions, roles, dependencies, config or env keys.
-  MariaDB CI run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  CI run 51838485917 passed all four jobs including MariaDB 10.11. Manual WCAG/PDF audits and live provider credentials remain
   outstanding.
 
 ## 12. Extension points

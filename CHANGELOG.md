@@ -20,7 +20,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 ### Tests
 
 - New `tests/Feature/BillingPolicyAndReportingTest.php` (**8 tests / 204 assertions**) covers fee separation, discounts/scholarships/exemptions/effective dates, LMS lifecycle/grace/renewal/suspension/refund policy settings, disabled/future-dated fee and institutional exemptions, independent optional-course pricing and compulsory-material access, account/school/grade/publication/tenant boundaries without invoice creation for ineligible courses, tenant-scoped audited exemption management, revenue/refund/transaction/receipt/revenue-share reports, and settings/policy/revenue-share validation.
-- Full suite **351 tests / 10741 assertions** across 61 classes; 390 non-vendor routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared; no dependency, config or env changes. Migration verified on SQLite fresh/rollback/re-apply and fresh temp database (30 migrations / 96 tables); MariaDB CI run pending a push.
+- Full suite **351 tests / 10741 assertions** across 61 classes; 390 non-vendor routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared; no dependency, config or env changes. Migration verified on SQLite fresh/rollback/re-apply and fresh temp database (30 migrations / 96 tables); CI run 51838485917 passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 58 (2026-12-25)
 
@@ -35,7 +35,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 ### Tests
 
 - New `tests/Feature/ParentPortalExperienceTest.php` (**5 tests / 179 assertions**) covers linked-child academic, attendance, LMS, resource, financial and communication views, attendance/report-card filters, accessible performance graphs, guardian SMS/teacher/oversight listings, authorized message recipient prefill, honest empty states, unrelated-child 403 and cross-school/unknown 404 isolation, parent/student credential separation, invoice ownership and `portal.parent.child_accessed` audit rows.
-- Full suite **343 tests / 10490 assertions** across 60 classes; 386 non-vendor routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared; no migration, dependency, config or env changes. Code commit `eff3a47`; MariaDB CI run pending a push.
+- Full suite **343 tests / 10490 assertions** across 60 classes; 386 non-vendor routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared; no migration, dependency, config or env changes. Code commit `eff3a47`; CI run 51838485917 passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 57 (2026-12-25)
 
@@ -52,7 +52,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 ### Tests
 
 - New `tests/Feature/CoursePublicationAndMessagingTest.php` (**2 tests / 139 assertions**) covers the full approval/rejection/resubmission/unpublish lifecycle, status guards, creator/instructor submission, reviewer-only permission boundaries, instructor self-approval denial, tenant 404 isolation, audit logs and approval UI, plus role-scoped recipient visibility and store rejection for students/teachers/parents/inactive/cross-school users, school-wide principal oversight, audited read-only oversight viewing, participant-only replies and non-participant denials.
-- Full suite **338 tests / 10272 assertions** across 59 classes; 377 non-vendor routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules. Migration verified on SQLite with `migrate --force` / `migrate:rollback --step=1` / `migrate --force`; `vendor/bin/pint --dirty --format agent` clean; `view:cache` compiled and cleared. No dependency, config or env changes. Code commit `516ccb3`; MariaDB CI run pending a push.
+- Full suite **338 tests / 10272 assertions** across 59 classes; 377 non-vendor routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules. Migration verified on SQLite with `migrate --force` / `migrate:rollback --step=1` / `migrate --force`; `vendor/bin/pint --dirty --format agent` clean; `view:cache` compiled and cleared. No dependency, config or env changes. Code commit `516ccb3`; CI run 51838485917 passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 56 (2026-12-25)
 
