@@ -11,13 +11,13 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js, PWA)  API client (Bearer token/SDK)    Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (320) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 377 routes
+Laravel 13 ── routes/web.php (329) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 386 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 16 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients)
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients), ParentPortalService (pass 58 child-scoped parent monitoring aggregates)
         ├── Eloquent models (80) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
@@ -47,10 +47,10 @@ SDK and an installable PWA static shell with an offline fallback.
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions |
 | `app/Http/Controllers/Lms` | Courses (pass 57 `CourseController` adds draft/archived -> pending -> published approval workflow with reject/unpublish and reviewer-only `lms.courses.publish`), categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
-| `app/Http/Controllers/Portal` | Student and parent portals |
+| `app/Http/Controllers/Portal` | Student and parent portals (pass 58 expands `ParentPortalController` with 9 child-scoped GET views for report card PDF, timetable, assignments, learning, resources, payments, announcements, teachers and notifications, every child route guarded by guardian-link/tenant checks and `portal.parent.child_accessed` audit) |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers; pass 53 `package_runtime` profile for successful token-authorised SCORM/H5P runtime assets only), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), pass 54 `OpenApiSpecification` (OpenAPI 3.1 contract generated from registered `api.v1.*` routes), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), pass 54 `OpenApiSpecification` (OpenAPI 3.1 contract generated from registered `api.v1.*` routes), pass 58 `ParentPortalService` (child-scoped parent monitoring aggregates), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -63,9 +63,9 @@ SDK and an installable PWA static shell with an offline fallback.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 35 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index` and pass 53 `lms/packages` / exam paper panels) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels and pass 58 expanded `portal/parent` child monitoring views) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step |
-| `tests/Feature` | 59 test classes (338 tests / 10272 assertions) |
+| `tests/Feature` | 60 test classes (343 tests / 10490 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
@@ -1128,6 +1128,24 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `view:cache` compiled/cleared; no dependency/config/env changes. Commit `516ccb3`; MariaDB
   CI run pending a push. Manual WCAG/PDF audits and live provider credentials remain
   outstanding.
+
+  Pass 58 expands the parent monitoring portal and guardian boundaries: new
+  `ParentPortalService` aggregates child-scoped assignments, LMS learning engagement,
+  resources/loans, announcements, guardian SMS history, payments, timetable and teachers;
+  `Portal\ParentPortalController` adds 9 child-scoped GET routes (`portal.parent.report-card`,
+  `.timetable`, `.assignments`, `.learning`, `.resources`, `.payments`, `.announcements`,
+  `.teachers`, `.notifications`) plus enriched child profile/results/attendance views, with
+  guardian-link/tenant checks (403 unrelated, 404 cross-school/unknown or invalid report-card
+  periods), `portal.parent.child_accessed` audits, accessible SVG performance graphs, and
+  parents retaining only `messages.use`/`certificates.view` (no direct e-library downloads).
+  `GET /messages/create?to=` prefills only recipients in
+  `MessageRecipientService::allowedRecipients()`. New `ParentPortalExperienceTest` 5/179;
+  suite **343 tests / 10490 assertions** across 60 classes; 386 routes (329 web + 54 API v1 +
+  2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80
+  models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; `pint` clean,
+  `view:cache` compiled/cleared; no schema, permission, dependency or config/env changes.
+  Code commit `eff3a47`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live
+  provider credentials remain outstanding.
 
 ## 12. Extension points
 

@@ -312,7 +312,8 @@ section/class teachers and enrolled-course instructors; teachers/instructors may
 same-school staff colleagues plus their authorized students/guardians; parents may message
 their children's teachers plus oversight-permission staff; `messages.oversight` roles keep
 school-wide recipient access. Disallowed or inactive same-school recipients fail validation;
-cross-school recipient IDs are ignored.
+cross-school recipient IDs are ignored. Pass 58 makes `GET /messages/create?to={id}` prefill
+only IDs present in the allowed-recipient list.
 
 ## 4. Route-level matrix (selected)
 
@@ -383,6 +384,7 @@ cross-school recipient IDs are ignored.
 | Queue health / failed-job retry or forget | `platform.queue.index`, `platform.queue.retry/forget` | platform access + `platform.queue.manage` (`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles 403); retry/forget use POST with CSRF and `data-confirm`; read-only `queue:health` scheduled check needs no route or permission |
 | Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
 | Message oversight list / read-only thread view | `messages.oversight`, `messages.show` | `messages.oversight` list/read non-participant threads (read-only, audited `message.thread_oversight_viewed`; replies require participation) |
+| Parent monitoring portal (linked-child views) | `portal.parent.index/show/results/report-card/attendance/timetable/assignments/learning/resources/payments/announcements/teachers/notifications/invoices.*` | Authenticated guardian account linked to the child (403 unrelated, 404 cross-school/unknown or invalid report-card periods; audited `portal.parent.child_accessed`); no staff permission required; parents keep `messages.use`/`certificates.view` so e-library downloads are hidden |
 | Compose/reply internal messages | `messages.create/store/reply` | `messages.use` + `MessageRecipientService` relationship allow-list (pass 57); active same-school recipients only |
 | Audit log | `audit.index` | `audit.view` |
 | Audit log CSV export | `audit.export` | `audit.export` (same filters and tenant scoping as the audit screen; platform administrators export all schools; audited `audit.exported`) |
@@ -399,6 +401,17 @@ Portal invoice pages and their payment/online-initiation routes (`portal.student
 `portal.parent.invoices.*`) are limited to the owning student or linked child/invoice;
 `PortalOnlinePaymentRequest` validates `amount` ≤ balance and `payer_phone?`, and initiation
 creates only a pending payment through `PaymentService::initiateOnlinePayment()`.
+
+Pass 58 expands parent portal routes (authenticated guardian + `guardians` record linked to
+the child through `student_guardians`) to child profiles, validated-period report-card PDFs,
+attendance history, timetables, assignments, LMS learning engagement, resource/library
+summaries and loans, payment obligations/history, announcements, teacher/school contacts and
+guardian SMS notification history. Every child route returns 403 for unrelated students, 404
+for cross-school/unknown students or invalid report-card periods, and audits
+`portal.parent.child_accessed`. Parent accounts remain separate from student accounts and
+retain only `messages.use`/`certificates.view` (no `lms.view`), so direct e-library downloads
+are hidden. Staff-side message compose (`GET /messages/create?to={id}`) prefills only
+recipient IDs present in `MessageRecipientService::allowedRecipients()`.
 
 ### REST/JSON API v1 (`/api/v1`)
 

@@ -835,6 +835,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 58 (2026-12-25) expanded the parent monitoring portal and guardian boundaries:
+> `ParentPortalService` and `Portal\ParentPortalController` add 9 child-scoped web routes
+> (`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,
+> `.payments`, `.announcements`, `.teachers`, `.notifications`) with linked-child/tenant
+> checks, `portal.parent.child_accessed` audits, filtered attendance history and report-card
+> period validation. Views cover child profiles, results/PDF report cards, performance
+> graphs (accessible server-rendered SVG), attendance/absence history, SMS notification
+> history, timetables, assignments, LMS engagement, learning resources/loans, payments,
+> announcements, teacher communication and school contacts; parents keep only
+> `messages.use`/`certificates.view` so e-library downloads are hidden, and message compose
+> prefills only authorized recipients from `MessageRecipientService`. New
+> `ParentPortalExperienceTest` **5 tests / 179 assertions**. Suite **343 tests / 10490
+> assertions** across 60 classes; 386 routes (329 web + 54 API v1 + 2 callbacks + 1 CSP
+> report); 29 migrations (26 app + 3 framework), 95 tables, 80 models, 35 factories, 89
+> permissions, 17 roles and 9 schedules; no schema/permission/dependency/config changes.
+> Commit `eff3a47`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live provider
+> credentials remain open.
+>
 > Feature pass 57 (2026-12-25) added explicit course publication approval and internal
 > messaging recipient restrictions: new `courses` approval columns/migration (submitted/approved
 > user FKs + timestamps + review note), `lms.courses.submit/approve/reject/unpublish` routes

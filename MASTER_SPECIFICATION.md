@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-25 (feature pass 57 - course publication approval and messaging recipient restrictions)
+Last updated: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries)
 
 ## 1. Vision
 
@@ -261,8 +261,17 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 
 - Student portal: enrolled courses and LMS fee status, results by year/term, attendance,
   invoices with payment submission (pending verification).
-- Parent portal: children list, per-child results, attendance, invoices with payment
-  submission; strictly limited to linked children.
+- Parent portal (pass 58): children list and child profile with parent-visible contact and
+  enrollment details, results by validated year/term and downloadable report-card PDFs,
+  attendance/absence history with status filter, server-rendered accessible performance
+  graphs, timetable, assignment completion, LMS learning engagement, learning
+  resource/e-library access summaries and physical library loans, payment obligations and
+  history (invoices with pending-only manual/online payment submission), school
+  announcements, teacher communication links and school contacts, guardian SMS notification
+  history and in-app notification status; every child route checks the guardian-student link
+  and tenant, audits `portal.parent.child_accessed`, returns 403 for unrelated children and
+  404 for cross-school/unknown children or invalid report-card periods, and parent/student
+  credentials remain separate.
 - In-app notification inbox for all signed-in users (bell with unread badge, list/unread
   filter, mark read/read-all, safe internal deep links). Notifications are created for
   absences (linked student and guardian accounts), published announcements (audience and
@@ -1484,6 +1493,42 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   migration verified on SQLite fresh/rollback/re-apply; `pint` clean, `view:cache` compiled
   and cleared; no dependency/config/env changes. Code commit `516ccb3`; MariaDB CI run
   pending a push. Manual WCAG/PDF audits and live external credentials remain outstanding.
+
+### 3.46 Parent monitoring portal breadth and guardian boundaries (pass 58)
+
+- New `App\Services\ParentPortalService` provides child-scoped aggregates for assignments
+  (completion/overdue), LMS learning engagement (enrolments, lesson progress, quiz
+  attempts), e-library/physical library resources and loans, published school announcements,
+  guardian SMS history/count for the child, payments and invoice obligations, timetable
+  sessions and teachers/contact recipients. `LmsMaterial` gains `subject()`/`gradeLevel()`
+  relations.
+- `Portal\ParentPortalController` adds 9 child-scoped web routes
+  (`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,
+  `.payments`, `.announcements`, `.teachers`, `.notifications`) plus enriched child profile,
+  results and attendance pages. Every child route verifies the guardian pivot link (403 for
+  unrelated students), enforces tenant ownership (404 cross-school/unknown), audits
+  `portal.parent.child_accessed`, validates attendance status filters, and validates
+  report-card `academic_year_id`/`term_id` against the child's school (404 for invalid
+  periods). Parent accounts without a guardian profile are refused; parent and student
+  credentials remain separate.
+- New/updated views under `resources/views/portal/parent/` cover linked children, profiles,
+  results/report cards, performance graphs (server-rendered SVG with `role="img"` and
+  accessible names, no inline styles/scripts), attendance/absence history, timetables,
+  assignments, learning engagement, resources/loans, payments, announcements, teachers/school
+  contacts, notifications, empty states and shared navigation. Parents retain only
+  `messages.use` and `certificates.view` (no `lms.view`), so direct e-library downloads are
+  hidden; `GET /messages/create?to={id}` safely prefills only recipients present in
+  `MessageRecipientService::allowedRecipients()`.
+- New `ParentPortalExperienceTest` **5 tests / 179 assertions** covers linked-child views,
+  filters/report-card period validation, SVG graph accessibility, SMS/teacher/oversight
+  listings, safe message prefill, empty states, link/tenant boundaries, credential
+  separation, invoice ownership and audit logs. Full suite **343 tests / 10490 assertions**
+  across 60 classes; **386 routes** (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29
+  migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89
+  permissions, 17 roles and 9 schedules; no migration, permission, dependency or config/env
+  changes. `pint` clean, `view:cache` compiled and cleared. Code commit `eff3a47`; MariaDB CI
+  run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  outstanding.
 
 ## 4. Non-functional requirements
 

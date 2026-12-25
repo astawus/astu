@@ -1124,6 +1124,23 @@ four jobs (`tests` 331/9994 on SQLite, `database` migrations/seeders + 331/9994 
 10.11, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
 remain outstanding.
 
+Feature pass 58 (2026-12-25) expanded the parent monitoring portal: new
+`ParentPortalService` and 9 child-scoped web routes add report-card PDFs, timetable,
+assignments, LMS learning engagement, e-library/physical library resources and loans,
+payment obligations/history, announcements, teacher/office contacts and guardian SMS
+notification history; child profile/results/attendance views were enriched with summaries and
+filters. Every child route verifies the guardian pivot link and tenant, audits
+`portal.parent.child_accessed`, returns 403 for unrelated students and 404 for
+cross-school/unknown students or invalid report-card periods. Parents keep only
+`messages.use`/`certificates.view` (no direct e-library downloads), and message compose
+prefills only authorized recipients via `MessageRecipientService`. New
+`ParentPortalExperienceTest` **5 tests / 179 assertions**; suite **343 tests / 10490
+assertions** across 60 classes; 386 non-vendor routes (329 web + 54 API v1 + 2 callbacks + 1
+CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35
+factories, 89 permissions, 17 roles and 9 schedules unchanged; no schema, permission,
+dependency or config/env changes. Code commit `eff3a47`; MariaDB CI run pending a push.
+Manual WCAG/PDF audits and live provider credentials remain open.
+
 Feature pass 57 (2026-12-25) added explicit course publication approval and messaging recipient
 restrictions: draft/archived courses can be submitted to `pending` by course managers, only
 `lms.courses.publish` reviewers (principal, academic director, wildcard admins; removed from

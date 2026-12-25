@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-25 (feature pass 57 - course publication approval and messaging recipient restrictions)
+Last run: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries)
 Command: `php artisan test --compact`
-Result: **338 passed, 10272 assertions, 0 failures** (59 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56 and pass 57 CI runs are pending a push)
+Result: **343 passed, 10490 assertions, 0 failures** (60 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56, pass 57 and pass 58 CI runs are pending a push)
 
 ## 1. Test environment
 
@@ -45,6 +45,7 @@ Result: **338 passed, 10272 assertions, 0 failures** (59 classes, in-memory SQLi
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
 | `ItemAnalysisTest` | 5 | 137 | Pass 56 response entry/objective auto-scoring/written marks, descriptive stats (count/mean/median/population SD/min/max), difficulty, 27% upper/lower discrimination, point-biserial correlation, distractor counts/percentages, unanswered counts, `<4` marked-student warning, absent-student zero totals, unmarked-student response exclusion, written mark bounds, enrollment validation, teacher section authorization, cross-school 404 isolation and rendered response/analysis views |
 | `CoursePublicationAndMessagingTest` | 2 | 139 | Pass 57 course approval workflow (draft -> pending -> published/approved or rejected back to draft with required note, resubmission clearing note, unpublish to archived, status guards, creator/instructor submission, reviewer-only `lms.courses.publish`, instructor self-approval denial, tenant 404, audit rows and approval UI) and messaging recipient restrictions (student assigned-teacher/enrolled-instructor list, teacher authorized students/guardians + colleagues, parent children's teachers + oversight, school-wide principal oversight, inactive/cross-school exclusion, disallowed recipient validation, audited read-only oversight thread view, participant-only reply, non-participant 403 and cross-school 404) |
+| `ParentPortalExperienceTest` | 5 | 179 | Pass 58 linked-child parent portal breadth: child profile, results/report-card PDF period filters, attendance history/status filtering, timetable, assignments, LMS learning engagement, library/e-library resource summaries/loans, payment obligations/history, school announcements, teacher/office contacts, guardian SMS notification history and secure message prefill; accessible server-rendered SVG performance graphs; empty states; unrelated-child 403, cross-school/unknown 404, parent/student credential separation, invoice ownership and `portal.parent.child_accessed` audit rows |
 | `ExamResultsTest` | 4 | 44 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates; exam detail approval history renders approver names (pass 52 `ResultApproval::user()` relation fix) |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
@@ -95,7 +96,7 @@ Result: **338 passed, 10272 assertions, 0 failures** (59 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **338** | **10272** | 59 classes |
+| **Total** | **343** | **10490** | 60 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -151,9 +152,21 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   students. Internal messaging recipients are limited to active, same-school authorized
   relationships (students -> assigned teachers/enrolled-course instructors; teachers/
   instructors -> colleagues plus authorized students/guardians; parents -> children's teachers
-  plus oversight staff; oversight roles school-wide), disallowed/inactive recipients fail
-  validation, non-participant oversight viewing is read-only and audited, and only participants
-  can reply.
+  plus oversight staff; oversight roles school-wide), inactive/cross-school exclusion,
+  disallowed/inactive recipients fail validation, non-participant oversight viewing is
+  read-only and audited, and only participants can reply.
+- **Parent monitoring portal breadth and guardian boundaries (pass 58)**: linked guardians
+  can browse each child's profile, results and validated-period report-card PDFs, filtered
+  attendance/absence history, timetable, assignment completion, LMS learning engagement
+  (lesson progress/quiz attempts), library/e-library resource access summaries and loans,
+  payment obligations/history and owned invoices, published school announcements, teacher
+  communication links and guardian SMS notification history; server-rendered SVG performance
+  graphs carry `role="img"` and accessible names; all child routes verify the guardian pivot
+  link and tenant, audit `portal.parent.child_accessed`, return 403 for unrelated students
+  and 404 for cross-school/unknown students or invalid report-card periods; parent/student
+  accounts remain separate and parents keep only `messages.use`/`certificates.view` so direct
+  e-library downloads are not rendered; `GET /messages/create?to=` prefills only recipients
+  in `MessageRecipientService::allowedRecipients()`.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -510,8 +523,9 @@ vendor\bin\phpunit --filter=PromotionTest
   still 28 migrations, 95 tables, 89 permissions, 17 roles), and pass 57 adds migration
   `2026_12_25_042212_add_publication_approval_to_courses_table` (29 migrations, 95 tables,
   unchanged 89 permissions / 17 roles with `lms.courses.publish` moved from `instructor` to
-  `principal`) verified on SQLite fresh/rollback/re-apply; MariaDB CI verification is pending
-  a push.
+  `principal`) verified on SQLite fresh/rollback/re-apply; pass 58 (parent portal breadth and
+  guardian boundaries) made no schema change (still 29 migrations, 95 tables, 89 permissions,
+  17 roles). MariaDB CI verification for passes 56-58 is pending a push.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -616,7 +630,9 @@ vendor\bin\phpunit --filter=PromotionTest
   passed / 9994 assertions, `lint`, `static`) on 2026-12-24; feature pass 56 (commit `3e64e7c`)
   is covered by a local run of **336 passed / 10131 assertions** across 58 classes on SQLite,
   and feature pass 57 (commit `516ccb3`) by a local run of **338 passed / 10272 assertions**
-  across 59 classes on SQLite (CI runs pending a push); earlier runs retained their three-job
+  across 59 classes on SQLite, and feature pass 58 (commit `eff3a47`) by a local run of
+  **343 passed / 10490 assertions** across 60 classes on SQLite (CI runs pending a push);
+  earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
@@ -704,6 +720,15 @@ vendor\bin\phpunit --filter=PromotionTest
       authorized students/guardians, and a parent sees their children's teachers plus oversight;
       confirm a principal can open a non-participant thread read-only (no reply form,
       `message.thread_oversight_viewed` audit) and posting a reply is forbidden.
+- [ ] Parent portal breadth and guardian boundaries (pass 58): sign in as a linked guardian
+      and open each child's profile, results, report card (valid and invalid year/term
+      periods), attendance history filters, timetable, assignments, learning, resources,
+      payments, announcements, teachers and notifications; confirm unrelated students return
+      403, cross-school/unknown students and invalid periods return 404, empty-linked-parent
+      pages render honest empty states, parent/student accounts cannot open each other's
+      portals, e-library downloads are not offered to parents, `portal.parent.child_accessed`
+      audits are recorded, and `/messages/create?to=<disallowed-id>` does not pre-select an
+      unauthorized recipient.
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1

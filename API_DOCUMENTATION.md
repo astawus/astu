@@ -32,8 +32,13 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **377 routes** (320 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 57 replaced the single course publish toggle with 4
+Authoritative non-vendor route totals: **386 routes** (329 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 58 added 9 child-scoped parent portal web routes
+(`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,
+`.payments`, `.announcements`, `.teachers`, `.notifications`) with linked-child/tenant
+checks and `portal.parent.child_accessed` audits, plus safe `to` recipient prefill on
+`GET /messages/create`; it changes no API v1 route or payload. Pass 57 replaced the single
+course publish toggle with 4
 approval-workflow web routes (`lms.courses.submit/approve/reject/unpublish`, net +3 web
 routes) and added the course approval migration plus messaging recipient restrictions; it
 changes no API v1 route or payload. Pass 54 added 1 public API route (`GET /api/v1/openapi.json`,
@@ -186,10 +191,13 @@ Pass 55 adds no routes, payloads, permissions, schema or config keys:
 `public/assets/pwa/*` are static PWA assets (the service worker registers on HTTPS/localhost
 and never caches API responses or authenticated HTML). Pass 56 (item analysis verification)
 and pass 57 (course publication approval and messaging recipient restrictions) add no API v1
-route or payload changes; pass 57 adds migration
+route or payload changes; pass 58 (parent monitoring portal breadth and guardian boundaries)
+also adds no API v1 route or payload change, only 9 child-scoped parent portal web routes
+(329 web, 386 non-vendor routes total), and the `GET /messages/create?to=` prefill respects
+`MessageRecipientService`. Pass 57 adds migration
 `2026_12_25_042212_add_publication_approval_to_courses_table` (courses approval columns)
 and moves the `lms.courses.publish` grant from `instructor` to `principal` (catalogue remains
-89 permissions / 17 roles), raising web routes to 320 and non-vendor routes to 377.
+89 permissions / 17 roles); pass 58 changes no schema or permission.
 
 ## 2. Authentication model
 
@@ -745,7 +753,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | POST | `/settings/integration` | `settings.integration.update` | integrations.manage |
 | GET | `/audit` | `audit.index` | audit.view |
 | GET | `/audit/export` | `audit.export` | audit.export, throttled `exports` 10/min; streams a filtered UTF-8 CSV (columns `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) using the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`, plus optional `limit` (`1..AUDIT_EXPORT_MAX_ROWS`, default cap 10000) and `after_id` cursor; tenant-scoped (platform administrators export all schools), formula-prefixed cells neutralised, snapshot bounded before writing `audit.exported`, which records filters plus `limit`, `after_id`, `truncated` and `next_after_id`; responses include `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` and (when truncated) `X-IEMS-Export-Next-After-Id`; invalid `limit`/`after_id` fail validation |
-| GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use; pass 57 restricts recipients via `MessageRecipientService` to active same-school authorized relationships (students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> colleagues plus authorized students/guardians; parents -> children's teachers plus oversight staff; oversight roles school-wide), rejecting disallowed/inactive same-school recipients while ignoring cross-school IDs |
+| GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use; pass 57 restricts recipients via `MessageRecipientService` to active same-school authorized relationships (students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> colleagues plus authorized students/guardians; parents -> children's teachers plus oversight staff; oversight roles school-wide), rejecting disallowed/inactive same-school recipients while ignoring cross-school IDs; pass 58 `GET /messages/create?to=<id>` prefills only IDs present in the allowed-recipient list |
 | GET | `/messages/oversight` | `messages.oversight` | messages.oversight (school-scoped list of every conversation with creator, participants, message count and latest message; `q` searches subject, message body or creator name; registered before `{thread}`) |
 | GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; pass 57 non-participant oversight views are read-only and audited `message.thread_oversight_viewed`, and replies still require participation) |
 
@@ -780,9 +788,18 @@ Leaving a secret field blank preserves the existing stored value.
 | POST | `/portal/student/invoices/{invoice}/payments` | `portal.student.invoices.pay` | Student account + ownership |
 | POST | `/portal/student/invoices/{invoice}/payments/initiate` | `portal.student.invoices.initiate` | Student account + ownership |
 | GET | `/portal/parent` | `portal.parent.index` | Guardian account |
-| GET | `/portal/parent/children/{student}` | `portal.parent.show` | Linked child only |
+| GET | `/portal/parent/children/{student}` | `portal.parent.show` | Linked child only (403 unrelated, 404 cross-school/unknown; audited `portal.parent.child_accessed`) |
 | GET | `/portal/parent/children/{student}/results` | `portal.parent.results` | Linked child only |
-| GET | `/portal/parent/children/{student}/attendance` | `portal.parent.attendance` | Linked child only |
+| GET | `/portal/parent/children/{student}/results/report-card` | `portal.parent.report-card` | Linked child only; validated `academic_year_id`/`term_id` (404 invalid; pass 58 PDF) |
+| GET | `/portal/parent/children/{student}/attendance` | `portal.parent.attendance` | Linked child only (`status` filter; pass 58 history) |
+| GET | `/portal/parent/children/{student}/timetable` | `portal.parent.timetable` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/assignments` | `portal.parent.assignments` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/learning` | `portal.parent.learning` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/resources` | `portal.parent.resources` | Linked child only; e-library direct downloads hidden without `lms.view` (pass 58) |
+| GET | `/portal/parent/children/{student}/payments` | `portal.parent.payments` | Linked child only (pass 58 obligations/history) |
+| GET | `/portal/parent/children/{student}/announcements` | `portal.parent.announcements` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/teachers` | `portal.parent.teachers` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/notifications` | `portal.parent.notifications` | Linked child only (pass 58 guardian SMS history/status) |
 | GET | `/portal/parent/children/{student}/invoices/{invoice}` | `portal.parent.invoices.show` | Linked child + matching invoice |
 | POST | `/portal/parent/children/{student}/invoices/{invoice}/payments` | `portal.parent.invoices.pay` | Linked child + matching invoice |
 | POST | `/portal/parent/children/{student}/invoices/{invoice}/payments/initiate` | `portal.parent.invoices.initiate` | Linked child + matching invoice |

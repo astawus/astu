@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**338 tests / 10272 assertions**, 59 classes). Real SMS delivery and real online
+> passes (**343 tests / 10490 assertions**, 60 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -144,6 +144,17 @@ absence SMS and email templates, the student number format and an audit row.
   the school absence-alert switch), published announcements (audience/school scoped, author
   excluded, no duplicates on edit) and verified/rejected payments (linked portal accounts).
   In-app only: no external delivery is implied or claimed.
+- Student and parent portals: student LMS/results/attendance/invoices; parent/guardian
+  linked-child monitoring (pass 58) covers child profile, results and validated-period
+  report-card PDFs, filtered attendance/absence history, timetable, assignments, LMS
+  learning engagement, library/e-library resource summaries and loans, payment obligations/
+  history and owned invoices (pending-only manual/online submission), announcements,
+  teacher/school contacts, guardian SMS notification history and in-app notification
+  status, with accessible server-rendered SVG performance graphs; every child route checks
+  the guardian link and tenant, audits `portal.parent.child_accessed`, returns 403 for
+  unrelated children and 404 for cross-school/unknown records or invalid report-card
+  periods, and parents keep only `messages.use`/`certificates.view` so direct e-library
+  downloads are hidden.
 - Bulk SMS campaigns (`/sms/campaigns`): composer with audiences parents/teachers/staff/
   students, grade/section/guardian-scope/verified/status filters, recipient preview with
   dedupe/missing/invalid counters, live GSM-7/UCS-2 character/segment counter, draft save/
@@ -212,7 +223,7 @@ absence SMS and email templates, the student number format and an audit row.
   ledger records (`finance_adjustments`, `finance.adjust` permission, two web routes, no
   automatic payment/invoice mutation). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 28 after pass 53; 95 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 29 after pass 57; 95 tables; pass 58 adds none) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -417,14 +428,15 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **338 tests / 10272 assertions** across 59 classes covering tenancy, RBAC, two-factor
+  **343 tests / 10490 assertions** across 60 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
   (pass 55), item analysis response recording, statistics, distractors, edge cases and
   section/tenant authorization (pass 56), course publication approval workflow and
   relationship-scoped messaging recipient restrictions with read-only audited oversight
-  (pass 57), file upload safety and
+  (pass 57), expanded parent monitoring portal breadth and guardian boundaries (pass 58),
+  file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including

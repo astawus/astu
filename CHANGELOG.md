@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 58 (2026-12-25)
+
+### Added
+
+- **Parent monitoring portal breadth and guardian boundaries (pass 58)**:
+  - New `App\Services\ParentPortalService` aggregates child-scoped assignments (submitted/graded/pending/overdue), LMS learning engagement (course enrolments, lesson completion, quiz attempts), library/e-library resource access and loans, published school announcements, guardian SMS notification history/count, payment obligations/history, timetable sessions and teacher/contact listings.
+  - `Portal\ParentPortalController` adds 9 child-scoped GET web routes: `GET /portal/parent/children/{student}/results/report-card` (`portal.parent.report-card`, validated `academic_year_id`/`term_id`, 404 for invalid periods, DomPDF report card), `/timetable` (`portal.parent.timetable`), `/assignments` (`portal.parent.assignments`), `/learning` (`portal.parent.learning`), `/resources` (`portal.parent.resources`), `/payments` (`portal.parent.payments`), `/announcements` (`portal.parent.announcements`), `/teachers` (`portal.parent.teachers`) and `/notifications` (`portal.parent.notifications`). Every child route verifies the guardian-student link, enforces tenant ownership, audits `portal.parent.child_accessed`, and returns 403 for unrelated students or 404 for cross-school/unknown records.
+  - Parent portal views add shared navigation and pages for announcements, assignments, attendance history filters, learning, notifications, payments, resources, results, teachers, timetable and child profiles, including server-rendered SVG performance graphs with `role="img"`/`aria-label` and no inline styles/scripts. Parents keep only `messages.use` and `certificates.view` (no `lms.view`), so e-library downloads stay hidden; `LmsMaterial` gains `subject()`/`gradeLevel()` relations.
+  - `MessageController@create` safely prefills `GET /messages/create?to=<id>` only when the requested ID is present in `MessageRecipientService::allowedRecipients()`.
+
+### Tests
+
+- New `tests/Feature/ParentPortalExperienceTest.php` (**5 tests / 179 assertions**) covers linked-child academic, attendance, LMS, resource, financial and communication views, attendance/report-card filters, accessible performance graphs, guardian SMS/teacher/oversight listings, authorized message recipient prefill, honest empty states, unrelated-child 403 and cross-school/unknown 404 isolation, parent/student credential separation, invoice ownership and `portal.parent.child_accessed` audit rows.
+- Full suite **343 tests / 10490 assertions** across 60 classes; 386 non-vendor routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared; no migration, dependency, config or env changes. Code commit `eff3a47`; MariaDB CI run pending a push.
+
 ## [Unreleased] - feature pass 57 (2026-12-25)
 
 ### Added

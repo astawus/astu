@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-25 (feature pass 57 - course publication approval and messaging recipient restrictions) - Test suite: `php artisan test --compact` **338 passed, 10272 assertions** across 59 classes on SQLite locally (CI MariaDB verified through pass 55); 377 routes (320 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 29 migrations (26 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
+Last verified: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries) - Test suite: `php artisan test --compact` **343 passed, 10490 assertions** across 60 classes on SQLite locally (CI MariaDB verified through pass 55; passes 56-58 CI runs pending a push); 386 routes (329 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 29 migrations (26 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
 
 Status legend:
 
@@ -103,6 +103,7 @@ Status legend:
 | 81 | Browser API client SDK (pass 55) | **Verified** | Zero-dependency UMD/global `public/assets/iems-api-client.js` (`IemsApi` 1.0.0) exposes all 54 OpenAPI operationIds as named prototype methods plus `request()`/`operation()`/`setToken()`/`setSchoolId()`/`getToken()`, `IemsApi.operations`, `IemsApi.version` and `IemsApiError`; constructor/call options handle `baseUrl`, `token`, `schoolId`, `headers`, `timeout`, `fetch`, encoded path params, sorted query params with repeated arrays, JSON bodies, case-insensitive `Accept`/`Authorization: Bearer`/`X-School-Id` headers, JSON/text parsing, `AbortController` timeouts, HTTP/network/timeout/missing-param/unknown-operation errors and login/logout token handling; tested in `ClientSdkTest` (3 tests / 65 assertions, Node fake-fetch; skipped when Node is unavailable); no API route/payload/dependency changes |
 | 82 | PWA static-shell baseline (pass 55) | **Verified** | `public/manifest.webmanifest` (`IEMS`, relative `start_url`/`scope`, `standalone`, theme/background colors, 192/512/maskable/apple-touch PNG icons under `public/assets/pwa/`), `public/sw.js` (versioned `iems-static-*` cache precaching static assets only; same-origin `assets/`/`vendor/` GET cache-first with basic/ok caching; network-first navigations with accessible script-free `public/offline.html` fallback; `/api/`, cross-origin, outside-scope and non-GET bypass; never caches API or authenticated HTML), `resources/views/partials/pwa.blade.php` in all 7 HTML layouts and manifest-relative registration in `public/assets/app.js`; existing CSP allows `manifest-src`/`worker-src`; requires HTTPS or localhost; no offline data store/attendance conflict sync/push/native wrapper; tested in `PwaBaselineTest` (5 tests / 93 assertions) |
 | 83 | Item analysis verification and hardening (pass 56) | **Verified** | `ExamController` applies section authorization to exam show/marks/submit/approve/publish/lock, question create/delete, response/analysis views and response storage; written response marks are validated numerically within `0..question marks`; `ItemAnalysisService` aggregates only responses from students with `exam_marks` rows (absent marks count as 0), fixing response/unanswered/distractor skew from unmarked students; new `ItemAnalysisTest` **5 tests / 137 assertions**; full suite 336/10131 across 58 classes; no route/schema/permission/dependency changes |
+| 84 | Parent monitoring portal breadth and guardian boundaries (pass 58) | **Verified** | New `ParentPortalService` and expanded `Portal\ParentPortalController` add 9 child-scoped web routes (`report-card`, `timetable`, `assignments`, `learning`, `resources`, `payments`, `announcements`, `teachers`, `notifications`) covering linked children, student profiles, results/report-card PDFs, attendance history/filtering, timetables, assignments, LMS learning engagement, library/e-library resource summaries and loans, payment obligations/history, school announcements, teacher communication links, and guardian SMS notification history/status. Every route verifies the authenticated guardian is linked to the requested child (403 for unrelated students, 404 for cross-school/unknown), checks the tenant, and audits `portal.parent.child_accessed`; invalid report-card year/term filters return 404. Parents keep only `messages.use`/`certificates.view` (no `lms.view`), so e-library downloads are not offered to parents; message compose prefills only recipients present in `MessageRecipientService::allowedRecipients()`. New `LmsMaterial::subject()`/`gradeLevel()` relations support material display. New `ParentPortalExperienceTest` **5 tests / 179 assertions**; full suite 343/10490 across 60 classes; 386 routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations, 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules; no migration/dependency/config changes |
 
 ## 2. Detail per module
 
@@ -690,6 +691,33 @@ oversight viewing of non-participant threads is read-only, audited
 (`message.thread_oversight_viewed`) and replies remain participant-only. Covered by
 `CoursePublicationAndMessagingTest` (2 tests / 139 assertions).
 
+### Parent monitoring portal breadth and guardian boundaries — Verified (pass 58)
+`Portal\ParentPortalController` and new `App\Services\ParentPortalService` expand the
+guardian portal with 9 child-scoped GET web routes: `portal.parent.report-card` (validated
+`academic_year_id`/`term_id`, 404 for invalid periods, DomPDF report card),
+`portal.parent.timetable`, `portal.parent.assignments`, `portal.parent.learning`,
+`portal.parent.resources`, `portal.parent.payments`, `portal.parent.announcements`,
+`portal.parent.teachers` and `portal.parent.notifications`, alongside the existing
+child profile (`show`), results, attendance history (status filter), linked-child invoices
+and pending-only manual/online payment submission. Views cover linked children, student
+profiles, results and report-card downloads, attendance/absence history, guardian SMS
+notification history where permitted, examinations, academic reports, server-rendered SVG
+performance graphs with accessible names, timetables, assignment completion, LMS learning
+engagement, learning resource/library access summaries, payment obligations/history, school
+announcements, teacher communication links and school contact information. Every child
+route validates the guardian link (`guardian.students` pivot), tenant ownership and audits
+`portal.parent.child_accessed`; unrelated students return 403, cross-school/unknown students
+return 404, and a parent account without a guardian profile is refused. Parent/student login
+accounts remain separate (student credentials cannot open parent routes and vice versa).
+Parents keep only `messages.use` and `certificates.view` (no `lms.view`), so e-library direct
+downloads are hidden; `LmsMaterial` adds `subject()`/`gradeLevel()` relations for resource
+display. `GET /messages/create?to={userId}` prefills only IDs present in
+`MessageRecipientService::allowedRecipients()`. Covered by `ParentPortalExperienceTest`
+(5 tests / 179 assertions: linked-child views, filters/report-card period validation, SVG
+graph accessibility, SMS/teacher/office listing, safe message prefill, empty states,
+link/tenant boundaries, parent/student credential separation, invoice ownership and
+`portal.parent.child_accessed` audits).
+
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
@@ -1079,7 +1107,11 @@ migrations/seeders + 331/9994, `lint`, `static`); no schema, route, permission, 
 schedule, config/env or dependency changes (still 28 migrations, 95 tables, 89 permissions,
 17 roles). Feature pass 56 was verified locally only so far (`tests` 336/10131 across 58
 classes on SQLite; CI for pass 56 pending a push); no schema/route/permission/dependency
-changes (still 28 migrations, 95 tables, 89 permissions, 17 roles).
+changes (still 28 migrations, 95 tables, 89 permissions, 17 roles). Feature pass 57 was
+verified locally (`tests` 338/10272 across 59 classes; 29 SQLite-verified migrations, 95
+tables), and feature pass 58 was verified locally (`tests` 343/10490 across 60 classes; 386
+routes, 29 migrations, 95 tables, 89 permissions, 17 roles); CI runs for passes 57-58 remain
+pending a push.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1095,7 +1127,7 @@ changes (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 377 routes: 320 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 386 routes: 329 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help

@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (377 routes: 320 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (386 routes: 329 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 29 migrations (26 application + 3 framework), 95 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (338 tests / 10272 assertions / 59 test classes at last verification).
+  should match it (343 tests / 10490 assertions / 60 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,27 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 58 (2026-12-25) expanded the parent monitoring portal and guardian
+  boundaries: new `ParentPortalService` and 9 child-scoped parent portal web routes
+  (`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,
+  `.payments`, `.announcements`, `.teachers`, `.notifications`) add linked-child profiles,
+  results/report-card PDFs, filtered attendance history, timetables, assignments, LMS learning
+  engagement, learning resources/loans, payments, announcements, teacher/school contacts and
+  guardian SMS notification history; server-rendered SVG performance graphs are accessible
+  without inline styles/scripts. Every child route verifies the guardian link and tenant,
+  audits `portal.parent.child_accessed`, returns 403 for unrelated students and 404 for
+  cross-school/unknown students or invalid report-card periods; parents keep only
+  `messages.use`/`certificates.view` (no direct e-library downloads) and
+  `/messages/create?to=` prefills only authorized recipients. New `ParentPortalExperienceTest`
+  5 tests / 179 assertions; suite **343 tests / 10490 assertions** across 60 classes; 386
+  routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations, 95 tables, 80
+  models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged. No migration,
+  permission, dependency or config/env changes; MariaDB CI run pending a push. Limits
+  unchanged: manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site credentials
+  (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding; parent
+  views are read-only summaries plus existing pending-only invoice payment submission, and
+  school fee vs LMS billing/revenue-sharing separation (module 40) remains to be implemented.
 
 - Feature pass 57 (2026-12-25) added explicit course publication approval and internal
   messaging recipient restrictions: new migration
