@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (317 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (333 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (54 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -32,8 +32,12 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **386 routes** (329 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 58 added 9 child-scoped parent portal web routes
+Authoritative non-vendor route totals: **390 routes** (333 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 59 added 4 fee-exemption web routes
+(`finance.exemptions.index/store/toggle/destroy`, under `finance.manage`) with no API v1
+route additions; `GET /api/v1/portal/student/courses` additively includes LMS fee policy
+and access metadata, and portal/API invoice actions enforce same-school ownership. Pass 58
+added 9 child-scoped parent portal web routes
 (`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,
 `.payments`, `.announcements`, `.teachers`, `.notifications`) with linked-child/tenant
 checks and `portal.parent.child_accessed` audits, plus safe `to` recipient prefill on
@@ -193,11 +197,18 @@ and never caches API responses or authenticated HTML). Pass 56 (item analysis ve
 and pass 57 (course publication approval and messaging recipient restrictions) add no API v1
 route or payload changes; pass 58 (parent monitoring portal breadth and guardian boundaries)
 also adds no API v1 route or payload change, only 9 child-scoped parent portal web routes
-(329 web, 386 non-vendor routes total), and the `GET /messages/create?to=` prefill respects
+(329 web at pass 58), and the `GET /messages/create?to=` prefill respects
 `MessageRecipientService`. Pass 57 adds migration
 `2026_12_25_042212_add_publication_approval_to_courses_table` (courses approval columns)
 and moves the `lms.courses.publish` grant from `instructor` to `principal` (catalogue remains
-89 permissions / 17 roles); pass 58 changes no schema or permission.
+89 permissions / 17 roles); pass 58 changes no schema or permission. Pass 59 adds migration
+`2026_12_25_070000_add_billing_policy_and_reporting_support.php` (`fee_exemptions` plus
+optional-course pricing, fee-structure effective date and invoice category/course/discount/
+scholarship columns; 30 migrations, 96 tables), adds 4 fee-exemption web routes
+(`finance.exemptions.index/store/toggle/destroy` under existing `finance.manage`; 333 web,
+390 non-vendor routes total), and changes no API v1 route, permission or role; `GET
+/api/v1/portal/student/courses` gains additive `lms_fee_status`, `lms_policy` and per-course
+`access` fields.
 
 ## 2. Authentication model
 
@@ -696,11 +707,23 @@ mutation records are audited (`library.loan_renewed`, `library.copy_status_chang
 | POST | `/finance/scholarships` | `finance.scholarships.store` | finance.manage |
 | POST | `/finance/scholarships/{scholarship}/toggle` | `finance.scholarships.toggle` | finance.manage |
 | DELETE | `/finance/scholarships/{scholarship}` | `finance.scholarships.destroy` | finance.manage |
+| GET/POST | `/finance/fee-exemptions` | `finance.exemptions.index/store` | finance.manage (pass 59; tenant-scoped exemption list and creation: same-school active student, category `lms_access\|optional_course\|school_fees\|all`, reason, optional academic year/validity window; audits `finance.fee_exemption_created`) |
+| POST | `/finance/fee-exemptions/{feeExemption}/toggle` | `finance.exemptions.toggle` | finance.manage (tenant-scoped active/inactive toggle; audits `finance.fee_exemption_status_changed`) |
+| DELETE | `/finance/fee-exemptions/{feeExemption}` | `finance.exemptions.destroy` | finance.manage (tenant-scoped delete; audits `finance.fee_exemption_deleted`; never rewrites existing invoices) |
 
-Invoice categories: `school_fees`, `lms`, `library_fine`, `other` (manual creation,
-filtering and display). Library late-return fines are created as unpaid `library_fine`
+Invoice categories: `school_fees`, `lms`, `library_fine`, `optional_course` (pass 59
+independent optional/public course pricing), `other` (manual creation, filtering and display;
+invoices also carry `fee_category`, `billing_period`, `course_id`, `discount_amount` and
+`scholarship_amount`). Library late-return fines are created as unpaid `library_fine`
 invoices with `LIB-` numbers and remain pending manual finance verification; returning the
-book does not settle the fine.
+book does not settle the fine. Pass 59 separates LMS access fees (`category=lms`,
+`fee_category=lms_access`, `LMS-` numbering, default 500 ETB configured in school Settings
+with billing period/effective/due/grace/validity/renewal/suspension/refund policy) from
+school fees; fee structures accept admission/registration/tuition/examination/laboratory/
+library/transport/boarding/uniform/lms/other categories and an `effective_date`. Optional
+courses with `optional_pricing_enabled` (or `course_type=public` with a positive price)
+create separate `optional_course` invoices; compulsory school-provided materials remain
+accessible regardless of optional LMS fee status.
 
 Payment payload: `amount` (≤ invoice balance), `method` (one of `Payment::METHODS`),
 `provider_transaction_id?`, `reference?`, `payer_phone?`, `paid_at?` (not future), `notes?`.
@@ -715,9 +738,27 @@ submitted on a new payment. The "Release reference" action is shown on the Payme
 only to verifiers (`finance.verify`) for rejected rows that still have a transaction ID.
 
 Bulk invoice generation payload: `academic_year_id` (must belong to the active school).
-Creates one `school_fees` invoice per active student and each active structure matching
-their grade (or a school-wide structure with no grade), skipping existing student/structure
-pairs and inactive students; flashes a warning when nothing is created.
+Creates one invoice per active student and each active structure matching their grade (or a
+school-wide structure with no grade), skipping future-dated structures and existing
+student/structure pairs, inactive students and active `FeeExemption` matches; separates LMS
+access fees from school fees, applies configured school/LMS discount percentages and active
+scholarships, marks zero-payable invoices paid and flashes a warning when nothing is created.
+Pass 59 fee structure payloads accept the extended `FeeController::CATEGORIES` and optional
+`effective_date`. School Settings (`/settings/school`) additionally accept the LMS fee policy
+(`lms_access_fee` default 500, `lms_access_enabled`, `lms_fee_required_for_paid_courses`,
+`lms_billing_period` `one_time|monthly|per_semester|annual|other`, `lms_effective_date`,
+`lms_due_date`, `lms_due_days`, `lms_grace_period_days`, `lms_validity_days`,
+`lms_renewal_enabled`, `lms_suspension_rule` `suspend_after_grace|immediate|none`,
+`lms_refund_policy` `administrative_review|no_refund|pro_rata`, `lms_discount_percent`,
+`school_fee_discount_percent`, `optional_course_billing_period` default `one_time`,
+`lms_compulsory_materials_exempt`); `GET/POST /finance/settings` additionally accepts
+report-only revenue-share settings (`revenue_share_enabled` default false,
+`admin_revenue_percent`, `instructor_revenue_percent`, combined ≤100%). Pass 59 finance
+reports (`GET /reports` finance section / `finance.reports`) show mutually exclusive revenue
+streams (school fees, LMS, optional course, registration, other), billed/collected/
+outstanding, discounts, scholarships, refunds, active exemptions, payment-method/category/
+grade summaries, verified daily/monthly/annual transactions, receipts and opt-in revenue
+shares.
 
 Refund payload: `amount` + `reason` (required). Refunds may only be requested against
 `verified` payments and cannot exceed the payment's remaining refundable balance (pending and
@@ -911,11 +952,11 @@ failures return `403`; route-bound records outside the school return `404`.
 | GET | `/api/v1/portal/student/profile` | Linked student profile + school |
 | GET | `/api/v1/portal/student/results` | Published results; optional `academic_year_id` |
 | GET | `/api/v1/portal/student/attendance` | Paginated attendance records + totals |
-| GET | `/api/v1/portal/student/courses` | LMS enrollments + fee status (`has_paid_lms_fee`, `lms_fee`, outstanding invoice) |
+| GET | `/api/v1/portal/student/courses` | LMS enrollments + fee status (`has_paid_lms_fee`, `lms_fee`, outstanding invoice); pass 59 adds `lms_fee_status`, `lms_policy` and per-enrollment `access` metadata (compulsory materials remain accessible without LMS payment) |
 | GET | `/api/v1/portal/student/library-loans` | Own library loans (newest first, `per_page` default 20 max 100, optional `status=borrowed|returned|lost`) with `summary` (`active`, `overdue`, `estimated_fine_total`), computed loan fields including `accrued_fine_days` and read-only linked `fine_invoice` |
 | GET | `/api/v1/portal/student/invoices` | Own invoices with payments |
-| GET | `/api/v1/portal/student/invoices/{invoice}` | Own invoice; `403` if another student's invoice |
-| POST | `/api/v1/portal/student/invoices/{invoice}/payments` | Submit a pending manual payment (same payload as staff payment endpoint, ownership enforced) |
+| GET | `/api/v1/portal/student/invoices/{invoice}` | Own invoice; `403` if another student's or another school's invoice (pass 59) |
+| POST | `/api/v1/portal/student/invoices/{invoice}/payments` | Submit a pending manual payment (same payload as staff payment endpoint, ownership and same-school checks enforced) |
 | POST | `/api/v1/portal/student/invoices/{invoice}/payments/initiate` | Initiate an online (live or sandbox) payment. Payload: `amount` (≤ balance), `payer_phone?`. Creates only a pending `Payment`; provider callback cannot verify it |
 | GET | `/api/v1/portal/parent/children` | Linked children for the guardian account, with guardian summary including `phone_verified` flag |
 | GET | `/api/v1/portal/parent/children/{student}/results` | Linked child only |

@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (386 routes: 329 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (390 routes: 333 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 29 migrations (26 application + 3 framework), 95 tables
+- `DATABASE_SCHEMA.md` reflects the 30 migrations (27 application + 3 framework), 96 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (343 tests / 10490 assertions / 60 test classes at last verification).
+  should match it (351 tests / 10741 assertions / 61 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,31 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 59 (2026-12-25) implemented modules 40 and 42: migration
+  `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `fee_exemptions` and
+  billing/reporting columns (30 migrations, 96 tables; verified on SQLite fresh/rollback/re-apply
+  and fresh temp database; MariaDB CI pending a push). Fee structures use
+  admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/
+  LMS/other categories with effective dates; invoice generation separates LMS (`category=lms`)
+  from school fees, applies active exemptions/discounts/scholarships and skips future-dated
+  structures while preserving existing invoices. School Settings configure LMS access fee
+  amount/period/effective/due dates/grace/validity/renewal/suspension/refund policy and
+  optional-course billing; `LmsAccessService` gates paid access only on verified payments and
+  checks active student/school, course publication/grade/tenant eligibility, enrolment and
+  exemptions, while compulsory school-provided materials stay accessible without LMS payment.
+  Opted-in/public paid courses get independent `optional_course` invoices. Tenant-scoped
+  audited exemption CRUD and expanded finance reports (exclusive revenue streams, refunds,
+  discounts/scholarships, daily/monthly/annual verified transactions, receipts, school summary,
+  opt-in revenue shares ≤100% combined) are covered by `BillingPolicyAndReportingTest` 8 tests
+  / 204 assertions. Suite **351 tests / 10741 assertions** across 61 classes; 390 routes (333
+  web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations (27 app + 3 framework), 96
+  tables, 81 models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; no new
+  permissions/roles/dependencies/config/env keys. Limits unchanged: manual WCAG/PDF audits
+  (K-61/K-40), live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume
+  tuning and restore drills remain outstanding; refund policy values are configuration metadata
+  and refunds remain administrative records against verified payments, and revenue-share
+  figures are report-only display amounts (no ledger payouts).
 
 - Feature pass 58 (2026-12-25) expanded the parent monitoring portal and guardian
   boundaries: new `ParentPortalService` and 9 child-scoped parent portal web routes

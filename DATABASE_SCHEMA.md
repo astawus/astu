@@ -5,8 +5,8 @@ Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additiv
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
 `database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php` and
-`database/migrations/2026_12_25_*.php` (29 migrations on disk: 26 application + 3 framework;
-95 tables).
+`database/migrations/2026_12_25_*.php` (30 migrations on disk: 27 application + 3 framework;
+96 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -101,7 +101,17 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   or schema change (still 29 migrations = 26 application + 3 framework, 95 tables, 80 models,
   35 factories, 89 permissions / 17 roles); it reads existing guardian-student, enrolment,
   attendance, exam, LMS, library, finance, timetable and message tables and adds no new
-  persistence.
+  persistence. Pass 59 (school-fee/LMS billing separation, LMS fee policy and finance
+  reporting) adds `2026_12_25_070000_add_billing_policy_and_reporting_support.php`:
+  `courses.optional_pricing_enabled` (boolean default false), `fee_structures.effective_date`
+  (nullable date), `invoices.course_id` (nullable FK to `courses`, null on delete),
+  `invoices.fee_category` (nullable string 40), `invoices.billing_period` (nullable string
+  30), `invoices.discount_amount`/`scholarship_amount` (`decimal(12,2)` default 0), index
+  `invoices_student_category_course_index` on `(school_id, student_id, category, course_id)`,
+  and the new `fee_exemptions` table (30 migrations = 27 application + 3 framework, 96
+  tables, 81 models, 36 factories, unchanged 89 permissions / 17 roles); verified on SQLite
+  fresh/rollback/re-apply and fresh temp database, with MariaDB CI verification pending a
+  push.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -430,9 +440,13 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 ### `courses`
 `school_id`, `category_id`, `subject_id`, `grade_level_id`, `instructor_id`, `code`,
 `title`, `description`, `objectives`, `prerequisites`, `thumbnail_path`, `price`, `currency`,
-`is_free`, `course_type`, `duration_hours`, `status`, `published_at`, `created_by`;
-pass 57 adds nullable `submitted_by`, `approved_by` (users, null on delete), `submitted_at`,
-`approved_at`, `publication_note`; unique `(school_id, code)`.
+`is_free`, `optional_pricing_enabled` (boolean default false, pass 59), `course_type`,
+`duration_hours`, `status`, `published_at`, `created_by`; pass 57 adds nullable
+`submitted_by`, `approved_by` (users, null on delete), `submitted_at`, `approved_at`,
+`publication_note`; unique `(school_id, code)`. Pass 59 `optional_pricing_enabled` (or
+`course_type=public` with `price > 0`) makes a paid course use independent
+`optional_course` invoices at the course price instead of the single LMS access fee; free
+compulsory courses/materials remain accessible.
 
 ### `course_enrollments`
 `school_id`, `course_id`, `student_id`, `status`, `enrolled_by`, `enrolled_at`,
@@ -546,18 +560,37 @@ indexes `(school_id, status, due_date)`, `(school_id, student_id, status)` and
 ## 9. Finance and analytics (`000008`)
 
 ### `fee_types`
-`school_id`, `name`, `code`, `category`, `is_active`.
+`school_id`, `name`, `code`, `category`, `is_active`. `FeeController::CATEGORIES` accepts
+`admission`, `tuition`, `registration`, `examination`, `laboratory`, `library`, `transport`,
+`boarding`, `uniform`, `lms` and `other`.
 
 ### `fee_structures`
 `school_id`, `fee_type_id`, `academic_year_id`, `grade_level_id`, `name`, `amount`,
-`currency`, `billing_period`, `due_date`, `is_active`.
+`currency`, `billing_period`, `due_date`, `is_active`; pass 59 adds nullable
+`effective_date` (structures dated in the future are skipped during invoice generation until
+the date is reached).
 
 ### `invoices`
-`school_id`, `student_id`, `academic_year_id`, `fee_structure_id`, `category`
-(`school_fees|lms|library_fine|other`), `invoice_number` (unique), `description`, `amount`,
-`amount_paid`, `balance`, `currency`, `due_date`, `period_start`, `period_end`, `status`
-(`unpaid|partial|paid|cancelled`), `issued_by`; indexes `(school_id, student_id, status)`,
-`(school_id, academic_year_id, invoice_number)` and `(school_id, status)` (pass 27).
+`school_id`, `student_id`, `academic_year_id`, `fee_structure_id`, pass 59 `course_id`
+(nullable FK → `courses`, null on delete), `category` (`school_fees|lms|library_fine|
+optional_course|other`), pass 59 `fee_category` (nullable string 40, e.g. `lms_access`,
+`optional_course`, or a school-fee category), pass 59 `billing_period` (nullable string 30),
+`invoice_number` (unique), `description`, `amount`, pass 59 `discount_amount` and
+`scholarship_amount` (`decimal(12,2)` default 0), `amount_paid`, `balance`, `currency`,
+`due_date`, `period_start`, `period_end`, `status` (`unpaid|partial|paid|cancelled`),
+`issued_by`; indexes `(school_id, student_id, status)`, `(school_id, academic_year_id,
+invoice_number)`, `(school_id, status)` (pass 27) and pass 59
+`invoices_student_category_course_index` on `(school_id, student_id, category, course_id)`.
+
+### `fee_exemptions` (pass 59, migration `2026_12_25_070000`)
+`school_id` (FK → `schools`, cascade delete), `student_id` (FK → `students`, cascade delete),
+`academic_year_id` (nullable FK, null on delete), `fee_category` (string 40, default
+`lms_access`; `lms_access|optional_course|school_fees|all`), `reason`, `valid_from`/`valid_to`
+(nullable dates), `is_active` (boolean default true), `approved_by` (nullable FK → `users`,
+null on delete), timestamps; index `fee_exemptions_lookup_index` on `(school_id, student_id,
+fee_category, is_active)`. Exemptions are tenant-scoped, managed through
+`finance.exemptions.*` under existing `finance.manage`, audited on create/toggle/delete and
+never rewrite existing invoices.
 
 ### `payments`
 `school_id`, `invoice_id`, `student_id`, `amount`, `method`, `provider_transaction_id`,
@@ -675,5 +708,6 @@ records honest delivery state/audits.
 | SCORM/H5P package and progress integrity (pass 53) | One package per lesson; package scanner allows only HTML/JS/SVG active assets while blocking PHP/server scripts, traversal, nested/encrypted archives, expansion limits and malware; SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) with an existing launchable entry; H5P requires root `h5p.json` + `content/content.json`, valid transitive libraries and no dependency cycles. Runtime assets require a valid short-lived HMAC token bound to package/school/user and revalidate active user plus current course-manager/enrolment access; playback is a sandboxed iframe (`sandbox="allow-scripts"`). Progress validates source/statuses/score bounds and student enrolment, never fakes completion, marks the lesson complete only when completed, and audits install/delete/launch/progress |
 | Course publication approval integrity (pass 57) | `Lms\CourseController` permits submission only from `draft`/`archived` to `pending` (clearing prior approval metadata/note), approval/rejection only from `pending` (rejection requires a note of max 1000 chars and returns `draft`), and unpublish only from `published` to `archived` while keeping existing `course_enrollments`; approval/rejection/unpublish require `lms.courses.publish`, tenant/cross-school checks return 404, and actions audit `lms.course_submitted_for_publication`, `lms.course_publication_approved`, `lms.course_publication_rejected` and `lms.course_unpublished` |
 | Parent portal child-scoping (pass 58) | `Portal\ParentPortalController` reads only children linked through the guardian `students` pivot and enforces tenant ownership on every child route (403 for unrelated students, 404 for cross-school/unknown students or invalid report-card periods); `portal.parent.child_accessed` audits capture guardian, child and section; parent and student portal accounts remain separate; `ParentPortalService` scopes assignments, learning, library/e-library resources, announcements, guardian SMS history, payments, timetable and teacher lookups to the selected child's school/records |
+| Billing separation, LMS fee policy and exemptions (pass 59) | `FinanceService::generateInvoices()` skips future-dated fee structures, separates LMS access fees (`category=lms`, `fee_category=lms_access`, `LMS-` numbers) from school fees, applies active same-school `fee_exemptions` (category `lms_access`/`optional_course`/`school_fees`/`all`, optional academic year/validity window), configured discount percentages and active scholarships, marks zero-payable invoices paid and never rewrites existing invoices; `LmsAccessService` gates paid access only on verified payments (pending/sandbox/manual submissions never unlock), enforces billing-period/effective/due/grace/validity/renewal/suspension/refund policy plus active student/school, published same-school grade-eligible course and active enrolment, and always keeps compulsory school-provided materials accessible without LMS payment; only payment-gated denials create invoices (`payment_required=false` decisions never invoice); optional/public paid courses (`courses.optional_pricing_enabled` or `course_type=public` with positive price) create independent `optional_course` invoices; portal/API invoice actions enforce same-school ownership and finance exemption management is tenant-scoped and audited |
 | Messaging recipient rules (pass 57) | `MessageRecipientService` returns only active, same-school, non-self users connected by role/relationship: students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> same-school staff plus authorized students/guardians; parents -> children's teachers plus oversight staff; `messages.oversight` roles retain school-wide recipients; `MessageController` rejects disallowed/inactive same-school recipients, ignores cross-school IDs, audits non-participant oversight thread views (`message.thread_oversight_viewed`) and forbids non-participant replies |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

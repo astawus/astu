@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries)
+Last run: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42)
 Command: `php artisan test --compact`
-Result: **343 passed, 10490 assertions, 0 failures** (60 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56, pass 57 and pass 58 CI runs are pending a push)
+Result: **351 passed, 10741 assertions, 0 failures** (61 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56, pass 57, pass 58 and pass 59 CI runs are pending a push)
 
 ## 1. Test environment
 
@@ -46,6 +46,7 @@ Result: **343 passed, 10490 assertions, 0 failures** (60 classes, in-memory SQLi
 | `ItemAnalysisTest` | 5 | 137 | Pass 56 response entry/objective auto-scoring/written marks, descriptive stats (count/mean/median/population SD/min/max), difficulty, 27% upper/lower discrimination, point-biserial correlation, distractor counts/percentages, unanswered counts, `<4` marked-student warning, absent-student zero totals, unmarked-student response exclusion, written mark bounds, enrollment validation, teacher section authorization, cross-school 404 isolation and rendered response/analysis views |
 | `CoursePublicationAndMessagingTest` | 2 | 139 | Pass 57 course approval workflow (draft -> pending -> published/approved or rejected back to draft with required note, resubmission clearing note, unpublish to archived, status guards, creator/instructor submission, reviewer-only `lms.courses.publish`, instructor self-approval denial, tenant 404, audit rows and approval UI) and messaging recipient restrictions (student assigned-teacher/enrolled-instructor list, teacher authorized students/guardians + colleagues, parent children's teachers + oversight, school-wide principal oversight, inactive/cross-school exclusion, disallowed recipient validation, audited read-only oversight thread view, participant-only reply, non-participant 403 and cross-school 404) |
 | `ParentPortalExperienceTest` | 5 | 179 | Pass 58 linked-child parent portal breadth: child profile, results/report-card PDF period filters, attendance history/status filtering, timetable, assignments, LMS learning engagement, library/e-library resource summaries/loans, payment obligations/history, school announcements, teacher/office contacts, guardian SMS notification history and secure message prefill; accessible server-rendered SVG performance graphs; empty states; unrelated-child 403, cross-school/unknown 404, parent/student credential separation, invoice ownership and `portal.parent.child_accessed` audit rows |
+| `BillingPolicyAndReportingTest` | 8 | 204 | Pass 59 modules 40 and 42: fee-type categories/effective-dated structures, LMS/school-fee invoice separation, discounts/scholarships/active exemptions and zero-payable handling, idempotent generation preserving existing invoices, LMS policy/lifecycle/grace/renewal/suspension/refund settings and period cycle roll-forward, disabled/future-dated fee and institutional exemptions, independent optional/public-course pricing (`course_id` invoices), compulsory school-provided material access, active student/school/published/grade/tenant/enrolment boundaries without invoice creation for ineligible courses, tenant-scoped audited exemption CRUD, exclusive revenue streams/refunds/discounts/scholarships/transactions/receipts/school summary/revenue-share reports, and settings/policy/revenue-share ≤100% validation |
 | `ExamResultsTest` | 4 | 44 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates; exam detail approval history renders approver names (pass 52 `ResultApproval::user()` relation fix) |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
@@ -96,7 +97,7 @@ Result: **343 passed, 10490 assertions, 0 failures** (60 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **343** | **10490** | 60 classes |
+| **Total** | **351** | **10741** | 61 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -167,6 +168,23 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   accounts remain separate and parents keep only `messages.use`/`certificates.view` so direct
   e-library downloads are not rendered; `GET /messages/create?to=` prefills only recipients
   in `MessageRecipientService::allowedRecipients()`.
+- **School-fee/LMS billing separation, LMS fee policy and separate finance reporting
+  (pass 59, modules 40 and 42)**: fee structures cover admission/tuition/registration/
+  examination/laboratory/library/transport/boarding/uniform/lms/other with effective dates;
+  invoice generation skips future structures, separates LMS access fees from school fees,
+  applies active exemptions/discounts/scholarships, marks zero-payable invoices paid and
+  preserves existing invoices. School Settings configure the LMS access fee (default 500
+  ETB), billing period, effective/due dates, grace/validity, renewal, suspension/refund
+  policy, discounts, optional-course billing and compulsory-material exemption;
+  `LmsAccessService` grants paid access only from verified payments and active
+  student/school, published same-school grade-eligible course and active enrolment, keeps
+  compulsory school-provided materials accessible without LMS payment, and invoices only
+  payment-gated denials. Opted-in/public paid courses create independent `optional_course`
+  invoices. Exemption CRUD is tenant-scoped and audited; finance reports show mutually
+  exclusive revenue streams (school fees, LMS, optional course, registration, other, total),
+  refunds, discounts/scholarships, active exemptions, payment methods, verified daily/
+  monthly/annual transactions, receipts, school summary and opt-in admin/instructor
+  revenue-share display (combined ≤100%).
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -525,7 +543,11 @@ vendor\bin\phpunit --filter=PromotionTest
   unchanged 89 permissions / 17 roles with `lms.courses.publish` moved from `instructor` to
   `principal`) verified on SQLite fresh/rollback/re-apply; pass 58 (parent portal breadth and
   guardian boundaries) made no schema change (still 29 migrations, 95 tables, 89 permissions,
-  17 roles). MariaDB CI verification for passes 56-58 is pending a push.
+  17 roles); pass 59 adds migration
+  `2026_12_25_070000_add_billing_policy_and_reporting_support.php` (30 migrations = 27
+  application + 3 framework, 96 tables, 81 models, 36 factories, unchanged 89 permissions /
+  17 roles) verified on SQLite fresh/rollback/re-apply and a fresh temp database. MariaDB CI
+  verification for passes 56-59 is pending a push.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -630,8 +652,10 @@ vendor\bin\phpunit --filter=PromotionTest
   passed / 9994 assertions, `lint`, `static`) on 2026-12-24; feature pass 56 (commit `3e64e7c`)
   is covered by a local run of **336 passed / 10131 assertions** across 58 classes on SQLite,
   and feature pass 57 (commit `516ccb3`) by a local run of **338 passed / 10272 assertions**
-  across 59 classes on SQLite, and feature pass 58 (commit `eff3a47`) by a local run of
-  **343 passed / 10490 assertions** across 60 classes on SQLite (CI runs pending a push);
+  across 59 classes on SQLite, feature pass 58 (commit `eff3a47`) by a local run of
+  **343 passed / 10490 assertions** across 60 classes on SQLite, and feature pass 59 by a
+  local run of **351 passed / 10741 assertions** across 61 classes on SQLite (CI runs pending
+  a push);
   earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
@@ -729,6 +753,16 @@ vendor\bin\phpunit --filter=PromotionTest
       portals, e-library downloads are not offered to parents, `portal.parent.child_accessed`
       audits are recorded, and `/messages/create?to=<disallowed-id>` does not pre-select an
       unauthorized recipient.
+- [ ] Billing policy and reporting (pass 59): configure the LMS access fee/period/grace/
+      validity/renewal/suspension/refund settings in Settings, generate invoices and confirm
+      school fees and LMS access fees are separate with configured discounts/scholarships;
+      create an active `lms_access` exemption for a student and confirm it grants access
+      without an invoice; opt a public paid course into independent optional pricing and
+      confirm a separate `optional_course` invoice; enroll in a free/compulsory course and
+      confirm materials remain accessible without LMS payment; submit a payment and confirm
+      the course stays locked until finance verifies it; open `/finance/reports` and confirm
+      exclusive revenue streams, refunds, transaction totals, receipts and revenue-share
+      section (hidden until enabled, combined ≤100%).
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1

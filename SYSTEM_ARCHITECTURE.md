@@ -11,17 +11,17 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js, PWA)  API client (Bearer token/SDK)    Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (329) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 386 routes
+Laravel 13 ── routes/web.php (333) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 390 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 16 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients), ParentPortalService (pass 58 child-scoped parent monitoring aggregates)
-        ├── Eloquent models (80) + BelongsToSchool global scope
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients), ParentPortalService (pass 58 child-scoped parent monitoring aggregates), LmsAccessService (pass 59 configurable LMS fee lifecycle/access policy, invoices, optional-course pricing and compulsory-material safeguards)
+        ├── Eloquent models (81) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
-        └── MariaDB 10.11 (95 tables, incl. Sanctum/framework tables)
+        └── MariaDB 10.11 (96 tables, incl. Sanctum/framework tables)
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
@@ -44,13 +44,13 @@ SDK and an installable PWA static shell with an offline fallback.
 | `app/Services/Analytics/AnalyticsSummaryService.php` | Passes 40-42 cached M&E dashboard and `/api/v1/analytics/overview` aggregates per school/academic year (`CACHE_VERSION = 'v1'`, `OVERVIEW_CACHE_VERSION = 'v1'`, year- and generation-versioned keys), computed-at/cached/cache-failed metadata (`cached`/`generated_at` in API), `?refresh=1` recompute on both surfaces, TTL `0` disabling cache reads/writes, and cache-store exception fallback to live computation |
 | `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for analytics-relevant models (pass 42 adds `Course`, 18 models); bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
-| `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions |
-| `app/Http/Controllers/Lms` | Courses (pass 57 `CourseController` adds draft/archived -> pending -> published approval workflow with reject/unpublish and reviewer-only `lms.courses.publish`), categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
+| `app/Http/Controllers/Finance` | Fees (pass 59 extended fee categories, `effective_date`, tenant-scoped audited `FeeExemption` CRUD `finance.exemptions.*` and module 42 exclusive-stream `reports()`), invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions + revenue-share settings (`SettingsController`) |
+| `app/Http/Controllers/Lms` | Courses (pass 57 approval workflow; pass 59 optional-course pricing flag and `LmsAccessService` access/payment gating across course, assignment, quiz, certificate, discussion, library and package actions), categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals (pass 58 expands `ParentPortalController` with 9 child-scoped GET views for report card PDF, timetable, assignments, learning, resources, payments, announcements, teachers and notifications, every child route guarded by guardian-link/tenant checks and `portal.parent.child_accessed` audit) |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
 | `app/Http/Middleware` | `SecurityHeaders` (global CSP nonce/reporting + hardening headers; pass 53 `package_runtime` profile for successful token-authorised SCORM/H5P runtime assets only), `ResolveTenant`, `EnsurePasswordIsCurrent`, `EnsureTwoFactorEnrollment` |
-| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), pass 54 `OpenApiSpecification` (OpenAPI 3.1 contract generated from registered `api.v1.*` routes), pass 58 `ParentPortalService` (child-scoped parent monitoring aggregates), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
+| `app/Services` | Domain services (admission, student CSV import, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 `ReportBuilderService` custom report filters/preview/CSV/local snapshots, pass 50 `ReportDeliveryService` scheduled snapshot email/off-site delivery, pass 51 `FinanceAdjustmentService` explicit adjustment ledger entries with refund/scholarship caps and no payment/invoice mutation, pass 53 `AikenExamImporter` and `LmsPackageService` (SCORM 1.2/H5P validation, sandbox runtime tokens, attempts/progress and cleanup), pass 54 `OpenApiSpecification` (OpenAPI 3.1 contract generated from registered `api.v1.*` routes), pass 58 `ParentPortalService` (child-scoped parent monitoring aggregates), pass 59 `LmsAccessService` (`feeStatus`, `enrolmentDecision`, `accessDecision`, `ensureInvoiceForCourse`/`ensureFeeInvoice`/`ensureOptionalCourseInvoice`, `feeBreakdown`, exemptions, period windows/grace/renewal/suspension/refund policy), upload validation/storage/scanning, finance, physical library, results, alerts, regression, provisioning, student numbering) |
 | `app/Services/Sms` | SMS manager, provider contract, result object, live/sandbox adapters, signed callback service, campaign audience resolver/service, per-school campaign limits (`SmsCampaignLimits`) and GSM-7/UCS-2 segment calculator |
 | `app/Services/Payments` | Payment gateway contract, manager, initiation service, signed callback/quarantine service, live/sandbox adapters |
 | `app/Http/Resources` | 15 API Resources for JSON output |
@@ -59,13 +59,13 @@ SDK and an installable PWA static shell with an offline fallback.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 29 migrations total: 26 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries, pass 53 exam paper columns and lms_packages/lms_package_attempts, pass 57 courses publication approval columns) + 3 framework |
+| `database/migrations` | 30 migrations total: 27 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries, pass 53 exam paper columns and lms_packages/lms_package_attempts, pass 57 courses publication approval columns, pass 59 billing policy/reporting columns and fee_exemptions) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
-| `database/factories` | 35 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels and pass 58 expanded `portal/parent` child monitoring views) |
+| `database/factories` | 36 factories used by tests |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views and pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections; 140 Blade views) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step |
-| `tests/Feature` | 60 test classes (343 tests / 10490 assertions) |
+| `tests/Feature` | 61 test classes (351 tests / 10741 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
@@ -1147,6 +1147,38 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   Code commit `eff3a47`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live
   provider credentials remain outstanding.
 
+  Pass 59 implements modules 40 and 42: migration
+  `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds
+  `courses.optional_pricing_enabled`, `fee_structures.effective_date`, invoice
+  `course_id`/`fee_category`/`billing_period`/`discount_amount`/`scholarship_amount` (+ index)
+  and `fee_exemptions` (30 migrations = 27 application + 3 framework, 96 tables, 81 models,
+  36 factories). `FeeController` accepts admission/registration/tuition/examination/
+  laboratory/library/transport/boarding/uniform/lms/other categories, manages tenant-scoped
+  audited exemptions (`finance.exemptions.*` under `finance.manage`), and `FinanceService`
+  separates LMS billing (`category=lms`, `fee_category=lms_access`, `LMS-` numbering) from
+  school fees, skips future-dated structures, applies active exemptions/discounts/
+  scholarships and never rewrites existing invoices. School Settings configure the LMS access
+  fee (default 500 ETB) with billing period/effective/due/grace/validity/renewal/suspension/
+  refund policy, discounts, optional-course billing and compulsory-material exemption;
+  `LmsAccessService` evaluates `not_required`/`exempt`/`payment_required`/`pending_payment`/
+  `active`/`grace_period`/`expired`/`overdue`/`suspended` states using verified payments,
+  active student/school, published same-school grade-eligible course and active enrolment,
+  keeps compulsory school-provided materials accessible without LMS payment, and creates
+  invoices only for payment-gated denials. Opted-in/public paid courses create independent
+  `optional_course` invoices. Finance reports show exclusive revenue streams (school fees,
+  LMS, optional course, registration, other, total), discounts/scholarships, refunds,
+  active exemptions, payment-method/category/grade summaries, verified daily/monthly/annual
+  transactions, recent receipts, school summary and opt-in admin/instructor revenue shares
+  (Finance settings, disabled by default, combined ≤100%, report-only). Portal/API invoice
+  actions enforce same-school ownership. New `BillingPolicyAndReportingTest` 8/204; full
+  suite **351 tests / 10741 assertions** across 61 classes; 390 routes (333 web + 54 API v1 +
+  2 callbacks + 1 CSP report); 30 migrations (27 application + 3 framework), 96 tables, 81
+  models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; migration
+  verified on SQLite fresh/rollback/re-apply and fresh temp database; `pint` clean,
+  `view:cache` compiled/cleared; no new permissions, roles, dependencies, config or env keys.
+  MariaDB CI run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  outstanding.
+
 ## 12. Extension points
 
 | Need | Where to extend |
@@ -1155,7 +1187,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Bulk SMS campaigns | `SmsCampaignController`, `SmsCampaignService`, `SmsCampaignLimits`, `SmsAudienceResolver`, `SmsSegmentCalculator`, `SendSmsCampaignJob`, `SmsDispatchScheduledCommand`, `SmsCampaign`, views in `resources/views/sms/campaigns/`, Settings school campaign controls |
 | Live payments | Extend `PaymentGateway` / subclass `HttpPaymentGateway` for provider-specific payload/signature rules; register in `PaymentManager`; configure `base_url`/paths in Settings |
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
-| New report | Controller + Blade view + optional CSV branch in `ReportController` |
+| New report | Controller + Blade view + optional CSV branch in `ReportController`; finance reporting lives in `Finance\FeeController@reports()` (`finance/reports.blade.php`) |
+| Billing policy / fee categories | `LmsAccessService` (`BILLING_PERIODS`, policy settings in school `settings` JSON), `FinanceService::generateInvoices()`, `Finance\FeeController` (`CATEGORIES`, exemptions CRUD), `Finance\SettingsController` (`revenue_share_*`), `FeeExemption` model/factory |
 | REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`, public OpenAPI 3.1 contract (`GET /api/v1/openapi.json`); extend routes/resources there and add operation metadata/schemas/parameters/responses in `App\Services\OpenApiSpecification` for new `api.v1.*` routes (`OpenApiSpecificationTest` enforces exact route coverage); update `public/assets/iems-api-client.js` operations/version for new operations (`ClientSdkTest` checks all 54 OpenAPI operationIds) and the `public/sw.js` precache list when static shell assets change |
 | Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |

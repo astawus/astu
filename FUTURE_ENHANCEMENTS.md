@@ -835,6 +835,24 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 59 (2026-12-25) implemented modules 40 and 42: separate school-fee and LMS
+> billing with admission/registration/tuition/etc. fee categories, `fee_structures.effective_date`,
+> `fee_exemptions`, invoice `course_id`/`fee_category`/`billing_period`/discount/scholarship
+> columns; configurable LMS access fee policy (amount default 500 ETB, billing period,
+> effective/due dates, grace/validity, renewal, suspension/refund policy, discounts,
+> compulsory-material exemption) evaluated by `LmsAccessService` for active students/schools,
+> course eligibility, enrolment and verified payment status; independent `optional_course`
+> pricing for opted-in/public paid courses with compulsory materials always available; tenant-scoped
+> audited exemption management; and separate finance reporting (exclusive revenue streams,
+> refunds, discounts/scholarships, daily/monthly/annual verified transactions, receipts, school
+> summary and optional admin/instructor revenue-share display disabled by default). New
+> `BillingPolicyAndReportingTest` **8 tests / 204 assertions**. Suite **351 tests / 10741
+> assertions** across 61 classes; 390 routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report);
+> 30 migrations (27 app + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17
+> roles and 9 schedules; migration verified SQLite fresh/rollback/re-apply and fresh temp DB;
+> no new permissions/roles/dependencies/config/env keys. MariaDB CI run pending a push. Manual
+> WCAG/PDF audits and live provider credentials remain open.
+>
 > Feature pass 58 (2026-12-25) expanded the parent monitoring portal and guardian boundaries:
 > `ParentPortalService` and `Portal\ParentPortalController` add 9 child-scoped web routes
 > (`portal.parent.report-card`, `.timetable`, `.assignments`, `.learning`, `.resources`,

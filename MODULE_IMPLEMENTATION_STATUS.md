@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries) - Test suite: `php artisan test --compact` **343 passed, 10490 assertions** across 60 classes on SQLite locally (CI MariaDB verified through pass 55; passes 56-58 CI runs pending a push); 386 routes (329 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 29 migrations (26 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
+Last verified: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42) - Test suite: `php artisan test --compact` **351 passed, 10741 assertions** across 61 classes on SQLite locally (CI MariaDB verified through pass 55; passes 56-59 CI runs pending a push); 390 routes (333 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
 
 Status legend:
 
@@ -41,7 +41,7 @@ Status legend:
 | 21 | LMS library / materials | **Verified** | Upload, download, count, cross-tenant 404 tested |
 | 22 | LMS discussions / course certificates | **Verified** | Course-scoped threads/replies, moderator hide/restore, announcement flag, participant/draft/hidden rules, auto-issued course certificate (`CRS-` number + code) and verification tested |
 | 23 | Internal messaging | **Verified** | Thread scoping, participant read/read_at, reply, cross-school 404, recipient list filtering tested; pass 11 adds school-scoped searchable message oversight list (`messages.oversight`, principal + school_admin) with moderator thread access and tenant isolation tested (`AdministrationSurfacesTest`); pass 57 restricts recipients via `MessageRecipientService` (students → assigned teachers/instructors; teachers/instructors → colleagues + authorized students/guardians; parents → children's teachers + oversight; oversight roles school-wide) and enforces disallowed/inactive recipient rejection, read-only audited oversight viewing and participant-only replies tested |
-| 24 | Fee types / structures / invoice generation | **Verified** | Fee screens with create/edit/delete for fee types and structures, tenant-scoped validation, delete guards (type with structures, structure with invoices), audit; bulk invoice generation (grade-specific/school-wide structures, inactive year/structure/school isolation, existing skip, inactive/withdrawn student skip, re-run/no-structure warnings, audit) tested |
+| 24 | Fee types / structures / invoice generation | **Verified** | Fee screens with create/edit/delete for fee types and structures, tenant-scoped validation, delete guards (type with structures, structure with invoices), audit; bulk invoice generation (grade-specific/school-wide structures, inactive year/structure/school isolation, existing skip, inactive/withdrawn student skip, re-run/no-structure warnings, audit) tested; pass 59 adds admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/lms/other categories, fee-structure effective dates, separated LMS/optional-course billing, exemptions, discounts/scholarships and exemption CRUD (rows 85-86) |
 | 25 | Payments + verification + receipts | **Verified** | Pending→verified, balance recalculation, receipt number, duplicate provider transaction ID rejection per school/method (validation + unique index), rejected-payment reference release (clears only the transaction ID, audit + UI, freed ID reusable) tested |
 | 26 | Portal payment submission | **Verified** | Student ownership, pending payment and duplicate transaction ID validation tested; portal invoice pages also show online gateway state/reason and web initiation routes create pending-only payments (`SBX-...` in sandbox, audit, ownership/paid/balance guards, no HTTP in sandbox) tested |
 | 27 | Refunds / scholarships | **Verified** | Refund requests against verified payments with reserved balance, approve/reject by `finance.refund`; scholarship records (percent/fixed, optional fee type/year, toggle, delete); administrative records only, no automatic ledger/invoice mutation — tested. Pass 51 adds explicit adjustment ledger records (`finance_adjustments`, `finance.adjust`) that can reference approved refunds/active scholarships without mutating payments, receipts, refunds, scholarships or invoice balances/status |
@@ -104,6 +104,8 @@ Status legend:
 | 82 | PWA static-shell baseline (pass 55) | **Verified** | `public/manifest.webmanifest` (`IEMS`, relative `start_url`/`scope`, `standalone`, theme/background colors, 192/512/maskable/apple-touch PNG icons under `public/assets/pwa/`), `public/sw.js` (versioned `iems-static-*` cache precaching static assets only; same-origin `assets/`/`vendor/` GET cache-first with basic/ok caching; network-first navigations with accessible script-free `public/offline.html` fallback; `/api/`, cross-origin, outside-scope and non-GET bypass; never caches API or authenticated HTML), `resources/views/partials/pwa.blade.php` in all 7 HTML layouts and manifest-relative registration in `public/assets/app.js`; existing CSP allows `manifest-src`/`worker-src`; requires HTTPS or localhost; no offline data store/attendance conflict sync/push/native wrapper; tested in `PwaBaselineTest` (5 tests / 93 assertions) |
 | 83 | Item analysis verification and hardening (pass 56) | **Verified** | `ExamController` applies section authorization to exam show/marks/submit/approve/publish/lock, question create/delete, response/analysis views and response storage; written response marks are validated numerically within `0..question marks`; `ItemAnalysisService` aggregates only responses from students with `exam_marks` rows (absent marks count as 0), fixing response/unanswered/distractor skew from unmarked students; new `ItemAnalysisTest` **5 tests / 137 assertions**; full suite 336/10131 across 58 classes; no route/schema/permission/dependency changes |
 | 84 | Parent monitoring portal breadth and guardian boundaries (pass 58) | **Verified** | New `ParentPortalService` and expanded `Portal\ParentPortalController` add 9 child-scoped web routes (`report-card`, `timetable`, `assignments`, `learning`, `resources`, `payments`, `announcements`, `teachers`, `notifications`) covering linked children, student profiles, results/report-card PDFs, attendance history/filtering, timetables, assignments, LMS learning engagement, library/e-library resource summaries and loans, payment obligations/history, school announcements, teacher communication links, and guardian SMS notification history/status. Every route verifies the authenticated guardian is linked to the requested child (403 for unrelated students, 404 for cross-school/unknown), checks the tenant, and audits `portal.parent.child_accessed`; invalid report-card year/term filters return 404. Parents keep only `messages.use`/`certificates.view` (no `lms.view`), so e-library downloads are not offered to parents; message compose prefills only recipients present in `MessageRecipientService::allowedRecipients()`. New `LmsMaterial::subject()`/`gradeLevel()` relations support material display. New `ParentPortalExperienceTest` **5 tests / 179 assertions**; full suite 343/10490 across 60 classes; 386 routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations, 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules; no migration/dependency/config changes |
+| 85 | School-fee/LMS billing separation, LMS fee lifecycle/policies and payment/access safeguards (module 40, pass 59) | **Verified** | New migration `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `courses.optional_pricing_enabled`, `fee_structures.effective_date`, invoice `course_id`/`fee_category`/`billing_period`/`discount_amount`/`scholarship_amount` (+ `invoices_student_category_course_index`) and `fee_exemptions` (30 migrations = 27 app + 3 framework, 96 tables); new `FeeExemption` model/factory (`lms_access`, `optional_course`, `school_fees`, `all`). Fee types cover admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/lms/other; structures support effective dates. `FinanceService::generateInvoices()` skips future structures, separates LMS access fees (`category=lms`, `fee_category=lms_access`, `LMS-` numbering) from school fees, applies active exemptions/discounts/scholarships, marks zero-payable invoices paid and never rewrites existing invoices. School Settings configure the LMS access fee (default 500 ETB), enabled switch, billing period (`one_time`/`monthly`/`per_semester`/`annual`/`other`), effective/due dates, due days, grace/validity days, renewal, suspension rule (`suspend_after_grace`/`immediate`/`none`), refund policy (`administrative_review`/`no_refund`/`pro_rata`), LMS/school-fee discounts, optional-course billing and compulsory-material exemption; `LmsAccessService` evaluates lifecycle/access states with period-window cycle roll-forward. Access requires active student, active/authorised school, published same-school grade-eligible course, active enrolment where applicable, verified payment/validity where applicable and exemptions; pending/manual/online payments never unlock, only payment-gated denials create invoices, compulsory school-provided materials stay accessible without LMS payment, and opted-in/public paid courses create independent `optional_course` invoices; tenant-scoped audited exemption CRUD (`finance.exemptions.*`, `finance.manage`), portal/API same-school invoice guards, additive API student-courses fee/access fields. New `BillingPolicyAndReportingTest` **8 tests / 204 assertions**; full suite 351/10741 across 61 classes; 390 routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations, 96 tables, 81 models, 36 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new permissions/roles/dependencies/config/env keys |
+| 86 | Separate finance reporting (module 42, pass 59) | **Verified** | `Finance\FeeController@reports()` (`GET /finance/reports`, `finance.reports`) and `finance/reports.blade.php` add mutually exclusive revenue streams (school fees, LMS access, optional course, registration, other, total without double counting), billed/collected/outstanding, discounts/scholarships, active exemptions count, collection rate, category/grade summaries, refunds summary (pending/approved/rejected counts and amounts), verified payment method distribution, verified daily (latest 14)/monthly/annual transactions, latest receipt/payment history rows, payments receipts/history links, school summary and optional admin/instructor revenue shares configured in Finance settings (`revenue_share_enabled` default false, `admin_revenue_percent`, `instructor_revenue_percent`, combined ≤100% validated; displayed only when enabled, report-only with no payout ledger). Covered by `BillingPolicyAndReportingTest` (revenue/refund/transaction/receipt/revenue-share report assertions and settings validation); no new routes beyond the 4 exemption routes, no permission/role/schedule/dependency/config changes |
 
 ## 2. Detail per module
 
@@ -718,11 +720,67 @@ graph accessibility, SMS/teacher/office listing, safe message prefill, empty sta
 link/tenant boundaries, parent/student credential separation, invoice ownership and
 `portal.parent.child_accessed` audits).
 
+### School-fee/LMS billing separation, LMS fee policy and payment/access safeguards (module 40) — Verified (pass 59)
+Migration `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds
+`courses.optional_pricing_enabled`, `fee_structures.effective_date`, invoice `course_id`
+(FK null on delete), `fee_category`, `billing_period`, `discount_amount`,
+`scholarship_amount` and `invoices_student_category_course_index`, plus `fee_exemptions`
+(school/student cascade FKs, nullable academic-year FK, `fee_category`, reason,
+validity window, active flag, nullable approver FK, lookup index); new `FeeExemption`
+model (`lms_access|optional_course|school_fees|all`) and `FeeExemptionFactory`.
+`FeeController::CATEGORIES` covers admission, tuition, registration, examination,
+laboratory, library, transport, boarding, uniform, lms and other; fee structures accept
+`effective_date` and future-dated structures are skipped by
+`FinanceService::generateInvoices()`. Bulk generation separates LMS access fees
+(`category=lms`, `fee_category=lms_access`, `LMS-` numbering) from school fees, applies
+active exemptions (same-school, matching category or `all`, optional year/validity),
+configured LMS/school discount percentages and active scholarships, marks zero-payable
+invoices paid, stays idempotent and never rewrites existing invoices. School Settings
+configure the LMS access fee (default 500 ETB), `lms_access_enabled`,
+`lms_fee_required_for_paid_courses`, `lms_billing_period` (`one_time|monthly|per_semester|
+annual|other`), `lms_effective_date`, `lms_due_date`, `lms_due_days`,
+`lms_grace_period_days`, `lms_validity_days`, `lms_renewal_enabled`,
+`lms_suspension_rule` (`suspend_after_grace|immediate|none`), `lms_refund_policy`
+(`administrative_review|no_refund|pro_rata`), `lms_discount_percent`,
+`school_fee_discount_percent`, `optional_course_billing_period` (default `one_time`) and
+`lms_compulsory_materials_exempt`. `LmsAccessService` evaluates states (`not_required`,
+`exempt`, `payment_required`, `pending_payment`, `active`, `grace_period`, `expired`,
+`overdue`, `suspended`) and access decisions across active student status, active/authorised
+school, published same-school course, grade eligibility, active enrolment, verified
+payment/validity and exemptions; recurring monthly/semester periods anchored in the past roll
+forward to the current cycle. Pending/manual/online payments never unlock access, verified
+payments only, duplicate provider references and signed callbacks remain safeguarded, and
+only payment-gated denials create invoices (`payment_required=false` for ineligible courses,
+never invoiced). Compulsory school-provided courses/materials remain accessible regardless
+of optional LMS fee status; opted-in/public paid courses (`optional_pricing_enabled` or
+`course_type=public` with price) create independent `optional_course` invoices at course
+price with `course_id`. Tenant-scoped audited exemption CRUD lives at
+`GET/POST /finance/fee-exemptions`, toggle, delete (`finance.exemptions.*` under
+`finance.manage`, sidebar link, `finance/exemptions/index.blade.php`), and never mutates
+existing invoices. Portal/API invoice actions enforce same-school ownership; `GET
+/api/v1/portal/student/courses` additively returns `lms_fee_status`, `lms_policy` and
+per-enrolment `access`. Covered by `BillingPolicyAndReportingTest` (8 tests / 204 assertions).
+
+### Separate finance reporting (module 42) — Verified (pass 59)
+`Finance\FeeController@reports()` (`GET /finance/reports`, `finance.reports`) and
+`finance/reports.blade.php` add mutually exclusive revenue streams: `registration` invoices
+by `fee_category=registration` are excluded from `school_fees`; `category=lms` feeds LMS
+access; `category=optional_course` feeds optional course; remaining invoices feed other; and
+`total` sums the streams without double counting. Reports also show billed/collected/
+outstanding, discounts and scholarships totals, active exemptions count, collection rate,
+category/grade summaries, refunds summarized by pending/approved/rejected status
+(amounts/counts), verified payment-method distribution, verified daily (latest 14)/monthly/
+annual transaction totals, latest receipt/payment history rows, school summary, and optional
+admin/instructor revenue shares configured in `Finance\SettingsController`
+(`revenue_share_enabled` default false, `admin_revenue_percent`, `instructor_revenue_percent`,
+combined ≤100% validated) that display only when enabled and are report-only amounts (no
+payout ledger). Covered by `BillingPolicyAndReportingTest` (8 tests / 204 assertions).
+
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
 `App\Rules\UniquePaymentReference`. Invoice categories are `school_fees`, `lms`,
-`library_fine` (pass 15) and `other`; library late fines create unpaid `library_fine`
+`library_fine` (pass 15), `optional_course` (pass 59) and `other`; library late fines create unpaid `library_fine`
 invoices with `LIB-` numbers and remain pending until manual finance verification.
 `Finance\SettingsController` (`/finance/settings`, `finance.configure`) stores per-school
 `payment_instructions` and `payment_contact` in the school `settings` JSON, audits
@@ -1109,9 +1167,11 @@ schedule, config/env or dependency changes (still 28 migrations, 95 tables, 89 p
 classes on SQLite; CI for pass 56 pending a push); no schema/route/permission/dependency
 changes (still 28 migrations, 95 tables, 89 permissions, 17 roles). Feature pass 57 was
 verified locally (`tests` 338/10272 across 59 classes; 29 SQLite-verified migrations, 95
-tables), and feature pass 58 was verified locally (`tests` 343/10490 across 60 classes; 386
-routes, 29 migrations, 95 tables, 89 permissions, 17 roles); CI runs for passes 57-58 remain
-pending a push.
+tables), feature pass 58 was verified locally (`tests` 343/10490 across 60 classes; 386
+routes, 29 migrations, 95 tables, 89 permissions, 17 roles), and feature pass 59 was verified
+locally (`tests` 351/10741 across 61 classes; 390 routes, 30 SQLite-verified migrations, 96
+tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh temp DB);
+CI runs for passes 57-59 remain pending a push.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1127,7 +1187,7 @@ pending a push.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 386 routes: 329 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 390 routes: 333 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
@@ -1149,3 +1209,7 @@ php -l app/Services/AttendanceAlertService.php  # spot check
 - It does not mean provider integrations were live-tested; live SMS/payment credentials are
   still pending (sandbox drivers and signed callback simulations are tested locally).
 - It does not mean every unexercised route is tested — see `TESTING_REPORT.md` §5.
+- Pass 59 refund-policy settings are configuration metadata and refunds remain administrative
+  records against verified payments; revenue-share figures are report-only display amounts
+  (no payout ledger). Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
+  real-volume tuning and restore drills remain outstanding non-code items.

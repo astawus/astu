@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**343 tests / 10490 assertions**, 60 classes). Real SMS delivery and real online
+> passes (**351 tests / 10741 assertions**, 61 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -147,8 +147,9 @@ absence SMS and email templates, the student number format and an audit row.
 - Student and parent portals: student LMS/results/attendance/invoices; parent/guardian
   linked-child monitoring (pass 58) covers child profile, results and validated-period
   report-card PDFs, filtered attendance/absence history, timetable, assignments, LMS
-  learning engagement, library/e-library resource summaries and loans, payment obligations/
-  history and owned invoices (pending-only manual/online submission), announcements,
+  learning engagement (with pass 59 fee/access state), library/e-library resource summaries
+  and loans, payment obligations/history and owned invoices (pending-only manual/online
+  submission with fee status/policy), announcements,
   teacher/school contacts, guardian SMS notification history and in-app notification
   status, with accessible server-rendered SVG performance graphs; every child route checks
   the guardian link and tenant, audits `portal.parent.child_accessed`, returns 403 for
@@ -199,7 +200,19 @@ absence SMS and email templates, the student number format and an audit row.
   `library.loans.manage`).
 - Finance: fee types/structures, invoice generation, payments with finance verification,
   receipts, refunds/scholarships (records), explicit adjustment ledger records (pass 51),
-  LMS access fee gating, library fine invoices, finance reports. Adjustment records
+  LMS access fee gating, library fine invoices, finance reports. Pass 59 separates school
+  fees from LMS billing (admission/tuition/registration/examination/laboratory/library/
+  transport/boarding/uniform/LMS/other categories, effective-dated fee structures and
+  `fee_exemptions`), configures the LMS access fee lifecycle in Settings (default 500 ETB,
+  billing period, effective/due dates, grace/validity, renewal, suspension/refund policy,
+  discounts, optional-course billing, compulsory-material exemption), gates paid course
+  access on verified payments plus active student/school, course eligibility and enrolment
+  while always preserving compulsory school-provided materials, supports independent
+  `optional_course` pricing for opted-in/public paid courses, and expands finance reports
+  with exclusive revenue streams (school fees, LMS, optional course, registration, other),
+  refunds, discounts/scholarships, daily/monthly/annual verified transactions, receipts,
+  school summary and optional admin/instructor revenue-share display (disabled by default,
+  combined ≤100%). Adjustment records
   (`/finance/adjustments`, `finance.view` read, `finance.adjust` record) post auditable
   `manual|refund|scholarship` credit/debit entries with unique `ADJ-` references; refund
   adjustments require an approved same-school refund (one per refund, capped at the refund
@@ -223,7 +236,7 @@ absence SMS and email templates, the student number format and an audit row.
   ledger records (`finance_adjustments`, `finance.adjust` permission, two web routes, no
   automatic payment/invoice mutation). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 29 after pass 57; 95 tables; pass 58 adds none) with schema coverage tests. Pass 28 revokes the target user's
+  now 30 after pass 59; 96 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -428,7 +441,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **343 tests / 10490 assertions** across 60 classes covering tenancy, RBAC, two-factor
+  **351 tests / 10741 assertions** across 61 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -436,6 +449,9 @@ absence SMS and email templates, the student number format and an audit row.
   section/tenant authorization (pass 56), course publication approval workflow and
   relationship-scoped messaging recipient restrictions with read-only audited oversight
   (pass 57), expanded parent monitoring portal breadth and guardian boundaries (pass 58),
+  school-fee/LMS billing separation, configurable LMS fee lifecycle/policies, optional-course
+  pricing, exemption CRUD, payment/access safeguards preserving compulsory materials and
+  separate finance reporting (pass 59),
   file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,

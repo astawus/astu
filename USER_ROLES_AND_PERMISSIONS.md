@@ -115,6 +115,11 @@ one school.
   (`finance.adjustments.index`) is gated by the existing `finance.view` permission and
   `POST /finance/adjustments` (`finance.adjustments.store`) by `finance.adjust`. Recording
   entries never mutates payments, receipts, refunds, scholarships or invoice balances/status.
+  Pass 59 (school-fee/LMS billing separation, LMS fee policy and finance reporting) changes
+  no permissions, roles or grants: the 4 new fee-exemption web routes
+  (`finance.exemptions.index/store/toggle/destroy`) reuse the existing `finance.manage`
+  permission, and `GET /finance/reports` keeps `finance.reports`; so no seeder re-run is
+  required (catalogue remains 89 permissions / 17 roles).
 
 ## 2. Role catalogue
 
@@ -354,7 +359,9 @@ only IDs present in the allowed-recipient list.
 | Manage physical library titles/copies, labels and copy status | `library.catalogue.manage`, `library.titles.store/destroy`, `library.copies.store/destroy/label/status`, `library.labels.pdf` | `library.catalogue.manage` |
 | Physical library circulation and renewals | `library.circulation.index/issue`, `library.loans.return`, `library.loans.renew` | `library.loans.manage` |
 | Create/generate invoices | `finance.invoices.*` | `finance.manage` |
-| Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices) |
+| Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices; pass 59 adds extended categories and effective dates) |
+| Manage fee exemptions | `finance.exemptions.index/store/toggle/destroy` (`GET/POST /finance/fee-exemptions`, toggle, delete) | finance.manage (pass 59; tenant-scoped, audited, never rewrites existing invoices) |
+| View finance reports | `finance.reports` (`GET /finance/reports`) | finance.reports (pass 59 exclusive revenue streams, refunds, discounts/scholarships, transactions, receipts, opt-in revenue shares; revenue-share configuration via `finance.configure` on `/finance/settings`) |
 | Verify/reject payments | `finance.payments.verify/reject` | `finance.verify` |
 | Release rejected payment transaction reference | `finance.payments.release-reference` | `finance.verify` |
 | Request refunds / record scholarships | `finance.refunds.store`, `finance.scholarships.store/toggle/destroy` | `finance.manage` |
@@ -400,7 +407,11 @@ linked to a `students` record (and `lms.view` for the student group); parent rou
 Portal invoice pages and their payment/online-initiation routes (`portal.student.invoices.*`,
 `portal.parent.invoices.*`) are limited to the owning student or linked child/invoice;
 `PortalOnlinePaymentRequest` validates `amount` ≤ balance and `payer_phone?`, and initiation
-creates only a pending payment through `PaymentService::initiateOnlinePayment()`.
+creates only a pending payment through `PaymentService::initiateOnlinePayment()`. Pass 59
+additionally enforces invoice school matching on portal/API invoice actions, while paid LMS
+access remains gated on verified payments, active student/school, published grade-eligible
+course and active enrolment; compulsory school-provided materials remain accessible to
+authorised students without LMS payment.
 
 Pass 58 expands parent portal routes (authenticated guardian + `guardians` record linked to
 the child through `student_guardians`) to child profiles, validated-period report-card PDFs,

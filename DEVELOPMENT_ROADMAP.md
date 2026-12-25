@@ -1124,6 +1124,8 @@ four jobs (`tests` 331/9994 on SQLite, `database` migrations/seeders + 331/9994 
 10.11, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
 remain outstanding.
 
+Feature pass 59 (2026-12-25) implemented modules 40 (school-fee/LMS billing separation, configurable LMS fee lifecycle/policies, optional-course pricing, payment/access safeguards preserving compulsory materials) and 42 (separate finance reporting): migration `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `courses.optional_pricing_enabled`, `fee_structures.effective_date`, `invoices.course_id`/`fee_category`/`billing_period`/`discount_amount`/`scholarship_amount` and `fee_exemptions` (30 migrations, 96 tables). Fee structures cover admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/LMS/other, effective dates and exemptions; invoice generation separates LMS (`category=lms`) from school fees, applies configured discounts and scholarships and leaves existing invoices untouched. School Settings configure the LMS access fee (default 500 ETB), billing periods, effective/due dates, grace/validity, renewal, suspension/refund rules, optional-course billing and compulsory-material exemption; `LmsAccessService` evaluates lifecycle/access states for active students/schools/published grade-eligible courses and active enrolments. Optional/public paid courses can use independent `optional_course` invoices; compulsory school-provided materials stay accessible without LMS payment. Finance exemption CRUD (`finance.exemptions.*` under `finance.manage`) is tenant-scoped and audited; finance reports add exclusive revenue breakdowns, refunds, discounts/scholarships, daily/monthly/annual transactions, receipts, school summary and opt-in admin/instructor revenue shares (Finance settings, combined ≤100%). New `BillingPolicyAndReportingTest` **8 tests / 204 assertions**; suite **351 tests / 10741 assertions** across 61 classes; 390 non-vendor routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; no new permissions/roles/dependencies/config/env keys. Migration verified on SQLite fresh/rollback/re-apply and fresh temp database; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared. MariaDB CI run pending a push; manual WCAG/PDF audits and live provider credentials remain open.
+
 Feature pass 58 (2026-12-25) expanded the parent monitoring portal: new
 `ParentPortalService` and 9 child-scoped web routes add report-card PDFs, timetable,
 assignments, LMS learning engagement, e-library/physical library resources and loans,
@@ -1187,7 +1189,10 @@ Priority order for remaining work:
    `database` job to `.github/workflows/ci.yml` (migrations, seeders and full suite on
    MariaDB) and re-verified local MariaDB migrations/seeders (pass 53 re-verified 28
    migrations, 95 tables, 89 permissions and 17 roles); pass 54 and pass 55 made no schema change
-   (still 28 migrations, 95 tables, 89 permissions, 17 roles).
+   (still 28 migrations, 95 tables, 89 permissions, 17 roles); pass 57 added migration 29
+   (courses approval columns, 95 tables); pass 59 added migration 30 (`fee_exemptions` and
+   billing/reporting columns, 96 tables) verified on SQLite fresh/rollback/re-apply and fresh
+   temp database, with pass 57-59 MariaDB CI runs pending a push.
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
    baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
    focus trapping, pass 25 labelled all 439 non-GET form controls including inline row

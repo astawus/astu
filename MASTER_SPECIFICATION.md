@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-25 (feature pass 58 - parent monitoring portal breadth and guardian boundaries)
+Last updated: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42)
 
 ## 1. Vision
 
@@ -154,7 +154,13 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Quizzes with questions, attempts, auto-marking for objective types.
 - Discussions and internal messaging threads.
 - Paid courses are gated by a paid `lms` category invoice. The school-wide LMS access fee
-  defaults to 500 ETB and is configurable. Only **verified** payments count.
+  defaults to 500 ETB and is configurable. Only **verified** payments count. Pass 59
+  separates school fees from LMS billing and adds configurable fee lifecycle/policy fields
+  (section 3.47): billing period, effective/due dates, grace/validity, renewal, suspension
+  and refund policy, discounts, exemptions, optional-course pricing, compulsory-material
+  preservation and access decisions based on active student/school, published grade-eligible
+  course and enrolment. Optional/public paid courses can carry independent `optional_course`
+  pricing; compulsory school-provided materials are never blocked by optional LMS fees.
 - SCORM 1.2 (`.zip`) and H5P (`.h5p`) lesson packages (pass 53): one package per lesson,
   validated manifests/manifests and transitive H5P libraries, safe extraction through
   `allow_active_content` scanning, private storage and cleanup on replace/delete. Playback
@@ -231,6 +237,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `/finance/adjustments`) with source caps, tenant validation and audit; entries never mutate
   payments, receipts, refunds, scholarships or invoice balances/status automatically.
 - Finance reports: billed, collected, outstanding, collection rate, method breakdown.
+  Pass 59 (section 3.47) separates finance reporting into mutually exclusive revenue streams
+  (school fees, LMS access, optional course, registration, other), and adds discounts,
+  scholarships, refund status/amounts, active exemptions, verified daily/monthly/annual
+  transactions, recent receipts, school summary and optional admin/instructor revenue-share
+  display (disabled by default, combined ≤100%, report-only).
 
 ### 3.10 Monitoring & evaluation
 
@@ -1530,6 +1541,67 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   run pending a push. Manual WCAG/PDF audits and live provider credentials remain
   outstanding.
 
+### 3.47 School-fee/LMS billing separation, LMS fee policy and separate finance reporting (modules 40 and 42, pass 59)
+
+- New migration `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds
+  `courses.optional_pricing_enabled` (boolean default false), `fee_structures.effective_date`
+  (nullable date), `invoices.course_id` (nullable FK null on delete), `fee_category`,
+  `billing_period`, `discount_amount`/`scholarship_amount` (`decimal(12,2)` default 0), index
+  `invoices_student_category_course_index`, and `fee_exemptions` (school/student cascade FKs,
+  nullable academic-year FK, `fee_category` default `lms_access`, reason, validity window,
+  active flag, nullable approver FK, lookup index). New `FeeExemption` model
+  (`lms_access|optional_course|school_fees|all`) and factory.
+- Fee structures cover admission, tuition, registration, examination, laboratory, library,
+  transport, boarding, uniform, LMS and other categories and support `effective_date`; future
+  structures are skipped until reached. `FinanceService::generateInvoices()` keeps school
+  fees separate from LMS access fees (`category=lms`, `fee_category=lms_access`, `LMS-`
+  numbering), applies active exemptions (non-retroactive, matching category or `all`,
+  optional year/validity window), configured discount percentages and active scholarships,
+  marks zero-payable invoices paid, stays idempotent and never rewrites existing invoices.
+- School Settings configure the LMS access fee (default 500 ETB) with enabled switch, fee
+  amount, billing period (`one_time|monthly|per_semester|annual|other`), effective date, due
+  date/due days, grace period, validity days, renewal switch, suspension rule
+  (`suspend_after_grace|immediate|none`), refund policy metadata (`administrative_review|
+  no_refund|pro_rata`), LMS/school-fee discount percentages, optional-course billing period
+  (default `one_time`) and compulsory-material exemption. `LmsAccessService` evaluates
+  lifecycle states (`not_required`, `exempt`, `payment_required`, `pending_payment`,
+  `active`, `grace_period`, `expired`, `overdue`, `suspended`) with cycle roll-forward for
+  past-anchored monthly/semester periods.
+- Access decisions consider active student status, active/authorised school, published
+  same-school course, grade eligibility, active enrolment, verified payment status where
+  applicable, validity period and institutional exemptions. Pending, manual and online
+  submissions never unlock access; duplicate provider-reference/callback/idempotency
+  safeguards remain. Only payment-gated denials create invoices (ineligible courses return
+  `payment_required=false` and are never invoiced). Compulsory school-provided materials
+  remain accessible regardless of optional LMS fee status.
+- Optional/public supplementary paid courses can enable independent pricing via
+  `courses.optional_pricing_enabled` (or `course_type=public` with a positive price),
+  creating `optional_course` invoices linked to `course_id`; default supplementary paid
+  courses continue to use the single LMS access fee.
+- Tenant-scoped audited finance exemption CRUD (`GET/POST /finance/fee-exemptions`, toggle,
+  delete under existing `finance.manage`) with sidebar link and `finance/fee-exemptions`
+  view; exemptions never mutate existing invoices. Portal/API invoice actions enforce
+  same-school ownership.
+- Module 42 finance reports (`GET /finance/reports`, `finance.reports`): mutually exclusive
+  revenue streams (school fees, LMS, optional course, registration, other, total),
+  billed/collected/outstanding, discounts/scholarships, active exemptions, collection rate,
+  payment-method/category/grade summaries, refunds (pending/approved/rejected counts and
+  amounts), verified daily/monthly/annual transactions, recent receipts/payment history,
+  school summary, and admin/instructor revenue shares configured in Finance settings
+  (disabled by default, combined ≤100% validated, shown only when enabled; report-only, no
+  payout ledger).
+- New `BillingPolicyAndReportingTest` **8 tests / 204 assertions** covers fee separation,
+  discounts/scholarships/exemptions/effective dates, LMS lifecycle/grace/renewal/suspension/
+  refund policy settings, optional-course pricing and compulsory materials, account/school/
+  grade/publication/tenant boundaries without invoicing ineligible courses, exemption CRUD
+  management, reports/revenue shares and validation. Full suite **351 tests / 10741
+  assertions** across 61 classes; **390 routes** (333 web + 54 API v1 + 2 callbacks + 1 CSP
+  report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories,
+  89 permissions, 17 roles and 9 schedules unchanged; no new permissions/roles/dependencies/
+  config/env keys. Migration verified on SQLite fresh/rollback/re-apply and fresh temp
+  database; `pint` clean, `view:cache` compiled and cleared. MariaDB CI run pending a push.
+  Manual WCAG/PDF audits and live provider credentials remain outstanding.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1537,8 +1609,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets; pass 55 PWA static manifest/service-worker assets use the existing `manifest-src 'self'`/`worker-src 'self'` CSP and the service worker never caches `/api/` responses or authenticated HTML |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
