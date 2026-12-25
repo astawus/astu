@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-24 (feature pass 55 - browser API client SDK, PWA baseline and accessibility/PDF audit fixes)
+Last updated: 2026-12-25 (feature pass 57 - course publication approval and messaging recipient restrictions)
 
 ## 1. Vision
 
@@ -166,6 +166,19 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   payloads in `lms_package_attempts`, marks `LessonProgress` complete only on real
   completion, never fakes completion and is audited. SCORM 2004 and external LRS/xAPI are
   not supported.
+- Course publication approval (pass 57): draft/archived courses can be submitted by course
+  managers/creators/instructors to `pending`; only `lms.courses.publish` reviewers
+  (principal, academic director, wildcard admins; removed from instructor) can approve to
+  `published`, reject back to `draft` with a required review note, or unpublish to
+  `archived` while keeping enrolment records; approval metadata/notes, status filter, tenant
+  guards and audits are recorded, and students only see published courses.
+- Internal messaging recipient restrictions (pass 57): `MessageRecipientService` limits
+  active same-school non-self recipients to authorized relationships (students -> assigned
+  section/class teachers and enrolled-course instructors; teachers/instructors -> colleagues
+  plus authorized students/guardians; parents -> children's teachers plus oversight staff;
+  oversight roles school-wide); disallowed or inactive recipients are rejected, cross-school
+  IDs ignored, non-participant oversight viewing is read-only and audited
+  (`message.thread_oversight_viewed`), and replies remain participant-only.
 
 ### 3.8b Physical library (F-30, pass 15; pass 36 renewal/status/label-sheet extensions; pass 37 read-only APIs; pass 38 replacement fee and daily accrual)
 
@@ -1417,6 +1430,60 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994,
   `lint`, `static`). Manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40) and live
   external credentials (K-01/K-03/K-43/K-52) remain outstanding.
+
+### 3.44 Item analysis verification and hardening (pass 56)
+
+- `ExamController` applies section authorization to exam show/marks/submit/approve/publish/
+  lock, question create/delete, response entry and analysis; written response marks are
+  validated within each question's maximum before writing.
+- `ItemAnalysisService` excludes responses from unmarked students (absent students still
+  count as zero) so response/unanswered/distractor statistics stay aligned with the marked
+  cohort; new `ItemAnalysisTest` **5 tests / 137 assertions** covers response entry/objective
+  auto-scoring/written marks, descriptive statistics, difficulty, 27% upper/lower
+  discrimination, point-biserial correlation, distractor percentages, unanswered counts,
+  `<4` marked-student warning, absent/unmarked edge cases, mark bounds, enrollment validation,
+  section authorization, tenant 404 isolation and rendered views.
+- Full suite **336 tests / 10131 assertions** across 58 classes; 374 routes, 28 migrations,
+  95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; no
+  view/config/env/dependency changes. Code commit `3e64e7c`; CI run pending a push.
+
+### 3.45 Course publication approval and messaging recipient restrictions (pass 57)
+
+- New migration `2026_12_25_042212_add_publication_approval_to_courses_table` adds nullable
+  `courses.submitted_by`/`approved_by` user FKs (`nullOnDelete`), `submitted_at`,
+  `approved_at` and `publication_note`; `Course` adds `submitter()`/`approver()` relations
+  and casts; `CourseFactory` adds `pending()`/`archived()` states.
+- `Lms\CourseController` replaces `togglePublish` with `submitForPublication` (course
+  managers/creators/instructors; draft/archived -> pending, clearing prior approval
+  metadata), `approvePublication` (`lms.courses.publish`; pending -> published with
+  approver/time), `rejectPublication` (`lms.courses.publish`; pending -> draft with required
+  note max 1000) and `unpublish` (`lms.courses.publish`; published -> archived keeping
+  existing enrollments); status guards, tenant 404s and audit actions
+  `lms.course_submitted_for_publication`, `lms.course_publication_approved`,
+  `lms.course_publication_rejected` and `lms.course_unpublished`; course index gains a
+  status filter and show view displays approval metadata/notes with reviewer-only controls.
+- `AccessControlSeeder` grants `lms.courses.publish` to `principal` and removes it from
+  `instructor` (academic director and wildcard admins retain it; catalogue remains 89
+  permissions / 17 roles; re-run seeder on existing databases).
+- New `App\Services\MessageRecipientService` computes active, same-school, non-self allowed
+  recipients: students -> assigned section/class teachers and enrolled-course instructors;
+  teachers/instructors -> same-school staff colleagues plus authorized students/guardians;
+  parents -> their children's teachers plus oversight-permission staff; `messages.oversight`
+  roles retain school-wide recipient access. `MessageController@create/store` enforce the
+  allow-list (disallowed or inactive same-school recipients fail validation; cross-school IDs
+  are still ignored); non-participant oversight viewing is read-only and audited
+  (`message.thread_oversight_viewed`), and replies are participant-only.
+- New `CoursePublicationAndMessagingTest` **2 tests / 139 assertions** covers the approval/
+  rejection/resubmission/unpublish lifecycle, status and permission guards, creator/
+  instructor submission, instructor self-approval denial, tenant 404s, audit/UI behavior,
+  role-based recipient visibility/blocking for students/teachers/parents/principals,
+  inactive/cross-school exclusion, audited read-only oversight viewing and participant-only
+  replies. Full suite **338 tests / 10272 assertions** across 59 classes; **377 routes**
+  (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3
+  framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules;
+  migration verified on SQLite fresh/rollback/re-apply; `pint` clean, `view:cache` compiled
+  and cleared; no dependency/config/env changes. Code commit `516ccb3`; MariaDB CI run
+  pending a push. Manual WCAG/PDF audits and live external credentials remain outstanding.
 
 ## 4. Non-functional requirements
 

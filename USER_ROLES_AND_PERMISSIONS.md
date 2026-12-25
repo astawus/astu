@@ -123,12 +123,12 @@ one school.
 | `super_admin` | Platform Super Administrator | Platform | All permissions (`*`) |
 | `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `reports.custom`, `users.view`, `audit.view`, `audit.export`, `announcements.manage` |
 | `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
-| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view, announcements, users view, messages + oversight, audit view/export, timetable view |
+| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view/publish, announcements, users view, messages + oversight, audit view/export, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
 | `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports/export/custom, analytics + indicators manage, LMS view/publish, certificates view, announcements |
 | `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports/export/custom, LMS enrol, announcements, timetable view |
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
-| `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/publish/grade/library, messages |
+| `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/grade/library, messages |
 | `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
 | `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/adjust/configure/reports, reports export/custom, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
@@ -144,7 +144,8 @@ one school.
 and `ict_admin` receive 403, and `multi_school_admin` lacks `backups.manage`).
 `messages.oversight`, `finance.configure` and `platform.settings.manage` each guard a
 dedicated screen since pass 11: `/messages/oversight` (school-scoped conversation list and
-moderator thread access), `/finance/settings` (per-school payment instructions shown on
+read-only moderator thread access since pass 57, with non-participant views audited as
+`message.thread_oversight_viewed`), `/finance/settings` (per-school payment instructions shown on
 portal invoices) and `/platform/settings` (platform name, support contacts and maintenance
 notice stored in `system_settings` and rendered in the layout). `principal` holds
 `messages.oversight`; `finance_officer` holds `finance.configure`. Role management
@@ -228,6 +229,17 @@ via wildcard and `ict_admin`); no new permission was added in pass 9.
 `lms.grade`, `lms.library.manage`, `lms.quizzes.attempt`, `discussions.moderate`,
 `library.catalogue.manage`, `library.loans.manage`
 
+Pass 57 keeps `lms.courses.create` for course creation/editing/submission to `pending`,
+but publication approval is explicitly restricted to `lms.courses.publish` reviewers:
+`principal` gained it and `instructor` lost it (academic director and wildcard
+`school_admin`/`super_admin` already held it; catalogue remains 89 permissions / 17 roles).
+Draft/archived -> `pending` (`lms.courses.submit`, course managers/creators/instructors),
+`pending` -> `published` (`lms.courses.approve`) or back to `draft` with a required note
+(`lms.courses.reject`), and `published` -> `archived` (`lms.courses.unpublish`), all
+reviewer actions requiring `lms.courses.publish`; only published courses are visible to
+students and unpublishing keeps enrollment records. Existing databases must re-run
+`AccessControlSeeder` to pick up the grant change.
+
 `lms.library.manage` manages e-library materials only. Pass 15 adds
 `library.catalogue.manage` (physical library titles/copies, generated barcodes, labels and
 deletions) and `library.loans.manage` (circulation issue/return and overdue handling); pass
@@ -292,7 +304,15 @@ It is granted to `multi_school_admin`, `principal` and `ict_admin` (plus `super_
 
 `messages.oversight` guards `GET /messages/oversight` (school-scoped searchable list of all
 conversations) and allows opening threads the moderator does not participate in. Held by
-`principal` and `school_admin` (wildcard).
+`principal` and `school_admin` (wildcard). Pass 57 makes non-participant oversight viewing
+read-only and audited (`message.thread_oversight_viewed`), keeps replies participant-only,
+and restricts compose/store recipients through `MessageRecipientService` to active,
+same-school, non-self users connected by role/relationship: students may message assigned
+section/class teachers and enrolled-course instructors; teachers/instructors may message
+same-school staff colleagues plus their authorized students/guardians; parents may message
+their children's teachers plus oversight-permission staff; `messages.oversight` roles keep
+school-wide recipient access. Disallowed or inactive same-school recipients fail validation;
+cross-school recipient IDs are ignored.
 
 ## 4. Route-level matrix (selected)
 
@@ -325,7 +345,8 @@ conversations) and allows opening threads the moderator does not participate in.
 | Item analysis | `exams.analysis` | `exams.item_analysis` |
 | Promotion decisions | `promotion.decide` | `promotion.approve` |
 | Certificates | `certificates.*` | `certificates.view/issue` |
-| LMS manage courses | `lms.courses.create/update/publish` | matching `lms.*` (edit form gated by `lms.courses.create` + course-manager check) |
+| LMS create/edit courses and submit for publication | `lms.courses.create/update`, `lms.courses.submit` | `lms.courses.create` + course-manager check (creator, instructor or `lms.manage`) |
+| Approve/reject/unpublish LMS course | `lms.courses.approve/reject/unpublish` | `lms.courses.publish` (pass 57; rejection requires a note; unpublish archives while keeping enrolments) |
 | Delete LMS course | `lms.courses.destroy` | lms.manage (refused when students are enrolled; removes course files) |
 | Enrol student (staff) | `lms.courses.enroll-student` | `lms.enroll` |
 | Browse/search physical library catalogue | `library.catalogue.index` | `lms.view` |
@@ -361,7 +382,8 @@ conversations) and allows opening threads the moderator does not participate in.
 | Platform settings | `platform.settings.index/update` | platform access (`platform.schools.view`) + `platform.settings.manage` |
 | Queue health / failed-job retry or forget | `platform.queue.index`, `platform.queue.retry/forget` | platform access + `platform.queue.manage` (`super_admin` via wildcard and `multi_school_admin` via `platform.*` only; school roles 403); retry/forget use POST with CSRF and `data-confirm`; read-only `queue:health` scheduled check needs no route or permission |
 | Finance payment instructions | `finance.settings.index/update` | `finance.configure` |
-| Message oversight list | `messages.oversight` | `messages.oversight` |
+| Message oversight list / read-only thread view | `messages.oversight`, `messages.show` | `messages.oversight` list/read non-participant threads (read-only, audited `message.thread_oversight_viewed`; replies require participation) |
+| Compose/reply internal messages | `messages.create/store/reply` | `messages.use` + `MessageRecipientService` relationship allow-list (pass 57); active same-school recipients only |
 | Audit log | `audit.index` | `audit.view` |
 | Audit log CSV export | `audit.export` | `audit.export` (same filters and tenant scoping as the audit screen; platform administrators export all schools; audited `audit.exported`) |
 

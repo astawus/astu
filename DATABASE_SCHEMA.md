@@ -4,8 +4,9 @@ Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
-`database/migrations/2026_12_23_*.php` and `database/migrations/2026_12_24_*.php`
-(28 migrations on disk: 25 application + 3 framework; 95 tables).
+`database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php` and
+`database/migrations/2026_12_25_*.php` (29 migrations on disk: 26 application + 3 framework;
+95 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -88,7 +89,15 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   no migration or schema change (still 28 migrations = 25 application + 3 framework, 95
   tables, 89 permissions, 17 roles). Pass 55 (browser SDK, PWA static shell and
   accessibility/PDF fixes) adds no migration or schema change either (still 28 migrations =
-  25 application + 3 framework, 95 tables, 89 permissions, 17 roles).
+  25 application + 3 framework, 95 tables, 89 permissions, 17 roles). Pass 56 (item analysis
+  verification/hardening) also makes no schema change (still 28/95/89/17). Pass 57 (course
+  publication approval and messaging recipient restrictions) adds
+  `2026_12_25_042212_add_publication_approval_to_courses_table` adding nullable
+  `courses.submitted_by` and `courses.approved_by` user FKs (`nullOnDelete`), plus
+  `submitted_at`, `approved_at` and `publication_note` (text nullable) on `courses`
+  (29 migrations = 26 application + 3 framework, 95 tables, unchanged 89 permissions / 17
+  roles); verified on SQLite fresh/rollback/re-apply, with MariaDB CI verification pending a
+  push.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -417,8 +426,9 @@ application; same-date assignments on other exams are surfaced as non-blocking w
 ### `courses`
 `school_id`, `category_id`, `subject_id`, `grade_level_id`, `instructor_id`, `code`,
 `title`, `description`, `objectives`, `prerequisites`, `thumbnail_path`, `price`, `currency`,
-`is_free`, `course_type`, `duration_hours`, `status`, `published_at`, `created_by`; unique
-`(school_id, code)`.
+`is_free`, `course_type`, `duration_hours`, `status`, `published_at`, `created_by`;
+pass 57 adds nullable `submitted_by`, `approved_by` (users, null on delete), `submitted_at`,
+`approved_at`, `publication_note`; unique `(school_id, code)`.
 
 ### `course_enrollments`
 `school_id`, `course_id`, `student_id`, `status`, `enrolled_by`, `enrolled_at`,
@@ -659,4 +669,6 @@ records honest delivery state/audits.
 | Finance adjustment ledger integrity (pass 51) | Unique `reference_number` (`ADJ-`), unique `refund_id` and `scholarship_id` prevent duplicate source entries; `FinanceAdjustmentService` runs in transactions with row locks, requires same-school approved refunds (credit only, capped at refund amount, derives student/year/invoice) or active same-school scholarships (credit only, fixed-discount cap when set, derives student/year/fee type, optional same-student invoice), and requires manual entries to use a same-school student with explicit `credit|debit` direction, positive amount ≤ 100,000,000 and reason. Entries are explicit ledger records only and never mutate payments, receipts, refunds, scholarships or invoice balances/status; recording audits `finance.adjustment_recorded` |
 | Exam paper and Aiken import integrity (pass 53) | Exam paper uploads accept only PDF/legacy DOC/DOCX via `exam_paper` content validation, replace/delete stored files after validation, require tenant/section authorisation, stream downloads with `nosniff`, and audit upload/delete. Aiken imports cap at 500 questions, require at least two options and one `ANSWER: X` per block, continue question numbering, and write nothing in one transaction when any structured per-question/line error exists |
 | SCORM/H5P package and progress integrity (pass 53) | One package per lesson; package scanner allows only HTML/JS/SVG active assets while blocking PHP/server scripts, traversal, nested/encrypted archives, expansion limits and malware; SCORM requires a valid root `imsmanifest.xml` (no DOCTYPE/ENTITY, no SCORM 2004) with an existing launchable entry; H5P requires root `h5p.json` + `content/content.json`, valid transitive libraries and no dependency cycles. Runtime assets require a valid short-lived HMAC token bound to package/school/user and revalidate active user plus current course-manager/enrolment access; playback is a sandboxed iframe (`sandbox="allow-scripts"`). Progress validates source/statuses/score bounds and student enrolment, never fakes completion, marks the lesson complete only when completed, and audits install/delete/launch/progress |
+| Course publication approval integrity (pass 57) | `Lms\CourseController` permits submission only from `draft`/`archived` to `pending` (clearing prior approval metadata/note), approval/rejection only from `pending` (rejection requires a note of max 1000 chars and returns `draft`), and unpublish only from `published` to `archived` while keeping existing `course_enrollments`; approval/rejection/unpublish require `lms.courses.publish`, tenant/cross-school checks return 404, and actions audit `lms.course_submitted_for_publication`, `lms.course_publication_approved`, `lms.course_publication_rejected` and `lms.course_unpublished` |
+| Messaging recipient rules (pass 57) | `MessageRecipientService` returns only active, same-school, non-self users connected by role/relationship: students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> same-school staff plus authorized students/guardians; parents -> children's teachers plus oversight staff; `messages.oversight` roles retain school-wide recipients; `MessageController` rejects disallowed/inactive same-school recipients, ignores cross-school IDs, audits non-participant oversight thread views (`message.thread_oversight_viewed`) and forbids non-participant replies |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

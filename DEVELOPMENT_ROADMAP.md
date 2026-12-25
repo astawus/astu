@@ -1124,6 +1124,25 @@ four jobs (`tests` 331/9994 on SQLite, `database` migrations/seeders + 331/9994 
 10.11, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
 remain outstanding.
 
+Feature pass 57 (2026-12-25) added explicit course publication approval and messaging recipient
+restrictions: draft/archived courses can be submitted to `pending` by course managers, only
+`lms.courses.publish` reviewers (principal, academic director, wildcard admins; removed from
+instructor) can approve to `published` or reject with a required note back to draft, and
+published courses can be unpublished to `archived` while keeping enrollment records; approval
+metadata/notes, status filter, tenant guards and audit actions are covered. Internal messaging
+now limits recipients to authorized active same-school relationships through
+`MessageRecipientService` (student -> assigned teachers/enrolled-course instructors; teacher/
+instructor -> colleagues + authorized students/guardians; parent -> children's teachers +
+oversight staff; oversight roles school-wide), rejects disallowed/inactive recipients, makes
+non-participant oversight viewing read-only and audited, and keeps replies participant-only.
+New `CoursePublicationAndMessagingTest` **2 tests / 139 assertions**; full suite **338 tests /
+10272 assertions** across 59 classes; 377 non-vendor routes (320 web + 54 API v1 + 2 callbacks
++ 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35
+factories, 89 permissions, 17 roles and 9 schedules; migration verified on SQLite
+fresh/rollback/re-apply; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled
+and cleared; no dependency/config/env changes. Code commit `516ccb3`; MariaDB CI run pending a
+push. Manual WCAG/PDF audits and live provider credentials remain open.
+
 Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController` applies
 section authorization to exam show/marks/submit/approve/publish/lock, question create/delete,
 response entry and analysis; written response marks are validated numerically within `0` to

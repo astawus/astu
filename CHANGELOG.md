@@ -3,6 +3,23 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 57 (2026-12-25)
+
+### Added
+
+- **Explicit course publication approval and internal messaging recipient restrictions (pass 57)**:
+  - New migration `2026_12_25_042212_add_publication_approval_to_courses_table.php` adds nullable `submitted_by`/`approved_by` user foreign keys (null on delete), `submitted_at`, `approved_at` and `publication_note` to `courses`; `Course` adds `submitter()`/`approver()` relations and datetime casts; `CourseFactory` adds `pending()`/`archived()` states.
+  - `Lms\CourseController` replaces the direct publish toggle with four workflow endpoints: `POST /lms/courses/{course}/submit` (`lms.courses.submit`, course managers/creators/instructors; draft/archived -> pending, clearing prior approval metadata), `POST .../approve` (`lms.courses.approve`, requires `lms.courses.publish`; pending -> published with approver/time), `POST .../reject` (`lms.courses.reject`, requires `lms.courses.publish`; pending -> draft with required review note up to 1000 chars) and `POST .../unpublish` (`lms.courses.unpublish`, requires `lms.courses.publish`; published -> archived with existing enrollment records kept). Invalid status transitions return an error flash; all actions record audit entries (`lms.course_submitted_for_publication`, `lms.course_publication_approved`, `lms.course_publication_rejected`, `lms.course_unpublished`) and enforce tenant isolation.
+  - `AccessControlSeeder` grants `lms.courses.publish` to `principal` and removes it from `instructor` (academic director and wildcard admins retain it); permission catalogue remains 89 permissions / 17 roles, so existing databases should re-run the seeder.
+  - Course index adds a status filter and status-aware badge; course show displays submitter/approver metadata, review notes and reviewer-only approve/reject/unpublish controls; create screen copy explains the approval workflow.
+  - New `App\Services\MessageRecipientService` scopes active, same-school, non-self message recipients: students can message assigned section/class teachers and enrolled-course instructors; teachers/instructors can message colleagues plus their authorized students and guardians; parents/guardians can message their children's teachers plus oversight staff; `messages.oversight` roles retain school-wide recipient access. `MessageController@create/store` use the allow-list, reject disallowed or inactive same-school recipients while still ignoring cross-school IDs, and messaging create/show views reflect the restrictions.
+  - Oversight viewing of a non-participant message thread is now explicitly read-only and audited as `message.thread_oversight_viewed`; only participants can post replies (`authorizeParticipant`), and oversight viewers see a read-only notice instead of the reply form.
+
+### Tests
+
+- New `tests/Feature/CoursePublicationAndMessagingTest.php` (**2 tests / 139 assertions**) covers the full approval/rejection/resubmission/unpublish lifecycle, status guards, creator/instructor submission, reviewer-only permission boundaries, instructor self-approval denial, tenant 404 isolation, audit logs and approval UI, plus role-scoped recipient visibility and store rejection for students/teachers/parents/inactive/cross-school users, school-wide principal oversight, audited read-only oversight viewing, participant-only replies and non-participant denials.
+- Full suite **338 tests / 10272 assertions** across 59 classes; 377 non-vendor routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules. Migration verified on SQLite with `migrate --force` / `migrate:rollback --step=1` / `migrate --force`; `vendor/bin/pint --dirty --format agent` clean; `view:cache` compiled and cleared. No dependency, config or env changes. Code commit `516ccb3`; MariaDB CI run pending a push.
+
 ## [Unreleased] - feature pass 56 (2026-12-25)
 
 ### Changed

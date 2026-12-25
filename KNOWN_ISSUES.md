@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (374 routes: 317 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (377 routes: 320 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 28 migrations (25 application + 3 framework), 95 tables
+- `DATABASE_SCHEMA.md` reflects the 29 migrations (26 application + 3 framework), 95 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (336 tests / 10131 assertions / 58 test classes at last verification).
+  should match it (338 tests / 10272 assertions / 59 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,27 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 57 (2026-12-25) added explicit course publication approval and internal
+  messaging recipient restrictions: new migration
+  `2026_12_25_042212_add_publication_approval_to_courses_table` adds nullable
+  `courses.submitted_by`/`approved_by` user FKs plus `submitted_at`, `approved_at` and
+  `publication_note` (29 migrations, 95 tables); `Lms\CourseController` replaces the direct
+  publish toggle with `submit`/`approve`/`reject`/`unpublish` routes/status guards/audits,
+  `lms.courses.publish` is moved from `instructor` to `principal` (academic director and
+  wildcard admins retain it; catalogue remains 89 permissions / 17 roles, so re-run
+  `AccessControlSeeder` on existing databases), and only published courses remain visible to
+  students. `MessageRecipientService` restricts active same-school messaging recipients by
+  role/relationship, `MessageController` rejects disallowed/inactive recipients, and
+  non-participant oversight viewing is read-only and audited
+  (`message.thread_oversight_viewed`) with participant-only replies. New
+  `CoursePublicationAndMessagingTest` 2 tests / 139 assertions; suite **338 tests / 10272
+  assertions** across 59 classes; 377 routes (320 web + 54 API v1 + 2 callbacks + 1 CSP
+  report). Migration verified on SQLite fresh/rollback/re-apply; MariaDB CI run pending a
+  push. Limits unchanged: manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site
+  credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain
+  outstanding; publication approval is a single status workflow without versioned drafts or
+  reviewer comments beyond one rejection note.
 
 - Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController` now
   applies section authorization to exam show/marks/submit/approve/publish/lock, question

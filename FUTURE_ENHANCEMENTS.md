@@ -835,6 +835,25 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 57 (2026-12-25) added explicit course publication approval and internal
+> messaging recipient restrictions: new `courses` approval columns/migration (submitted/approved
+> user FKs + timestamps + review note), `lms.courses.submit/approve/reject/unpublish` routes
+> (draft/archived -> pending -> published, or rejected back to draft with a required note;
+> unpublish archives while keeping enrollments), `lms.courses.publish` moved from `instructor`
+> to `principal` (academic director/wildcard admins unchanged), approval metadata/status filter
+> UI and audit actions. `MessageRecipientService` restricts active same-school recipients by
+> role/relationship (students -> assigned teachers/enrolled instructors; teachers/instructors ->
+> colleagues + authorized students/guardians; parents -> children's teachers + oversight;
+> oversight roles school-wide), `MessageController` validates against the allow-list, and
+> oversight viewing of non-participant threads is read-only, audited
+> (`message.thread_oversight_viewed`), with participant-only replies. New
+> `CoursePublicationAndMessagingTest` **2 tests / 139 assertions**. Suite **338 tests / 10272
+> assertions** across 59 classes; 377 routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report);
+> 29 migrations (26 app + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17
+> roles and 9 schedules; migration verified SQLite fresh/rollback/re-apply; no dependency/config/
+> env changes. Commit `516ccb3`; MariaDB CI run pending a push. Manual WCAG/PDF audits and live
+> provider credentials remain open.
+>
 > Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController`
 > applies section authorization to exam show/marks/submit/approve/publish/lock, question
 > create/delete, response entry and analysis; written response marks are validated within

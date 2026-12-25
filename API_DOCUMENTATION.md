@@ -32,8 +32,11 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **374 routes** (317 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 54 added 1 public API route (`GET /api/v1/openapi.json`,
+Authoritative non-vendor route totals: **377 routes** (320 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 57 replaced the single course publish toggle with 4
+approval-workflow web routes (`lms.courses.submit/approve/reject/unpublish`, net +3 web
+routes) and added the course approval migration plus messaging recipient restrictions; it
+changes no API v1 route or payload. Pass 54 added 1 public API route (`GET /api/v1/openapi.json`,
 `api.v1.openapi`, `throttle:api`) serving the OpenAPI 3.1.0 contract, raising API v1 from 53
 to 54 routes with no other route changes. Pass 51 added 2 web routes (`GET /finance/adjustments`
 `finance.adjustments.index` under `finance.view` and `POST /finance/adjustments`
@@ -181,7 +184,12 @@ Pass 55 adds no routes, payloads, permissions, schema or config keys:
 `public/assets/iems-api-client.js` is a static browser SDK mirroring the 54 operations, and
 `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html` and
 `public/assets/pwa/*` are static PWA assets (the service worker registers on HTTPS/localhost
-and never caches API responses or authenticated HTML).
+and never caches API responses or authenticated HTML). Pass 56 (item analysis verification)
+and pass 57 (course publication approval and messaging recipient restrictions) add no API v1
+route or payload changes; pass 57 adds migration
+`2026_12_25_042212_add_publication_approval_to_courses_table` (courses approval columns)
+and moves the `lms.courses.publish` grant from `instructor` to `principal` (catalogue remains
+89 permissions / 17 roles), raising web routes to 320 and non-vendor routes to 377.
 
 ## 2. Authentication model
 
@@ -560,7 +568,10 @@ Promotion payload: `academic_year_id`, `decision` (`promote|repeat|graduate`),
 | GET/POST | `/lms/courses/create`, `/lms/courses` | `lms.courses.create/store` | lms.courses.create |
 | GET/PUT | `/lms/courses/{course}` | `lms.courses.show/update` | lms.view / lms.courses.create (update only for course manager: creator, assigned instructor, or `lms.manage`) |
 | DELETE | `/lms/courses/{course}` | `lms.courses.destroy` | lms.manage (refuses courses with enrolments; deletes lesson/assignment/submission files) |
-| POST | `/lms/courses/{course}/publish` | `lms.courses.publish` | lms.courses.publish |
+| POST | `/lms/courses/{course}/submit` | `lms.courses.submit` | lms.courses.create + course manager (draft/archived -> pending; pass 57) |
+| POST | `/lms/courses/{course}/approve` | `lms.courses.approve` | lms.courses.publish (pending -> published; pass 57) |
+| POST | `/lms/courses/{course}/reject` | `lms.courses.reject` | lms.courses.publish (pending -> draft with required review note; pass 57) |
+| POST | `/lms/courses/{course}/unpublish` | `lms.courses.unpublish` | lms.courses.publish (published -> archived, keeping enrolments; pass 57) |
 | POST | `/lms/courses/{course}/enroll` | `lms.courses.enroll` | lms.view (students) |
 | POST | `/lms/courses/{course}/enroll-student` | `lms.courses.enroll-student` | lms.enroll |
 | GET | `/lms/courses/{course}/learn` | `lms.courses.learn` | lms.view + enrolment/management |
@@ -734,9 +745,9 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | POST | `/settings/integration` | `settings.integration.update` | integrations.manage |
 | GET | `/audit` | `audit.index` | audit.view |
 | GET | `/audit/export` | `audit.export` | audit.export, throttled `exports` 10/min; streams a filtered UTF-8 CSV (columns `When`, `Actor`, `Actor email`, `Action`, `Description`, `Target type`, `Target ID`, `School`, `IP address`, `Old values`, `New values`) using the same `action`, `user_id`, `from`, `to` and `q` filters as `/audit`, plus optional `limit` (`1..AUDIT_EXPORT_MAX_ROWS`, default cap 10000) and `after_id` cursor; tenant-scoped (platform administrators export all schools), formula-prefixed cells neutralised, snapshot bounded before writing `audit.exported`, which records filters plus `limit`, `after_id`, `truncated` and `next_after_id`; responses include `X-IEMS-Export-Limit`, `X-IEMS-Export-Truncated` and (when truncated) `X-IEMS-Export-Next-After-Id`; invalid `limit`/`after_id` fail validation |
-| GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use |
+| GET/POST | `/messages`, `/messages/create` | `messages.index/store` | messages.use; pass 57 restricts recipients via `MessageRecipientService` to active same-school authorized relationships (students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> colleagues plus authorized students/guardians; parents -> children's teachers plus oversight staff; oversight roles school-wide), rejecting disallowed/inactive same-school recipients while ignoring cross-school IDs |
 | GET | `/messages/oversight` | `messages.oversight` | messages.oversight (school-scoped list of every conversation with creator, participants, message count and latest message; `q` searches subject, message body or creator name; registered before `{thread}`) |
-| GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; replies still require participation) |
+| GET/POST | `/messages/{thread}`, `/messages/{thread}/reply` | `messages.show/reply` | messages.use (or messages.oversight to read a thread the moderator does not participate in; pass 57 non-participant oversight views are read-only and audited `message.thread_oversight_viewed`, and replies still require participation) |
 
 Settings payload (school): `name`, `address` (required), `description?`, `telephone?`,
 `official_email?`, `website?`, `city?`, `region?`, `principal_name?`, `logo?` (image ≤2 MB),

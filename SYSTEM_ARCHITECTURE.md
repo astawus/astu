@@ -11,13 +11,13 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js, PWA)  API client (Bearer token/SDK)    Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (317) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 374 routes
+Laravel 13 ── routes/web.php (320) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 377 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 16 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes)
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients)
         ├── Eloquent models (80) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
@@ -45,7 +45,7 @@ SDK and an installable PWA static shell with an offline fallback.
 | `app/Services/Analytics/AnalyticsCacheInvalidator.php` | Pass 41 Eloquent `saved`/`deleted` listener for analytics-relevant models (pass 42 adds `Course`, 18 models); bumps the per-school cache generation (`analytics.summary.version.school.{schoolId}`) via `AnalyticsSummaryService::invalidateSchool()` so normal writes recompute on the next request; skipped when TTL is `0`, cache-store failures ignored |
 | `app/Http/Controllers/Platform` | School registration, platform context, reports, backups list/download, queue health with failed-job retry/forget (`QueueController`) and platform settings (`system_settings`) |
 | `app/Http/Controllers/Finance` | Fees, invoices, payments, receipts, refunds, scholarships, explicit adjustment ledger entries (`AdjustmentController`, pass 51) and per-school payment instructions |
-| `app/Http/Controllers/Lms` | Courses, categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
+| `app/Http/Controllers/Lms` | Courses (pass 57 `CourseController` adds draft/archived -> pending -> published approval workflow with reject/unpublish and reviewer-only `lms.courses.publish`), categories, assignments, quizzes, library, discussions, certificates, and pass 53 `PackageController` (SCORM 1.2/H5P package install/delete/launch/progress) |
 | `app/Http/Controllers/Library` | Physical library catalogue management/labels (`CatalogueController`: title/copy CRUD incl. replacement-fee/daily-accrual settings, copy status transitions, barcode/QR label page and DomPDF label sheets) and circulation/renewals/returns/fines (`CirculationController`) |
 | `app/Http/Controllers/Portal` | Student and parent portals |
 | `app/Http/Requests` | Form requests (portal payment submission `PortalPaymentRequest` and online initiation `PortalOnlinePaymentRequest`) |
@@ -59,13 +59,13 @@ SDK and an installable PWA static shell with an offline fallback.
 | `app/Models` | Eloquent models; `Concerns/BelongsToSchool` applies tenant scoping |
 | `app/Support` | `TenantContext`, `Audit`, dependency-free `Totp` (RFC 6238), `Code128Barcode` and `QrCode` SVG generators |
 | `app/Jobs` | `SendSmsJob`, `SendSmsCampaignJob`, `SendEmailJob` |
-| `database/migrations` | 28 migrations total: 25 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries, pass 53 exam paper columns and lms_packages/lms_package_attempts) + 3 framework |
+| `database/migrations` | 29 migrations total: 26 application (platform, academic, students, staff, attendance, exams, LMS, finance/analytics, unique payment reference, Sanctum personal access tokens, payment_webhooks callback extension, SMS campaigns, SMS campaign scheduling, staff attendance locks/corrections, timetable substitutions, exam invigilations, physical library catalogue/lending, users 2FA columns, query-path composite indexes, library renewal/lost fields, library replacement fee/daily accrual fields, report_definitions custom reports, pass 50 report delivery settings, pass 51 finance_adjustments ledger entries, pass 53 exam paper columns and lms_packages/lms_package_attempts, pass 57 courses publication approval columns) + 3 framework |
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 35 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index` and pass 53 `lms/packages` / exam paper panels) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step |
-| `tests/Feature` | 57 feature test classes (331 tests / 9994 assertions) |
+| `tests/Feature` | 59 test classes (338 tests / 10272 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
@@ -1090,6 +1090,44 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994,
   `lint`, `static`). Native mobile apps, offline authenticated data/attendance conflict
   sync, push notifications and manual WCAG/PDF audits (K-61/K-40) remain outstanding.
+
+  Pass 56 verifies and hardens item analysis: `ExamController` applies section
+  authorization to exam show/marks/submit/approve/publish/lock, question create/delete,
+  response entry and analysis; written response marks are validated within each question's
+  maximum; `ItemAnalysisService` excludes responses from unmarked students (absent students
+  still count as zero) so response/unanswered/distractor statistics match the marked cohort.
+  New `ItemAnalysisTest` 5/137; suite **336 tests / 10131 assertions** across 58 classes; no
+  route, migration, permission, dependency, config or view changes. Commit `3e64e7c`; CI run
+  pending a push.
+
+  Pass 57 adds explicit course publication approval and internal messaging recipient
+  restrictions: migration `2026_12_25_042212_add_publication_approval_to_courses_table` adds
+  nullable `courses.submitted_by`/`approved_by` user FKs plus `submitted_at`, `approved_at`
+  and `publication_note`; `Lms\CourseController` replaces `togglePublish` with
+  `submitForPublication` (`lms.courses.submit`; draft/archived -> pending, clearing prior
+  approval metadata), `approvePublication` (`lms.courses.approve`; pending -> published),
+  `rejectPublication` (`lms.courses.reject`; pending -> draft with required note max 1000)
+  and `unpublish` (`lms.courses.unpublish`; published -> archived keeping enrolments), all
+  reviewer actions requiring `lms.courses.publish`, with status guards, tenant 404s and
+  audits (`lms.course_submitted_for_publication`, `lms.course_publication_approved`,
+  `lms.course_publication_rejected`, `lms.course_unpublished`). `AccessControlSeeder` moves
+  `lms.courses.publish` from `instructor` to `principal` (academic director and wildcard
+  admins retain it; catalogue remains 89 permissions / 17 roles; re-run seeder on existing
+  databases). `App\Services\MessageRecipientService` computes active same-school non-self
+  recipients by role/relationship (students -> assigned section/class teachers and
+  enrolled-course instructors; teachers/instructors -> colleagues plus authorized students/
+  guardians; parents -> children's teachers plus oversight staff; `messages.oversight` roles
+  school-wide); `MessageController` enforces the allow-list on create/store (disallowed or
+  inactive same-school recipients fail validation, cross-school IDs ignored), makes
+  non-participant oversight viewing read-only and audited
+  (`message.thread_oversight_viewed`), and keeps replies participant-only. New
+  `CoursePublicationAndMessagingTest` 2/139; suite **338 tests / 10272 assertions** across 59
+  classes; 377 routes (320 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations
+  (26 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17
+  roles and 9 schedules; migration verified on SQLite fresh/rollback/re-apply; `pint` clean,
+  `view:cache` compiled/cleared; no dependency/config/env changes. Commit `516ccb3`; MariaDB
+  CI run pending a push. Manual WCAG/PDF audits and live provider credentials remain
+  outstanding.
 
 ## 12. Extension points
 

@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-25 (feature pass 56 - item analysis verification and hardening) - Test suite: `php artisan test --compact` **336 passed, 10131 assertions** across 58 classes on SQLite locally (CI MariaDB verified through pass 55); 374 routes (317 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
+Last verified: 2026-12-25 (feature pass 57 - course publication approval and messaging recipient restrictions) - Test suite: `php artisan test --compact` **338 passed, 10272 assertions** across 59 classes on SQLite locally (CI MariaDB verified through pass 55); 377 routes (320 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 29 migrations (26 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
 
 Status legend:
 
@@ -35,12 +35,12 @@ Status legend:
 | 15 | Report cards / transcripts (PDF) | **Verified** | dompdf views wired; smoke tests assert PDF responses for report cards, transcripts and receipts; visual layout manual |
 | 16 | Certificates + public verification | **Verified** | Issuance record + valid/invalid verify pages tested |
 | 17 | Promotion / graduation | **Verified** | Apply promote, same-year refusal, graduate tested |
-| 18 | LMS courses / lessons / progress | **Verified** | Course create, edit form on course screen, admin-only delete (blocked when enrolled, cleans lesson/assignment/submission files), modules, lessons, completion route; enrolment gating, validation, tenant and permission rules tested ; pass 53 adds SCORM 1.2 `.zip` and H5P `.h5p` lesson packages with manifest validation, sandboxed iframe playback, token-authorised runtime assets and honest runtime-only progress/attempt tracking |
+| 18 | LMS courses / lessons / progress | **Verified** | Course create, edit form on course screen, admin-only delete (blocked when enrolled, cleans lesson/assignment/submission files), modules, lessons, completion route; enrolment gating, validation, tenant and permission rules tested ; pass 53 adds SCORM 1.2 `.zip` and H5P `.h5p` lesson packages with manifest validation, sandboxed iframe playback, token-authorised runtime assets and honest runtime-only progress/attempt tracking; pass 57 adds explicit publication approval (`draft`/`archived` → `pending` → reviewer `approve` to `published` or `reject` back to draft with required note; `unpublish` archives while keeping enrolments), approval metadata/audit, status filter and reviewer-only `lms.courses.publish` (removed from instructor) tested |
 | 19 | LMS assignments | **Verified** | Create/submit, outsider 403, student grading forbidden, teacher grading, graded replacement 422, validation tested |
 | 20 | LMS quizzes | **Verified** | MCQ/true-false/short-answer creation validation, auto-grading, attempt limit, other-student 403 tested |
 | 21 | LMS library / materials | **Verified** | Upload, download, count, cross-tenant 404 tested |
 | 22 | LMS discussions / course certificates | **Verified** | Course-scoped threads/replies, moderator hide/restore, announcement flag, participant/draft/hidden rules, auto-issued course certificate (`CRS-` number + code) and verification tested |
-| 23 | Internal messaging | **Verified** | Thread scoping, participant read/read_at, reply, cross-school 404, recipient list filtering tested; pass 11 adds school-scoped searchable message oversight list (`messages.oversight`, principal + school_admin) with moderator thread access and tenant isolation tested (`AdministrationSurfacesTest`) |
+| 23 | Internal messaging | **Verified** | Thread scoping, participant read/read_at, reply, cross-school 404, recipient list filtering tested; pass 11 adds school-scoped searchable message oversight list (`messages.oversight`, principal + school_admin) with moderator thread access and tenant isolation tested (`AdministrationSurfacesTest`); pass 57 restricts recipients via `MessageRecipientService` (students → assigned teachers/instructors; teachers/instructors → colleagues + authorized students/guardians; parents → children's teachers + oversight; oversight roles school-wide) and enforces disallowed/inactive recipient rejection, read-only audited oversight viewing and participant-only replies tested |
 | 24 | Fee types / structures / invoice generation | **Verified** | Fee screens with create/edit/delete for fee types and structures, tenant-scoped validation, delete guards (type with structures, structure with invoices), audit; bulk invoice generation (grade-specific/school-wide structures, inactive year/structure/school isolation, existing skip, inactive/withdrawn student skip, re-run/no-structure warnings, audit) tested |
 | 25 | Payments + verification + receipts | **Verified** | Pending→verified, balance recalculation, receipt number, duplicate provider transaction ID rejection per school/method (validation + unique index), rejected-payment reference release (clears only the transaction ID, audit + UI, freed ID reusable) tested |
 | 26 | Portal payment submission | **Verified** | Student ownership, pending payment and duplicate transaction ID validation tested; portal invoice pages also show online gateway state/reason and web initiation routes create pending-only payments (`SBX-...` in sandbox, audit, ownership/paid/balance guards, no HTTP in sandbox) tested |
@@ -667,6 +667,28 @@ assertions: upload/launch/runtime/lifecycle, invalid archive cleanup, H5P librar
 resumable state, malformed manifest/dependency/asset/cycle rejection, token expiry/binding/
 access revalidation, progress/completion/LessonProgress, payload/role validation, permissions/
 instructor/tenant boundaries and deletion cleanup).
+Pass 57 adds explicit course publication approval: migration
+`2026_12_25_042212_add_publication_approval_to_courses_table` adds nullable `submitted_by`/
+`approved_by` user FKs plus `submitted_at`, `approved_at` and `publication_note` on `courses`.
+Draft or archived courses can be submitted (`POST /lms/courses/{course}/submit`,
+`lms.courses.submit`, course managers such as creator/instructor/admin) to `pending`, clearing
+prior approval metadata/notes; only `lms.courses.publish` reviewers (principal, academic
+director and school_admin via wildcard; removed from instructor) can approve to `published`
+(`POST .../approve`, `lms.courses.approve`), return to draft with a required note
+(`POST .../reject`, `lms.courses.reject`), or unpublish to `archived`
+(`POST .../unpublish`, `lms.courses.unpublish`). Only published courses are visible to
+students; audit actions `lms.course_submitted_for_publication`,
+`lms.course_publication_approved`, `lms.course_publication_rejected` and
+`lms.course_unpublished`; status filter/approval panels; tenant 404 and self-approval denial.
+Messaging recipients are restricted through `MessageRecipientService`: active students see
+teachers assigned to their sections/class and instructors of enrolled courses; teachers/
+instructors see same-school staff plus their authorized students/guardians; parents see their
+children's teachers and oversight staff; `messages.oversight` roles retain school-wide
+recipient access. `MessageController` enforces the same allow-list on store (rejecting
+disallowed or inactive same-school users while continuing to ignore cross-school IDs);
+oversight viewing of non-participant threads is read-only, audited
+(`message.thread_oversight_viewed`) and replies remain participant-only. Covered by
+`CoursePublicationAndMessagingTest` (2 tests / 139 assertions).
 
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -1073,7 +1095,7 @@ changes (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 374 routes: 317 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 377 routes: 320 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
