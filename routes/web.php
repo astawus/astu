@@ -414,6 +414,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/finance/fee-structures/{feeStructure}', [FeeController::class, 'updateStructure'])->middleware('can:finance.manage')->name('finance.fee-structures.update');
     Route::delete('/finance/fee-structures/{feeStructure}', [FeeController::class, 'destroyStructure'])->middleware('can:finance.manage')->name('finance.fee-structures.destroy');
 
+    Route::get('/finance/fee-exemptions', [FeeController::class, 'exemptions'])->middleware('can:finance.manage')->name('finance.exemptions.index');
+    Route::post('/finance/fee-exemptions', [FeeController::class, 'storeExemption'])->middleware('can:finance.manage')->name('finance.exemptions.store');
+    Route::post('/finance/fee-exemptions/{feeExemption}/toggle', [FeeController::class, 'toggleExemption'])->middleware('can:finance.manage')->name('finance.exemptions.toggle');
+    Route::delete('/finance/fee-exemptions/{feeExemption}', [FeeController::class, 'destroyExemption'])->middleware('can:finance.manage')->name('finance.exemptions.destroy');
+
     Route::get('/finance/refunds', [RefundController::class, 'index'])->middleware('can:finance.view')->name('finance.refunds.index');
     Route::post('/finance/payments/{payment}/refunds', [RefundController::class, 'store'])->middleware('can:finance.manage')->name('finance.refunds.store');
     Route::post('/finance/refunds/{refund}/approve', [RefundController::class, 'approve'])->middleware('can:finance.refund')->name('finance.refunds.approve');

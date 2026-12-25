@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\FeeExemption;
 use App\Models\FeeStructure;
 use App\Models\FeeType;
 use App\Models\GradeLevel;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Refund;
+use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +20,7 @@ use Illuminate\View\View;
 
 class FeeController extends Controller
 {
-    public const CATEGORIES = ['tuition', 'registration', 'examination', 'transport', 'boarding', 'uniform', 'library', 'lms', 'other'];
+    public const CATEGORIES = ['admission', 'tuition', 'registration', 'examination', 'laboratory', 'library', 'transport', 'boarding', 'uniform', 'lms', 'other'];
 
     public function index(Request $request): View
     {
@@ -47,8 +50,81 @@ class FeeController extends Controller
                 'collected' => (float) Invoice::query()->where('category', 'school_fees')->sum('amount_paid'),
                 'invoices' => Invoice::query()->where('category', 'school_fees')->count(),
                 'pending_payments' => Payment::query()->where('status', 'pending')->count(),
+                'lms_billed' => (float) Invoice::query()->where('category', 'lms')->sum('amount'),
+                'lms_collected' => (float) Invoice::query()->where('category', 'lms')->sum('amount_paid'),
+                'optional_billed' => (float) Invoice::query()->where('category', 'optional_course')->sum('amount'),
+                'optional_collected' => (float) Invoice::query()->where('category', 'optional_course')->sum('amount_paid'),
             ],
         ]);
+    }
+
+    public function exemptions(Request $request): View
+    {
+        $school = $this->currentSchool();
+        $schoolId = $this->schoolId();
+
+        abort_unless($school, 403);
+
+        return view('finance.exemptions.index', [
+            'exemptions' => FeeExemption::query()
+                ->with(['student', 'academicYear', 'approver'])
+                ->latest()
+                ->paginate(20)
+                ->withQueryString(),
+            'students' => Student::query()->where('status', 'active')->orderBy('first_name')->get(),
+            'years' => AcademicYear::query()->orderByDesc('start_date')->get(),
+            'categories' => FeeExemption::CATEGORIES,
+            'canManage' => $request->user()->hasPermission('finance.manage'),
+            'school' => $school,
+        ]);
+    }
+
+    public function storeExemption(Request $request): RedirectResponse
+    {
+        $schoolId = $this->schoolId();
+
+        $data = $request->validate([
+            'student_id' => ['required', Rule::exists('students', 'id')->where('school_id', $schoolId)],
+            'academic_year_id' => ['nullable', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
+            'fee_category' => ['required', Rule::in(FeeExemption::CATEGORIES)],
+            'reason' => ['required', 'string', 'max:500'],
+            'valid_from' => ['nullable', 'date'],
+            'valid_to' => ['nullable', 'date', 'after_or_equal:valid_from'],
+        ]);
+
+        $exemption = FeeExemption::query()->create([
+            ...$data,
+            'school_id' => $schoolId,
+            'is_active' => true,
+            'approved_by' => $request->user()->id,
+        ]);
+
+        $this->audit('finance.fee_exemption_created', $exemption, "Fee exemption ({$exemption->fee_category}) recorded");
+
+        return back()->with('success', 'Fee exemption recorded. Invoices are not altered retroactively; new billing respects the exemption.');
+    }
+
+    public function toggleExemption(Request $request, FeeExemption $feeExemption): RedirectResponse
+    {
+        $this->ensureTenant($feeExemption);
+
+        $feeExemption->update(['is_active' => ! $feeExemption->is_active]);
+
+        $status = $feeExemption->is_active ? 'active' : 'inactive';
+        $this->audit('finance.fee_exemption_status_changed', $feeExemption, "Fee exemption marked {$status}");
+
+        return back()->with('success', "Fee exemption marked {$status}.");
+    }
+
+    public function destroyExemption(FeeExemption $feeExemption): RedirectResponse
+    {
+        $this->ensureTenant($feeExemption);
+
+        $feeExemption->delete();
+
+        $this->audit('finance.fee_exemption_deleted', null, 'Fee exemption deleted');
+
+        return back()->with('success', 'Fee exemption removed.');
     }
 
     public function storeType(Request $request): RedirectResponse
@@ -84,6 +160,7 @@ class FeeController extends Controller
             'amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'billing_period' => ['required', Rule::in(['once', 'monthly', 'termly', 'annual'])],
             'due_date' => ['nullable', 'date'],
+            'effective_date' => ['nullable', 'date'],
         ]);
 
         $structure = FeeStructure::query()->create([
@@ -151,6 +228,7 @@ class FeeController extends Controller
             'amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'billing_period' => ['required', Rule::in(['once', 'monthly', 'termly', 'annual'])],
             'due_date' => ['nullable', 'date'],
+            'effective_date' => ['nullable', 'date'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -162,6 +240,7 @@ class FeeController extends Controller
             'amount' => $data['amount'],
             'billing_period' => $data['billing_period'],
             'due_date' => $data['due_date'] ?? null,
+            'effective_date' => $data['effective_date'] ?? null,
             'is_active' => $request->boolean('is_active'),
         ]);
 
@@ -223,13 +302,98 @@ class FeeController extends Controller
             ->groupBy('method')
             ->get();
 
+        $verifiedPayments = Payment::query()
+            ->where('status', 'verified')
+            ->when($year, fn ($q) => $q->whereHas('invoice', fn ($inner) => $inner->where('academic_year_id', $year->id)))
+            ->with(['student', 'invoice'])
+            ->get();
+
+        $isRegistration = fn (Invoice $invoice): bool => $invoice->fee_category === 'registration';
+        $isLms = fn (Invoice $invoice): bool => $invoice->category === 'lms';
+        $isOptional = fn (Invoice $invoice): bool => $invoice->category === 'optional_course';
+        $isSchoolFee = fn (Invoice $invoice): bool => $invoice->category === 'school_fees' && ! $isRegistration($invoice);
+
+        $revenue = [
+            'school_fees' => (float) $invoices->filter($isSchoolFee)->sum('amount'),
+            'lms' => (float) $invoices->filter($isLms)->sum('amount'),
+            'optional_course' => (float) $invoices->filter($isOptional)->sum('amount'),
+            'registration' => (float) $invoices->filter($isRegistration)->sum('amount'),
+            'other' => (float) $invoices->reject(fn (Invoice $invoice): bool => $isSchoolFee($invoice)
+                || $isLms($invoice)
+                || $isOptional($invoice)
+                || $isRegistration($invoice))->sum('amount'),
+        ];
+        $revenue['total'] = round(array_sum($revenue), 2);
+
+        $discountTotal = (float) $invoices->sum('discount_amount');
+        $scholarshipTotal = (float) $invoices->sum('scholarship_amount');
+
+        $refunds = Refund::query()
+            ->whereHas('payment', fn ($q) => $q->when($year, fn ($inner) => $inner->whereHas('invoice', fn ($inv) => $inv->where('academic_year_id', $year->id))))
+            ->get();
+
+        $refundSummary = [
+            'pending_count' => $refunds->where('status', 'pending')->count(),
+            'pending_amount' => round((float) $refunds->where('status', 'pending')->sum('amount'), 2),
+            'approved_count' => $refunds->where('status', 'approved')->count(),
+            'approved_amount' => round((float) $refunds->where('status', 'approved')->sum('amount'), 2),
+            'rejected_count' => $refunds->where('status', 'rejected')->count(),
+            'rejected_amount' => round((float) $refunds->where('status', 'rejected')->sum('amount'), 2),
+        ];
+
+        $dailyTransactions = $verifiedPayments
+            ->groupBy(fn (Payment $payment) => $payment->paid_at?->format('Y-m-d') ?? 'Unknown')
+            ->map(fn ($group, $date) => ['date' => $date, 'count' => $group->count(), 'total' => round((float) $group->sum('amount'), 2)])
+            ->sortKeysDesc()
+            ->take(14)
+            ->values();
+
+        $monthlyTransactions = $verifiedPayments
+            ->groupBy(fn (Payment $payment) => $payment->paid_at?->format('Y-m') ?? 'Unknown')
+            ->map(fn ($group, $month) => ['month' => $month, 'count' => $group->count(), 'total' => round((float) $group->sum('amount'), 2)])
+            ->sortKeysDesc()
+            ->values();
+
+        $annualTransactions = $verifiedPayments
+            ->groupBy(fn (Payment $payment) => $payment->paid_at?->format('Y') ?? 'Unknown')
+            ->map(fn ($group, $annualYear) => ['year' => $annualYear, 'count' => $group->count(), 'total' => round((float) $group->sum('amount'), 2)])
+            ->sortKeysDesc()
+            ->values();
+
+        $receiptHistory = Payment::query()
+            ->where('status', 'verified')
+            ->when($year, fn ($q) => $q->whereHas('invoice', fn ($inner) => $inner->where('academic_year_id', $year->id)))
+            ->with(['student', 'invoice'])
+            ->latest('verified_at')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        $school = $this->currentSchool();
+        $revenueShareEnabled = (bool) $school?->setting('revenue_share_enabled', false);
+        $adminSharePercent = min(100.0, max(0.0, (float) $school?->setting('admin_revenue_percent', 0)));
+        $instructorSharePercent = min(100.0 - $adminSharePercent, max(0.0, (float) $school?->setting('instructor_revenue_percent', 0)));
+        $collected = (float) $invoices->sum('amount_paid');
+
+        $revenueShares = [
+            'enabled' => $revenueShareEnabled,
+            'admin_percent' => $adminSharePercent,
+            'instructor_percent' => $instructorSharePercent,
+            'admin_amount' => $revenueShareEnabled ? round($collected * $adminSharePercent / 100, 2) : null,
+            'instructor_amount' => $revenueShareEnabled ? round($collected * $instructorSharePercent / 100, 2) : null,
+            'school_amount' => $revenueShareEnabled ? round(max(0.0, $collected - ($collected * $adminSharePercent / 100) - ($collected * $instructorSharePercent / 100)), 2) : null,
+        ];
+
         return view('finance.reports', [
             'years' => $years,
             'year' => $year,
+            'school' => $school,
             'totals' => [
                 'billed' => (float) $invoices->sum('amount'),
-                'collected' => (float) $invoices->sum('amount_paid'),
+                'collected' => $collected,
                 'outstanding' => (float) $invoices->sum('balance'),
+                'discounts' => $discountTotal,
+                'scholarships' => $scholarshipTotal,
                 'invoices' => $invoices->count(),
                 'paid' => $invoices->where('status', 'paid')->count(),
                 'partial' => $invoices->where('status', 'partial')->count(),
@@ -238,6 +402,17 @@ class FeeController extends Controller
             'byCategory' => $byCategory,
             'byGrade' => $byGrade,
             'methods' => $methods,
+            'revenue' => $revenue,
+            'refunds' => $refundSummary,
+            'dailyTransactions' => $dailyTransactions,
+            'monthlyTransactions' => $monthlyTransactions,
+            'annualTransactions' => $annualTransactions,
+            'receiptHistory' => $receiptHistory,
+            'revenueShares' => $revenueShares,
+            'exemptionsCount' => FeeExemption::query()
+                ->where('is_active', true)
+                ->when($year, fn ($q) => $q->where(fn ($inner) => $inner->whereNull('academic_year_id')->orWhere('academic_year_id', $year->id)))
+                ->count(),
             'collectionRate' => (float) $invoices->sum('amount') > 0
                 ? round((float) $invoices->sum('amount_paid') / (float) $invoices->sum('amount') * 100, 1)
                 : null,

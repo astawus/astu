@@ -38,6 +38,13 @@ class StudentPortalController extends Controller
             'hasPaidLmsFee' => $access->hasPaidFee($student),
             'lmsFee' => (float) $student->school?->setting('lms_access_fee', 500),
             'outstandingLmsInvoice' => $access->currentFeeInvoice($student),
+            'feeStatus' => $access->feeStatus($student),
+            'lmsPolicy' => $student->school ? $access->policy($student->school) : null,
+            'courseAccess' => $enrollments->mapWithKeys(fn (CourseEnrollment $enrollment) => [
+                $enrollment->id => $enrollment->course
+                    ? $access->accessDecision($student, $enrollment->course, $enrollment)
+                    : null,
+            ]),
         ]);
     }
 
@@ -95,13 +102,16 @@ class StudentPortalController extends Controller
         ]);
     }
 
-    public function invoice(Request $request, Invoice $invoice, PaymentManager $payments): View
+    public function invoice(Request $request, Invoice $invoice, PaymentManager $payments, LmsAccessService $access): View
     {
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         $invoice->load(['payments' => fn ($query) => $query->latest('id')]);
+
+        $isFeeInvoice = in_array($invoice->category, ['lms', 'optional_course'], true);
 
         return view('portal.invoice', [
             'student' => $student,
@@ -110,6 +120,8 @@ class StudentPortalController extends Controller
             'paymentRoute' => route('portal.student.invoices.pay', $invoice),
             'initiateRoute' => route('portal.student.invoices.initiate', $invoice),
             'onlinePayment' => $this->onlinePaymentStatus($payments, $student),
+            'feeStatus' => $isFeeInvoice ? $access->feeStatus($student) : null,
+            'lmsPolicy' => $isFeeInvoice && $student->school ? $access->policy($student->school) : null,
         ]);
     }
 
@@ -118,6 +130,7 @@ class StudentPortalController extends Controller
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         if ($invoice->status === 'paid') {
             return back()->with('error', 'This invoice is already fully paid.');
@@ -136,6 +149,7 @@ class StudentPortalController extends Controller
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         if ($invoice->status === 'paid') {
             return back()->with('error', 'This invoice is already fully paid.');

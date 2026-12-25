@@ -121,9 +121,14 @@
                         @endcan
                     @else
                         <div class="alert alert-warning small mb-0">
-                            <i class="bi bi-lock me-1" aria-hidden="true"></i>This is a paid course. A verified LMS access invoice is required before you can enrol.
+                            <i class="bi bi-lock me-1" aria-hidden="true"></i>
+                            @if ($course->usesOptionalCoursePricing())
+                                This optional course requires payment of its independent course fee. An invoice is only unlocked after a verified payment; existing compulsory materials remain available.
+                            @else
+                                This is a paid course. A verified LMS access invoice is required before you can enrol. Free and compulsory courses are never blocked by an optional LMS fee.
+                            @endif
                             @if ($feeInvoice)
-                                <div class="mt-2"><a href="{{ route('finance.invoices.show', $feeInvoice) }}" class="btn btn-sm btn-outline-primary w-100">Open LMS access invoice ({{ number_format((float) $feeAmount, 2) }} ETB)</a></div>
+                                <div class="mt-2"><a href="{{ route('finance.invoices.show', $feeInvoice) }}" class="btn btn-sm btn-outline-primary w-100">{{ $course->usesOptionalCoursePricing() ? 'Open optional course invoice' : 'Open LMS access invoice' }} ({{ number_format((float) $feeAmount, 2) }} ETB)</a></div>
                             @endif
                         </div>
                     @endif
@@ -324,6 +329,8 @@
                 <div class="col-md-4"><label class="form-label">Duration (hours)</label><input type="number" min="1" max="1000" name="duration_hours" value="{{ old('duration_hours', $course->duration_hours) }}" class="form-control form-control-sm" aria-label="Duration (hours)"></div>
                 <div class="col-md-6"><label class="form-label">Price (ETB)</label><input type="number" step="0.01" min="0" max="1000000" name="price" value="{{ old('price', (float) $course->price) }}" class="form-control form-control-sm" aria-label="Price (ETB)"></div>
                 <div class="col-md-6 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_free" value="1" id="courseFree" @checked(old('is_free', $course->is_free))><label class="form-check-label small" for="courseFree">This course is free</label></div></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="optional_pricing_enabled" value="1" id="courseOptionalPricing" @checked(old('optional_pricing_enabled', $course->optional_pricing_enabled))><label class="form-check-label small" for="courseOptionalPricing">Bill this optional course independently at its course price</label></div></div>
+                <div class="col-md-6"><div class="form-text">Independent optional-course pricing applies to paid supplementary or public courses; otherwise the school LMS access fee applies.</div></div>
                 <div class="col-12"><label class="form-label">Description</label><textarea name="description" rows="2" class="form-control form-control-sm" maxlength="5000" aria-label="Description">{{ old('description', $course->description) }}</textarea></div>
                 <div class="col-md-6"><label class="form-label">Learning objectives</label><textarea name="objectives" rows="2" class="form-control form-control-sm" maxlength="3000" aria-label="Learning objectives">{{ old('objectives', $course->objectives) }}</textarea></div>
                 <div class="col-md-6"><label class="form-label">Prerequisites</label><textarea name="prerequisites" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Prerequisites">{{ old('prerequisites', $course->prerequisites) }}</textarea></div>

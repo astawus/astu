@@ -11,6 +11,7 @@ use App\Models\QuizAttempt;
 use App\Models\QuizQuestion;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\LmsAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +104,7 @@ class QuizController extends Controller
         return back()->with('success', 'Question added.');
     }
 
-    public function show(Request $request, Quiz $quiz): View
+    public function show(Request $request, Quiz $quiz, LmsAccessService $access): View
     {
         $this->ensureTenant($quiz);
 
@@ -118,6 +119,11 @@ class QuizController extends Controller
 
         abort_unless($canManage || $quiz->is_published, 403, 'This quiz is not published yet.');
         abort_unless($canManage || $enrollment, 403, 'You must be enrolled in the course to take this quiz.');
+
+        if (! $canManage && $student) {
+            $decision = $access->accessDecision($student, $quiz->course, $enrollment);
+            abort_unless($decision['allowed'], 403, $decision['reason']);
+        }
 
         $attempts = $student
             ? QuizAttempt::query()->where('quiz_id', $quiz->id)->where('student_id', $student->id)->latest()->get()
@@ -151,14 +157,24 @@ class QuizController extends Controller
         ]);
     }
 
-    public function startAttempt(Request $request, Quiz $quiz): RedirectResponse
+    public function startAttempt(Request $request, Quiz $quiz, LmsAccessService $access): RedirectResponse
     {
         $this->ensureTenant($quiz);
 
         $student = Student::query()->where('user_id', $request->user()->id)->first();
         abort_unless($student, 403, 'Only students can take quizzes.');
         abort_unless($quiz->is_published, 403, 'This quiz is not published.');
-        abort_unless(CourseEnrollment::query()->where('course_id', $quiz->course_id)->where('student_id', $student->id)->exists(), 403, 'You are not enrolled in this course.');
+
+        $enrollment = CourseEnrollment::query()
+            ->where('course_id', $quiz->course_id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        abort_unless($enrollment, 403, 'You are not enrolled in this course.');
+
+        $quiz->loadMissing('course');
+        $decision = $access->accessDecision($student, $quiz->course, $enrollment);
+        abort_unless($decision['allowed'], 403, $decision['reason']);
 
         if ($quiz->questions()->count() === 0) {
             return back()->with('error', 'This quiz has no questions yet.');
@@ -198,15 +214,23 @@ class QuizController extends Controller
         return redirect()->route('lms.quizzes.show', ['quiz' => $quiz, 'attempt' => $attempt->id]);
     }
 
-    public function submitAttempt(Request $request, QuizAttempt $attempt): RedirectResponse
+    public function submitAttempt(Request $request, QuizAttempt $attempt, LmsAccessService $access): RedirectResponse
     {
         $this->ensureTenant($attempt);
 
-        $attempt->load(['quiz.questions', 'answers']);
+        $attempt->load(['quiz.questions', 'quiz.course', 'answers']);
 
         $student = Student::query()->where('user_id', $request->user()->id)->first();
         abort_unless($student && (int) $attempt->student_id === (int) $student->id, 403);
         abort_unless($attempt->status === 'in_progress', 422, 'This attempt has already been submitted.');
+
+        $quiz = $attempt->quiz;
+        $enrollment = CourseEnrollment::query()
+            ->where('course_id', $quiz->course_id)
+            ->where('student_id', $student->id)
+            ->first();
+        $decision = $access->accessDecision($student, $quiz->course, $enrollment);
+        abort_unless($decision['allowed'], 403, $decision['reason']);
 
         $data = $request->validate([
             'answers' => ['nullable', 'array'],

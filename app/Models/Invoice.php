@@ -13,8 +13,9 @@ class Invoice extends Model
     use BelongsToSchool, HasFactory;
 
     protected $fillable = [
-        'school_id', 'student_id', 'academic_year_id', 'fee_structure_id',
-        'category', 'invoice_number', 'description', 'amount', 'amount_paid',
+        'school_id', 'student_id', 'academic_year_id', 'fee_structure_id', 'course_id',
+        'category', 'fee_category', 'billing_period', 'invoice_number', 'description',
+        'amount', 'discount_amount', 'scholarship_amount', 'amount_paid',
         'balance', 'currency', 'due_date', 'period_start', 'period_end',
         'status', 'issued_by',
     ];
@@ -23,6 +24,8 @@ class Invoice extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
+            'scholarship_amount' => 'decimal:2',
             'amount_paid' => 'decimal:2',
             'balance' => 'decimal:2',
             'due_date' => 'date',
@@ -39,6 +42,11 @@ class Invoice extends Model
     public function feeStructure(): BelongsTo
     {
         return $this->belongsTo(FeeStructure::class);
+    }
+
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
     }
 
     public function payments(): HasMany

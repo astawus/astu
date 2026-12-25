@@ -80,8 +80,15 @@
                 </div>
                 <div class="col-md-4"><label class="form-label">Price (ETB)</label><input type="number" step="0.01" min="0" max="1000000" name="price" value="{{ old('price') }}" class="form-control" placeholder="0.00" aria-label="Price (ETB)"></div>
                 <div class="col-md-4">
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" name="optional_pricing_enabled" value="1" id="optionalPricingEnabled" @checked(old('optional_pricing_enabled'))>
+                        <label class="form-check-label" for="optionalPricingEnabled">Bill this optional course independently</label>
+                    </div>
+                    <div class="form-text">Creates an optional-course invoice using this course price instead of the general LMS access fee.</div>
+                </div>
+                <div class="col-md-4">
                     <div class="alert alert-light border small mb-0">
-                        Paid courses require a verified LMS access invoice. Current default access fee: <strong>{{ number_format($defaultFee, 2) }} ETB</strong> (configured in school settings).
+                        Paid courses require a pending invoice to be paid and verified before enrolment. Default LMS access fee: <strong>{{ number_format($defaultFee, 2) }} ETB</strong> (configured in school settings). Optional/public courses enabled for independent pricing use the course price.
                     </div>
                 </div>
             </div>

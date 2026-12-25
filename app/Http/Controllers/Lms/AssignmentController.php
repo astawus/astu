@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\LmsAccessService;
 use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class AssignmentController extends Controller
         return back()->with('success', 'Assignment created.');
     }
 
-    public function show(Request $request, Assignment $assignment): View
+    public function show(Request $request, Assignment $assignment, LmsAccessService $access): View
     {
         $this->ensureTenant($assignment);
 
@@ -68,6 +69,11 @@ class AssignmentController extends Controller
 
         abort_unless($canManage || $enrollment, 403, 'You must be enrolled to view this assignment.');
 
+        if (! $canManage && $student) {
+            $decision = $access->accessDecision($student, $assignment->course, $enrollment);
+            abort_unless($decision['allowed'], 403, $decision['reason']);
+        }
+
         $submission = $student
             ? $assignment->submissions->firstWhere('student_id', $student->id)
             : null;
@@ -81,16 +87,20 @@ class AssignmentController extends Controller
         ]);
     }
 
-    public function submit(Request $request, Assignment $assignment, UploadService $uploads): RedirectResponse
+    public function submit(Request $request, Assignment $assignment, UploadService $uploads, LmsAccessService $access): RedirectResponse
     {
         $this->ensureTenant($assignment);
 
         $student = Student::query()->where('user_id', $request->user()->id)->first();
         abort_unless($student, 403, 'Only students can submit assignments.');
 
-        $enrolled = CourseEnrollment::query()
-            ->where('course_id', $assignment->course_id)->where('student_id', $student->id)->where('status', 'active')->exists();
-        abort_unless($enrolled, 403, 'You are not enrolled in this course.');
+        $enrollment = CourseEnrollment::query()
+            ->where('course_id', $assignment->course_id)->where('student_id', $student->id)->first();
+        abort_unless($enrollment, 403, 'You are not enrolled in this course.');
+
+        $assignment->loadMissing('course');
+        $decision = $access->accessDecision($student, $assignment->course, $enrollment);
+        abort_unless($decision['allowed'], 403, $decision['reason']);
 
         $data = $request->validate([
             'content' => ['nullable', 'string', 'max:20000'],

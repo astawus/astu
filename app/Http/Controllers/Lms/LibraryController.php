@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\GradeLevel;
 use App\Models\LmsMaterial;
+use App\Models\Student;
 use App\Models\Subject;
+use App\Services\LmsAccessService;
 use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,12 +93,23 @@ class LibraryController extends Controller
         return back()->with('success', 'Material added to the e-library.');
     }
 
-    public function download(LmsMaterial $material): StreamedResponse
+    public function download(Request $request, LmsMaterial $material, LmsAccessService $access): StreamedResponse
     {
         $this->ensureTenant($material);
 
         abort_unless($material->status === 'active', 404);
         abort_unless($material->file_path && Storage::disk('local')->exists($material->file_path), 404, 'The stored file is missing.');
+
+        $student = Student::query()->where('user_id', $request->user()->id)->first();
+
+        if ($student && $material->course_id) {
+            $course = $material->course;
+
+            if ($course && $access->materialRequiresPaidCourseAccess($student, $course)) {
+                $decision = $access->accessDecision($student, $course);
+                abort_unless($decision['allowed'], 403, $decision['reason']);
+            }
+        }
 
         $material->increment('download_count');
 

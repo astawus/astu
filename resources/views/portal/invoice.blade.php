@@ -38,7 +38,17 @@
                     <div class="col-md-6"><div class="text-muted">Billing period</div><div>{{ $invoice->period_start?->format('d M Y') ?? '—' }} – {{ $invoice->period_end?->format('d M Y') ?? '—' }}</div></div>
                 </div>
                 @if ($invoice->category === 'lms')
-                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Paid LMS courses unlock only after this invoice is fully paid with verified payments.</div>
+                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Paid LMS courses unlock only after this invoice is fully paid with verified payments. Compulsory school-provided materials remain available while an optional LMS fee is unpaid.</div>
+                @elseif ($invoice->category === 'optional_course')
+                    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>This optional course is billed independently. Its course access unlocks only after this invoice is fully paid with verified payments; compulsory materials are unaffected.</div>
+                @endif
+                @if (! empty($lmsPolicy) && in_array($invoice->category, ['lms', 'optional_course'], true))
+                    <div class="small text-muted mt-2">
+                        Billing period: {{ str_replace('_', ' ', $invoice->billing_period ?: ($lmsPolicy['billing_period'] ?? 'one_time')) }}
+                        &middot; grace: {{ (int) ($lmsPolicy['grace_period_days'] ?? 0) }} day(s)
+                        &middot; overdue rule: {{ str_replace('_', ' ', (string) ($lmsPolicy['suspension_rule'] ?? 'suspend_after_grace')) }}
+                        &middot; refund policy: {{ str_replace('_', ' ', (string) ($lmsPolicy['refund_policy'] ?? 'administrative_review')) }}
+                    </div>
                 @endif
             </div>
         </div>

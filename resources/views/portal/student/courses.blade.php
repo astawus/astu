@@ -17,9 +17,10 @@
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-cash-coin" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($lmsFee, 2) }}</div><div class="stat-label">LMS access fee (ETB)</div></div></div></div>
 </div>
 
-@if (! $hasPaidLmsFee)
+@if (! $hasPaidLmsFee && ! ($feeStatus['exempt'] ?? false))
     <div class="alert alert-warning small">
-        <i class="bi bi-lock me-1" aria-hidden="true"></i> Paid courses are locked until your LMS access fee is paid and verified. Free courses are always available.
+        <i class="bi bi-lock me-1" aria-hidden="true"></i>
+        Paid-course access is limited until your {{ $feeStatus['state'] ?? 'fee' }} status clears. Free courses and compulsory school-provided materials are always available. @if (($feeStatus['grace_until'] ?? null)) Grace period ends {{ \Illuminate\Support\Carbon::parse($feeStatus['grace_until'])->format('d M Y') }}. @endif
         @if ($outstandingLmsInvoice)
             <div class="mt-2"><a href="{{ route('portal.student.invoices.show', $outstandingLmsInvoice) }}" class="btn btn-sm btn-outline-primary">Open LMS invoice {{ $outstandingLmsInvoice->invoice_number }}</a></div>
         @endif

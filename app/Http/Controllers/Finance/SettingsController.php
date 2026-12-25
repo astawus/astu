@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
@@ -30,6 +31,9 @@ class SettingsController extends Controller
             'school' => $school,
             'paymentInstructions' => (string) $school->setting('payment_instructions', ''),
             'paymentContact' => (string) $school->setting('payment_contact', ''),
+            'revenueShareEnabled' => (bool) $school->setting('revenue_share_enabled', false),
+            'adminRevenuePercent' => (float) $school->setting('admin_revenue_percent', 0),
+            'instructorRevenuePercent' => (float) $school->setting('instructor_revenue_percent', 0),
             'canManage' => $request->user()->hasPermission('finance.configure'),
         ]);
     }
@@ -43,7 +47,19 @@ class SettingsController extends Controller
         $data = $request->validate([
             'payment_instructions' => ['nullable', 'string', 'max:2000'],
             'payment_contact' => ['nullable', 'string', 'max:150'],
+            'revenue_share_enabled' => ['nullable', 'boolean'],
+            'admin_revenue_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'instructor_revenue_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
+
+        $adminPercent = (float) ($data['admin_revenue_percent'] ?? $school->setting('admin_revenue_percent', 0));
+        $instructorPercent = (float) ($data['instructor_revenue_percent'] ?? $school->setting('instructor_revenue_percent', 0));
+
+        if ($adminPercent + $instructorPercent > 100) {
+            throw ValidationException::withMessages([
+                'admin_revenue_percent' => 'Admin and instructor revenue shares cannot exceed 100% combined.',
+            ]);
+        }
 
         $old = [
             'payment_instructions' => (string) $school->setting('payment_instructions', ''),
@@ -55,6 +71,10 @@ class SettingsController extends Controller
         foreach (self::KEYS as $key) {
             $settings[$key] = trim((string) ($data[$key] ?? ''));
         }
+
+        $settings['revenue_share_enabled'] = $request->boolean('revenue_share_enabled');
+        $settings['admin_revenue_percent'] = $adminPercent;
+        $settings['instructor_revenue_percent'] = $instructorPercent;
 
         $school->update(['settings' => $settings]);
 

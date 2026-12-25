@@ -12,6 +12,7 @@ use App\Models\SmsLog;
 use App\Models\Student;
 use App\Services\Email\EmailManager;
 use App\Services\Email\EmailNotifier;
+use App\Services\LmsAccessService;
 use App\Services\Sms\SmsCampaignLimits;
 use App\Services\Sms\SmsManager;
 use App\Services\StudentNumberGenerator;
@@ -98,6 +99,17 @@ class SettingsController extends Controller
             'canManageSms' => $request->user()->hasPermission('sms.configure'),
             'canManageIntegrations' => $request->user()->hasPermission('integrations.manage'),
             'canViewAudit' => $request->user()->hasPermission('audit.view'),
+            'lmsBillingPeriods' => LmsAccessService::BILLING_PERIODS,
+            'suspensionRules' => [
+                'suspend_after_grace' => 'Suspend after the grace period',
+                'immediate' => 'Suspend immediately when overdue',
+                'none' => 'Do not suspend (record overdue only)',
+            ],
+            'refundPolicies' => [
+                'administrative_review' => 'Administrative review only',
+                'no_refund' => 'No refunds',
+                'pro_rata' => 'Pro-rata review by finance',
+            ],
         ]);
     }
 
@@ -123,6 +135,20 @@ class SettingsController extends Controller
             'promotion_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
             'lms_access_fee' => ['required', 'numeric', 'min:0', 'max:100000'],
             'lms_fee_required_for_paid_courses' => ['nullable', 'boolean'],
+            'lms_access_enabled' => ['nullable', 'boolean'],
+            'lms_billing_period' => ['nullable', Rule::in(['one_time', 'monthly', 'per_semester', 'annual', 'other'])],
+            'lms_effective_date' => ['nullable', 'date'],
+            'lms_due_date' => ['nullable', 'date'],
+            'lms_due_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'lms_grace_period_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'lms_validity_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'lms_renewal_enabled' => ['nullable', 'boolean'],
+            'lms_suspension_rule' => ['nullable', Rule::in(['suspend_after_grace', 'immediate', 'none'])],
+            'lms_refund_policy' => ['nullable', Rule::in(['no_refund', 'administrative_review', 'pro_rata'])],
+            'lms_compulsory_materials_exempt' => ['nullable', 'boolean'],
+            'lms_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'school_fee_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'optional_course_billing_period' => ['nullable', Rule::in(['one_time', 'monthly', 'per_semester', 'annual', 'other'])],
             'attendance_absence_alert' => ['nullable', 'boolean'],
             'sms_campaigns_enabled' => ['nullable', 'boolean'],
             'sms_campaign_max_recipients' => ['nullable', 'integer', 'min:1', 'max:100000'],
@@ -158,10 +184,42 @@ class SettingsController extends Controller
         }
 
         $settings = $school->settings ?? [];
+        $booleanSetting = fn (string $key, bool $default = false): bool => $request->has($key)
+            ? $request->boolean($key)
+            : (bool) $school->setting($key, $default);
+
         $settings['promotion_min_average'] = (float) $data['promotion_min_average'];
         $settings['promotion_min_attendance'] = (float) $data['promotion_min_attendance'];
         $settings['lms_access_fee'] = (float) $data['lms_access_fee'];
         $settings['lms_fee_required_for_paid_courses'] = $request->boolean('lms_fee_required_for_paid_courses');
+        $settings['lms_access_enabled'] = $booleanSetting('lms_access_enabled', true);
+        $settings['lms_billing_period'] = $data['lms_billing_period'] ?? $school->setting('lms_billing_period', 'annual');
+        $settings['lms_effective_date'] = $request->exists('lms_effective_date')
+            ? ($data['lms_effective_date'] ?? null)
+            : $school->setting('lms_effective_date');
+        $settings['lms_due_date'] = $request->exists('lms_due_date')
+            ? ($data['lms_due_date'] ?? null)
+            : $school->setting('lms_due_date');
+        $settings['lms_due_days'] = array_key_exists('lms_due_days', $data) && $data['lms_due_days'] !== null
+            ? (int) $data['lms_due_days']
+            : (int) $school->setting('lms_due_days', 14);
+        $settings['lms_grace_period_days'] = array_key_exists('lms_grace_period_days', $data) && $data['lms_grace_period_days'] !== null
+            ? (int) $data['lms_grace_period_days']
+            : (int) $school->setting('lms_grace_period_days', 0);
+        $settings['lms_validity_days'] = array_key_exists('lms_validity_days', $data) && $data['lms_validity_days'] !== null
+            ? (int) $data['lms_validity_days']
+            : (int) $school->setting('lms_validity_days', 0);
+        $settings['lms_renewal_enabled'] = $booleanSetting('lms_renewal_enabled', true);
+        $settings['lms_suspension_rule'] = $data['lms_suspension_rule'] ?? $school->setting('lms_suspension_rule', 'suspend_after_grace');
+        $settings['lms_refund_policy'] = $data['lms_refund_policy'] ?? $school->setting('lms_refund_policy', 'administrative_review');
+        $settings['lms_compulsory_materials_exempt'] = $booleanSetting('lms_compulsory_materials_exempt', true);
+        $settings['lms_discount_percent'] = array_key_exists('lms_discount_percent', $data) && $data['lms_discount_percent'] !== null
+            ? (float) $data['lms_discount_percent']
+            : (float) $school->setting('lms_discount_percent', 0);
+        $settings['school_fee_discount_percent'] = array_key_exists('school_fee_discount_percent', $data) && $data['school_fee_discount_percent'] !== null
+            ? (float) $data['school_fee_discount_percent']
+            : (float) $school->setting('school_fee_discount_percent', 0);
+        $settings['optional_course_billing_period'] = $data['optional_course_billing_period'] ?? $school->setting('optional_course_billing_period', 'one_time');
         $settings['attendance_absence_alert'] = $request->boolean('attendance_absence_alert');
         $settings['sms_campaigns_enabled'] = $request->boolean('sms_campaigns_enabled');
         $settings['sms_campaign_max_recipients'] = filled($data['sms_campaign_max_recipients'] ?? null)

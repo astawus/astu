@@ -31,6 +31,22 @@
                             <input id="paymentContact" name="payment_contact" value="{{ old('payment_contact', $paymentContact) }}" class="form-control form-control-sm" maxlength="150" placeholder="Phone or email">
                             <div class="form-text">Shown under the instructions so students/guardians know who to contact about a payment.</div>
                         </div>
+                        <div class="col-12"><hr class="my-2"></div>
+                        <div class="col-12"><div class="fw-semibold small">Optional revenue sharing</div><div class="form-text">Disabled by default. When enabled, shares are shown in finance reports and must total 100% or less.</div></div>
+                        <div class="col-md-4">
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="revenue_share_enabled" value="1" id="revenueShareEnabled" @checked(old('revenue_share_enabled', $revenueShareEnabled))>
+                                <label class="form-check-label small" for="revenueShareEnabled">Enable revenue share reporting</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="adminRevenuePercent">Admin revenue share (%)</label>
+                            <input type="number" id="adminRevenuePercent" step="0.01" min="0" max="100" name="admin_revenue_percent" value="{{ old('admin_revenue_percent', $adminRevenuePercent) }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="instructorRevenuePercent">Instructor revenue share (%)</label>
+                            <input type="number" id="instructorRevenuePercent" step="0.01" min="0" max="100" name="instructor_revenue_percent" value="{{ old('instructor_revenue_percent', $instructorRevenuePercent) }}" class="form-control form-control-sm">
+                        </div>
                         <div class="col-12 d-flex justify-content-end">
                             <button class="btn btn-sm btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save finance settings</button>
                         </div>
@@ -39,6 +55,7 @@
                     <div class="small">
                         <div class="text-muted">Instructions</div>
                         <div class="fw-semibold iems-pre-line">{{ $paymentInstructions ?: '—' }}</div>
+                        <div class="col-12"><div class="text-muted mt-3">Optional revenue sharing</div><div class="fw-semibold">{{ $revenueShareEnabled ? 'Enabled' : 'Disabled' }} @if ($revenueShareEnabled) &middot; admin {{ number_format($adminRevenuePercent, 1) }}% / instructor {{ number_format($instructorRevenuePercent, 1) }}% @endif</div></div>
                         <div class="text-muted mt-3">Finance office contact</div>
                         <div class="fw-semibold">{{ $paymentContact ?: '—' }}</div>
                     </div>

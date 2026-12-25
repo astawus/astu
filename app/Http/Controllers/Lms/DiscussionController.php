@@ -8,6 +8,7 @@ use App\Models\CourseEnrollment;
 use App\Models\Discussion;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\LmsAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -127,11 +128,16 @@ class DiscussionController extends Controller
         abort_unless($course->status === 'published' || $canManage, 403, 'This course is not published yet.');
 
         $student = Student::query()->where('user_id', $user->id)->first();
-        $enrolled = $student !== null
-            && CourseEnrollment::query()
+        $enrollment = $student !== null
+            ? CourseEnrollment::query()
                 ->where('course_id', $course->id)
                 ->where('student_id', $student->id)
-                ->exists();
+                ->first()
+            : null;
+
+        $enrolled = $student !== null
+            && $enrollment !== null
+            && app(LmsAccessService::class)->canAccessCourse($student, $course, $enrollment);
 
         $staffParticipant = $user->hasPermission('lms.courses.create') || $user->hasPermission('lms.manage');
 

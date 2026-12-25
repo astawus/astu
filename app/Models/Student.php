@@ -83,6 +83,11 @@ class Student extends Model
         return $this->hasMany(Invoice::class);
     }
 
+    public function feeExemptions(): HasMany
+    {
+        return $this->hasMany(FeeExemption::class);
+    }
+
     public function courseEnrollments(): HasMany
     {
         return $this->hasMany(CourseEnrollment::class);

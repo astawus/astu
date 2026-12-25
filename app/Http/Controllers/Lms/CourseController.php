@@ -112,17 +112,24 @@ class CourseController extends Controller
             'objectives' => ['nullable', 'string', 'max:3000'],
             'prerequisites' => ['nullable', 'string', 'max:2000'],
             'is_free' => ['nullable', 'boolean'],
+            'optional_pricing_enabled' => ['nullable', 'boolean'],
+            'optional_course_pricing' => ['nullable', 'boolean'],
+            'billing_mode' => ['nullable', Rule::in(['lms_access', 'optional_course'])],
             'price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'course_type' => ['required', Rule::in(Course::TYPES)],
             'duration_hours' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
 
         $isFree = $request->boolean('is_free');
+        $optionalPricing = $request->boolean('optional_pricing_enabled')
+            || $request->boolean('optional_course_pricing')
+            || $request->input('billing_mode') === 'optional_course';
 
         $course = Course::query()->create([
             ...$data,
             'school_id' => $schoolId,
             'is_free' => $isFree,
+            'optional_pricing_enabled' => ! $isFree && $optionalPricing,
             'price' => $isFree ? 0 : ($data['price'] ?? 0),
             'currency' => 'ETB',
             'status' => 'draft',
@@ -160,9 +167,10 @@ class CourseController extends Controller
             ? LessonProgress::query()->where('student_id', $student->id)->whereIn('lesson_id', $course->lessons->pluck('id'))->get()->keyBy('lesson_id')
             : collect();
 
-        $canEnrol = $student ? $access->canEnrol($student, $course) : false;
-        $feeInvoice = ($student && $course->requiresPayment() && ! $canEnrol)
-            ? $access->ensureFeeInvoice($student)
+        $enrolmentDecision = $student ? $access->enrolmentDecision($student, $course) : null;
+        $canEnrol = $enrolmentDecision['allowed'] ?? false;
+        $feeInvoice = ($student && ! $canEnrol && ($enrolmentDecision['payment_required'] ?? false))
+            ? $access->ensureInvoiceForCourse($student, $course)
             : null;
 
         return view('lms.courses.show', [
@@ -176,7 +184,10 @@ class CourseController extends Controller
             'canManage' => $canManage,
             'canEnrol' => $canEnrol,
             'feeInvoice' => $feeInvoice,
-            'feeAmount' => $this->currentSchool()?->setting('lms_access_fee', 500),
+            'enrolmentDecision' => $enrolmentDecision,
+            'feeAmount' => $course->usesOptionalCoursePricing()
+                ? (float) $course->price
+                : $this->currentSchool()?->setting('lms_access_fee', 500),
             'students' => $canManage
                 ? Student::query()->where('status', 'active')->orderBy('first_name')->get()
                 : collect(),
@@ -257,16 +268,23 @@ class CourseController extends Controller
             'objectives' => ['nullable', 'string', 'max:3000'],
             'prerequisites' => ['nullable', 'string', 'max:2000'],
             'is_free' => ['nullable', 'boolean'],
+            'optional_pricing_enabled' => ['nullable', 'boolean'],
+            'optional_course_pricing' => ['nullable', 'boolean'],
+            'billing_mode' => ['nullable', Rule::in(['lms_access', 'optional_course'])],
             'price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'course_type' => ['required', Rule::in(Course::TYPES)],
             'duration_hours' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
 
         $isFree = $request->boolean('is_free');
+        $optionalPricing = $request->boolean('optional_pricing_enabled')
+            || $request->boolean('optional_course_pricing')
+            || $request->input('billing_mode') === 'optional_course';
 
         $course->update([
             ...$data,
             'is_free' => $isFree,
+            'optional_pricing_enabled' => ! $isFree && $optionalPricing,
             'price' => $isFree ? 0 : ($data['price'] ?? 0),
         ]);
 
@@ -372,11 +390,17 @@ class CourseController extends Controller
         abort_unless($student, 403, 'Only student accounts can self-enrol in courses.');
         abort_unless($course->status === 'published', 403, 'This course is not published.');
 
-        if (! $access->canEnrol($student, $course)) {
-            $invoice = $access->ensureFeeInvoice($student);
+        $decision = $access->enrolmentDecision($student, $course);
 
-            return redirect()->route('portal.student.invoices.show', $invoice)
-                ->with('warning', 'The LMS access fee must be paid and verified before enrolling in paid courses. Your invoice is ready.');
+        if (! $decision['allowed']) {
+            if ($decision['payment_required']) {
+                $invoice = $access->ensureInvoiceForCourse($student, $course);
+
+                return redirect()->route('portal.student.invoices.show', $invoice)
+                    ->with('warning', 'A verified payment is required before enrolling in this course. Your invoice is ready.');
+            }
+
+            return back()->with('error', $decision['reason']);
         }
 
         $enrollment = $access->enrol($student, $course, $request->user()->id);
@@ -398,10 +422,16 @@ class CourseController extends Controller
 
         $student = Student::query()->findOrFail($data['student_id']);
 
-        if (! $access->canEnrol($student, $course)) {
-            $invoice = $access->ensureFeeInvoice($student);
+        $decision = $access->enrolmentDecision($student, $course);
 
-            return back()->with('warning', "{$student->fullName()} must pay the LMS access fee first. Invoice {$invoice->invoice_number} is ready.");
+        if (! $decision['allowed']) {
+            if (! $decision['payment_required']) {
+                return back()->with('error', $decision['reason']);
+            }
+
+            $invoice = $access->ensureInvoiceForCourse($student, $course);
+
+            return back()->with('warning', "{$student->fullName()} must have a verified payment first. Invoice {$invoice->invoice_number} is ready.");
         }
 
         $enrollment = $access->enrol($student, $course, $request->user()->id);
@@ -411,7 +441,7 @@ class CourseController extends Controller
         return back()->with('success', "{$student->fullName()} enrolled.");
     }
 
-    public function learn(Request $request, Course $course): View
+    public function learn(Request $request, Course $course, LmsAccessService $access): View
     {
         $this->ensureTenant($course);
 
@@ -424,6 +454,11 @@ class CourseController extends Controller
             : null;
 
         abort_unless($enrollment || $canManage, 403, 'Enrol in this course before accessing the lessons.');
+
+        if (! $canManage) {
+            $decision = $access->accessDecision($student, $course, $enrollment);
+            abort_unless($decision['allowed'], 403, $decision['reason']);
+        }
 
         $course->load(['modules.lessons.package', 'lessons.package', 'assignments', 'quizzes']);
 
@@ -535,8 +570,11 @@ class CourseController extends Controller
         abort_unless($student, 403);
 
         $course = $lesson->course;
-        $enrolled = CourseEnrollment::query()->where('course_id', $lesson->course_id)->where('student_id', $student->id)->exists();
-        abort_unless($enrolled, 403, 'You are not enrolled in this course.');
+        abort_unless($course, 404);
+        $enrollment = CourseEnrollment::query()->where('course_id', $lesson->course_id)->where('student_id', $student->id)->first();
+        abort_unless($enrollment, 403, 'You are not enrolled in this course.');
+        $decision = $access->accessDecision($student, $course, $enrollment);
+        abort_unless($decision['allowed'], 403, $decision['reason']);
 
         LessonProgress::query()->updateOrCreate(
             ['lesson_id' => $lesson->id, 'student_id' => $student->id],

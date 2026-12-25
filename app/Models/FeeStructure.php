@@ -13,7 +13,7 @@ class FeeStructure extends Model
 
     protected $fillable = [
         'school_id', 'fee_type_id', 'academic_year_id', 'grade_level_id',
-        'name', 'amount', 'currency', 'billing_period', 'due_date', 'is_active',
+        'name', 'amount', 'currency', 'billing_period', 'due_date', 'effective_date', 'is_active',
     ];
 
     protected function casts(): array
@@ -21,6 +21,7 @@ class FeeStructure extends Model
         return [
             'amount' => 'decimal:2',
             'due_date' => 'date',
+            'effective_date' => 'date',
             'is_active' => 'boolean',
         ];
     }

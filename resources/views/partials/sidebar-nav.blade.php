@@ -162,6 +162,9 @@
                 <a class="nav-link {{ request()->routeIs('finance.fees.*') ? 'active' : '' }}" @if (request()->routeIs('finance.fees.*')) aria-current="page" @endif href="{{ route('finance.fees.index') }}">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i> Fee structures
                 </a>
+                <a class="nav-link {{ request()->routeIs('finance.exemptions.*') ? 'active' : '' }}" @if (request()->routeIs('finance.exemptions.*')) aria-current="page" @endif href="{{ route('finance.exemptions.index') }}">
+                    <i class="bi bi-shield-slash" aria-hidden="true"></i> Fee exemptions
+                </a>
             @endcan
             @can('finance.configure')
                 <a class="nav-link {{ request()->routeIs('finance.settings.*') ? 'active' : '' }}" @if (request()->routeIs('finance.settings.*')) aria-current="page" @endif href="{{ route('finance.settings.index') }}">

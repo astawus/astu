@@ -7,6 +7,8 @@
 @section('actions')
     <a href="{{ route('finance.invoices.index') }}" class="btn btn-sm btn-primary"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Invoices</a>
     <a href="{{ route('finance.invoices.create') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New invoice</a>
+    <a href="{{ route('finance.exemptions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-shield-slash me-1" aria-hidden="true"></i>Exemptions</a>
+    <a href="{{ route('finance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1" aria-hidden="true"></i>Reports</a>
 @endsection
 
 @section('content')
@@ -19,6 +21,12 @@
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div><div><div class="stat-value">{{ number_format($summary['collected'], 2) }}</div><div class="stat-label">Verified collections (ETB)</div></div></div></div>
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-receipt" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['invoices'] }}</div><div class="stat-label">School fee invoices</div></div></div></div>
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><div><div class="stat-value">{{ $summary['pending_payments'] }}</div><div class="stat-label">Payments awaiting verification</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4 small">
+    <div class="col-md-4"><div class="border rounded p-3 bg-white"><div class="text-muted">LMS access fees (separate)</div><div class="fw-semibold">{{ number_format($summary['lms_billed'], 2) }} ETB billed / {{ number_format($summary['lms_collected'], 2) }} ETB verified</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-3 bg-white"><div class="text-muted">Optional course fees (separate)</div><div class="fw-semibold">{{ number_format($summary['optional_billed'], 2) }} ETB billed / {{ number_format($summary['optional_collected'], 2) }} ETB verified</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-3 bg-white"><div class="text-muted">Fee exemptions</div><div class="fw-semibold"><a href="{{ route('finance.exemptions.index') }}">Manage institutional exemptions</a></div></div></div>
 </div>
 
 <div class="row g-4">
@@ -123,6 +131,7 @@
                             </select>
                         </div>
                         <div class="col-md-4"><label class="form-label">Due date</label><input type="date" name="due_date" value="{{ old('due_date') }}" class="form-control form-control-sm" aria-label="Due date"></div>
+                        <div class="col-md-4"><label class="form-label">Effective date</label><input type="date" name="effective_date" value="{{ old('effective_date') }}" class="form-control form-control-sm" aria-label="Effective date"><div class="form-text">Blank bills immediately; a future date holds billing until then.</div></div>
                         <div class="col-12 d-grid"><button class="btn btn-sm btn-primary">Add structure</button></div>
                     </form>
                 </div>
@@ -155,7 +164,7 @@
                                 <td class="text-capitalize small">{{ str_replace('_', ' ', $structure->feeType?->category ?? '—') }}</td>
                                 <td class="small">{{ $structure->gradeLevel?->name ?? 'All grades' }}</td>
                                 <td class="text-end fw-semibold">{{ number_format((float) $structure->amount, 2) }} {{ $structure->currency }}</td>
-                                <td class="small text-capitalize">{{ $structure->billing_period }}</td>
+                                <td class="small text-capitalize">{{ $structure->billing_period }}@if ($structure->effective_date)<div class="text-muted">Effective {{ $structure->effective_date->format('d M Y') }}</div>@endif</td>
                                 <td class="small iems-minw-170">
                                     @can('finance.manage')
                                         <details>
@@ -194,6 +203,7 @@
                                                     </select>
                                                 </div>
                                                 <div class="col-12"><input type="date" name="due_date" value="{{ $structure->due_date?->toDateString() }}" class="form-control form-control-sm" aria-label="Due date"></div>
+                                                <div class="col-12"><input type="date" name="effective_date" value="{{ $structure->effective_date?->toDateString() }}" class="form-control form-control-sm" aria-label="Effective date"></div>
                                                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="feeStructureActive{{ $structure->id }}" @checked($structure->is_active)><label class="form-check-label small" for="feeStructureActive{{ $structure->id }}">Active</label></div></div>
                                                 <div class="col-12 d-grid"><button class="btn btn-sm btn-outline-primary">Save structure</button></div>
                                             </form>

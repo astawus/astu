@@ -13,6 +13,7 @@ use App\Models\LmsPackageAttempt;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\LmsAccessService;
 use App\Services\LmsPackageService;
 use App\Services\UploadService;
 use Illuminate\Http\JsonResponse;
@@ -85,7 +86,7 @@ class PackageController extends Controller
         return back()->with('success', "Learning package {$label} removed.");
     }
 
-    public function launch(Request $request, LmsPackage $package, LmsPackageService $packages): View
+    public function launch(Request $request, LmsPackage $package, LmsPackageService $packages, LmsAccessService $access): View
     {
         $this->ensureTenant($package);
         $course = $package->course;
@@ -94,9 +95,14 @@ class PackageController extends Controller
         $user = $request->user();
         $student = $this->studentRecord($user->id, (int) $course->school_id);
         $canManage = $this->canManageCourse($user->id, $course, $user);
-        $enrolled = $student
-            ? CourseEnrollment::query()->where('course_id', $course->id)->where('student_id', $student->id)->exists()
-            : false;
+        $enrollment = ($student && ! $canManage)
+            ? CourseEnrollment::query()->where('course_id', $course->id)->where('student_id', $student->id)->first()
+            : null;
+        $enrolled = $enrollment !== null;
+
+        if (! $canManage) {
+            abort_unless($student && $enrollment && $access->canAccessCourse($student, $course, $enrollment), 403, 'You do not have access to this learning package.');
+        }
 
         abort_unless($canManage || $enrolled, 403, 'You do not have access to this learning package.');
 
@@ -147,18 +153,22 @@ class PackageController extends Controller
         ]);
     }
 
-    public function progress(Request $request, LmsPackage $package): JsonResponse
+    public function progress(Request $request, LmsPackage $package, LmsAccessService $access): JsonResponse
     {
         $this->ensureTenant($package);
 
         $student = $this->studentRecord($request->user()->id, (int) $package->school_id);
         abort_unless($student, 403, 'Only student accounts can record package progress.');
 
-        $enrolled = CourseEnrollment::query()
+        $course = $package->course;
+        abort_unless($course, 404);
+
+        $enrollment = CourseEnrollment::query()
             ->where('course_id', $package->course_id)
             ->where('student_id', $student->id)
-            ->exists();
-        abort_unless($enrolled, 403, 'You are not enrolled in this course.');
+            ->first();
+        abort_unless($enrollment, 403, 'You are not enrolled in this course.');
+        abort_unless($access->canAccessCourse($student, $course, $enrollment), 403, 'You no longer have access to this learning package.');
 
         $data = $request->validate([
             'source' => ['required', Rule::in(LmsPackage::TYPES)],
@@ -239,13 +249,13 @@ class PackageController extends Controller
         ]);
     }
 
-    public function runtime(Request $request, LmsPackageService $packages, int $package, string $token, ?string $path = null): Response
+    public function runtime(Request $request, LmsPackageService $packages, LmsAccessService $access, int $package, string $token, ?string $path = null): Response
     {
         $record = LmsPackage::withoutGlobalScopes()->findOrFail($package);
-        $access = $packages->verifyAccessToken($record, $token);
-        abort_if($access === null, 403, 'The package access token is invalid or expired.');
+        $tokenAccess = $packages->verifyAccessToken($record, $token);
+        abort_if($tokenAccess === null, 403, 'The package access token is invalid or expired.');
 
-        $user = User::query()->withoutGlobalScopes()->find($access['user_id']);
+        $user = User::query()->withoutGlobalScopes()->find($tokenAccess['user_id']);
         abort_if(
             $user === null
                 || ! $user->isActive()
@@ -259,15 +269,25 @@ class PackageController extends Controller
             ->find($record->course_id);
         abort_unless($course, 404);
 
-        $student = $this->studentRecord($access['user_id'], (int) $record->school_id);
-        $canManage = $this->canManageCourse($access['user_id'], $course, $user);
-        $enrolled = $student !== null && CourseEnrollment::query()->withoutGlobalScopes()
-            ->where('school_id', $record->school_id)
-            ->where('course_id', $course->id)
-            ->where('student_id', $student->id)
-            ->exists();
+        $student = $this->studentRecord($tokenAccess['user_id'], (int) $record->school_id);
+        $canManage = $this->canManageCourse($tokenAccess['user_id'], $course, $user);
+        $enrollment = $student !== null
+            ? CourseEnrollment::query()->withoutGlobalScopes()
+                ->where('school_id', $record->school_id)
+                ->where('course_id', $course->id)
+                ->where('student_id', $student->id)
+                ->first()
+            : null;
 
-        abort_unless($canManage || $enrolled, 403, 'You no longer have access to this learning package.');
+        if (! $canManage) {
+            abort_unless(
+                $student !== null && $enrollment && $access->canAccessCourse($student, $course, $enrollment),
+                403,
+                'You no longer have access to this learning package.',
+            );
+        }
+
+        abort_unless($canManage || $enrollment, 403, 'You no longer have access to this learning package.');
 
         $attempt = $student
             ? LmsPackageAttempt::withoutGlobalScopes()

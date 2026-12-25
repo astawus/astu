@@ -64,6 +64,48 @@
                         <div class="col-md-4"><label class="form-label">Promotion minimum attendance (%) *</label><input type="number" step="0.01" min="0" max="100" name="promotion_min_attendance" value="{{ $school->setting('promotion_min_attendance', 75) }}" class="form-control form-control-sm" required aria-label="Promotion minimum attendance (%)"></div>
                         <div class="col-md-4"><label class="form-label">LMS access fee (ETB) *</label><input type="number" step="0.01" min="0" max="100000" name="lms_access_fee" value="{{ $school->setting('lms_access_fee', 500) }}" class="form-control form-control-sm" required aria-label="LMS access fee (ETB)"></div>
                         <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="lms_fee_required_for_paid_courses" value="1" id="lmsFeeRequired" @checked($school->setting('lms_fee_required_for_paid_courses', true))><label class="form-check-label small" for="lmsFeeRequired">Require verified LMS fee before paid-course enrolment</label></div></div>
+                        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="lms_access_enabled" value="1" id="lmsAccessEnabled" @checked($school->setting('lms_access_enabled', true))><label class="form-check-label small" for="lmsAccessEnabled">Enable LMS access fee billing</label></div></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="lmsBillingPeriod">LMS billing period</label>
+                            <select id="lmsBillingPeriod" name="lms_billing_period" class="form-select form-select-sm">
+                                @foreach ($lmsBillingPeriods as $value => $label)
+                                    <option value="{{ $value }}" @selected($school->setting('lms_billing_period', 'annual') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label" for="lmsEffectiveDate">LMS fee effective date</label><input type="date" id="lmsEffectiveDate" name="lms_effective_date" value="{{ $school->setting('lms_effective_date') }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label" for="lmsDueDate">LMS fee due date</label><input type="date" id="lmsDueDate" name="lms_due_date" value="{{ $school->setting('lms_due_date') }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label" for="lmsDueDays">Due days from invoice</label><input type="number" id="lmsDueDays" name="lms_due_days" min="0" max="365" value="{{ $school->setting('lms_due_days', 14) }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label" for="lmsGraceDays">Grace period (days)</label><input type="number" id="lmsGraceDays" name="lms_grace_period_days" min="0" max="365" value="{{ $school->setting('lms_grace_period_days', 0) }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label" for="lmsValidityDays">Access validity (days)</label><input type="number" id="lmsValidityDays" name="lms_validity_days" min="0" max="3650" value="{{ $school->setting('lms_validity_days', 0) }}" class="form-control form-control-sm"><div class="form-text">0 follows the billing period.</div></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="lmsSuspensionRule">Overdue suspension rule</label>
+                            <select id="lmsSuspensionRule" name="lms_suspension_rule" class="form-select form-select-sm">
+                                @foreach ($suspensionRules as $value => $label)
+                                    <option value="{{ $value }}" @selected($school->setting('lms_suspension_rule', 'suspend_after_grace') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="lmsRefundPolicy">LMS refund policy</label>
+                            <select id="lmsRefundPolicy" name="lms_refund_policy" class="form-select form-select-sm">
+                                @foreach ($refundPolicies as $value => $label)
+                                    <option value="{{ $value }}" @selected($school->setting('lms_refund_policy', 'administrative_review') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label" for="lmsDiscountPercent">LMS fee discount (%)</label><input type="number" id="lmsDiscountPercent" name="lms_discount_percent" min="0" max="100" step="0.01" value="{{ $school->setting('lms_discount_percent', 0) }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4"><label class="form-label" for="schoolFeeDiscountPercent">School fees discount (%)</label><input type="number" id="schoolFeeDiscountPercent" name="school_fee_discount_percent" min="0" max="100" step="0.01" value="{{ $school->setting('school_fee_discount_percent', 0) }}" class="form-control form-control-sm"></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="optionalBillingPeriod">Optional course billing period</label>
+                            <select id="optionalBillingPeriod" name="optional_course_billing_period" class="form-select form-select-sm">
+                                @foreach ($lmsBillingPeriods as $value => $label)
+                                    <option value="{{ $value }}" @selected($school->setting('optional_course_billing_period', 'one_time') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lms_renewal_enabled" value="1" id="lmsRenewalEnabled" @checked($school->setting('lms_renewal_enabled', true))><label class="form-check-label small" for="lmsRenewalEnabled">Enable LMS renewal billing</label></div></div>
+                        <div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lms_compulsory_materials_exempt" value="1" id="lmsCompulsoryMaterials" @checked($school->setting('lms_compulsory_materials_exempt', true))><label class="form-check-label small" for="lmsCompulsoryMaterials">Keep compulsory materials available without optional LMS fee</label></div></div>
                         <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="attendance_absence_alert" value="1" id="absenceAlert" @checked($school->setting('attendance_absence_alert', true))><label class="form-check-label small" for="absenceAlert">Queue SMS absence alerts when a student is marked absent</label></div></div>
                         <div class="col-12"><hr class="my-1"></div>
                         <div class="col-12"><div class="fw-semibold small">Bulk SMS campaign controls</div></div>
@@ -96,6 +138,7 @@
                         <div class="col-md-4"><div class="text-muted">Promotion average</div><div class="fw-semibold">{{ $school->setting('promotion_min_average', 50) }}%</div></div>
                         <div class="col-md-4"><div class="text-muted">Promotion attendance</div><div class="fw-semibold">{{ $school->setting('promotion_min_attendance', 75) }}%</div></div>
                         <div class="col-md-4"><div class="text-muted">LMS fee</div><div class="fw-semibold">{{ number_format((float) $school->setting('lms_access_fee', 500), 2) }} ETB</div></div>
+                        <div class="col-12"><div class="text-muted">LMS billing policy</div><div class="fw-semibold">{{ ucfirst(str_replace('_', ' ', (string) $school->setting('lms_billing_period', 'annual'))) }} &middot; grace {{ (int) $school->setting('lms_grace_period_days', 0) }} day(s) &middot; suspension: {{ str_replace('_', ' ', (string) $school->setting('lms_suspension_rule', 'suspend_after_grace')) }} &middot; refunds: {{ str_replace('_', ' ', (string) $school->setting('lms_refund_policy', 'administrative_review')) }}</div></div>
                         <div class="col-12"><div class="text-muted">Bulk SMS campaigns</div><div class="fw-semibold">{{ $campaignLimits['enabled'] ? 'Enabled' : 'Disabled' }} · max {{ $campaignLimits['max_recipients'] }} recipient(s) per campaign · {{ $campaignLimits['daily_limit'] }} recipient message(s) per day ({{ $campaignLimits['queued_today'] }} queued today)</div></div>
                     </div>
                 @endif

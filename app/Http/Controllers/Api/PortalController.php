@@ -74,6 +74,7 @@ class PortalController extends Controller
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         $invoice->load(['student', 'payments' => fn ($query) => $query->latest('id')]);
 
@@ -85,6 +86,7 @@ class PortalController extends Controller
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         if ($invoice->status === 'paid') {
             abort(409, 'This invoice is already fully paid.');
@@ -105,6 +107,7 @@ class PortalController extends Controller
         $student = $this->student($request);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice belongs to another student.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         return $this->initiatePayload($request, $invoice, $payments, 'student');
     }
@@ -120,17 +123,41 @@ class PortalController extends Controller
             ->get();
 
         $outstanding = $access->currentFeeInvoice($student);
+        $feeStatus = $access->feeStatus($student);
 
         return response()->json([
             'student' => $this->studentSummary($student),
-            'has_paid_lms_fee' => $access->hasPaidFee($student),
+            'has_paid_lms_fee' => $feeStatus['eligible'],
             'lms_fee' => $access->feeAmount($student->school),
             'outstanding_lms_invoice' => $outstanding ? new InvoiceResource($outstanding) : null,
+            'lms_fee_status' => [
+                'state' => $feeStatus['state'],
+                'eligible' => $feeStatus['eligible'],
+                'reason' => $feeStatus['reason'],
+                'fee_required' => $feeStatus['fee_required'],
+                'exempt' => $feeStatus['exempt'],
+                'valid_until' => $feeStatus['valid_until'],
+                'grace_until' => $feeStatus['grace_until'],
+                'renewal_required' => $feeStatus['renewal_required'],
+            ],
+            'lms_policy' => $student->school ? $access->policy($student->school) : null,
             'data' => $enrollments->map(fn (CourseEnrollment $enrollment) => [
                 'id' => $enrollment->id,
                 'status' => $enrollment->status,
                 'enrolled_at' => $enrollment->enrolled_at?->toIso8601String(),
                 'completed_at' => $enrollment->completed_at?->toIso8601String(),
+                'access' => $enrollment->course
+                    ? (function () use ($access, $student, $enrollment): array {
+                        $decision = $access->accessDecision($student, $enrollment->course, $enrollment);
+
+                        return [
+                            'allowed' => $decision['allowed'],
+                            'state' => $decision['access_state'],
+                            'reason' => $decision['reason'],
+                            'billing_mode' => $decision['billing_mode'],
+                        ];
+                    })()
+                    : null,
                 'course' => $enrollment->course ? (new CourseResource($enrollment->course))->resolve($request) : null,
             ])->values(),
         ]);
@@ -207,6 +234,7 @@ class PortalController extends Controller
         $this->authorizeChild($guardian, $student);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice does not belong to the selected child.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         if ($invoice->status === 'paid') {
             abort(409, 'This invoice is already fully paid.');
@@ -228,6 +256,7 @@ class PortalController extends Controller
         $this->authorizeChild($guardian, $student);
 
         abort_unless((int) $invoice->student_id === (int) $student->id, 403, 'This invoice does not belong to the selected child.');
+        abort_unless((int) $invoice->school_id === (int) $student->school_id, 403, 'This invoice belongs to another school.');
 
         return $this->initiatePayload($request, $invoice, $payments, 'guardian');
     }

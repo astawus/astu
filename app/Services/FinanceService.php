@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
+use App\Models\FeeExemption;
 use App\Models\FeeStructure;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Scholarship;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
@@ -55,11 +57,17 @@ class FinanceService
         $created = 0;
         $skipped = 0;
 
+        $today = now()->startOfDay();
+
         $structures = FeeStructure::withoutGlobalScopes()
             ->where('school_id', $school->id)
             ->where('academic_year_id', $year->id)
             ->where('is_active', true)
-            ->get();
+            ->with('feeType')
+            ->get()
+            ->filter(fn (FeeStructure $structure) => $structure->effective_date === null
+                || $structure->effective_date->copy()->startOfDay()->lte($today))
+            ->values();
 
         if ($structures->isEmpty()) {
             return ['created' => 0, 'skipped' => 0, 'reason' => 'No active fee structures exist for the selected academic year.'];
@@ -98,22 +106,40 @@ class FinanceService
                         continue;
                     }
 
+                    $feeTypeCategory = strtolower((string) $structure->feeType?->category);
+                    $isLms = $feeTypeCategory === 'lms';
+                    $invoiceCategory = $isLms ? 'lms' : 'school_fees';
+                    $exemptionCategory = $isLms ? 'lms_access' : 'school_fees';
+
+                    if ($this->hasActiveFeeExemption($student, $exemptionCategory, $year->id)) {
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    $breakdown = $this->feeBreakdownForStructure($school, $student, $structure, $isLms, $year->id);
+                    $amount = $breakdown['payable'];
+
                     Invoice::withoutGlobalScopes()->create([
                         'school_id' => $school->id,
                         'student_id' => $student->id,
                         'academic_year_id' => $year->id,
                         'fee_structure_id' => $structure->id,
-                        'category' => 'school_fees',
-                        'invoice_number' => $this->nextInvoiceNumber($school->code),
+                        'category' => $invoiceCategory,
+                        'fee_category' => $isLms ? 'lms_access' : ($feeTypeCategory ?: 'school_fees'),
+                        'billing_period' => $structure->billing_period,
+                        'invoice_number' => $this->nextInvoiceNumber($school->code, $isLms ? 'LMS' : 'INV'),
                         'description' => $structure->name,
-                        'amount' => $structure->amount,
+                        'amount' => $amount,
+                        'discount_amount' => $breakdown['discount'],
+                        'scholarship_amount' => $breakdown['scholarship'],
                         'amount_paid' => 0,
-                        'balance' => $structure->amount,
+                        'balance' => $amount,
                         'currency' => $structure->currency ?? 'ETB',
                         'due_date' => $structure->due_date?->toDateString() ?? $year->start_date->toDateString(),
                         'period_start' => $year->start_date->toDateString(),
                         'period_end' => $year->end_date->toDateString(),
-                        'status' => 'unpaid',
+                        'status' => $amount <= 0 ? 'paid' : 'unpaid',
                         'issued_by' => auth()->id(),
                     ]);
 
@@ -123,6 +149,65 @@ class FinanceService
         });
 
         return ['created' => $created, 'skipped' => $skipped];
+    }
+
+    protected function hasActiveFeeExemption(Student $student, string $category, ?int $academicYearId = null): bool
+    {
+        $today = now()->toDateString();
+
+        return FeeExemption::withoutGlobalScopes()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->whereIn('fee_category', ['all', $category])
+            ->where(fn ($query) => $query->whereNull('valid_from')->orWhereDate('valid_from', '<=', $today))
+            ->where(fn ($query) => $query->whereNull('valid_to')->orWhereDate('valid_to', '>=', $today))
+            ->when($academicYearId, fn ($query) => $query->where(fn ($inner) => $inner
+                ->whereNull('academic_year_id')
+                ->orWhere('academic_year_id', $academicYearId)))
+            ->exists();
+    }
+
+    /**
+     * Compute configured discounts and scholarships for a generated fee structure invoice.
+     *
+     * @return array{base: float, discount: float, scholarship: float, payable: float}
+     */
+    protected function feeBreakdownForStructure(School $school, Student $student, FeeStructure $structure, bool $isLms, ?int $academicYearId = null): array
+    {
+        $base = max(0.0, round((float) $structure->amount, 2));
+        $discountPercent = $isLms
+            ? min(100.0, max(0.0, (float) $school->setting('lms_discount_percent', 0)))
+            : min(100.0, max(0.0, (float) $school->setting('school_fee_discount_percent', 0)));
+        $discount = round($base * $discountPercent / 100, 2);
+
+        $scholarships = Scholarship::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->when($academicYearId, fn ($query) => $query->where(fn ($inner) => $inner
+                ->whereNull('academic_year_id')
+                ->orWhere('academic_year_id', $academicYearId)))
+            ->get();
+
+        $scholarshipTotal = 0.0;
+
+        foreach ($scholarships as $scholarship) {
+            if ($scholarship->fee_type_id !== null && (int) $scholarship->fee_type_id !== (int) $structure->fee_type_id) {
+                continue;
+            }
+
+            if ($scholarship->discount_percent !== null) {
+                $scholarshipTotal += $base * (float) $scholarship->discount_percent / 100;
+            } elseif ($scholarship->discount_amount !== null) {
+                $scholarshipTotal += (float) $scholarship->discount_amount;
+            }
+        }
+
+        $scholarship = round(min($base, max(0.0, $scholarshipTotal)), 2);
+        $payable = round(max(0.0, $base - $discount - $scholarship), 2);
+
+        return ['base' => $base, 'discount' => $discount, 'scholarship' => $scholarship, 'payable' => $payable];
     }
 
     /**
