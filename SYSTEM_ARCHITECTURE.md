@@ -8,7 +8,7 @@ site. Tenancy is enforced inside the application and the database schema by a `s
 discriminator; there is no per-tenant database or subdomain routing in this release.
 
 ```
-Browser (Blade + Bootstrap + Chart.js)      API client (Bearer token)        Provider callbacks (HMAC)
+Browser (Blade + Bootstrap + Chart.js, PWA)  API client (Bearer token/SDK)    Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
 Laravel 13 ── routes/web.php (317) ── routes/api.php (54) ── callbacks (2) + CSP report (1) = 374 routes
@@ -25,7 +25,8 @@ Laravel 13 ── routes/web.php (317) ── routes/api.php (54) ── callbac
 ```
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
-Blade forms. There is no SPA or mobile app in this repository.
+Blade forms. There is no SPA or native mobile app; pass 55 adds a zero-dependency browser
+SDK and an installable PWA static shell with an offline fallback.
 
 ## 2. Directory map
 
@@ -63,13 +64,14 @@ Blade forms. There is no SPA or mobile app in this repository.
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 35 factories used by tests |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index` and pass 53 `lms/packages` / exam paper panels) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets` |
-| `tests/Feature` | 55 feature test classes (320 tests / 9691 assertions) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step |
+| `tests/Feature` | 57 feature test classes (331 tests / 9994 assertions) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51546954713`, feature pass 54, tests 320/9691 on
-  SQLite and 320/9691 on MariaDB 10.11, commit `dc6f0ca`; previous feature pass 53 run
+  (`astawus/astu`; latest verified run `51639304688`, feature pass 55, tests 331/9994 on
+  SQLite and 331/9994 on MariaDB 10.11, commit `df8ffa4`; previous feature pass 54 run
+  `51546954713`, tests 320/9691, commit `dc6f0ca`; previous feature pass 53 run
   `51539318724`, tests 315/7901, commit `42e43ee`; previous maintenance pass 52 run
   `51397849239`, tests 299/7145, commit `cba2ed3`; previous pass 51 run `51335504811`, tests
   299/7128, commit `b97744a`; previous pass 50 run `51234301313`, tests 295/6953, commit
@@ -510,6 +512,14 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   blocks carry the request nonce (`nonce="@cspNonce"`). Pass 53 adds locally vendored
   `public/vendor/h5p-standalone` 3.8.2 plus `h5p-player.js`, `h5p-bridge.js`,
   `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` for sandboxed package playback.
+  Pass 55 adds the zero-dependency browser SDK `public/assets/iems-api-client.js` (`IemsApi`
+  1.0.0, all 54 OpenAPI operations) and the PWA static shell: `partials/pwa.blade.php`
+  manifest/theme/apple-touch metadata in all 7 HTML layouts, manifest-relative service-worker
+  registration in `app.js`, `public/manifest.webmanifest`, 192/512/maskable/apple-touch PNG
+  icons under `public/assets/pwa/`, accessible script-free `public/offline.html` and
+  `public/sw.js` (static `assets/`/`vendor/` cache only, network-first navigation fallback to
+  the offline page, never caches `/api/` responses or authenticated HTML; requires
+  HTTPS/localhost; no offline data store/conflict sync/push/native wrapper).
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
   `aria-atomic="true"`; pagination uses Bootstrap 5.
@@ -523,7 +533,8 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `aria-hidden="true"`; all table headers use `scope="col"`; icon-only controls have
   accessible names; public verification input, all GET filter/search and non-GET form
   controls are labelled (pass 25 covered 87 GET and 439 non-GET; `AccessibilityTest` guards
-  >80 and >400, with pass 53 adding labelled exam paper/Aiken and package controls);
+  >80 and >400, with pass 53 adding labelled exam paper/Aiken and package controls and pass 55 labelling
+  all 21 modal `.btn-close` buttons plus PDF template contrast/print/semantic-table checks);
   analytics/attendance canvases expose `role="img"`,
   names and `aria-describedby` data tables; focus-visible/skip-link/reduced-motion styles live
   in `app.css`. Pass 45 darkens low-contrast custom CSS colors (`--iems-accent` `#2563d9`,
@@ -531,9 +542,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `.stat-icon.amber`/`.badge-soft.amber` `#8a5708`, `.form-control`/`.form-select` border
   `#7f8da0`) to WCAG AA thresholds with automated contrast regression tests. Remaining
   manual WCAG/contrast/colour-blind/screen-reader audit, Bootstrap component states outside
-  `app.css` and PDF limits are recorded as K-61.
+  `app.css` and PDF visual/accessibility limits are recorded as K-61/K-40.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
-  certificates, receipts).
+  certificates, receipts, library labels). Pass 55 updates report card, transcript, receipt
+  and library label templates with `lang="en"`, titles, `@page` print margins, page-break
+  protection, repeating `thead` headers, scoped column/row headers and WCAG AA contrast
+  colors (`#475569`/`#2563d9`); rendered visual/print/tagged-PDF accessibility remains manual
+  (K-40).
 
 ## 11. Error handling and operations
 
@@ -545,6 +560,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `Api\OpenApiController@show` with normal security/CSP headers; adding an `api.v1.*`
   route requires operation metadata or the builder throws `LogicException` (tested by
   `OpenApiSpecificationTest`).
+- Pass 55 browser SDK/PWA assets are additive static files: `iems-api-client.js` mirrors
+  `/api/v1` operations client-side and the service worker bypasses `/api/`, non-GET and
+  cross-origin requests; the existing `manifest-src 'self'`/`worker-src 'self'` CSP already
+  permits the manifest and worker.
 - `/up` framework health endpoint is enabled; the full health check is `/api/v1/health`.
 - `QUEUE_CONNECTION=database` is required for queued SMS and email jobs;
   `SESSION_DRIVER=database` is configured locally. Tests use sync queue and array session.
@@ -554,9 +573,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   --innodb_initialized`, `pdo_mysql`/`mysqli`, `migrate:fresh --seed --force`,
   `migrate:status` and the full `php artisan test --compact` suite), Pint lint (`--test`),
   and static checks (Composer validation, `php -l`, route/view cache compile) - on GitHub for
-  the `astawus/astu` repository; latest verified run `51546954713` passed all four jobs
-  (feature pass 54, tests 320/9691 on SQLite and 320/9691 on MariaDB, commit `dc6f0ca`;
-  previous feature pass 53 run `51539318724`, tests 315/7901, commit `42e43ee`; previous
+  the `astawus/astu` repository; latest verified run `51639304688` passed all four jobs
+  (feature pass 55, tests 331/9994 on SQLite and 331/9994 on MariaDB, commit `df8ffa4`;
+  previous feature pass 54 run `51546954713`, tests 320/9691, commit `dc6f0ca`; previous
+  feature pass 53 run `51539318724`, tests 315/7901, commit `42e43ee`; previous
   maintenance pass 52 run `51397849239`, tests 299/7145, commit `cba2ed3`; previous
   pass 51 run `51335504811`, tests 299/7128, commit `b97744a`; previous pass
   50 run `51234301313`, tests 295/6953, commit `87d17e4`; previous pass
@@ -1051,7 +1071,25 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   permissions, 17 roles and 9 schedules unchanged; no new dependencies/config/env keys/views/UI
   or existing payload changes. Commit `dc6f0ca`; GitHub Actions CI run `51546954713` passed
   all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders +
-  320/9691, `lint`, `static`). Client SDKs and mobile/PWA clients remain future work.
+  320/9691, `lint`, `static`).
+
+  Pass 55 adds the zero-dependency browser API client SDK and PWA static-shell baseline:
+  `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, all 54 operations as named methods and
+  via `operation()`, path/query/JSON-body handling, bearer/`X-School-Id` headers,
+  `IemsApiError`, timeouts and login/logout token handling), static
+  `public/manifest.webmanifest` + PNG icons, accessible script-free `public/offline.html`,
+  static-only `public/sw.js` (never caches API or authenticated HTML; network-first
+  navigation fallback), PWA metadata partial in all 7 HTML layouts and manifest-relative
+  registration in `app.js`; accessibility/PDF fixes label all 21 modal close buttons and
+  improve the four PDF templates (contrast/print/semantic tables). New `ClientSdkTest` 3/65
+  and `PwaBaselineTest` 5/93; `AccessibilityTest` 17/1701. Suite **331 tests / 9994
+  assertions** across 57 classes; 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP
+  report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories,
+  89 permissions, 17 roles and 9 schedules unchanged; no route/payload/dependency/config/env
+  changes. Commit `df8ffa4`; GitHub Actions CI run `51639304688` passed all four jobs
+  (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994,
+  `lint`, `static`). Native mobile apps, offline authenticated data/attendance conflict
+  sync, push notifications and manual WCAG/PDF audits (K-61/K-40) remain outstanding.
 
 ## 12. Extension points
 
@@ -1062,7 +1100,7 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
 | Live payments | Extend `PaymentGateway` / subclass `HttpPaymentGateway` for provider-specific payload/signature rules; register in `PaymentManager`; configure `base_url`/paths in Settings |
 | New role/permission | `AccessControlSeeder` catalogue + role pattern list |
 | New report | Controller + Blade view + optional CSV branch in `ReportController` |
-| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`, public OpenAPI 3.1 contract (`GET /api/v1/openapi.json`); extend routes/resources there and add operation metadata/schemas/parameters/responses in `App\Services\OpenApiSpecification` for new `api.v1.*` routes (`OpenApiSpecificationTest` enforces exact route coverage) |
+| REST API | Implemented: `routes/api.php` v1, Sanctum bearer tokens (`abilities:api`, expiry from `config/sanctum.php` `SANCTUM_TOKEN_EXPIRATION`, daily `sanctum:prune-expired` in `routes/console.php`), API Resources, controllers in `app/Http/Controllers/Api`, public OpenAPI 3.1 contract (`GET /api/v1/openapi.json`); extend routes/resources there and add operation metadata/schemas/parameters/responses in `App\Services\OpenApiSpecification` for new `api.v1.*` routes (`OpenApiSpecificationTest` enforces exact route coverage); update `public/assets/iems-api-client.js` operations/version for new operations (`ClientSdkTest` checks all 54 OpenAPI operationIds) and the `public/sw.js` precache list when static shell assets change |
 | Backups | `db:backup` (encrypted dumps + sidecars, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_DISK`/`BACKUP_OFFSITE_DATABASE_PATH` and `--no-offsite`), `backup:files` (encryption, checksum, off-site via `BackupOffsiteUploader` with `BACKUP_OFFSITE_PATH`), `backup:verify`, `backup:decrypt`, `backup:restore-files`, `config/backup.php`, platform Backups screen, `backups.manage` |
 | Email channel | `EmailManager`, `EmailNotifier`, `SendEmailJob`, `SchoolNotificationMail`, `email_logs`, school-scoped `notification_templates` (`channel = email`) |
 | In-app notifications | Add a notification class in `app/Notifications` (database channel) and a fan-out method/trigger in `NotificationService`; inbox UI/controller lives at `/notifications` |

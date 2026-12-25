@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-24 (feature pass 54 - OpenAPI 3.1 contract for API v1)
+Last run: 2026-12-24 (feature pass 55 - browser API client SDK, PWA baseline and accessibility/PDF audit fixes)
 Command: `php artisan test --compact`
-Result: **320 passed, 9691 assertions, 0 failures** (55 classes, in-memory SQLite locally; the pass 54 CI `database` job also passes the same 320/9691 suite on MariaDB 10.11)
+Result: **331 passed, 9994 assertions, 0 failures** (57 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the same 331/9994 suite on MariaDB 10.11)
 
 ## 1. Test environment
 
@@ -85,13 +85,15 @@ Result: **320 passed, 9691 assertions, 0 failures** (55 classes, in-memory SQLit
 | `ExamPaperAndAikenImportTest` | 7 | 166 | Pass 53 exam paper upload/download/replace/delete lifecycle with old-file cleanup and `exam.paper_uploaded`/`exam.paper_deleted` audits, PDF/legacy DOC/DOCX-only validation, permission/section/tenant boundaries; Aiken parsing/numbering and `.txt` upload, structured per-question/line errors writing nothing, 500-question cap, UTF-8 validation and import authorization |
 | `LmsPackagesTest` | 9 | 572 | Pass 53 SCORM 1.2 upload/launch/runtime asset delivery/lifecycle, invalid archive cleanup, H5P transitive library ordering and resumable state, malformed H5P manifest/dependency/asset/cycle rejection, token expiry/binding/access revalidation, enrolled-student SCORM progress/completion/LessonProgress, progress payload/role validation, permissions/instructor access/tenant isolation and lesson/course deletion cleanup |
 | `OpenApiSpecificationTest` | 5 | 1790 | Pass 54 public `GET /api/v1/openapi.json` endpoint/CSP headers and OpenAPI 3.1.0 structure (`IEMS REST API` 1.0.0, `/api/v1` server, tags, bearerAuth, component schemas/responses, public vs bearer security); exact coverage of every `api.v1.*` route with matching tenant/permission/security metadata; `$ref` resolution, unique operationIds and path parameters; live error response schemas and live success payload schemas for all 54 operations |
+| `ClientSdkTest` | 3 | 65 | Pass 55 SDK operation table matches all 54 OpenAPI operationIds with named prototype methods and no `eval`/`innerHTML`/`document.write`; Node fake-fetch assertions for `Accept`/`Authorization`/`X-School-Id`, sorted query serialization, `encodeURIComponent` path parameters, JSON body/`Content-Type`, login token capture and logout clearing; `IemsApiError` status/body/message for HTTP errors, unknown operations, missing path parameters and `AbortController` timeouts |
+| `PwaBaselineTest` | 5 | 93 | Pass 55 manifest metadata/relative scope and existing 192/512/maskable PNG icon dimensions/MIME; service-worker static-only precache, API/navigation caching exclusion and offline fallback; PWA partial included in all 7 HTML layouts with rendered manifest/theme/apple-touch/icon metadata and CSP `manifest-src`/`worker-src`; accessible script-free offline page; `node --check` on SW/app/SDK scripts |
 | `SecurityHeadersTest` | 13 | 445 | Login page baseline headers and nonce CSP directives (`default-src`, `object-src 'none'`, `base-uri`/`form-action`/`frame-ancestors`, `img-src` data, no script `unsafe-inline`/`unsafe-eval`, `style-src 'self'` without `unsafe-inline`, external `assets/app.js`/`app.css`), no HSTS on HTTP, authenticated settings page inline script matches nonce and no un-nonced script/inline handlers/inline styles remain, users page `data-confirm` attributes without inline handlers, unique nonce per request, security headers on API 401 and exception-rendered 404 responses, HTTPS-only HSTS, rendered public home/login/school pages contain no inline `style`/`<style>`, a static scan asserts every CSP-covered Blade view is free of inline style attributes and `<style>` blocks (email/PDF templates excluded, including pass 36 `library/pdf`); pass 32 adds `report-uri`/`report-to`/`Reporting-Endpoints` emission, sanitised legacy `application/csp-report` logging, Reporting API batch filtering, malformed/unsupported/oversized/excessive rejection and per-IP throttling; pass 34 adds `Content-Security-Policy-Report-Only` in report-only mode on app and error responses and trusted-proxy versus untrusted-spoofed `X-Forwarded-Proto` HSTS detection |
-| `AccessibilityTest` | 14 | 1558 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure; pass 36 adds labelled library renew/status controls to the static scan; pass 45 adds two CSS contrast tests parsing `public/assets/app.css` variables/rules and computing relative-luminance ratios: text palette/body/muted/accent/button hover/navy titles/form labels/avatar/login brand ≥4.5:1, sidebar text on both gradient ends ≥4.5:1, six soft badges and five stat icons ≥4.5:1, and form control borders ≥3:1 on white and page background |
+| `AccessibilityTest` | 17 | 1701 | Rendered public/auth/app/error document shells (`lang`, skip link to focusable `#main-content`, `main` target, hidden decorative icons, image alt text, labelled form controls), primary/main navigation landmarks, sidebar toggle `aria-controls`/`aria-expanded`/label, active sidebar links `aria-current="page"`, account menu label, flash success/warning `role="status"` and errors `role="alert"` (`aria-atomic`), error page shell, static scan of all Blade views for icon `aria-hidden`/table `th` scope/icon-only control names/canvas `role="img"`+name, skip-link layouts, CSS/JS hooks (`skip-link`, `:focus-visible`, `prefers-reduced-motion`, sidebar dialog/`aria-modal`/Tab focus trap/Escape focus return), static scan of all 87 GET filter controls for programmatic labels across 40 views, static scan of every non-GET form control across Blade views using a quote/parenthesis-aware Blade tag scanner (`aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label; hidden/submit/button/reset/image excluded), rendered GET filter labels on seven index pages (users/students/staff/teachers/finance invoices/analytics/SMS campaigns), rendered non-GET form labels on 11 index/create pages (settings/academic/students create/staff/teachers create/users/exams create/announcements/indicators/finance fees/LMS courses create), analytics/attendance chart accessible names, `aria-describedby` data tables and `<details>` data disclosure; pass 36 adds labelled library renew/status controls to the static scan; pass 45 adds two CSS contrast tests parsing `public/assets/app.css` variables/rules and computing relative-luminance ratios: text palette/body/muted/accent/button hover/navy titles/form labels/avatar/login brand ≥4.5:1, sidebar text on both gradient ends ≥4.5:1, six soft badges and five stat icons ≥4.5:1, and form control borders ≥3:1 on white and page background; pass 55 adds labelled modal close button coverage and PDF template semantic/print/WCAG AA contrast checks |
 | `QueryEfficiencyTest` | 4 | 25 | Steady-state query counts stay constant as enrolments/students grow for analytics risk, promotion review, student register guardians and streamed student CSV export (no per-row queries) |
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **320** | **9691** | 55 classes |
+| **Total** | **331** | **9994** | 57 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -121,6 +123,16 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   ability with Sanctum's `CheckAbilities` middleware (403 without it, 401 when expired);
   role and tenant authorization still apply; `sanctum:prune-expired --hours=24` is
   scheduled daily at 02:30.
+- **Browser SDK and PWA shell (pass 55)**: `public/assets/iems-api-client.js` exposes all 54
+  OpenAPI operations as methods and via `operation()`, sends auth/school headers and sorted
+  path/query/body inputs, captures login tokens, clears them on logout, and surfaces HTTP,
+  network, timeout and invalid-operation failures as `IemsApiError`; the manifest declares
+  installable icons, all layouts load PWA metadata, `sw.js` caches static assets only, never
+  caches API/authenticated HTML, and falls back to the accessible script-free offline page.
+- **PDF template and modal close static checks (pass 55)**: every modal `.btn-close` control
+  has an accessible name, and report-card/transcript/receipt/label PDF templates declare
+  language/title, print margins, page-break protection, repeating/scoped headers where
+  tabular and WCAG AA text contrast.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -434,7 +446,8 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
 
 | Area | Reason | Manual verification |
 | --- | --- | --- |
-| PDF visual layout | Binary output; tests assert 200 + `application/pdf` + key content, not pixel layout or Amharic glyphs (see `KNOWN_ISSUES.md` K-24) | Open each PDF in a browser and check formatting |
+| PDF visual layout | Binary output; tests assert 200 + `application/pdf`, key content and pass 55 static template checks (contrast, margins, page-break rules, scoped headers), not pixel layout, print pagination or Amharic glyphs (see `KNOWN_ISSUES.md` K-24/K-40) | Open each PDF in a browser and check formatting/page breaks |
+| PWA install/offline and screen-reader behavior | Tests verify manifest/SW source, offline page structure and layout metadata; they do not install the PWA in a real browser, toggle network offline or run a screen reader | Serve over HTTPS or localhost, install/open the PWA, go offline and confirm static shell/offline fallback, confirm API/authenticated pages are not cached, and run manual keyboard/screen-reader checks (K-61) |
 | Real SMTP mail delivery | Tests use `Mail::fake()` or the `log` mailer; no SMTP credentials exist here | Configure `MAIL_*` and use Settings → Email delivery → Send test email; check the log status becomes `sent` |
 | Real remote off-site storage bucket | Off-site upload (both `db:backup` database dumps, `backup:files` archives and pass 50 scheduled report snapshots) is tested with `Storage::fake('offsite')`; no S3/bucket credentials exist here | Configure a filesystem disk and `BACKUP_OFFSITE_DISK`/`REPORT_OFFSITE_DISK`, run `php artisan db:backup` and `php artisan backup:files` (or pass `--no-offsite` to skip) or `reports:run-scheduled`, verify the remote objects and checksums |
 | Live SMS/payment providers | No Ethio telecom/merchant credentials or official API specs in this environment | Sandbox drivers, signed callback simulation and reconciliation are tested locally; for live verification see `SMS_INTEGRATION_GUIDE.md` §5-7 and `PAYMENT_INTEGRATION_GUIDE.md` §4, §7-8 |
@@ -472,8 +485,8 @@ vendor\bin\phpunit --filter=PromotionTest
   migration) and after pass 51 (27 migrations, 93 tables, 89 permissions, 17 roles, including
   rollback/re-apply of the `finance_adjustments` migration), and after pass 53 (28 migrations,
   95 tables, 89 permissions, 17 roles, including rollback/re-apply of the
-  `add_exam_paper_and_lms_packages_tables` migration), and pass 54 (no schema change: still
-  28 migrations, 95 tables, 89 permissions, 17 roles).
+  `add_exam_paper_and_lms_packages_tables` migration), pass 54 and pass 55 (no schema change:
+  still 28 migrations, 95 tables, 89 permissions, 17 roles).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -573,7 +586,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `static`) on 2026-12-24; feature pass 54 commit `dc6f0ca` run `51546954713` passed all
   four jobs (`tests` 320 passed / 9691 assertions on SQLite, `database` MariaDB 10.11
   migrations/seeders + 320 passed / 9691 assertions, `lint`, `static`) on 2026-12-24;
-  earlier runs retained their three-job results before the `database` job was added.
+  feature pass 55 commit `df8ffa4` run `51639304688` passed all four jobs (`tests` 331
+  passed / 9994 assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 331
+  passed / 9994 assertions, `lint`, `static`) on 2026-12-24; earlier runs retained their three-job results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -634,6 +649,21 @@ vendor\bin\phpunit --filter=PromotionTest
       confirm `openapi` is `3.1.0`, `info.title` is `IEMS REST API`, `/api/v1` is listed as
       the server, and `/openapi.json`, `/health` and `/auth/login` have empty `security`
       while `/school` requires `bearerAuth`; confirm normal API security headers are present.
+- [ ] Browser SDK (pass 55): serve/load `public/assets/iems-api-client.js`, confirm
+      `IemsApi.version === '1.0.0'` and `Object.keys(IemsApi.operations).length === 54`;
+      call `authLogin()` and confirm `getToken()` stores the returned token, call an operation
+      with query/path/body values and confirm sorted query, `Authorization`/`X-School-Id`
+      headers and JSON body, trigger a non-2xx response and confirm `IemsApiError` exposes
+      `status`/`body`, and confirm `authLogout()` clears the token.
+- [ ] PWA baseline (pass 55): over HTTPS or localhost, confirm `manifest.webmanifest` loads
+      with valid icons, all layouts expose manifest/theme/apple-touch metadata, `sw.js`
+      registers from `app.js`, static assets load offline, and an offline navigation shows
+      `offline.html`; confirm API responses and authenticated pages are never cached and the
+      offline page has no scripts/inline styles.
+- [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
+      inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
+      page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1
+      AA and PDF visual/screen-reader audits remain open (K-61/K-40).
 - [ ] Report card, transcript, certificate and receipt PDFs render (check layout manually).
 - [ ] Paid LMS course is blocked; submit a payment from the portal; verify as finance;
       course unlocks.

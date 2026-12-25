@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**320 tests / 9691 assertions**, 55 classes). Real SMS delivery and real online
+> passes (**331 tests / 9994 assertions**, 57 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, package player scripts); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, pass 55 browser SDK `iems-api-client.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -303,7 +303,19 @@ absence SMS and email templates, the student number format and an audit row.
   tenant isolation. Pass 54 adds a public machine-readable OpenAPI 3.1.0 contract at
   `GET /api/v1/openapi.json` (`throttle:api`, no auth/tenant) generated from the registered
   `api.v1.*` routes with route/security/permission/tenant metadata and live payload schema
-  tests.
+  tests. Pass 55 adds the zero-dependency browser client SDK `public/assets/iems-api-client.js`
+  (`IemsApi` 1.0.0, all 54 operations as methods and via `operation()`, bearer/`X-School-Id`
+  headers, `IemsApiError`, timeouts and login/logout token handling); routes and payloads are
+  unchanged.
+- PWA baseline (pass 55): static `public/manifest.webmanifest` with relative scope/start URL
+  and 192/512/maskable/apple-touch PNG icons, accessible script-free `public/offline.html`, and
+  `public/sw.js` registered from `public/assets/app.js` via the manifest-relative URL. The
+  service worker precaches/cache-firsts only same-origin static assets under its scope and uses
+  a network-first navigation fallback to the offline page; API responses and authenticated
+  HTML are never cached, so no school data is stored offline. All 7 HTML layouts include the
+  PWA metadata partial; existing CSP already permits `manifest-src 'self'` and
+  `worker-src 'self'`. Service workers require HTTPS or localhost. Offline attendance capture,
+  conflict sync, push notifications and native apps remain future work.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -336,13 +348,18 @@ absence SMS and email templates, the student number format and an audit row.
   low-contrast custom CSS colors in `public/assets/app.css` (`--iems-accent`, `--iems-muted`,
   sidebar section label, amber badge, green/amber stat icons, form-control borders) to
   WCAG AA ratios with automated contrast regression tests in `AccessibilityTest`;
-  remaining manual WCAG contrast/colour-blind/screen-reader audit, Bootstrap component states
-  outside `app.css` and PDF accessibility limits documented as K-61.
+  pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and improves PDF
+  templates (WCAG AA contrast, `@page` margins, page-break protection, repeating headers and
+  scoped table headers) with automated static checks in `AccessibilityTest`; remaining manual
+  WCAG 2.1 AA contrast/colour-blind/screen-reader and PDF visual/accessibility audits, and
+  Bootstrap component states outside `app.css`, remain documented as K-61/K-40.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
-  MariaDB 10.11, `lint`, `static`) on commit `dc6f0ca`, feature pass 54; previous pass 53
+  verified run `51639304688` passed all four jobs (`tests` 331/9994, `database` 331/9994 on
+  MariaDB 10.11, `lint`, `static`) on commit `df8ffa4`, feature pass 55; previous pass 54
+  run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
+  MariaDB 10.11, `lint`, `static`) on commit `dc6f0ca`; previous pass 53
   run `51539318724` passed all four jobs (`tests` 315/7901, `database` 315/7901 on
   MariaDB 10.11, `lint`, `static`) on commit `42e43ee`; previous pass 52
   run `51397849239` passed all four jobs (`tests` 299/7145, `database` 299/7145 on
@@ -400,9 +417,11 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **320 tests / 9691 assertions** across 55 classes covering tenancy, RBAC, two-factor
+  **331 tests / 9994 assertions** across 57 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
-  `api.v1.*` routes with live error/success schema checks (pass 54), file upload safety and
+  `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
+  operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
+  (pass 55), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -431,8 +450,8 @@ absence SMS and email templates, the student number format and an audit row.
   approved-refund/scholarship caps and no payment/invoice mutation (pass 51), and
   accessibility document structure, labels,
   live regions, navigation state, filter labels, non-GET form labels, chart data
-  alternatives, modal sidebar focus trapping and WCAG AA CSS contrast palette regression
-  tests.
+  alternatives, modal sidebar focus trapping, pass 55 modal close labels and PDF template
+  contrast/print/semantic-table checks, and WCAG AA CSS contrast palette regression tests.
 
 ## What is not live yet
 
@@ -459,13 +478,17 @@ absence SMS and email templates, the student number format and an audit row.
   remote storage credentials are configured here (K-43 deferred for now); with the default
   `log` mailer email is recorded as `unconfigured` and snapshot delivery reports the honest
   outcome rather than claiming success.
-- Native mobile apps are not implemented; only the local-only `AbadirSecondarySchoolSeeder`
-  supplies sample school data for local exploration. The REST/JSON API v1
-  (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`) are implemented
-  for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 320/9691, `database` 320/9691 on
-  MariaDB 10.11, `lint`, `static`; feature pass 54 latest verified run `51546954713`,
-  commit `dc6f0ca`, tests 320/9691 on SQLite and MariaDB; previous pass 53 run
+- Native mobile apps and offline authenticated data/conflict sync/push are not implemented;
+  pass 55 adds a zero-dependency browser client SDK (`public/assets/iems-api-client.js`) and an
+  installable PWA static shell (manifest, icons, static-only service worker and offline
+  fallback; no offline API/authenticated data caching). Only the local-only
+  `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
+  REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
+  are implemented for future clients. The CI workflow (K-44 closed) runs on
+  GitHub in `astawus/astu` and passes all jobs (`tests` 331/9994, `database` 331/9994 on
+  MariaDB 10.11, `lint`, `static`; feature pass 55 latest verified run `51639304688`,
+  commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
+  `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run
   `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,
   commit `cba2ed3`, tests 299/7145; previous pass 51 run `51335504811`,
   commit `b97744a`, tests 299/7128; previous pass 50 run `51234301313`,
@@ -515,7 +538,7 @@ absence SMS and email templates, the student number format and an audit row.
 | `USER_ROLES_AND_PERMISSIONS.md` | Role catalogue and permission matrix |
 | `MODULE_IMPLEMENTATION_STATUS.md` | Honest per-module status |
 | `DEVELOPMENT_ROADMAP.md` | Completed work and next phases |
-| `API_DOCUMENTATION.md` | Web interface contract, REST/JSON API v1 (`/api/v1`), public OpenAPI 3.1 contract and provider webhooks |
+| `API_DOCUMENTATION.md` | Web interface contract, REST/JSON API v1 (`/api/v1`), public OpenAPI 3.1 contract, pass 55 browser SDK/PWA notes and provider webhooks |
 | `INSTALLATION_GUIDE.md` | Local and production installation |
 | `CONFIGURATION_GUIDE.md` | School, grading, SMS, payment settings |
 | `PAYMENT_INTEGRATION_GUIDE.md` | Payment adapter/verification design |

@@ -247,8 +247,9 @@ manifest version, JSON metadata, size, uploader, school+type index) and `LmsPack
 (`lms_package_attempts`: school/package/student cascade FKs, `completion_status`,
 `success_status`, score raw/min/max, lesson location, suspend data, session time, attempt
 count, started/last-committed/completed timestamps, unique package+student and school+student
-index). Pass 54 (OpenAPI 3.1 contract) adds no entity, relationship or schema change (still
-28 migrations / 95 tables). 28 migrations (25 application + 3 framework) / 95 tables.
+index). Pass 54 (OpenAPI 3.1 contract) and pass 55 (browser SDK, PWA static shell and
+accessibility/PDF fixes) add no entity, relationship or schema change (still 28 migrations /
+95 tables). 28 migrations (25 application + 3 framework) / 95 tables.
 
 ## Identity rule
 

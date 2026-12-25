@@ -3,6 +3,26 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 55 (2026-12-24)
+
+### Added
+
+- **Zero-dependency browser API client SDK and installable PWA baseline (pass 55)**:
+  - New `public/assets/iems-api-client.js` UMD/global `IemsApi` SDK (version `1.0.0`) exposes all 54 OpenAPI operationIds as named prototype methods and through `api.operation(operationId, options)`, with `IemsApi.operations`, `IemsApi.version`, `IemsApi.IemsApiError` and `IemsApi.IemsApi`; constructor options are `baseUrl` (manifest-relative `api/v1/` when a manifest link exists, otherwise `/api/v1`), `token`, `schoolId`, `headers`, `timeout` and `fetch`. `request()`/operations support path parameters (`encodeURIComponent`), sorted query parameters with repeated array values, JSON request bodies, merged per-call headers/token/school overrides, default `Accept: application/json`, `Authorization: Bearer ...` and `X-School-Id`, JSON/text response parsing, `AbortController` timeouts and `IemsApiError` (`name`, `message`, `status`, `body`, `response`) for HTTP, network, timeout, missing path-parameter and unknown-operation failures. `authLogin` stores `data.token`; `authLogout`/`authLogoutAll` clear it.
+  - PWA baseline: static `public/manifest.webmanifest` (`IEMS`, relative `start_url`/`scope`, `standalone`, theme/background colors, 192/512 `any` PNG icons, 512 `maskable` icon and `public/assets/pwa/apple-touch-icon.png`), `public/sw.js` precaching only static assets and never API responses or authenticated HTML (same-origin GET assets/vendor cache-first; navigations network-first with `public/offline.html` fallback; non-GET/cross-origin/outside-scope/API requests bypassed; versioned cache cleanup and `skipWaiting`/`clients.claim`), new accessible script-free `public/offline.html`, `resources/views/partials/pwa.blade.php` included by all 7 HTML layouts, and manifest-relative service-worker registration in `public/assets/app.js`. Existing CSP already permits `manifest-src 'self'` and `worker-src 'self'`; service workers require HTTPS or localhost. No offline data writes, offline attendance queue/conflict sync, push notifications or native app wrapper.
+- **Accessibility and PDF static-audit fixes (pass 55)**:
+  - Added `aria-label="Close"` to all 21 modal `.btn-close` buttons across 10 Blade views.
+  - Improved all four PDF templates (`results/pdf/report-card.blade.php`, `results/pdf/transcript.blade.php`, `finance/payments/receipt-pdf.blade.php`, `library/pdf/labels.blade.php`): `lang="en"`, document titles, `@page` print margins, page-break protection, repeating `thead` table headers, `scope="col"`/`scope="row"` headers and WCAG AA text/background contrast colors (`#475569`/`#2563d9`, removing failing `#94a3b8`); no inline styles added.
+  - No dependencies, migrations, tables, models, factories, permissions, roles, schedules, routes, config keys or env keys changed; non-vendor routes remain 374 (317 web + 54 API v1 + 2 callbacks + 1 CSP report).
+
+### Tests
+
+- New `tests/Feature/ClientSdkTest.php` (**3 tests / 65 assertions**) verifies the SDK operation table/methods against every OpenAPI operationId, auth/tenant headers, sorted query/path encoding/JSON body, login token storage and logout clearing, error bodies/statuses, unknown operations, missing path parameters and timeouts via Node (skipped when Node is unavailable).
+- New `tests/Feature/PwaBaselineTest.php` (**5 tests / 93 assertions**) verifies manifest/icon dimensions and MIME types, service-worker static-only precache and navigation fallback (never caching API/authenticated responses), PWA partial inclusion in all 7 layouts plus rendered metadata/CSP directives, accessible script-free offline page, and `node --check` syntax for SW/app/SDK scripts.
+- `tests/Feature/AccessibilityTest.php` is now **17 tests / 1701 assertions** with pass 55 coverage for labelled modal close buttons and PDF template semantics/print rules/WCAG AA contrast ratios.
+- Full suite **331 tests / 9994 assertions** across 57 classes; 374 routes; 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged.
+- CI / repository: pass 55 code commit `df8ffa4` pushed to `astawus/astu` (`main`); GitHub Actions CI run `51639304688` passed all four jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52) and real-volume tuning/restore drills remain outstanding.
+
 ## [Unreleased] - feature pass 54 (2026-12-24)
 
 ### Added

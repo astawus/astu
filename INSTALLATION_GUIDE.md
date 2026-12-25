@@ -11,7 +11,7 @@ and verified in) and documents a Linux/production installation as well.
 | Database | MySQL 8 / MariaDB 10.4+ | MariaDB 10.11.19 (XAMPP) |
 | Composer | 2.x | 2.9 |
 | Web server | Apache 2.4 (XAMPP) or `php artisan serve` | Apache via XAMPP |
-| Node.js / npm | **Not required** | — |
+| Node.js / npm | **Not required at runtime** (optional Node for pass 55 SDK/PWA JS tests, which skip when Node is absent) | — |
 
 Required PHP extensions (all standard in XAMPP except as noted):
 
@@ -217,7 +217,13 @@ C:\xampp\php\php.exe artisan storage:link
   rolling back and re-applying that migration. Pass 54 adds the public
   `GET /api/v1/openapi.json` OpenAPI 3.1.0 contract endpoint (`api.v1.openapi`,
   `throttle:api`, no auth/tenant) with no migration, schema, permission, config/env, asset
-  or dependency change (still 28 migrations, 95 tables, 89 permissions, 17 roles).
+  or dependency change (still 28 migrations, 95 tables, 89 permissions, 17 roles). Pass 55
+adds the zero-dependency browser SDK `public/assets/iems-api-client.js` and static PWA
+baseline assets (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`,
+`public/assets/pwa/*.png`, `resources/views/partials/pwa.blade.php` included in all 7 HTML
+layouts and registration in `public/assets/app.js`) with no migration, schema,
+permission/role, config/env key or dependency change (still 28 migrations, 95 tables, 89
+permissions, 17 roles).
 
 ### 2.6 Serve the application
 
@@ -235,6 +241,15 @@ C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
 ```
 
 Then set `APP_URL=http://127.0.0.1:8000` and open that address.
+
+Pass 55 PWA/browser SDK files (`public/assets/iems-api-client.js`,
+`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`,
+`public/assets/pwa/*.png`) are static files served directly from `public/`; no build step or
+extra server extension is needed. Ensure `.webmanifest` is served as
+`application/manifest+json` and `.js` as `application/javascript`/`text/javascript` if your
+server lacks those MIME types. Service-worker registration only works over HTTPS or
+`http://localhost`/`http://127.0.0.1` (not plain HTTP on a LAN host). The service worker
+precaches/caches static assets only and never caches `/api/` responses or authenticated HTML.
 
 ### 2.7 Run the queue worker
 
@@ -420,7 +435,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 320 passed / 9691 assertions (55 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 331 passed / 9994 assertions (57 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -431,6 +446,15 @@ C:\xampp\php\php.exe artisan about
 Manual API contract check: `GET /api/v1/openapi.json` should return HTTP 200 with
 `openapi: 3.1.0` and `info.title: IEMS REST API` without a bearer token.
 
+Manual pass 55 checks: load `public/assets/iems-api-client.js` and confirm
+`IemsApi.version === '1.0.0'` and `Object.keys(IemsApi.operations).length === 54`; over
+HTTPS or localhost confirm the manifest and PNG icons load, `app.js` registers `sw.js`,
+static assets work offline and an offline navigation shows `offline.html`; confirm `/api/`
+responses and authenticated HTML are never cached. If Node is installed, run `node --check`
+on each of `public/assets/iems-api-client.js`, `public/sw.js` and `public/assets/app.js`.
+The SDK/PWA tests use Node when present and skip otherwise. Manual WCAG/PDF audits
+(K-61/K-40) and live provider credentials remain outstanding.
+
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
 SQLite), pass 46 `database` (`mariadb:10.11` service with
@@ -440,9 +464,11 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51546954713` (commit `dc6f0ca`, feature pass 54) passed all four jobs
-(`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691, `lint`,
-`static`); previous feature pass 53 run `51539318724` (commit `42e43ee`) passed all four
+`51639304688` (commit `df8ffa4`, feature pass 55) passed all four jobs
+(`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
+`static`); previous feature pass 54 run `51546954713` (commit `dc6f0ca`) passed all four
+jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691,
+`lint`, `static`); previous feature pass 53 run `51539318724` (commit `42e43ee`) passed all four
 jobs (`tests` 315/7901 on SQLite, `database` MariaDB 10.11 migrations/seeders + 315/7901,
 `lint`, `static`); previous maintenance pass 52 run `51397849239` (commit `cba2ed3`) passed all four
 jobs (`tests` 299/7145 on SQLite, `database` MariaDB 10.11 migrations/seeders + 299/7145,

@@ -1101,6 +1101,29 @@ agent` clean, `view:cache` compiled and cleared. Pushed to `astawus/astu` (`main
 `dc6f0ca`); GitHub Actions CI run `51546954713` passed all four jobs (`tests` 320/9691 on
 SQLite, `database` migrations/seeders + 320/9691 on MariaDB 10.11, `lint`, `static`).
 
+Feature pass 55 (2026-12-24) delivered the zero-dependency browser API client SDK, PWA
+static-shell baseline and accessibility/PDF audit fixes: `public/assets/iems-api-client.js`
+(UMD/global `IemsApi` 1.0.0, all 54 OpenAPI operationIds as methods and via `operation()`,
+path/query/JSON-body handling, bearer/`X-School-Id` headers, `IemsApiError`, timeouts and
+login/logout token handling); static `public/manifest.webmanifest` + 192/512/maskable/
+apple-touch PNG icons, accessible script-free `public/offline.html`, static-only
+`public/sw.js` (never caches API or authenticated HTML; network-first navigation fallback),
+PWA metadata partial in all 7 HTML layouts and manifest-relative registration in
+`public/assets/app.js`; `aria-label="Close"` on all 21 modal `.btn-close` buttons; PDF
+templates gain language/title, WCAG AA contrast, `@page` margins, page-break protection,
+repeating table headers and scoped headers. New `ClientSdkTest` **3 tests / 65 assertions**
+(Node fake-fetch; skipped when Node is unavailable) and `PwaBaselineTest` **5 tests / 93
+assertions**; `AccessibilityTest` **17 tests / 1701 assertions**. Full suite **331 tests /
+9994 assertions** across 57 classes; 374 non-vendor routes (317 web + 54 API v1 + 2
+callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80
+models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no dependencies,
+config/env keys, routes or payload changes. `vendor/bin/pint --dirty --format agent` clean,
+`view:cache` compiled and cleared, `node --check` clean for SDK/SW/app scripts. Pushed to
+`astawus/astu` (`main`, commit `df8ffa4`); GitHub Actions CI run `51639304688` passed all
+four jobs (`tests` 331/9994 on SQLite, `database` migrations/seeders + 331/9994 on MariaDB
+10.11, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
+remain outstanding.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio
@@ -1112,15 +1135,17 @@ Priority order for remaining work:
    exist. K-44 is closed (CI passes on GitHub); pass 46 added the MariaDB 10.11 service
    `database` job to `.github/workflows/ci.yml` (migrations, seeders and full suite on
    MariaDB) and re-verified local MariaDB migrations/seeders (pass 53 re-verified 28
-   migrations, 95 tables, 89 permissions and 17 roles); pass 54 made no schema change
+   migrations, 95 tables, 89 permissions and 17 roles); pass 54 and pass 55 made no schema change
    (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 3. **Accessibility follow-up and UX pass** — pass 23 delivered the keyboard/label/landmark
    baseline, pass 24 added GET filter labels, chart data alternatives and mobile sidebar
    focus trapping, pass 25 labelled all 439 non-GET form controls including inline row
-   actions, and pass 45 darkened the custom CSS palette/status/border colors to WCAG AA with
-   contrast regression tests (K-61); complete the manual WCAG 2.1 AA contrast and
-   screen-reader audit, PDF accessibility, mobile table/empty states, Bootstrap component
-   states outside `app.css` and broader focus-management checks.
+   actions, pass 45 darkened the custom CSS palette/status/border colors to WCAG AA with
+   contrast regression tests, and pass 55 labels all 21 modal close buttons and adds PDF
+   template contrast/print/semantic-table static checks (K-61/K-40); complete the manual
+   WCAG 2.1 AA contrast and screen-reader audit, PDF visual/print/tagged accessibility,
+   mobile table/empty states, Bootstrap component states outside `app.css` and broader
+   focus-management checks.
 4. **Performance** - pass 26 delivered grouped result/attendance aggregates, batched
    analytics/promotion evaluation (removing per-student N+1 queries), guardian relation reuse
    and 500-row lazy/streamed report CSV exports with query-budget tests; pass 27 added nine
@@ -1183,7 +1208,10 @@ Priority order for remaining work:
    pass 54 adds 1 public API route (`GET /api/v1/openapi.json`, `api.v1.openapi`,
    `throttle:api`), `OpenApiSpecification`/`OpenApiController` and
    `OpenApiSpecificationTest` 5/1790 with no schema/permission/role/schedule/config/env/
-   dependency changes.
+   dependency changes; pass 55 adds static browser SDK `public/assets/iems-api-client.js`
+   and PWA shell files (`manifest.webmanifest`, `sw.js`, `offline.html`, `public/assets/pwa/`,
+   `partials/pwa.blade.php`) with `ClientSdkTest` 3/65 and `PwaBaselineTest` 5/93, no new
+   routes/schema/permission/role/schedule/config/env/dependency changes.
 
 ## Phase 7 — Product expansion (in progress)
 
@@ -1192,13 +1220,20 @@ Priority order for remaining work:
   `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api`
   enforcement and daily expired-token pruning; pass 37 adds read-only library catalogue,
   circulation and portal loan API endpoints; pass 54 adds a public OpenAPI 3.1.0
-  contract at `GET /api/v1/openapi.json`; future work is client SDKs and a mobile/PWA
-  client against `/api/v1`.
+  contract at `GET /api/v1/openapi.json`; pass 55 adds a zero-dependency browser SDK and
+  PWA static shell; remaining work is a native mobile app and offline authenticated
+  data/attendance conflict sync/push against `/api/v1`.
 - OpenAPI 3.1 contract for API v1 — **implemented and tested in pass 54**
   (`GET /api/v1/openapi.json`, public `throttle:api`, generated from registered
   `api.v1.*` routes by `OpenApiSpecification` with route/security/permission/tenant
-  metadata and live error/success schema tests). Client SDKs and a mobile/PWA client
-  remain future work.
+  metadata and live error/success schema tests).
+- Browser API client SDK and PWA static-shell baseline — **implemented and tested in pass
+  55** (`public/assets/iems-api-client.js` `IemsApi` 1.0.0 with all 54 operations as
+  methods/`operation()`, path/query/body handling, bearer/`X-School-Id` headers,
+  `IemsApiError`, timeouts and login/logout token handling; manifest/PNG icons, PWA metadata
+  in all 7 layouts, static-only service worker with offline fallback that never caches API or
+  authenticated HTML). Remaining: native mobile wrapper, offline authenticated data store,
+  offline attendance capture with conflict resolution and push notifications.
 - Explicit finance adjustment ledger records for manual corrections and approved
   refunds/scholarships — **implemented and tested in pass 51** (`finance_adjustments`,
   `finance.adjust`, `/finance/adjustments`); entries are explicit ledger records with
@@ -1222,7 +1257,7 @@ Priority order for remaining work:
   scheduled delivery by email CSV attachment and/or off-site disk upload with `.sha256`
   sidecars, honest statuses and audits (real SMTP/remote storage verification remains K-43
   until credentials are supplied).
-- Mobile-friendly attendance capture (offline queue is out of scope for the monolith).
+- Mobile-friendly attendance capture with an offline queue/conflict sync is not implemented (pass 55 adds only an installable static PWA shell and offline fallback; no offline data writes or authenticated-data caching).
 
 ## Milestones and exit criteria
 
@@ -1243,6 +1278,6 @@ Priority order for remaining work:
 | --- | --- | --- |
 | Provider credentials unavailable | SMS/payments remain manual | Honest states, adapters, clear runbooks |
 | Non-portable SQL added later | New raw queries could break SQLite tests or MariaDB | Keep driver-aware expressions / query builder; pass 46 MariaDB 10.11 CI `database` job runs migrations, seeders and the full suite on MariaDB; verify locally against MariaDB as well |
-| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh, pass 45 WCAG AA contrast palette/regression tests, pass 46 MariaDB CI verification, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 custom report builder, pass 50 scheduled report delivery, pass 51 finance adjustment ledger records, pass 53 exam papers/Aiken imports and SCORM 1.2/H5P package support and pass 54 public OpenAPI 3.1 contract exist; measure real volume and add workload tuning after measurement |
+| Large schools (thousands of students) | Slow list/aggregate pages | Pagination, composite indexes, pass 40 analytics dashboard caching, pass 41 event-driven invalidation for normal Eloquent writes, pass 42 cached API overview with forced failure-path tests, pass 43 scheduled queue health warnings, pass 44 cached reports index summary with freshness/refresh, pass 45 WCAG AA contrast palette/regression tests, pass 46 MariaDB CI verification, pass 47 exam marks CSV import, pass 48 guardians CSV import, pass 49 custom report builder, pass 50 scheduled report delivery, pass 51 finance adjustment ledger records, pass 53 exam papers/Aiken imports and SCORM 1.2/H5P package support and pass 54 public OpenAPI 3.1 contract and pass 55 browser SDK/PWA static shell exist; measure real volume and add workload tuning after measurement |
 | Multi-tenant data leak | Severe | Scoped traits + tests; keep new tenant tables covered |
 | dompdf memory on large transcripts | PDF failure | Limit rows per PDF, queue generation if needed |

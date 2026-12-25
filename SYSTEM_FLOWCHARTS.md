@@ -1269,5 +1269,65 @@ schemas for all 54 operations. Full suite **320 tests / 9691 assertions** across
 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules
 unchanged; no new dependencies/config/env keys/views/UI or payload changes. Pass 54 run
 `51546954713` on commit `dc6f0ca` passed all four jobs (`tests` 320/9691 on SQLite, `database`
-MariaDB 10.11 migrations/seeders + 320/9691, `lint`, `static`). Client SDKs and mobile/PWA
-clients remain future work (F-23/F-24).
+MariaDB 10.11 migrations/seeders + 320/9691, `lint`, `static`). At pass 54 client SDKs and
+mobile/PWA clients remained future work; pass 55 adds the browser SDK and PWA static shell
+(§40), while native mobile apps and offline authenticated data/conflict sync/push remain
+future work (F-24).
+
+## 40. Browser SDK request and PWA static-shell/offline flows (pass 55)
+
+```mermaid
+flowchart TD
+    A[Caller creates new IemsApi options baseUrl/token/schoolId/headers/timeout/fetch] --> B[Call operationId method or operation(id, options) / request(method, path, options)]
+    B --> C{Operation declared in IemsApi.operations?}
+    C -- no --> E1[Reject IemsApiError status 0: unknown operation]
+    C -- yes --> D{All path parameters supplied?}
+    D -- no --> E2[Reject IemsApiError status 0: missing path parameter]
+    D -- yes --> F[Encode path params with encodeURIComponent; sort query keys; repeat arrays; JSON-encode body; merge headers/token/schoolId]
+    F --> G[Add default Accept application/json, Authorization Bearer when token set, X-School-Id when schoolId set, Content-Type only with body]
+    G --> H[fetch with AbortController timeout and same-origin credentials default]
+    H --> I{Response 2xx?}
+    I -- no --> E3[Parse JSON/text error body -> IemsApiError status/body/response]
+    I -- yes --> J[Parse JSON or text; authLogin stores data.token; authLogout/authLogoutAll clear token]
+    J --> K[Return parsed data]
+    E1 --> L[ClientSdkTest: Node fake-fetch covers 54 operations, headers, query/path/body, login/logout, errors and timeouts]
+    E2 --> L
+    E3 --> L
+    K --> L
+```
+
+```mermaid
+flowchart TD
+    A[All 7 HTML layouts include partials/pwa.blade.php manifest/theme/apple-touch metadata] --> B[app.js registers sw.js relative to manifest]
+    B --> C[Browser loads manifest.webmanifest and PNG icons 192/512/maskable/apple-touch]
+    C --> D[Service worker install: precache offline.html, manifest, app CSS/JS, PWA icons, bootstrap CSS into iems-static-v1]
+    D --> E[Activate: delete old iems-static-* caches and claim clients]
+    E --> F{Incoming request}
+    F -- /api/, non-GET, cross-origin or outside scope --> G[Bypass cache: network only]
+    F -- same-origin navigation --> H[Network-first; successful HTML is NOT cached]
+    H -- offline/network failure --> I[Return accessible script-free offline.html]
+    F -- same-origin static assets/ or vendor/ GET --> J[Cache-first; cache only response.ok and response.type basic]
+    G --> K[PwaBaselineTest: manifest/icons/MIME, static-only SW, no API/authenticated-HTML caching, partial in all 7 layouts, offline page, node --check]
+    I --> K
+    J --> K
+```
+
+Pass 55 adds the zero-dependency UMD/global browser SDK `public/assets/iems-api-client.js`
+(`IemsApi` 1.0.0) with all 54 OpenAPI operationIds as prototype methods and via `operation()`,
+path/query/JSON-body handling, bearer/`X-School-Id` headers, `IemsApiError`, timeouts and
+login/logout token handling, plus the PWA static shell (`public/manifest.webmanifest` + PNG
+icons, `public/sw.js`, accessible script-free `public/offline.html`,
+`resources/views/partials/pwa.blade.php` in all 7 layouts and manifest-relative registration
+in `public/assets/app.js`). The service worker caches static assets only and never caches
+API responses or authenticated HTML; it requires HTTPS or localhost. New `ClientSdkTest`
+(3/65, skipped when Node is absent and `node --check` syntax checks) and `PwaBaselineTest`
+(5/93); `AccessibilityTest` 17/1701 adds modal close labels and PDF template
+contrast/print/semantic-table checks. Full suite **331 tests / 9994 assertions** across 57
+classes; 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25
+application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and
+9 schedules unchanged; no dependencies, config/env keys, routes or payloads changed. Commit
+`df8ffa4`; GitHub Actions CI run `51639304688` passed all four jobs (`tests` 331/9994 on
+SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`, `static`). Limits:
+no offline authenticated data store, offline attendance capture/conflict sync, push
+notifications or native wrapper; manual WCAG/PDF audits (K-61/K-40) and live provider
+credentials remain outstanding.

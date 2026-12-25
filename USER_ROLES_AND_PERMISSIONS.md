@@ -416,7 +416,10 @@ The CSP report route (`POST /security/csp-report`) is likewise unauthenticated b
 (browser-reported violations) and relies on throttling, payload validation and log-only
 handling rather than a permission.
 Pass 54 adds no permission or role changes; its public OpenAPI contract endpoint requires no
-permission. See `API_DOCUMENTATION.md` §8-9.
+permission. Pass 55 adds no permission or role changes either; the browser SDK and PWA
+static shell are static assets, the service worker never caches API or authenticated HTML,
+and the SDK sends bearer/`X-School-Id` headers under the same API auth rules. See
+`API_DOCUMENTATION.md` §8-9.
 
 ## 5. Adding or changing access
 

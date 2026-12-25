@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-24 (feature pass 54 - OpenAPI 3.1 contract for API v1)
+Last updated: 2026-12-24 (feature pass 55 - browser API client SDK, PWA baseline and accessibility/PDF audit fixes)
 
 ## 1. Vision
 
@@ -1369,11 +1369,60 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   CI run `51546954713` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB
   10.11 migrations/seeders + 320/9691, `lint`, `static`).
 
+### 3.43 Browser API client SDK, PWA static-shell baseline and accessibility/PDF fixes (pass 55)
+
+- New `public/assets/iems-api-client.js` is a zero-dependency UMD/global `IemsApi` SDK
+  (version `1.0.0`) exposing all 54 OpenAPI operationIds as named prototype methods and via
+  `operation(operationId, options)`, plus `request(method, path, options)`, `setToken`,
+  `setSchoolId`, `getToken`, `IemsApi.operations`, `IemsApi.version` and
+  `IemsApi.IemsApiError`. Constructor options are `baseUrl` (manifest-relative `api/v1/` or
+  `/api/v1` fallback), `token`, `schoolId`, `headers`, `timeout` and `fetch`; requests handle
+  encoded path parameters, sorted query parameters with repeated array values, JSON bodies,
+  case-insensitive default headers (`Accept: application/json`, `Authorization: Bearer ...`,
+  `X-School-Id`, plus `Content-Type: application/json` only with a body), JSON/text response
+  parsing, `AbortController` timeouts and `IemsApiError` (`name`, `message`, `status`, `body`,
+  `response`) for HTTP, network, timeout, missing path-parameter and unknown-operation
+  failures. `authLogin` stores `data.token`; `authLogout`/`authLogoutAll` clear it.
+- New PWA static-shell baseline: `public/manifest.webmanifest` (`IEMS` name/short name,
+  relative `start_url`/`scope`, `standalone`, theme/background colors, 192/512 PNG icons,
+  512 maskable icon and apple-touch icon under `public/assets/pwa/`), `public/sw.js`
+  (versioned `iems-static-*` cache precaching static shell assets only; same-origin GET
+  `assets/`/`vendor/` cache-first with cache-only `response.ok && response.type === 'basic'`;
+  navigations network-first with `public/offline.html` fallback and never caching HTML;
+  `api/`, cross-origin, outside-scope and non-GET requests bypass the cache),
+  accessible script-free `public/offline.html`, `resources/views/partials/pwa.blade.php`
+  included by all 7 HTML layouts and manifest-relative service-worker registration in
+  `public/assets/app.js`. Existing CSP already allows `manifest-src 'self'` and
+  `worker-src 'self'`; service workers require HTTPS or localhost. There is no offline
+  authenticated data store, offline attendance capture/conflict sync, push notification flow
+  or native app wrapper.
+- Pass 55 accessibility/PDF static-audit fixes: `aria-label="Close"` on all 21 modal
+  `.btn-close` buttons across 10 Blade views; all four PDF templates
+  (`results/pdf/report-card.blade.php`, `results/pdf/transcript.blade.php`,
+  `finance/payments/receipt-pdf.blade.php`, `library/pdf/labels.blade.php`) gain `lang="en"`,
+  document titles, `@page` print margins, page-break protection, repeating `thead` headers,
+  `scope="col"`/`scope="row"` headers where tabular and WCAG AA text/background contrast
+  colors (`#475569`/`#2563d9`, removing failing `#94a3b8`).
+- New `ClientSdkTest` **3 tests / 65 assertions** (operation table matches all OpenAPI
+  operationIds, Node fake-fetch auth/header/query/path/body/login/logout/error/timeout
+  behavior; skipped when Node is unavailable) and `PwaBaselineTest` **5 tests / 93
+  assertions** (manifest/icon/MIME checks, service-worker static-only/fallback/never-cache-
+  API-or-authenticated-HTML checks, PWA partial in all 7 layouts with metadata/CSP, accessible
+  offline page, `node --check` syntax checks). `AccessibilityTest` is now **17 tests / 1701
+  assertions**. Full suite **331 tests / 9994 assertions** across 57 classes; **374 routes**
+  (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3
+  framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules
+  unchanged; no dependency, config/env key, route or payload changes. Code commit `df8ffa4`
+  pushed to `astawus/astu` (`main`); GitHub Actions CI run `51639304688` passed all four jobs
+  (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994,
+  `lint`, `static`). Manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40) and live
+  external credentials (K-01/K-03/K-43/K-52) remain outstanding.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets |
+| Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets; pass 55 PWA static manifest/service-worker assets use the existing `manifest-src 'self'`/`worker-src 'self'` CSP and the service worker never caches `/api/` responses or authenticated HTML |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
 | Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars |
@@ -1381,7 +1430,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
-| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and PDF accessibility remain K-61 |
+| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and PDF template static checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers in `AccessibilityTest`; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and manual PDF visual/accessibility audits remain K-61/K-40 |
 
 ## 5. Constraints
 
@@ -1394,8 +1443,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 
 ## 6. Out of scope / deferred (current release)
 
-- Native mobile applications and third-party client SDKs (the REST/JSON API v1 and its
-  public OpenAPI 3.1 contract at `/api/v1/openapi.json` are implemented for future clients).
+- Native mobile applications, third-party server-side client SDKs, offline authenticated
+data storage, offline attendance capture with conflict resolution and push notifications —
+  pass 55 adds a zero-dependency browser SDK (`public/assets/iems-api-client.js`) and an
+  installable PWA static shell (manifest/icons, metadata in all layouts, static-only service
+  worker and offline fallback with no API/authenticated-HTML caching) on top of the REST/JSON
+  API v1 and its public OpenAPI 3.1 contract at `/api/v1/openapi.json`.
 - Live payment initiation/callback handling and automatic reconciliation against real
   providers — the gateway contract, sandbox driver, signed callback/quarantine endpoint and
   hourly flag-only `payments:reconcile` are implemented locally; live credentials and
@@ -1506,3 +1559,17 @@ replaces disconnected spreadsheets and paper registers. The platform must:
     OpenAPI 3.1.0 document generated from registered `api.v1.*` routes with matching
     security/permission/tenant metadata, resolvable `$ref`s, unique operationIds/path
     parameters and live error/success payload schemas for every operation.
+23. `public/assets/iems-api-client.js` exposes all 54 OpenAPI operations as `IemsApi` methods
+    and via `operation()`, sends encoded path parameters, sorted query parameters, JSON
+    bodies and `Accept`/`Authorization: Bearer`/`X-School-Id` headers, stores login tokens and
+    clears them on logout, and reports HTTP/network/timeout/missing-parameter/unknown-operation
+    failures as `IemsApiError` (`status`/`body`/`response`).
+24. All HTML layouts declare the PWA manifest/theme/apple-touch metadata; the service worker
+    precaches/caches only same-origin static assets, falls back to the accessible script-free
+    offline page for failed navigations, and never caches `/api/` responses or authenticated
+    HTML; service-worker registration works on HTTPS or localhost.
+25. Every modal `.btn-close` control has an accessible name (`aria-label="Close"`), and the
+    report-card/transcript/receipt/label PDF templates include language/title, print margins,
+    page-break protection, WCAG AA text/background contrast, repeating table headers and
+    scoped column/row headers; manual WCAG/PDF visual and screen-reader audits remain open
+    (K-61/K-40).

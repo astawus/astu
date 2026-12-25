@@ -12,7 +12,10 @@ IEMS exposes two HTTP interfaces:
    middleware and named rate limiters. Pass 54 adds a public machine-readable OpenAPI
    3.1.0 contract at `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`), built
    from the registered `api.v1.*` routes by `App\Services\OpenApiSpecification`; this
-   document and `php artisan route:list` remain the human-readable contract.
+   document and `php artisan route:list` remain the human-readable contract. Pass 55 adds
+   the zero-dependency browser client SDK `public/assets/iems-api-client.js` (`IemsApi`
+   1.0.0, all 54 operations) and an installable PWA static shell; these are static
+   front-end assets with no API route or payload changes (see §8.7).
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -174,6 +177,11 @@ the public `GET /api/v1/openapi.json` OpenAPI 3.1.0 contract endpoint (built fro
 `api.v1.*` routes by `OpenApiSpecification`), raising API v1 routes to 54 and total
 non-vendor routes to 374; it adds no migration, table, permission, role, dependency,
 config/env key, view or payload change, and the existing API v1 operations are unchanged.
+Pass 55 adds no routes, payloads, permissions, schema or config keys:
+`public/assets/iems-api-client.js` is a static browser SDK mirroring the 54 operations, and
+`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html` and
+`public/assets/pwa/*` are static PWA assets (the service worker registers on HTTPS/localhost
+and never caches API responses or authenticated HTML).
 
 ## 2. Authentication model
 
@@ -913,6 +921,64 @@ verifies the endpoint/CSP headers and document structure, full route/security/pe
 metadata coverage, `$ref` resolution and unique operation IDs/path parameters, live error
 schemas and live success payload schemas for all 54 operations. No API v1 payload,
 permission, migration or schema changed in pass 54.
+
+### 8.7 Browser client SDK and PWA shell (pass 55)
+
+`public/assets/iems-api-client.js` is a zero-dependency UMD script (global `IemsApi` in
+browsers, `module.exports` in CommonJS) version `1.0.0` covering all 54 API v1 operations
+from `/api/v1/openapi.json`. No dependency or build step is required; load it with a normal
+external/nonce'd script tag or in Node/modern runtimes.
+
+```js
+const api = new IemsApi({
+  baseUrl: '/api/v1',        // default: manifest-relative api/v1/ or /api/v1
+  token: null,               // stored bearer token (or use authLogin)
+  schoolId: null,            // sent as X-School-Id when set (platform admins)
+  timeout: 15000,            // ms; 0 disables AbortController timeout
+});
+```
+
+- Options: `baseUrl` (trailing slashes trimmed; when omitted, uses `api/v1/` resolved
+  against the page's `link[rel="manifest"]` or `/api/v1`), `token`, `schoolId`, `headers`
+  (default request headers), `timeout` (positive milliseconds; 0 or omitted disables the
+  `AbortController` timeout) and `fetch` (custom fetch implementation).
+- Instance methods: `request(method, path, options)`, `operation(operationId, options)`,
+  `setToken(token)`, `setSchoolId(schoolId)`, `getToken()`, plus one method per OpenAPI
+  `operationId` (e.g. `authLogin()`, `authMe()`, `studentsIndex()`, `studentsShow()`,
+  `financePaymentsVerify()`, `portalStudentInvoicesIndex()`). Static members:
+  `IemsApi.version` (`1.0.0`), `IemsApi.operations` (frozen `operationId => {method, path}`
+  map), `IemsApi.IemsApiError` and `IemsApi.IemsApi`.
+- Per-call options: `params` (path placeholders substituted with `encodeURIComponent`;
+  missing/empty values reject), `query` (keys sorted; `undefined`/`null` skipped; arrays
+  append repeated keys via `URLSearchParams`), `body` (JSON-encoded;
+  `Content-Type: application/json` is added only when a body is present), `headers`, `token`
+  and `schoolId` overrides, and `credentials` (default `same-origin`).
+- Default headers: `Accept: application/json`; `Authorization: Bearer <token>` when a token
+  is set; `X-School-Id` when `schoolId` is set. Header names are checked case-insensitively
+  so explicit headers are not overwritten. The SDK only sends the bearer token it is
+  configured with; it does not read or store tokens in cookies/localStorage.
+- Responses: body text is parsed as JSON when possible (falling back to text; an empty body
+  returns `null`); non-2xx responses reject with `IemsApiError` (`name`, `message`, `status`,
+  `body`, `response`). Network failures, timeouts, missing path parameters and unknown
+  operations also reject with `IemsApiError` (`status` `0`). `authLogin` stores
+  `data.token` automatically (when present) in the instance; `authLogout`/`authLogoutAll`
+  clear it.
+- Example:
+
+```js
+await api.authLogin({ body: { login: 'admin@example.com', password: 'secret' } });
+const students = await api.studentsIndex({ query: { q: 'Jane', status: 'active', page: 2 } });
+```
+
+PWA/offline baseline: `public/manifest.webmanifest` (`IEMS`, relative `start_url`/`scope`,
+`standalone`, PNG icons), `public/sw.js`, `public/offline.html` and `public/assets/pwa/*`
+are static files included by `resources/views/partials/pwa.blade.php` in all 7 HTML layouts
+and registered from `public/assets/app.js`. The service worker caches only same-origin GET
+static assets (`assets/`, `vendor/`) under its scope and uses a network-first navigation
+fallback to `offline.html`; API requests (`/api/`) and authenticated HTML are never cached.
+Service workers require HTTPS or localhost. There is no offline data store, offline
+attendance capture, conflict resolution, push notification flow or native wrapper.
+`ClientSdkTest` (3/65) and `PwaBaselineTest` (5/93) cover the SDK and static PWA baseline.
 
 ## 9. Webhooks and callbacks
 

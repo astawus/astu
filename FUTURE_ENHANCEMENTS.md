@@ -813,7 +813,27 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new
 > dependencies/config/env keys/views/UI or payload changes. Commit `dc6f0ca`; CI run
 > `51546954713` passed all four jobs (`tests` 320/9691 on SQLite, `database` MariaDB
-> migrations/seeders + 320/9691, `lint`, `static`). Client SDKs and mobile/PWA client remain.
+> migrations/seeders + 320/9691, `lint`, `static`). At pass 54, client SDKs and mobile/PWA
+> client remained.
+>
+> Feature pass 55 (2026-12-24) delivered a zero-dependency browser API client SDK and an
+> installable PWA static-shell baseline: `public/assets/iems-api-client.js` (UMD/global
+> `IemsApi` 1.0.0) exposes all 54 OpenAPI operationIds as methods and via `operation()` with
+> path/query/body handling, `Accept`/`Authorization`/`X-School-Id` headers, `IemsApiError`,
+> `AbortController` timeouts and login/logout token handling; static
+> `public/manifest.webmanifest`/PNG icons, accessible script-free `public/offline.html`,
+> `public/sw.js` (static assets/vendor cache only — API responses and authenticated HTML are
+> never cached; network-first navigation fallback), PWA metadata partial in all 7 layouts and
+> manifest-relative registration in `app.js`; `aria-label="Close"` on all 21 modal close
+> controls; PDF templates gain WCAG AA contrast, `@page` margins, page-break protection,
+> repeating headers and scoped table headers. New `ClientSdkTest` 3/65,
+> `PwaBaselineTest` 5/93, `AccessibilityTest` 17/1701; suite **331 tests / 9994 assertions**
+> across 57 classes; 374 routes, 28 migrations, 95 tables, 80 models, 35 factories, 89
+> permissions, 17 roles and 9 schedules unchanged; no new dependencies/config/env keys. Commit
+> `df8ffa4`; CI run `51639304688` passed all four jobs (`tests` 331/9994 on SQLite, `database`
+> MariaDB migrations/seeders + 331/9994, `lint`, `static`). Remaining: native mobile wrapper,
+> offline authenticated data/offline attendance capture with conflict resolution and push
+> notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
@@ -915,8 +935,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 54 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; future work is client SDKs and a mobile/PWA client (F-24) |
-| F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Offline attendance capture with conflict resolution; push notifications |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 54 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; pass 55 adds the zero-dependency browser SDK at `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, all 54 operations as methods/`operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeout and login/logout token handling); future work is a native mobile client and offline authenticated sync (F-24) |
+| F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Pass 55 delivers a PWA static-shell baseline (manifest/icons, all-layout metadata, static-only service worker and accessible offline fallback; API/authenticated HTML are never cached) plus a zero-dependency browser SDK (F-23). Remaining: native mobile wrapper, offline attendance capture with conflict resolution, push notifications and offline authenticated data storage |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and XLSX/PDF/HTML report output/templates |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
@@ -952,7 +972,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why |
 | --- | --- | --- |
-| F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; remaining contrast, screen-reader and PDF gaps are tracked as K-61 |
+| F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; pass 55 labels all 21 modal close buttons and adds PDF template contrast/print/semantic-table static checks; remaining manual WCAG 2.1 AA, screen-reader, PDF visual/accessibility and Bootstrap component-state gaps are tracked as K-61/K-40 |
 | F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |
@@ -966,10 +986,13 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    drivers, signed callback endpoints and `payments:reconcile` already exist and are
    tested locally).
 2. **F-24 mobile/PWA client (against the existing `/api/v1`)** — the REST/JSON API (F-23),
-   its public OpenAPI 3.1 contract at `/api/v1/openapi.json` (pass 54), campaign
-   composer/audience filters and campaign scheduling/rate controls (F-18) are
-   implemented; a mobile/PWA client can now consume `/api/v1`. Live campaign delivery still
-   waits on K-01 credentials.
+   its public OpenAPI 3.1 contract at `/api/v1/openapi.json` (pass 54), pass 55
+   zero-dependency browser SDK and installable PWA static shell (manifest, static-only
+   service worker, offline fallback; API/authenticated HTML never cached), campaign
+   composer/audience filters and campaign scheduling/rate controls (F-18) are implemented; a
+   browser/PWA client can now consume `/api/v1`. Remaining: native mobile wrapper, offline
+   attendance capture with conflict resolution, offline authenticated data storage and push
+   notifications. Live campaign delivery still waits on K-01 credentials.
 3. Everything else as school demand dictates.
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
