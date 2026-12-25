@@ -10,13 +10,17 @@
     @if ($enrollment)
         <a href="{{ route('lms.courses.learn', $course) }}" class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Go to learning</a>
     @endif
-    @if ($canManage)
+    @if ($canManage && in_array($course->status, ['draft', 'archived'], true))
+        <form method="POST" action="{{ route('lms.courses.submit', $course) }}">
+            @csrf
+            <button class="btn btn-sm btn-primary"><i class="bi bi-send-check me-1" aria-hidden="true"></i>Submit for publication</button>
+        </form>
+    @endif
+    @if ($course->status === 'published')
         @can('lms.courses.publish')
-            <form method="POST" action="{{ route('lms.courses.publish', $course) }}">
+            <form method="POST" action="{{ route('lms.courses.unpublish', $course) }}" data-confirm="Unpublish and archive this course?">
                 @csrf
-                <button class="btn btn-sm {{ $course->status === 'published' ? 'btn-outline-warning' : 'btn-primary' }}">
-                    <i class="bi {{ $course->status === 'published' ? 'bi-archive' : 'bi-broadcast' }} me-1" aria-hidden="true"></i>{{ $course->status === 'published' ? 'Unpublish' : 'Publish course' }}
-                </button>
+                <button class="btn btn-sm btn-outline-warning"><i class="bi bi-archive me-1" aria-hidden="true"></i>Unpublish</button>
             </form>
         @endcan
     @endif
@@ -32,6 +36,38 @@
         <i class="bi bi-patch-check me-1" aria-hidden="true"></i>Course completed! Certificate <strong>{{ $certificate->certificate_number }}</strong> was issued on {{ $certificate->issued_at?->format('d M Y') }}. Verification code: <code>{{ $certificate->verification_code }}</code>.
         <a href="{{ route('lms.course-certificates.show', $certificate) }}" class="btn btn-sm btn-outline-success ms-2">View certificate</a>
         <a href="{{ route('public.verify', $certificate->certificate_number) }}" class="btn btn-sm btn-outline-secondary ms-1" target="_blank" rel="noopener">Public verification</a>
+    </div>
+@endif
+
+@if ($course->status !== 'pending' && $course->publication_note)
+    <div class="alert alert-warning small">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><strong>Publication review note:</strong> {{ $course->publication_note }}
+    </div>
+@endif
+
+@if ($course->status === 'pending')
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i> Publication approval</div>
+        <div class="card-body">
+            <p class="small mb-2">This course is awaiting publication approval. Review the content before publishing.</p>
+            <div class="small text-muted mb-3">
+                Submitted {{ $course->submitted_at?->format('d M Y H:i') ?? '—' }}{{ $course->submitter ? ' by '.$course->submitter->name : '' }}.
+            </div>
+            @can('lms.courses.publish')
+                <form method="POST" action="{{ route('lms.courses.approve', $course) }}" class="mb-3">
+                    @csrf
+                    <button class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Approve and publish</button>
+                </form>
+                <form method="POST" action="{{ route('lms.courses.reject', $course) }}">
+                    @csrf
+                    <label class="form-label" for="publicationNote">Return to draft note *</label>
+                    <textarea name="note" id="publicationNote" rows="2" class="form-control form-control-sm" required maxlength="1000" aria-label="Return to draft note">{{ old('note') }}</textarea>
+                    <button class="btn btn-sm btn-outline-danger mt-2"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Return to draft</button>
+                </form>
+            @else
+                <div class="alert alert-warning small mb-0">An academic director, principal or school administrator must review and approve this course before it can be published.</div>
+            @endcan
+        </div>
     </div>
 @endif
 
@@ -54,6 +90,17 @@
                 @if ($course->prerequisites)
                     <hr><h6 class="small fw-bold text-uppercase text-muted">Prerequisites</h6>
                     <div class="small iems-pre-line">{{ $course->prerequisites }}</div>
+                @endif
+                @if ($course->submitted_at || $course->approved_at)
+                    <hr><h6 class="small fw-bold text-uppercase text-muted">Publication approval</h6>
+                    <div class="small">
+                        @if ($course->submitted_at)
+                            <div>Submitted {{ $course->submitted_at->format('d M Y H:i') }}{{ $course->submitter ? ' by '.$course->submitter->name : '' }}</div>
+                        @endif
+                        @if ($course->approved_at)
+                            <div>Approved {{ $course->approved_at->format('d M Y H:i') }}{{ $course->approver ? ' by '.$course->approver->name : '' }}</div>
+                        @endif
+                    </div>
                 @endif
             </div>
         </div>

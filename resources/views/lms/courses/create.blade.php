@@ -2,7 +2,7 @@
 
 @section('title', 'New course')
 @section('header', 'New course')
-@section('subtitle', 'Courses are created as drafts. Add lessons and assessments before publishing.')
+@section('subtitle', 'Courses are created as drafts. Add lessons and assessments, then submit for publication approval.')
 
 @section('actions')
     <a href="{{ route('lms.courses.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Courses</a>

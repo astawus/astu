@@ -20,7 +20,8 @@ class Course extends Model
         'school_id', 'category_id', 'subject_id', 'grade_level_id', 'instructor_id',
         'code', 'title', 'description', 'objectives', 'prerequisites', 'thumbnail_path',
         'price', 'currency', 'is_free', 'course_type', 'duration_hours', 'status',
-        'published_at', 'created_by',
+        'published_at', 'created_by', 'submitted_by', 'submitted_at', 'approved_by',
+        'approved_at', 'publication_note',
     ];
 
     protected function casts(): array
@@ -29,6 +30,8 @@ class Course extends Model
             'price' => 'decimal:2',
             'is_free' => 'boolean',
             'published_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -55,6 +58,16 @@ class Course extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function modules(): HasMany

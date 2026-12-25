@@ -27,7 +27,7 @@
     <div class="card-body">
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-md-4"><label class="form-label">Search</label><input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Title, code or description" aria-label="Search"></div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">Category</label>
                 <select name="category_id" class="form-select form-select-sm" aria-label="Category">
                     <option value="">All categories</option>
@@ -36,12 +36,21 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">Type</label>
                 <select name="type" class="form-select form-select-sm" aria-label="Type">
                     <option value="">Any type</option>
                     @foreach ($types as $type)
                         <option value="{{ $type }}" @selected(request('type') === $type)>{{ ucfirst($type) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select form-select-sm" aria-label="Status">
+                    <option value="">Any status</option>
+                    @foreach ($statuses as $status)
+                        <option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -56,8 +65,9 @@
         <div class="col-md-6 col-xl-4">
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
+                    @php($statusColor = match ($course->status) { 'published' => 'green', 'pending' => 'amber', default => 'gray' })
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <span class="badge-soft {{ $course->status === 'published' ? 'green' : 'gray' }}">{{ ucfirst($course->status) }}</span>
+                        <span class="badge-soft {{ $statusColor }}">{{ ucfirst($course->status) }}</span>
                         <span class="badge-soft {{ $course->is_free ? 'blue' : 'purple' }}">{{ $course->is_free || (float) $course->price <= 0 ? 'Free' : number_format((float) $course->price, 2).' ETB' }}</span>
                     </div>
                     <h6 class="mb-1"><a href="{{ route('lms.courses.show', $course) }}" class="text-decoration-none">{{ $course->title }}</a></h6>

@@ -55,6 +55,10 @@ class CourseController extends Controller
             $query->where('course_type', $type);
         }
 
+        if ($status = $request->string('status')->toString()) {
+            $query->where('status', $status);
+        }
+
         if ($search = trim((string) $request->string('q'))) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -71,6 +75,7 @@ class CourseController extends Controller
             'courses' => $query->latest()->paginate(12)->withQueryString(),
             'categories' => LmsCategory::query()->where('status', 'active')->orderBy('title')->get(),
             'types' => Course::TYPES,
+            'statuses' => Course::STATUSES,
             'student' => $student,
             'enrollments' => $enrollments,
             'canCreate' => $user->hasPermission('lms.courses.create'),
@@ -127,7 +132,7 @@ class CourseController extends Controller
 
         $this->audit('lms.course_created', $course, "Course {$course->title} created");
 
-        return redirect()->route('lms.courses.show', $course)->with('success', 'Course created as a draft. Add modules, lessons and assessments, then publish it.');
+        return redirect()->route('lms.courses.show', $course)->with('success', 'Course created as a draft. Add modules, lessons and assessments, then submit it for publication approval.');
     }
 
     public function show(Request $request, Course $course, LmsAccessService $access): View
@@ -141,7 +146,7 @@ class CourseController extends Controller
         abort_unless($course->status === 'published' || $canManage, 403, 'This course is not published yet.');
 
         $course->load([
-            'category', 'subject', 'gradeLevel', 'instructor',
+            'category', 'subject', 'gradeLevel', 'instructor', 'submitter', 'approver',
             'modules.lessons.package', 'lessons.package',
             'assignments' => fn ($q) => $q->where('is_published', true),
             'quizzes' => fn ($q) => $q->where('is_published', true),
@@ -270,21 +275,93 @@ class CourseController extends Controller
         return back()->with('success', 'Course details updated.');
     }
 
-    public function togglePublish(Course $course): RedirectResponse
+    public function submitForPublication(Request $request, Course $course): RedirectResponse
     {
         $this->ensureTenant($course);
 
-        if ($course->status === 'published') {
-            $course->update(['status' => 'archived', 'published_at' => null]);
-            $message = 'Course unpublished and archived. Existing enrollments keep their access records.';
-        } else {
-            $course->update(['status' => 'published', 'published_at' => now()]);
-            $message = 'Course published. Enrolled students can now access it.';
+        abort_unless($this->canManageCourse($request->user()->id, $course, $request->user()), 403);
+
+        if (! in_array($course->status, ['draft', 'archived'], true)) {
+            return back()->with('error', 'Only draft or archived courses can be submitted for publication approval.');
         }
 
-        $this->audit('lms.course_publication_changed', $course, $message);
+        $course->update([
+            'status' => 'pending',
+            'submitted_by' => $request->user()->id,
+            'submitted_at' => now(),
+            'approved_by' => null,
+            'approved_at' => null,
+            'publication_note' => null,
+            'published_at' => null,
+        ]);
 
-        return back()->with('success', $message);
+        $this->audit('lms.course_submitted_for_publication', $course, "Course {$course->title} submitted for publication approval");
+
+        return back()->with('success', 'Course submitted for publication approval.');
+    }
+
+    public function approvePublication(Request $request, Course $course): RedirectResponse
+    {
+        $this->ensureTenant($course);
+        abort_unless($request->user()->hasPermission('lms.courses.publish'), 403);
+
+        if ($course->status !== 'pending') {
+            return back()->with('error', 'Only courses pending approval can be published.');
+        }
+
+        $course->update([
+            'status' => 'published',
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+            'published_at' => now(),
+            'publication_note' => null,
+        ]);
+
+        $this->audit('lms.course_publication_approved', $course, "Course {$course->title} approved and published");
+
+        return back()->with('success', 'Course approved and published. Enrolled students can now access it.');
+    }
+
+    public function rejectPublication(Request $request, Course $course): RedirectResponse
+    {
+        $this->ensureTenant($course);
+        abort_unless($request->user()->hasPermission('lms.courses.publish'), 403);
+
+        if ($course->status !== 'pending') {
+            return back()->with('error', 'Only courses pending approval can be returned to draft.');
+        }
+
+        $data = $request->validate([
+            'note' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $course->update([
+            'status' => 'draft',
+            'approved_by' => null,
+            'approved_at' => null,
+            'published_at' => null,
+            'publication_note' => $data['note'],
+        ]);
+
+        $this->audit('lms.course_publication_rejected', $course, "Course {$course->title} returned to draft: {$data['note']}");
+
+        return back()->with('success', 'Course returned to draft with review notes.');
+    }
+
+    public function unpublish(Request $request, Course $course): RedirectResponse
+    {
+        $this->ensureTenant($course);
+        abort_unless($request->user()->hasPermission('lms.courses.publish'), 403);
+
+        if ($course->status !== 'published') {
+            return back()->with('error', 'Only published courses can be unpublished.');
+        }
+
+        $course->update(['status' => 'archived', 'published_at' => null]);
+
+        $this->audit('lms.course_unpublished', $course, "Course {$course->title} unpublished and archived");
+
+        return back()->with('success', 'Course unpublished and archived. Existing enrollments keep their access records.');
     }
 
     public function enrollSelf(Request $request, Course $course, LmsAccessService $access): RedirectResponse
@@ -498,11 +575,17 @@ class CourseController extends Controller
             return true;
         }
 
+        if (! $user->hasPermission('lms.courses.create')) {
+            return false;
+        }
+
+        if ((int) $course->created_by === $userId) {
+            return true;
+        }
+
         $teacher = Teacher::query()->where('user_id', $userId)->first();
 
-        return $teacher !== null
-            && (int) $course->instructor_id === (int) $teacher->id
-            && $user->hasPermission('lms.courses.create');
+        return $teacher !== null && (int) $course->instructor_id === (int) $teacher->id;
     }
 
     protected function teacherRecord(int $userId): ?Teacher

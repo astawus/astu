@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Message;
 use App\Models\MessageThread;
 use App\Models\User;
+use App\Services\MessageRecipientService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class MessageController extends Controller
@@ -49,23 +51,17 @@ class MessageController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, MessageRecipientService $recipientService): View
     {
         $schoolId = $this->schoolId();
         $user = $request->user();
 
         return view('messages.create', [
-            'recipients' => User::query()
-                ->where('status', 'active')
-                ->where('id', '!=', $user->id)
-                ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
-                ->with('roles')
-                ->orderBy('name')
-                ->get(),
+            'recipients' => $recipientService->allowedRecipients($user, $schoolId),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MessageRecipientService $recipientService): RedirectResponse
     {
         $schoolId = $this->schoolId();
         $user = $request->user();
@@ -77,11 +73,35 @@ class MessageController extends Controller
             'recipients.*' => ['integer', 'exists:users,id'],
         ]);
 
-        $recipients = User::query()
-            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
-            ->whereIn('id', $data['recipients'])
+        $allowedRecipients = $recipientService->allowedRecipients($user, $schoolId);
+        $requestedIds = collect($data['recipients'])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->reject(fn ($id) => $id === (int) $user->id)
+            ->values();
+
+        $sameSchoolRequested = User::query()
+            ->where('school_id', $schoolId)
+            ->whereIn('id', $requestedIds)
+            ->pluck('id');
+
+        $disallowed = $sameSchoolRequested->diff($allowedRecipients->pluck('id'));
+
+        if ($disallowed->isNotEmpty()) {
+            $names = User::query()
+                ->whereIn('id', $disallowed)
+                ->orderBy('name')
+                ->pluck('name')
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'recipients' => "You are not authorized to message: {$names}.",
+            ]);
+        }
+
+        $recipients = $allowedRecipients
             ->pluck('id')
-            ->reject(fn ($id) => (int) $id === (int) $user->id)
+            ->intersect($requestedIds)
             ->values();
 
         if ($recipients->isEmpty()) {
@@ -139,18 +159,25 @@ class MessageController extends Controller
     public function show(Request $request, MessageThread $thread): View
     {
         $this->ensureTenant($thread);
-        $this->authorizeThread($request, $thread);
+        $isParticipant = $this->authorizeThread($request, $thread);
+
+        if (! $isParticipant) {
+            $this->audit('message.thread_oversight_viewed', $thread, "Oversight view of message thread {$thread->subject}");
+        }
 
         $thread->load(['messages.sender', 'participants.roles', 'creator']);
 
-        Message::query()
-            ->where('message_thread_id', $thread->id)
-            ->where('sender_id', '!=', $request->user()->id)
-            ->whereNull('read_at')
-            ->update(['read_at' => now()]);
+        if ($isParticipant) {
+            Message::query()
+                ->where('message_thread_id', $thread->id)
+                ->where('sender_id', '!=', $request->user()->id)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
 
         return view('messages.show', [
             'thread' => $thread,
+            'canReply' => $isParticipant,
             'canModerate' => $request->user()->hasPermission('messages.oversight'),
         ]);
     }
@@ -158,7 +185,7 @@ class MessageController extends Controller
     public function reply(Request $request, MessageThread $thread): RedirectResponse
     {
         $this->ensureTenant($thread);
-        $this->authorizeThread($request, $thread);
+        $this->authorizeParticipant($request, $thread);
 
         $data = $request->validate([
             'body' => ['required', 'string', 'max:5000'],
@@ -175,15 +202,29 @@ class MessageController extends Controller
         return back()->with('success', 'Reply sent.');
     }
 
-    protected function authorizeThread(Request $request, MessageThread $thread): void
+    /**
+     * Authorize viewing a thread and return whether the user is a participant.
+     */
+    protected function authorizeThread(Request $request, MessageThread $thread): bool
     {
         $user = $request->user();
+        $isParticipant = $this->isParticipant($user, $thread);
 
-        $isParticipant = DB::table('message_participants')
+        abort_unless($isParticipant || $user->hasPermission('messages.oversight'), 403, 'You are not a participant in this conversation.');
+
+        return $isParticipant;
+    }
+
+    protected function authorizeParticipant(Request $request, MessageThread $thread): void
+    {
+        abort_unless($this->isParticipant($request->user(), $thread), 403, 'Only conversation participants can reply to this thread.');
+    }
+
+    protected function isParticipant(User $user, MessageThread $thread): bool
+    {
+        return DB::table('message_participants')
             ->where('message_thread_id', $thread->id)
             ->where('user_id', $user->id)
             ->exists();
-
-        abort_unless($isParticipant || $user->hasPermission('messages.oversight'), 403, 'You are not a participant in this conversation.');
     }
 }

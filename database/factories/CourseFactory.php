@@ -48,4 +48,20 @@ class CourseFactory extends Factory
             'price' => $price,
         ]);
     }
+
+    public function pending(): static
+    {
+        return $this->state(fn () => [
+            'status' => 'pending',
+            'submitted_at' => now(),
+        ]);
+    }
+
+    public function archived(): static
+    {
+        return $this->state(fn () => [
+            'status' => 'archived',
+            'published_at' => null,
+        ]);
+    }
 }

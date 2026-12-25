@@ -39,7 +39,9 @@
                                 <div class="small text-muted">No other active users in this school.</div>
                             @endforelse
                         </div>
-                        <div class="form-text">Only users in the active school are listed.</div>
+                        <div class="form-text">
+                            Only authorized users in the active school are listed: students can contact assigned teachers and instructors, teachers can contact colleagues plus their authorized students and guardians, parents can contact their children's teachers and school administration, and principals/administrators have school-wide oversight.
+                        </div>
                     </div>
                     <div class="col-12">
                         <label class="form-label">Message *</label>

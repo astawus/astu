@@ -135,7 +135,7 @@ class AccessControlSeeder extends Seeder
             'sms.view', 'sms.campaigns', 'exams.view', 'exams.approve', 'exams.publish', 'results.view',
             'promotion.view', 'promotion.approve', 'certificates.view', 'reports.view',
             'reports.export', 'reports.custom', 'analytics.view', 'indicators.manage', 'lms.view',
-            'announcements.manage', 'users.view', 'messages.use', 'messages.oversight',
+            'lms.courses.publish', 'announcements.manage', 'users.view', 'messages.use', 'messages.oversight',
             'audit.view', 'audit.export', 'timetable.view',
         ]],
         'vice_principal' => ['Vice Principal', 'school', [
@@ -171,7 +171,7 @@ class AccessControlSeeder extends Seeder
         'instructor' => ['Subject Instructor', 'school', [
             'school.dashboard.view', 'students.view', 'timetable.view', 'exams.view',
             'exams.marks', 'results.view', 'lms.view', 'lms.courses.create',
-            'lms.courses.publish', 'lms.grade', 'lms.library.manage', 'messages.use',
+            'lms.grade', 'lms.library.manage', 'messages.use',
         ]],
         'exam_officer' => ['Examination Officer', 'school', [
             'school.dashboard.view', 'academic.view', 'students.view', 'exams.view',

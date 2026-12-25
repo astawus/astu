@@ -329,7 +329,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/lms/courses/{course}', [CourseController::class, 'show'])->middleware('can:lms.view')->name('lms.courses.show');
     Route::put('/lms/courses/{course}', [CourseController::class, 'update'])->middleware('can:lms.courses.create')->name('lms.courses.update');
     Route::delete('/lms/courses/{course}', [CourseController::class, 'destroy'])->middleware('can:lms.manage')->name('lms.courses.destroy');
-    Route::post('/lms/courses/{course}/publish', [CourseController::class, 'togglePublish'])->middleware('can:lms.courses.publish')->name('lms.courses.publish');
+    Route::post('/lms/courses/{course}/submit', [CourseController::class, 'submitForPublication'])->middleware('can:lms.courses.create')->name('lms.courses.submit');
+    Route::post('/lms/courses/{course}/approve', [CourseController::class, 'approvePublication'])->middleware('can:lms.courses.publish')->name('lms.courses.approve');
+    Route::post('/lms/courses/{course}/reject', [CourseController::class, 'rejectPublication'])->middleware('can:lms.courses.publish')->name('lms.courses.reject');
+    Route::post('/lms/courses/{course}/unpublish', [CourseController::class, 'unpublish'])->middleware('can:lms.courses.publish')->name('lms.courses.unpublish');
     Route::post('/lms/courses/{course}/enroll', [CourseController::class, 'enrollSelf'])->middleware('can:lms.view')->name('lms.courses.enroll');
     Route::post('/lms/courses/{course}/enroll-student', [CourseController::class, 'enrollStudent'])->middleware('can:lms.enroll')->name('lms.courses.enroll-student');
     Route::get('/lms/courses/{course}/learn', [CourseController::class, 'learn'])->middleware('can:lms.view')->name('lms.courses.learn');

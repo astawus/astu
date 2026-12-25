@@ -35,18 +35,24 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-header"><i class="bi bi-reply me-1" aria-hidden="true"></i> Reply</div>
-            <div class="card-body">
-                <form method="POST" action="{{ route('messages.reply', $thread) }}">
-                    @csrf
-                    <textarea name="body" rows="4" class="form-control form-control-sm" required maxlength="5000" placeholder="Write your reply…" aria-label="Reply message">{{ old('body') }}</textarea>
-                    <div class="d-flex justify-content-end mt-2">
-                        <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send reply</button>
-                    </div>
-                </form>
+        @if ($canReply)
+            <div class="card">
+                <div class="card-header"><i class="bi bi-reply me-1" aria-hidden="true"></i> Reply</div>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('messages.reply', $thread) }}">
+                        @csrf
+                        <textarea name="body" rows="4" class="form-control form-control-sm" required maxlength="5000" placeholder="Write your reply…" aria-label="Reply message">{{ old('body') }}</textarea>
+                        <div class="d-flex justify-content-end mt-2">
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send reply</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-        </div>
+        @else
+            <div class="alert alert-info small">
+                <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Oversight view is read-only. Only conversation participants can reply to this thread.
+            </div>
+        @endif
     </div>
 
     <div class="col-lg-4">
