@@ -1124,6 +1124,21 @@ four jobs (`tests` 331/9994 on SQLite, `database` migrations/seeders + 331/9994 
 10.11, `lint`, `static`). Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
 remain outstanding.
 
+Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController` applies
+section authorization to exam show/marks/submit/approve/publish/lock, question create/delete,
+response entry and analysis; written response marks are validated numerically within `0` to
+question maximum before writing; `ItemAnalysisService` restricts response aggregation to
+marked students so unmarked responses cannot skew response/unanswered/distractor counts,
+while absent marks count as zero. New `ItemAnalysisTest` **5 tests / 137 assertions** covers
+objective auto-scoring, written marks/bounds, descriptive/discrimination/point-biserial
+statistics, distractor percentages/unanswered counts, the `<4` marked warning,
+absent/unmarked edge cases, enrollment validation, teacher section authorization and
+cross-school 404 isolation. Full suite **336 tests / 10131 assertions** across 58 classes;
+374 non-vendor routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25
+application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9
+schedules unchanged; no schema/dependency/config/env/view changes. `vendor/bin/pint --dirty
+--format agent` clean; pass 56 CI run pending a push.
+
 Priority order for remaining work:
 
 1. **Provider-specific live adapter wiring (F-16, F-19, F-20, F-22)** — when Ethio

@@ -835,6 +835,18 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController`
+> applies section authorization to exam show/marks/submit/approve/publish/lock, question
+> create/delete, response entry and analysis; written response marks are validated within
+> `0..question marks`; `ItemAnalysisService` excludes responses from unmarked students
+> while absent marks count as zero; `ItemAnalysisTest` adds 5 tests / 137 assertions for
+> response auto-scoring, descriptive/discrimination/point-biserial statistics, distractor
+> percentages/unanswered counts, `<4` marked warning, absent/unmarked edge cases, mark
+> bounds, permissions, section authorization and tenant isolation. Suite **336 tests /
+> 10131 assertions** across 58 classes; no route/schema/permission/dependency/config/view
+> changes; pass 56 CI pending a push. Manual WCAG/PDF audits and live provider credentials
+> remain open.
+>
 > Completed and removed from this list: F-40 (encrypted database backups at rest in pass 20;
 > F-39 (Content Security Policy and browser security
 > headers in pass 19), F-38 (file upload scanning and type allow-lists in

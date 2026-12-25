@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-24 (feature pass 55 - browser API client SDK, PWA baseline and accessibility/PDF audit fixes)
+Last run: 2026-12-25 (feature pass 56 - item analysis verification and hardening)
 Command: `php artisan test --compact`
-Result: **331 passed, 9994 assertions, 0 failures** (57 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the same 331/9994 suite on MariaDB 10.11)
+Result: **336 passed, 10131 assertions, 0 failures** (58 classes, in-memory SQLite locally; the pass 55 CI `database` job also passes the 331/9994 suite on MariaDB 10.11; pass 56 CI run is pending a push)
 
 ## 1. Test environment
 
@@ -43,6 +43,7 @@ Result: **331 passed, 9994 assertions, 0 failures** (57 classes, in-memory SQLit
 | `AttendanceAbsenceAlertTest` | 4 | 28 | Verified-only alert, idempotency, correction cancellation, school toggle, honest `pending_configuration` |
 | `AcademicOperationsTest` | 2 | 25 | Attendance register lock (423/422), attendance reports; timetable overlap rejection for section/teacher/classroom, valid slot, removal |
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
+| `ItemAnalysisTest` | 5 | 137 | Pass 56 response entry/objective auto-scoring/written marks, descriptive stats (count/mean/median/population SD/min/max), difficulty, 27% upper/lower discrimination, point-biserial correlation, distractor counts/percentages, unanswered counts, `<4` marked-student warning, absent-student zero totals, unmarked-student response exclusion, written mark bounds, enrollment validation, teacher section authorization, cross-school 404 isolation and rendered response/analysis views |
 | `ExamResultsTest` | 4 | 44 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates; exam detail approval history renders approver names (pass 52 `ResultApproval::user()` relation fix) |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
@@ -93,7 +94,7 @@ Result: **331 passed, 9994 assertions, 0 failures** (57 classes, in-memory SQLit
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **331** | **9994** | 57 classes |
+| **Total** | **336** | **10131** | 58 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -133,6 +134,13 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   has an accessible name, and report-card/transcript/receipt/label PDF templates declare
   language/title, print margins, page-break protection, repeating/scoped headers where
   tabular and WCAG AA text contrast.
+- **Item analysis (pass 56)**: response recording auto-scores objective questions and stores
+  written answers/marks within each question's maximum; item analysis computes exam
+  descriptive statistics, per-item difficulty, upper/lower-group discrimination,
+  point-biserial correlation, distractor counts/percentages, unanswered counts, review flags
+  and the `<4` marked-students note; absent students count as zero and responses from
+  unmarked students are excluded; exam question/response/analysis actions enforce section
+  authorization and tenant isolation.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -485,7 +493,7 @@ vendor\bin\phpunit --filter=PromotionTest
   migration) and after pass 51 (27 migrations, 93 tables, 89 permissions, 17 roles, including
   rollback/re-apply of the `finance_adjustments` migration), and after pass 53 (28 migrations,
   95 tables, 89 permissions, 17 roles, including rollback/re-apply of the
-  `add_exam_paper_and_lms_packages_tables` migration), pass 54 and pass 55 (no schema change:
+  `add_exam_paper_and_lms_packages_tables` migration), pass 54, pass 55 and pass 56 (no schema change:
   still 28 migrations, 95 tables, 89 permissions, 17 roles).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
@@ -588,7 +596,9 @@ vendor\bin\phpunit --filter=PromotionTest
   migrations/seeders + 320 passed / 9691 assertions, `lint`, `static`) on 2026-12-24;
   feature pass 55 commit `df8ffa4` run `51639304688` passed all four jobs (`tests` 331
   passed / 9994 assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 331
-  passed / 9994 assertions, `lint`, `static`) on 2026-12-24; earlier runs retained their three-job results before the `database` job was added.
+  passed / 9994 assertions, `lint`, `static`) on 2026-12-24; feature pass 56 (commit `3e64e7c`)
+  is covered by a local run of **336 passed / 10131 assertions** across 58 classes on SQLite
+  (CI run pending a push); earlier runs retained their three-job results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
   unit-test directory present in fresh clones.
@@ -660,6 +670,10 @@ vendor\bin\phpunit --filter=PromotionTest
       registers from `app.js`, static assets load offline, and an offline navigation shows
       `offline.html`; confirm API responses and authenticated pages are never cached and the
       offline page has no scripts/inline styles.
+- [ ] Item analysis (pass 56): confirm a teacher assigned to a section can record
+      objective/written responses and view analysis, an unassigned-section teacher sees
+      forbidden, and the analysis report shows distractor percentages and the `<4`
+      marked-students note when fewer than four marks exist.
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1

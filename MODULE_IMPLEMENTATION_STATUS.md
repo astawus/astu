@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-24 (feature pass 55 - browser API client SDK, PWA baseline and accessibility/PDF audit fixes) - Test suite: `php artisan test --compact` **331 passed, 9994 assertions** across 57 classes on SQLite locally and on MariaDB 10.11 in CI; 374 routes (317 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
+Last verified: 2026-12-25 (feature pass 56 - item analysis verification and hardening) - Test suite: `php artisan test --compact` **336 passed, 10131 assertions** across 58 classes on SQLite locally (CI MariaDB verified through pass 55); 374 routes (317 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 28 migrations (25 application + 3 framework); 95 tables; 89 permissions; 17 roles; 80 models; 35 factories
 
 Status legend:
 
@@ -31,7 +31,7 @@ Status legend:
 | 11 | Absence SMS outbox + test SMS + sandbox/receipts | **Verified** | Idempotency, verified-guardian filter, queue assertions, pending_configuration, disabled toggle tested; Settings test SMS action (`sms.configure`) records `sms.test` outbox/`sms_logs`/audit, reports `accepted`/`sandbox_accepted`/`failed`/`pending_configuration` honestly; sandbox driver (`sandbox:{provider}`, no network), signed delivery-receipt webhook (`POST /sms/callback/{provider}`) with idempotent `delivered` updates, invalid-signature rejection, inbound `sms_logs`, and `sandbox:configure`/`sms:simulate-delivery`/`sms:simulate-bulk` tested (`SmsSandboxWebhookTest`) |
 | 12 | SMS live delivery / provider credentials | **Blocked** | No Ethio telecom/Afromessage credentials or authorization; live HTTP adapters tested only with fakes; campaign dispatch uses the provider `sendBulk` contract and is sandbox-verified only (real per-recipient provider credentials still pending K-01) |
 | 13 | Examinations lifecycle | **Verified** | draft→submitted→approved→published and immutability tested; invigilation roster roles, active same-school teachers/classrooms, duplicate/single-lead rules, same-date warnings and audit tested ; pass 53 adds private exam-paper upload/download/delete (PDF/DOC/DOCX, section-authorised, audit) and Aiken multiple-choice text/`.txt` import (structured errors, all-or-nothing, max 500, audit) |
-| 14 | Item analysis | Implemented | Descriptive stats tested; discrimination needs question responses |
+| 14 | Item analysis | **Verified** | Pass 56 adds `ItemAnalysisTest` 5/137 covering response entry/auto-scoring, descriptive stats, 27% upper/lower discrimination, point-biserial correlation, distractor counts/percentages, unanswered counts, `<4` marked note, absent/unmarked handling, written mark bounds, section authorization and tenant isolation; `ItemAnalysisService` ignores responses from unmarked students |
 | 15 | Report cards / transcripts (PDF) | **Verified** | dompdf views wired; smoke tests assert PDF responses for report cards, transcripts and receipts; visual layout manual |
 | 16 | Certificates + public verification | **Verified** | Issuance record + valid/invalid verify pages tested |
 | 17 | Promotion / graduation | **Verified** | Apply promote, same-year refusal, graduate tested |
@@ -102,6 +102,7 @@ Status legend:
 | 80 | OpenAPI 3.1 contract for API v1 (pass 54) | **Verified** | New `App\Services\OpenApiSpecification` builds an OpenAPI 3.1.0 document (`IEMS REST API` 1.0.0, server `/api/v1`, 14 tags) from registered `api.v1.*` routes and declared operation metadata: sorted paths/operations, unique `operationId`s, path/query parameters, request bodies, `$ref` component schemas/responses, `bearerAuth` (`http`/`bearer`) security with empty `security` for public `openapi.json`/`health`/`auth/login`, `429` on every operation, `401`/`403` on secured routes, `404` where path parameters exist, `x-route-name`/`x-permission`/`x-tenant-scoped` metadata, and `LogicException` for any unannotated `api.v1.*` route; new `App\Http\Controllers\Api\OpenApiController@show` and public `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`, no auth/tenant) serve the document with normal API security headers/CSP; new `OpenApiSpecificationTest` **5 tests / 1790 assertions**; suite **320/9691** across 55 classes; 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report); 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new dependencies/config/env/keys/views/UI or payload changes; CI run `51546954713` on commit `dc6f0ca` passed all four jobs |
 | 81 | Browser API client SDK (pass 55) | **Verified** | Zero-dependency UMD/global `public/assets/iems-api-client.js` (`IemsApi` 1.0.0) exposes all 54 OpenAPI operationIds as named prototype methods plus `request()`/`operation()`/`setToken()`/`setSchoolId()`/`getToken()`, `IemsApi.operations`, `IemsApi.version` and `IemsApiError`; constructor/call options handle `baseUrl`, `token`, `schoolId`, `headers`, `timeout`, `fetch`, encoded path params, sorted query params with repeated arrays, JSON bodies, case-insensitive `Accept`/`Authorization: Bearer`/`X-School-Id` headers, JSON/text parsing, `AbortController` timeouts, HTTP/network/timeout/missing-param/unknown-operation errors and login/logout token handling; tested in `ClientSdkTest` (3 tests / 65 assertions, Node fake-fetch; skipped when Node is unavailable); no API route/payload/dependency changes |
 | 82 | PWA static-shell baseline (pass 55) | **Verified** | `public/manifest.webmanifest` (`IEMS`, relative `start_url`/`scope`, `standalone`, theme/background colors, 192/512/maskable/apple-touch PNG icons under `public/assets/pwa/`), `public/sw.js` (versioned `iems-static-*` cache precaching static assets only; same-origin `assets/`/`vendor/` GET cache-first with basic/ok caching; network-first navigations with accessible script-free `public/offline.html` fallback; `/api/`, cross-origin, outside-scope and non-GET bypass; never caches API or authenticated HTML), `resources/views/partials/pwa.blade.php` in all 7 HTML layouts and manifest-relative registration in `public/assets/app.js`; existing CSP allows `manifest-src`/`worker-src`; requires HTTPS or localhost; no offline data store/attendance conflict sync/push/native wrapper; tested in `PwaBaselineTest` (5 tests / 93 assertions) |
+| 83 | Item analysis verification and hardening (pass 56) | **Verified** | `ExamController` applies section authorization to exam show/marks/submit/approve/publish/lock, question create/delete, response/analysis views and response storage; written response marks are validated numerically within `0..question marks`; `ItemAnalysisService` aggregates only responses from students with `exam_marks` rows (absent marks count as 0), fixing response/unanswered/distractor skew from unmarked students; new `ItemAnalysisTest` **5 tests / 137 assertions**; full suite 336/10131 across 58 classes; no route/schema/permission/dependency changes |
 
 ## 2. Detail per module
 
@@ -518,11 +519,26 @@ existing numbering and writes nothing transactionally when any error exists; suc
 with `data-confirm` removal and structured error display. Covered by
 `ExamPaperAndAikenImportTest` (7 tests / 166 assertions).
 
+### Item analysis verification and hardening — Verified (pass 56)
+`ItemAnalysisService` computes exam count/mean/median/population SD/min/max, per-question
+difficulty, 27% upper/lower-group discrimination, point-biserial correlation, distractor
+counts/percentages, unanswered counts, review flags and a `<4` marked-students note.
+`ExamController` (`responses`, `storeResponses`, `analysis`) auto-scores `mcq`/`true_false`
+responses from selected options, stores written answers/marks, validates written marks
+numerically within `0..question marks`, and applies section authorization and tenant
+isolation; `show`, marks, lifecycle, question and analysis actions now enforce the same
+section boundary. Response aggregation ignores responses from unmarked students; absent
+marks count as zero. `resources/views/exams/responses.blade.php` and
+`resources/views/exams/analysis.blade.php` render the recording form and report. Covered
+by `ItemAnalysisTest` (5 tests / 137 assertions), including descriptive/discrimination math,
+distractor percentages/unanswered, `<4` warning, absent/unmarked cases, mark bounds,
+permissions, cross-section denial and cross-school 404 isolation.
+
 ### Examinations, results and PDFs — Verified
 `ExamController` (create, marks, submit, approve, publish, lock, questions, responses,
 analysis), `ResultService`, `ItemAnalysisService`, `ResultController`, `CertificateController`.
-Tests: `ExamResultsTest` (4 tests / 41 assertions: full lifecycle, summary averages, item analysis count/mean/min/max,
-immutability after publication, pass 26 batch average/attendance parity and tenant-scoped batch aggregates), `PublicSiteTest` (verify) and `AdminAndDocumentsTest`
+Tests: `ExamResultsTest` (4 tests / 44 assertions: full lifecycle, summary averages, item analysis count/mean/min/max,
+immutability after publication, pass 26 batch average/attendance parity and tenant-scoped batch aggregates), `ItemAnalysisTest` (5 tests / 137 assertions, pass 56), `PublicSiteTest` (verify) and `AdminAndDocumentsTest`
 (PDF response smoke tests for report card, transcript and receipt; unverified receipt 404;
 certificate issuance + public verification). Visual PDF layout/pagination remains manual QA (pass 55 adds static template checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers). Pass 14
 adds exam invigilation rosters: `ExamInvigilation`, `ExamInvigilationController`,
@@ -1039,7 +1055,9 @@ migrations, 95 tables, 89 permissions, 17 roles). Feature pass 55 run `516393046
 `df8ffa4` passed all four jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11
 migrations/seeders + 331/9994, `lint`, `static`); no schema, route, permission, role,
 schedule, config/env or dependency changes (still 28 migrations, 95 tables, 89 permissions,
-17 roles).
+17 roles). Feature pass 56 was verified locally only so far (`tests` 336/10131 across 58
+classes on SQLite; CI for pass 56 pending a push); no schema/route/permission/dependency
+changes (still 28 migrations, 95 tables, 89 permissions, 17 roles).
 
 ## 3. Blocked items (external dependencies)
 

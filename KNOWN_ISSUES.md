@@ -115,7 +115,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 28 migrations (25 application + 3 framework), 95 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (331 tests / 9994 assertions / 57 test classes at last verification).
+  should match it (336 tests / 10131 assertions / 58 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,21 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 56 (2026-12-25) verified and hardened item analysis: `ExamController` now
+  applies section authorization to exam show/marks/submit/approve/publish/lock, question
+  create/delete, response entry and analysis; written response marks are validated within
+  each question's maximum before writing; `ItemAnalysisService` excludes responses from
+  unmarked students (absent students still count as zero) so response/unanswered/distractor
+  statistics stay aligned with the marked cohort. New `ItemAnalysisTest` 5 tests / 137
+  assertions covers response auto-scoring, item statistics, distractor percentages and
+  unanswered counts, `<4` marked-student warning, absent/unmarked edge cases, mark bounds,
+  permissions, section authorization and tenant isolation; suite **336 tests / 10131
+  assertions** across 58 classes; no route, migration, permission, dependency, config or view
+  changes; CI run for pass 56 pending a push. Limits unchanged: manual WCAG/PDF audits
+  (K-61/K-40), live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52),
+  real-volume tuning and restore drills remain outstanding; item analysis remains classical
+  test theory on recorded responses (no adaptive testing or predictive analytics).
 
 ## 8. How to report a new issue
 

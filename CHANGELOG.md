@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 56 (2026-12-25)
+
+### Changed
+
+- **Item analysis verification and hardening (pass 56)**:
+  - `ExamController` now applies existing section authorization (`authorizeSection`) to `show`, `storeMarks`, `submit`, `approve`, `publish`, `lock`, `storeQuestion`, `destroyQuestion`, `responses`, `storeResponses` and `analysis`, closing missing section boundaries while preserving tenant 404 behavior.
+  - Written/essay response marks are validated server-side against each question's maximum (`0` to question marks) before any `StudentResponse` write; invalid or non-numeric marks return structured validation errors and leave rows unchanged.
+  - `ItemAnalysisService` now restricts response aggregation to students with an `exam_marks` row, so responses recorded for unmarked students no longer inflate response counts, reduce unanswered counts or skew distractor percentages; absent marks continue to count as zero totals.
+  - Exam paper, question, response and analysis authorization behavior is aligned for assigned-section teachers, with cross-section and cross-school denials verified.
+
+### Tests
+
+- New `tests/Feature/ItemAnalysisTest.php` (**5 tests / 137 assertions**) covers response entry and objective auto-scoring, written response storage, descriptive/discrimination/point-biserial calculations, distractor counts/percentages and unanswered counts, the `<4` marked-students warning, absent students and unmarked-student response exclusion, written mark bounds, enrollment validation, teacher section authorization and cross-school 404 isolation.
+- Full suite **336 tests / 10131 assertions** across 58 classes; 374 routes; 28 migrations (25 application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 17 roles and 9 schedules unchanged; no schema, dependency, config/env or view changes. `vendor/bin/pint --dirty --format agent` clean.
+
 ## [Unreleased] - feature pass 55 (2026-12-24)
 
 ### Added
