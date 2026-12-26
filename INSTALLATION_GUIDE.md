@@ -223,7 +223,15 @@ baseline assets (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.
 `public/assets/pwa/*.png`, `resources/views/partials/pwa.blade.php` included in all 7 HTML
 layouts and registration in `public/assets/app.js`) with no migration, schema,
 permission/role, config/env key or dependency change (still 28 migrations, 95 tables, 89
-permissions, 17 roles).
+permissions, 17 roles). Pass 62 adds `indicator_definitions` and extends
+`educational_indicators` via
+`2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` (33
+migrations = 30 application + 3 framework, 97 tables). Pass 63 adds
+`2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`: adds
+`attendance_sessions.revision` and creates `attendance_sync_submissions` (34 migrations =
+31 application + 3 framework, 98 tables, 89 permissions, 17 roles); no new
+permission/role/dependency/config/env key, but re-run `php artisan migrate --force` and
+deploy `public/assets/attendance-offline.js`.
 
 ### 2.6 Serve the application
 
@@ -250,6 +258,11 @@ extra server extension is needed. Ensure `.webmanifest` is served as
 server lacks those MIME types. Service-worker registration only works over HTTPS or
 `http://localhost`/`http://127.0.0.1` (not plain HTTP on a LAN host). The service worker
 precaches/caches static assets only and never caches `/api/` responses or authenticated HTML.
+Pass 63's offline attendance queue loads external `public/assets/attendance-offline.js` on
+`/attendance/mark` and keeps pending captures in browser `localStorage`
+(`iems.attendance.queue.v1.<school>-<user>`); because the service worker never caches
+authenticated HTML, the mark page must already be open on the device before going offline.
+Real browser offline/PWA/service-worker behavior must be verified manually (see §6).
 
 ### 2.7 Run the queue worker
 
@@ -435,8 +448,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 331 passed / 9994 assertions (57 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 374 routes (317 web + 54 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 384 passed / 11890 assertions (66 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
@@ -447,13 +460,21 @@ Manual API contract check: `GET /api/v1/openapi.json` should return HTTP 200 wit
 `openapi: 3.1.0` and `info.title: IEMS REST API` without a bearer token.
 
 Manual pass 55 checks: load `public/assets/iems-api-client.js` and confirm
-`IemsApi.version === '1.0.0'` and `Object.keys(IemsApi.operations).length === 54`; over
+`IemsApi.version === '1.0.0'` and `Object.keys(IemsApi.operations).length === 55`; over
 HTTPS or localhost confirm the manifest and PNG icons load, `app.js` registers `sw.js`,
 static assets work offline and an offline navigation shows `offline.html`; confirm `/api/`
 responses and authenticated HTML are never cached. If Node is installed, run `node --check`
-on each of `public/assets/iems-api-client.js`, `public/sw.js` and `public/assets/app.js`.
-The SDK/PWA tests use Node when present and skip otherwise. Manual WCAG/PDF audits
-(K-61/K-40) and live provider credentials remain outstanding.
+on each of `public/assets/iems-api-client.js`, `public/assets/attendance-offline.js`,
+`public/sw.js` and `public/assets/app.js`. The SDK/PWA tests use Node when present and skip
+otherwise. Manual pass 63 offline attendance check: open `/attendance/mark` for an assigned
+section while online, go offline, save the register and confirm the offline queue card keeps
+the entry across a reload; reconnect and confirm automatic flush to `/attendance/sync`, queue
+removal, updated hidden revision/session fields and an `attendance.synced` audit; on a second
+client or after a web save/lock/correction sync a stale capture and confirm HTTP 409 conflict
+notice with a retained conflict entry and explicit discard action instead of overwrite; a
+locked register hides the offline UI. Feature tests cover server contracts and rendered hooks
+only, so real-browser offline/PWA/service-worker behavior remains a manual verification item.
+Manual WCAG/PDF audits (K-61/K-40) and live provider credentials remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
@@ -464,8 +485,12 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`51639304688` (commit `df8ffa4`, feature pass 55) passed all four jobs
-(`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
+`51948576654` (commit `6cb7415`, feature pass 62 docs) passed all four jobs for pass 62
+(`tests` 376/11740 on SQLite, `database` MariaDB 10.11 migrations/seeders + 376/11740, `lint`,
+`static`); pass 63 commits are local/unpushed and CI has not yet been run for pass 63 (local
+suite 384/11890 across 66 classes; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary
+database verified locally); previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
+jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
 `static`); previous feature pass 54 run `51546954713` (commit `dc6f0ca`) passed all four
 jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691,
 `lint`, `static`); previous feature pass 53 run `51539318724` (commit `42e43ee`) passed all four

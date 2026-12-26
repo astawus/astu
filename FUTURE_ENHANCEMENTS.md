@@ -883,6 +883,43 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
 > are school-defined reporting aids, not automatic decisions.
 >
+> Feature pass 63 (2026-12-26) delivered F-24 offline attendance capture with conflict-safe
+> sync: new migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`
+> adds `attendance_sessions.revision` (optimistic concurrency, incremented by web store,
+> lock, approved correction review and applied sync) and creates
+> `attendance_sync_submissions` (school-scoped idempotency key, SHA-256 payload hash, HTTP/
+> result status, conflict code, response payload; 34 migrations = 31 application + 3
+> framework, 98 tables). `AttendanceSyncService` + `AttendanceSyncRequest` back both
+> `POST /attendance/sync` (`attendance.sync`) and `POST /api/v1/attendance/sync`
+> (`api.v1.attendance.sync`) under `can:attendance.mark` with payload-hash idempotency and
+> per-key/per-register cache locks: same key+payload+user replays HTTP 200 `status=replayed`
+> without mutation; same key with different payload/user returns 409 `idempotency_conflict`;
+> locked/stale/roster-changed registers return 409 `session_locked`, `session_changed`,
+> `roster_changed` with `base_revision`/`server_revision`/`server_session`; 422 validation
+> failures (missing current academic year, ungraded section, foreign-school students) are
+> not persisted. Applied syncs upsert records transactionally, cancel pending absence alerts
+> when absent is corrected, queue alerts after commit, and audit `attendance.synced` (conflicts
+> audit `attendance.sync_conflict`). `AttendanceSessionPresenter::detail()` supplies the
+> canonical session payload including `revision`. The mark page adds an offline card/queue
+> UI/live regions/conflict alert/hidden revision fields and `public/assets/attendance-offline.js`
+> uses `localStorage` (`iems.attendance.queue.v1.<school>-<user>`) to queue offline/network/
+> 5xx/auth failures, auto-flush on reconnect/load, retain conflict/failed entries with an
+> explicit discard action, and disable offline UI on locked registers. New
+> `AttendanceOfflineSyncTest` **8 tests / 107 assertions**; updated `OpenApiSpecificationTest`
+> 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94. Suite **384 tests / 11890
+> assertions** across 66 classes; 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP
+> report); 34 migrations (31 app + 3 framework), 98 tables, 83 models, 37 factories, 151
+> Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no new
+> permissions/roles/dependencies/config/env keys. OpenAPI/SDK now cover 55 operations.
+> `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared, strict
+> UTF-8 scan and `git diff --check` clean; migration verified on SQLite fresh/rollback/
+> re-apply and fresh MariaDB 10.11 temporary database dropped afterward. CI has not yet been
+> run for pass 63 (latest CI-verified run 51948576654 on commit `6cb7415` passed all four
+> jobs for pass 62). Remaining F-24 work: native mobile wrapper, push notifications, general
+> offline authenticated data storage and manual real-browser PWA/offline/service-worker
+> verification (the service worker still never caches API or authenticated HTML, so offline
+> capture requires the mark page to already be open on the device).
+>
 > Feature pass 61 (2026-12-26) implemented modules 45 and 46: historical performance
 > regression/prediction (`RegressionService` leakage-free published-marks historical
 > student-period model with prior-only predictors, temporal/student holdout, OLS multiple
@@ -1104,8 +1141,8 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 
 | # | Enhancement | Why | Notes |
 | --- | --- | --- | --- |
-| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 54 routes, API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; pass 55 adds the zero-dependency browser SDK at `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, all 54 operations as methods/`operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeout and login/logout token handling); future work is a native mobile client and offline authenticated sync (F-24) |
-| F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Pass 55 delivers a PWA static-shell baseline (manifest/icons, all-layout metadata, static-only service worker and accessible offline fallback; API/authenticated HTML are never cached) plus a zero-dependency browser SDK (F-23). Remaining: native mobile wrapper, offline attendance capture with conflict resolution, push notifications and offline authenticated data storage |
+| F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 55 routes (pass 63 adds `POST /api/v1/attendance/sync`), API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; pass 55 adds the zero-dependency browser SDK at `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, 55 operations after pass 63 adds `attendanceSync` as methods/`operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeout and login/logout token handling); pass 63 adds idempotent conflict-safe attendance sync; future work is a native mobile client and general offline authenticated sync (F-24) |
+| F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Pass 55 delivers a PWA static-shell baseline (manifest/icons, all-layout metadata, static-only service worker and accessible offline fallback; API/authenticated HTML are never cached) plus a zero-dependency browser SDK (F-23). Pass 63 delivers attendance-only offline capture with conflict-safe idempotent sync: mark-page `localStorage` queue (`iems.attendance.queue.v1.<school>-<user>`) via `public/assets/attendance-offline.js`, revision-checked `POST /attendance/sync` and `POST /api/v1/attendance/sync` shared `AttendanceSyncService`, 409 conflicts (`session_locked`/`session_changed`/`roster_changed`/`idempotency_conflict`) with server session for resolution, replay of matching keys, retained conflict/failed entries with explicit discard, and revision/alert/audit handling. Remaining: native mobile wrapper, general offline authenticated data storage (the service worker still never caches API or authenticated HTML, so the mark page must already be open on the device), push notifications, and manual real-browser PWA/offline verification |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
 | F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and XLSX/PDF/HTML report output/templates |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
@@ -1159,9 +1196,11 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    zero-dependency browser SDK and installable PWA static shell (manifest, static-only
    service worker, offline fallback; API/authenticated HTML never cached), campaign
    composer/audience filters and campaign scheduling/rate controls (F-18) are implemented; a
-   browser/PWA client can now consume `/api/v1`. Remaining: native mobile wrapper, offline
-   attendance capture with conflict resolution, offline authenticated data storage and push
-   notifications. Live campaign delivery still waits on K-01 credentials.
+   browser/PWA client can now consume `/api/v1`. Pass 63 adds attendance-only offline capture
+   with conflict-safe idempotent sync (`POST /attendance/sync`, `POST /api/v1/attendance/sync`,
+   session revisions and retained sync submissions). Remaining: native mobile wrapper,
+   general offline authenticated data storage, push notifications and manual real-browser
+   PWA/offline verification. Live campaign delivery still waits on K-01 credentials.
 3. Everything else as school demand dictates.
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged

@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-26 (feature pass 62 - educational M&E dashboard and configurable indicator definitions, module 47)
+Last updated: 2026-12-26 (feature pass 63 - offline attendance capture with conflict-safe sync, F-24)
 
 ## 1. Vision
 
@@ -98,6 +98,20 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   disabling the streak trigger); follow-up student lists with reasons; accessible daily and
   period trend charts with data tables; guarded CSV and PDF downloads; multi-school
   comparison on platform reports.
+- Offline capture and conflict-safe sync (pass 63, section 3.51): the mark page queues a
+  register in browser `localStorage` per school+user while offline/on network/5xx/auth
+  failure and flushes it to `POST /attendance/sync` (web, `attendance.sync`) or
+  `POST /api/v1/attendance/sync` (API, `api.v1.attendance.sync`), both sharing
+  `AttendanceSyncService` under `attendance.mark`. Payload-hash idempotency replays matching
+  submissions, returns HTTP 409 conflicts (`session_locked`, `session_changed`,
+  `roster_changed`, `idempotency_conflict`) with `base_revision`/`server_revision`/
+  `server_session` used to resolve stale edits, and retains conflict/failed queue entries for
+  explicit discard rather than overwriting newer data. Session `revision` is incremented by
+  web saves, locks, approved corrections and applied syncs; applied syncs upsert records
+  transactionally, cancel pending absence alerts when absent is corrected and queue alerts
+  after commit. The service worker still never caches API responses or authenticated HTML, so
+  the mark page must already be open on the device; real browser offline/PWA/service-worker
+  behavior requires manual verification.
 
 ### 3.5 Absence SMS
 
@@ -1468,9 +1482,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   accessible script-free `public/offline.html`, `resources/views/partials/pwa.blade.php`
   included by all 7 HTML layouts and manifest-relative service-worker registration in
   `public/assets/app.js`. Existing CSP already allows `manifest-src 'self'` and
-  `worker-src 'self'`; service workers require HTTPS or localhost. There is no offline
-  authenticated data store, offline attendance capture/conflict sync, push notification flow
-  or native app wrapper.
+  `worker-src 'self'`; service workers require HTTPS or localhost. At pass 55 there was no
+  offline authenticated data store, offline attendance capture/conflict sync, push
+  notification flow or native app wrapper; pass 63 adds attendance-only offline capture with
+  conflict-safe sync (section 3.51), while general offline authenticated data storage, push
+  notifications, a native wrapper and manual real-browser offline/PWA verification remain.
 - Pass 55 accessibility/PDF static-audit fixes: `aria-label="Close"` on all 21 modal
   `.btn-close` buttons across 10 Blade views; all four PDF templates
   (`results/pdf/report-card.blade.php`, `results/pdf/transcript.blade.php`,
@@ -1830,6 +1846,70 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   CI-verified run is `51942463574` (commit `d8da04c`, pass 61 CI fix, all four jobs). Manual
   WCAG/PDF audits and live provider credentials remain outstanding.
 
+### 3.51 Offline attendance capture and conflict-safe sync (F-24, pass 63)
+
+- Migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` adds
+  `attendance_sessions.revision` (unsignedInteger default 1 after `status`) for optimistic
+  concurrency and creates `attendance_sync_submissions` (`school_id` cascade FK, nullable
+  `user_id` null-on-delete FK, `idempotency_key` 100, `payload_hash` 64, nullable
+  `attendance_session_id` null-on-delete FK, `http_status`, `result_status` 20,
+  nullable `conflict_code` 40, nullable JSON `response_payload`, timestamps, unique
+  `(school_id, idempotency_key)` and index `(school_id, created_at)`); totals become 34
+  migrations = 31 application + 3 framework, 98 tables, 83 models.
+- New `AttendanceSyncSubmission` model (`STATUS_APPLIED`/`STATUS_CONFLICT`),
+  `AttendanceSyncService`, `AttendanceSyncRequest`, `AttendanceSessionPresenter::detail()`
+  and shared web `POST /attendance/sync` (`attendance.sync`, `can:attendance.mark`) plus API
+  `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`, `can:attendance.mark`). Requests
+  validate `idempotency_key` (max 100, `^[A-Za-z0-9._:-]+$`), non-negative `base_revision`,
+  optional `base_session_id`, same-school section/subject, date not after today,
+  `session_label` ≤40, `remarks` ≤255, non-empty allowed statuses (`present|absent|late|
+  excused`) and tenant context (403 otherwise; unauthenticated 401).
+- The service normalizes statuses, computes a SHA-256 hash over canonical
+  section/subject/date/session_label/base_revision/base_session_id and sorted
+  statuses+remarks, and serializes with cache locks per `(school, idempotency_key)` and per
+  `(school, section, subject, date)`. Same key+payload+user replays the prior result as HTTP
+  200 `status=replayed`/`replayed=true` without mutating records or duplicating
+  submissions/audits; key reuse with different payload/user returns HTTP 409
+  `idempotency_conflict`; locked registers return `session_locked`; stale/missing
+  base revision/session returns `session_changed`; roster mismatches return `roster_changed`.
+  Conflict payloads include `base_revision`, `server_revision` and nullable `server_session`
+  and conflict submissions are retained; 422 validation failures (including missing current
+  academic year, ungraded section or foreign-school students) are not persisted so a corrected
+  request can reuse its key.
+- Applied syncs create/update the session and records in one transaction and increment
+  `revision`, cancel pending absence alerts when absent is corrected, queue absence alerts
+  after commit via `AttendanceAlertService::queueForSession()` and audit
+  `attendance.synced`; conflicts audit `attendance.sync_conflict`. Unprivileged teachers need
+  a matching teacher profile and section/subject assignment (403 otherwise); section-wide
+  marking is inferred from `attendance.approve`, `attendance.lock` or
+  `school.settings.manage`. Web `store`, register lock and approved correction review
+  increment session revision. `AttendanceSessionPresenter::detail()` is the canonical session
+  payload (including `revision` and resolved records) shared by API reads and sync responses.
+- The mark view adds an offline capture card (connection badge/status, queue list/empty
+  state, conflict alert, live regions, hidden `base_revision`/`base_session_id` fields,
+  `data-attendance-*` hooks) and loads external `public/assets/attendance-offline.js`:
+  `localStorage` queue keyed `iems.attendance.queue.v1.<school>-<user>`, intercepts register
+  submit, queues offline or on network/5xx/auth failure, flushes on `online`/page load,
+  updates revision/session fields after sync, redirects to the session page after an
+  immediate online save, retains conflict/failed entries with an explicit "Discard offline
+  entry" action, and hides/disables offline UI on locked registers. The service worker still
+  never caches API responses or authenticated HTML, so offline capture requires the mark page
+  to already be open on the device; real browser PWA/offline/service-worker behavior remains
+  a manual verification item.
+- OpenAPI adds the 55th operation plus sync/conflict schemas; `public/assets/iems-api-client.js`
+  adds `attendanceSync` (55 operations). New `AttendanceOfflineSyncTest` **8 tests / 107
+  assertions**; updated `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and
+  `PwaBaselineTest` 5/94 (syntax-checks `attendance-offline.js`). Full suite **384 tests /
+  11890 assertions** across 66 classes; **405 routes** (347 web + 55 API v1 + 2 callbacks + 1
+  CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37
+  factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules
+  unchanged; no new permissions/roles/dependencies/config/env keys. Migration verified on
+  SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database dropped
+  afterward; `pint` clean, `view:cache` compiled/cleared, strict UTF-8 scan and
+  `git diff --check` clean. Code commit `27d5988` is local/unpushed; CI has not yet been run
+  for pass 63 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs
+  for pass 62). Manual WCAG/PDF audits and live provider credentials remain outstanding.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1837,12 +1917,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets; pass 55 PWA static manifest/service-worker assets use the existing `manifest-src 'self'`/`worker-src 'self'` CSP and the service worker never caches `/api/` responses or authenticated HTML |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only; pass 60 attendance aggregates read recorded registers only, keep present and late separate while counting late as attended in the rate, and derive follow-up flags from configured thresholds without mutating attendance records; pass 61 regression models use published historical records with prior-only features, refuse insufficient/single-period data, store model metadata/training/testing periods/sample size/validation metrics/limitations, distinguish observed from estimated values, keep predictions advisory-only (never independently determining admission, promotion, retention, punishment or graduation), and comparative analysis reports observed indicators while excluding progression when a term is selected; pass 62 indicator definitions select fixed computed metrics (no arbitrary formula execution), thresholds are school-defined reporting aids rather than automatic decisions, and retention/dropout are academic-year-scoped with dropout as a transferred+withdrawn proxy |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims; pass 60 labels attendance follow-up flags as indicators from recorded registers and configured thresholds rather than disciplinary actions, and renders honest empty states when terms/marks/registers are absent; pass 61 labels regression predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), reports held-out metrics and skips the support classifier honestly when training classes are insufficient, shows each school's latest stored forecast without claiming cross-school training, and renders honest no-data states in comparative analysis; pass 62 M&E indicators render honest unavailable/no-data reasons, label school-defined thresholds as reporting aids, exclude promotion/graduation when a term is selected, note that subject filters do not narrow enrolment indicators, and never execute arbitrary formulas |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; pass 61 regression training batches historical records per student/period with indexed prediction metadata queries (`predictions_model_split_idx`/`predictions_school_entity_idx`) and platform predictions read each school's latest stored forecast instead of retraining; pass 62 M&E evaluation reuses the batched comparative analysis service and computes all 18 indicators from observed aggregates; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only; pass 60 attendance aggregates read recorded registers only, keep present and late separate while counting late as attended in the rate, and derive follow-up flags from configured thresholds without mutating attendance records; pass 61 regression models use published historical records with prior-only features, refuse insufficient/single-period data, store model metadata/training/testing periods/sample size/validation metrics/limitations, distinguish observed from estimated values, keep predictions advisory-only (never independently determining admission, promotion, retention, punishment or graduation), and comparative analysis reports observed indicators while excluding progression when a term is selected; pass 62 indicator definitions select fixed computed metrics (no arbitrary formula execution), thresholds are school-defined reporting aids rather than automatic decisions, and retention/dropout are academic-year-scoped with dropout as a transferred+withdrawn proxy; pass 63 attendance sync keeps `(school_id, idempotency_key)` unique, replays identical payloads without mutation, rejects stale/locked/roster-changed/idempotency-conflicting captures with HTTP 409 instead of overwriting newer registers, serializes per key and per register with cache locks, applies accepted registers transactionally with a revision increment, retains conflict submissions, does not persist 422 validation failures, and queues absence alerts only after commit |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims; pass 60 labels attendance follow-up flags as indicators from recorded registers and configured thresholds rather than disciplinary actions, and renders honest empty states when terms/marks/registers are absent; pass 61 labels regression predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), reports held-out metrics and skips the support classifier honestly when training classes are insufficient, shows each school's latest stored forecast without claiming cross-school training, and renders honest no-data states in comparative analysis; pass 62 M&E indicators render honest unavailable/no-data reasons, label school-defined thresholds as reporting aids, exclude promotion/graduation when a term is selected, note that subject filters do not narrow enrolment indicators, and never execute arbitrary formulas; pass 63 offline attendance capture reports connection/queue/conflict status honestly, replays identical submissions without claiming new mutations, retains conflict/failed entries for explicit discard instead of silent overwrite, and keeps the service worker from caching API or authenticated HTML (so offline capture requires the mark page to already be open and real browser PWA/offline behavior is a manual verification item) |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; pass 61 regression training batches historical records per student/period with indexed prediction metadata queries (`predictions_model_split_idx`/`predictions_school_entity_idx`) and platform predictions read each school's latest stored forecast instead of retraining; pass 62 M&E evaluation reuses the batched comparative analysis service and computes all 18 indicators from observed aggregates; pass 63 attendance sync uses unique `(school_id, idempotency_key)` idempotency, per-key/register cache locks and transactional register upserts with canonical payload hashing; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
-| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and PDF template static checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers in `AccessibilityTest`; pass 61 regression/comparison views use labelled chart canvases with accessible data tables and detail/summary tables with scoped headers; pass 62 M&E/definitions views use labelled Chart.js canvases with accessible data tables and labelled form controls; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and manual PDF visual/accessibility audits remain K-61/K-40 |
+| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and PDF template static checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers in `AccessibilityTest`; pass 61 regression/comparison views use labelled chart canvases with accessible data tables and detail/summary tables with scoped headers; pass 62 M&E/definitions views use labelled Chart.js canvases with accessible data tables and labelled form controls; pass 63 mark-page offline capture card exposes labelled live regions (connection status, queue list, conflict alert) with hidden revision/session fields and an explicit discard action; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and manual PDF visual/accessibility audits remain K-61/K-40 |
 
 ## 5. Constraints
 
@@ -1855,12 +1935,16 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 
 ## 6. Out of scope / deferred (current release)
 
-- Native mobile applications, third-party server-side client SDKs, offline authenticated
-data storage, offline attendance capture with conflict resolution and push notifications —
-  pass 55 adds a zero-dependency browser SDK (`public/assets/iems-api-client.js`) and an
-  installable PWA static shell (manifest/icons, metadata in all layouts, static-only service
-  worker and offline fallback with no API/authenticated-HTML caching) on top of the REST/JSON
-  API v1 and its public OpenAPI 3.1 contract at `/api/v1/openapi.json`.
+- Native mobile applications, third-party server-side client SDKs, general offline
+authenticated data storage and push notifications — pass 55 adds a zero-dependency browser
+  SDK (`public/assets/iems-api-client.js`) and an installable PWA static shell
+  (manifest/icons, metadata in all layouts, static-only service worker and offline fallback
+  with no API/authenticated-HTML caching) on top of the REST/JSON API v1 and its public
+  OpenAPI 3.1 contract at `/api/v1/openapi.json`; pass 63 adds attendance-only offline
+  capture with conflict-safe sync (`POST /attendance/sync`, `POST /api/v1/attendance/sync`,
+  session revisions and retained sync submissions), which still requires the mark page to
+  already be open on the device (no API/authenticated-HTML caching) and manual real-browser
+  PWA/offline/service-worker verification.
 - Live payment initiation/callback handling and automatic reconciliation against real
   providers — the gateway contract, sandbox driver, signed callback/quarantine endpoint and
   hourly flag-only `payments:reconcile` are implemented locally; live credentials and
@@ -1971,7 +2055,7 @@ data storage, offline attendance capture with conflict resolution and push notif
     OpenAPI 3.1.0 document generated from registered `api.v1.*` routes with matching
     security/permission/tenant metadata, resolvable `$ref`s, unique operationIds/path
     parameters and live error/success payload schemas for every operation.
-23. `public/assets/iems-api-client.js` exposes all 54 OpenAPI operations as `IemsApi` methods
+23. `public/assets/iems-api-client.js` exposes all 55 OpenAPI operations as `IemsApi` methods
     and via `operation()`, sends encoded path parameters, sorted query parameters, JSON
     bodies and `Accept`/`Authorization: Bearer`/`X-School-Id` headers, stores login tokens and
     clears them on logout, and reports HTTP/network/timeout/missing-parameter/unknown-operation
@@ -2011,3 +2095,16 @@ data storage, offline attendance capture with conflict resolution and push notif
     definitions mutations/restore require `indicators.manage`, `GET /platform/reports/monitoring`
     requires `platform.reports.view` (school-scoped admins 403), definitions are tenant-scoped
     (cross-school 404) and audited, and arbitrary formulas are never executed.
+29. Offline attendance sync accepts only validated idempotency-keyed register payloads from
+    authorised teachers (`attendance.mark` plus matching teacher/section/subject assignment
+    unless holding `attendance.approve`, `attendance.lock` or `school.settings.manage`) or
+    privileged roles; same key+payload+user replays HTTP 200 `status=replayed` without
+    mutation, key reuse with different payload/user and locked/stale/roster-changed registers
+    return HTTP 409 (`idempotency_conflict`, `session_locked`, `session_changed`,
+    `roster_changed`) with `base_revision`/`server_revision`/`server_session` and retained
+    conflict rows rather than overwriting newer registers, 422 validation failures are not
+    persisted, accepted syncs increment `attendance_sessions.revision` transactionally, cancel
+    pending absence alerts when absent is corrected and queue alerts after commit, and the
+    mark-page `localStorage` queue retains conflict/failed entries for explicit discard while
+    the service worker never caches API or authenticated HTML (real browser verification
+    remains manual).

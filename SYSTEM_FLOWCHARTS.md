@@ -84,7 +84,7 @@ flowchart TD
 flowchart TD
     A[Teacher opens Mark Attendance] --> B[Select section/subject/date]
     B --> C{Teacher assigned?}
-    C -- no --> D[403 unless attendance.mark-any capability]
+    C -- no --> D[403 unless assigned or privileged capability (attendance.approve/lock/school.settings.manage)]
     C -- yes --> E[Submit student statuses]
     E --> F{Existing session identical?}
     F -- locked --> G[423: register locked]
@@ -1330,4 +1330,77 @@ application + 3 framework), 95 tables, 80 models, 35 factories, 89 permissions, 
 SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`, `static`). Limits:
 no offline authenticated data store, offline attendance capture/conflict sync, push
 notifications or native wrapper; manual WCAG/PDF audits (K-61/K-40) and live provider
-credentials remain outstanding.
+credentials remain outstanding. Pass 63 adds attendance-only offline capture and
+conflict-safe sync in §41.
+
+## 41. Offline attendance capture and conflict-safe sync flow (F-24, pass 63)
+
+```mermaid
+flowchart TD
+    A[Teacher opens /attendance/mark on an assigned section] --> B[View loads AttendanceSessionPresenter::detail: revision + base_session_id; external attendance-offline.js]
+    B --> C{Register locked?}
+    C -- yes --> D[Hide offline card, disable queue init; normal form shows locked state]
+    C -- no --> E[Teacher edits statuses and submits]
+    E --> F{Browser online?}
+    F -- yes --> G[POST /attendance/sync with CSRF JSON payload + idempotency_key + base_revision/base_session_id]
+    F -- no/network/5xx/auth failure --> H[Queue register in localStorage iems.attendance.queue.v1.school-user]
+    H --> I[Offline card shows queued entry + live status; entry survives reload]
+    I --> J[Reconnect or page load triggers auto-flush]
+    G --> K[AttendanceSyncRequest validates payload, tenant, same-school section/subject, date, statuses; teacher assignment or privileged capability required]
+    J --> K
+    K -- validation error 422 --> L[Return 422 validation errors; nothing persisted; browser keeps entry failed/discardable]
+    K -- ok --> M[AttendanceSyncService: normalize + SHA-256 payload hash; cache locks per key and per register]
+    M --> N{Existing attendance_sync_submissions row for school+key?}
+    N -- same user + payload --> O[Replay HTTP 200 status=replayed/replayed=true from stored response; no mutation or extra audits]
+    N -- different user/payload --> P[HTTP 409 idempotency_conflict + base_revision/server_revision/server_session; conflict retained]
+    N -- none --> Q{Session locked?}
+    Q -- yes --> R[HTTP 409 session_locked; conflict submission retained + attendance.sync_conflict audit]
+    Q -- no --> S{base_revision/session matches current or new register?}
+    S -- stale/missing --> T[HTTP 409 session_changed; retain conflict, audit attendance.sync_conflict]
+    S -- mismatch roster --> U[HTTP 409 roster_changed; retain conflict, audit attendance.sync_conflict]
+    S -- ok --> V[Transaction: create/update session with revision++, upsert records; cancel pending absence alerts when absent corrected]
+    V --> W[After commit: AttendanceAlertService::queueForSession; audit attendance.synced; store submission applied]
+    W --> X[HTTP 200 data.status=applied/replayed=false, alerts + canonical session]
+    O --> Y[Browser updates hidden base_revision/base_session_id, removes queued entry, redirects or stays]
+    X --> Y
+    P --> Z[Keep conflict entry in queue with explicit Discard offline entry action; show conflict notice]
+    R --> Z
+    T --> Z
+    U --> Z
+    L --> Z
+    D --> AA[Web attendance.store / lock / approved correction also increment session revision so later stale offline captures conflict]
+```
+
+Pass 63 adds `attendance_sessions.revision` and `attendance_sync_submissions` (migration
+`2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`; 34 migrations = 31
+application + 3 framework, 98 tables). Web `POST /attendance/sync` (`attendance.sync`) and
+API `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`) share `AttendanceSyncService`
+and `AttendanceSyncRequest` under `can:attendance.mark`; idempotent replay returns HTTP 200
+`status=replayed`, conflicts return HTTP 409 with `session_locked`, `session_changed`,
+`roster_changed` or `idempotency_conflict` plus `base_revision`/`server_revision`/
+`server_session` and retained conflict rows, and 422 validation failures (including missing
+current academic year, ungraded section and foreign-school students) are not persisted.
+Applied syncs upsert records transactionally, increment revision, cancel pending absence
+alerts when absent is corrected, queue alerts after commit and audit `attendance.synced`;
+conflicts audit `attendance.sync_conflict`. Unprivileged teachers must match a teacher
+profile and section/subject assignment; section-wide marking is inferred from
+`attendance.approve`, `attendance.lock` or `school.settings.manage`; missing tenant is 403
+and unauthenticated 401. The mark page adds offline card/queue UI, live regions, conflict
+notice and hidden revision fields, loading external `public/assets/attendance-offline.js`
+(`localStorage` key `iems.attendance.queue.v1.<school>-<user>`, auto-flush on `online`/load,
+retained conflict/failed entries with explicit discard, locked registers disabled).
+OpenAPI/SDK cover 55 operations (`attendanceSync`). New `AttendanceOfflineSyncTest` **8 tests
+/ 107 assertions**; updated `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and
+`PwaBaselineTest` 5/94. Full suite **384 tests / 11890 assertions** across 66 classes; 405
+routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations, 98 tables, 83
+models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+schedules unchanged; no new permissions/roles/dependencies/config/env keys. Migration
+verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database
+dropped afterward; `pint` clean, `view:cache` compiled/cleared, strict UTF-8 scan and
+`git diff --check` clean. Code commit `27d5988` is local/unpushed and CI has not yet been run
+for pass 63 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs
+for pass 62). Limits: the queue uses `localStorage` only, is per-device/per-account, and
+requires the mark page to already be open on the device because the service worker still
+never caches API responses or authenticated HTML; real browser offline/PWA/service-worker
+behavior requires manual verification; general offline authenticated data storage, push
+notifications and a native wrapper remain outstanding.

@@ -5,8 +5,8 @@ Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additiv
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
 `database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php`,
-`database/migrations/2026_12_25_*.php` and `database/migrations/2026_12_26_*.php` (33
-migrations on disk: 30 application + 3 framework; 97 tables).
+`database/migrations/2026_12_25_*.php` and `database/migrations/2026_12_26_*.php` (34
+migrations on disk: 31 application + 3 framework; 98 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -153,7 +153,17 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   school cascade FK, unique `(school_id, code)` and index `(school_id, is_active)` (33
   migrations = 30 application + 3 framework, 97 tables, 82 models, 37 factories, unchanged
   89 permissions / 17 roles); verified on SQLite fresh/rollback/re-apply and a fresh
-  MariaDB 10.11 temporary database dropped afterward; CI has not yet been run for pass 62.
+  MariaDB 10.11 temporary database dropped afterward. Pass 62's CI run 51948576654 on commit
+  `6cb7415` passed all four jobs. Pass 63 (offline attendance capture with conflict-safe sync)
+  adds `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`:
+  `attendance_sessions.revision` (unsigned integer default 1, after `status`) and the new
+  `attendance_sync_submissions` table (school cascade FK, nullable user FK null on delete,
+  idempotency key, SHA-256 payload hash, nullable session FK null on delete, HTTP/result
+  status, nullable conflict code, nullable JSON response payload, unique
+  `(school_id, idempotency_key)`, index `(school_id, created_at)`; 34 migrations = 31
+  application + 3 framework, 98 tables, 83 models, 37 factories, unchanged 89 permissions /
+  17 roles); verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary
+  database dropped afterward; CI has not yet been run for pass 63.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -724,6 +734,25 @@ null on delete), `created_at`/`updated_at`; unique `(school_id, code)` and index
 `effectiveForSchool($schoolId)`, definitions map to fixed computed `metric_key`s (no
 arbitrary formula execution), and restoring defaults deletes school rows.
 
+### `attendance_sessions` (pass 63 adds `revision`)
+Pass 63 adds `revision` (unsigned integer default 1, placed after `status`) for optimistic
+concurrency. Web `attendance.store`, register lock, approved correction review and each
+applied sync increment it; sync requests carry `base_revision`/`base_session_id` and receive
+HTTP 409 `session_changed` when stale.
+
+### `attendance_sync_submissions` (pass 63, migration `2026_12_26_124314`)
+`school_id` (FK → `schools`, cascade delete), `user_id` (nullable FK → `users`, null on
+delete), `idempotency_key` (string 100), `payload_hash` (string 64), `attendance_session_id`
+(nullable FK → `attendance_sessions`, null on delete), `http_status` (unsigned smallint),
+`result_status` (string 20; `applied|conflict`), `conflict_code` (nullable string 40;
+`session_locked|session_changed|roster_changed|idempotency_conflict`), `response_payload`
+(JSON nullable), `created_at`/`updated_at`; unique `(school_id, idempotency_key)` and index
+`(school_id, created_at)`. Applied and conflict submissions are retained so same-key/same-
+user/same-payload replays return the prior response without mutation; 422 validation failures
+are not persisted so a corrected request can reuse its key. Per-key and per-register cache
+locks serialize concurrent syncs; absence alerts are queued after commit and pending alerts
+are cancelled when absent is corrected to present.
+
 ## 10. Reporting (`2026_12_23_020656`, extended `2026_12_23_025535`)
 
 ### `report_definitions`
@@ -786,4 +815,5 @@ records honest delivery state/audits.
 | Performance regression prediction integrity (pass 61) | `RegressionService` trains only from published examination marks with prior-only predictors, refuses insufficient or single-period data, uses temporal holdout when at least two target periods exist (deterministic student holdout otherwise), stores model metadata/training and testing periods/sample size/validation method/metrics/limitations, labels all predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), distinguishes observed from estimated values, skips the support classifier honestly when training classes are insufficient, and platform predictions combine each school's latest independently trained model's stored school-level forecast without cross-school training; predictions never independently determine admission, promotion, retention, punishment or graduation |
 | Comparative analysis integrity (pass 61) | `ComparativeAnalysisService` reports observed school/grade/section/subject/course/period indicators, excludes progression/promotion outcomes when a specific term is selected (views state this), verifies school-scoped academic structure IDs via `findOrFail` so cross-school query IDs return 404, returns 403 to school-scoped admins on platform comparison/predictions, and renders honest no-data states when periods or records are absent |
 | Educational M&E and indicator definition integrity (pass 62) | `IndicatorDefinition` definitions map to fixed computed `metric_key`s and never execute arbitrary formulas; school overrides/custom definitions merge over the built-in 18-metric catalogue for the same school, inactive definitions are excluded, and restoring defaults only deletes school rows; definition CRUD is tenant-scoped (cross-school IDs return 404), validates metric keys/categories/units/directions/thresholds and audits `indicator_definition.created/updated/deleted/restored`; `MonitoringEvaluationService` computes observed indicators by school/year/term/grade/section/subject with honest unavailable reasons, threshold statuses (`meets`/`below`/`above`/`no_threshold`/`no_data`) and a school-defined threshold disclaimer, scopes retention/dropout to academic-year enrolment status (dropout = transferred + withdrawn proxy), excludes promotion/graduation when a term is selected, notes subject does not narrow enrolment indicators, computes teacher workload as active students per active teacher with matching assignments and school performance as the unweighted mean of available observed percentage rates; platform overview returns 403 to school-scoped admins |
+| Offline attendance sync integrity (pass 63) | `attendance_sync_submissions` is unique on `(school_id, idempotency_key)`; `AttendanceSyncService` normalizes and SHA-256 hashes the canonical register payload (section/subject/date/label/base_revision/base_session_id + sorted statuses/remarks), serializes per key and per `(school, section, subject, date)` with cache locks, replays matching same-user/same-payload rows as HTTP 200 `status=replayed` without mutation, and returns HTTP 409 `idempotency_conflict` for key reuse with different payload/user, `session_locked` for locked sessions, `session_changed` for stale/missing base revision/session and `roster_changed` when the section roster no longer matches, preserving the server register and retaining conflict rows; 422 validation failures (including missing current academic year, ungraded section and foreign-school students) are not persisted. Applied syncs run in one transaction, increment `attendance_sessions.revision`, upsert records, cancel pending absence alerts when absent is corrected, queue alerts via `AttendanceAlertService::queueForSession()` after commit and audit `attendance.synced`; conflicts audit `attendance.sync_conflict`. Unprivileged teachers require a matching teacher profile and section/subject assignment; section-wide sync marking is inferred from `attendance.approve`, `attendance.lock` or `school.settings.manage`; tenant context is required (403/401) |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

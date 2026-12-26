@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (403 routes: 346 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (405 routes: 347 web + 55 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 33 migrations (30 application + 3 framework), 97 tables
+- `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (376 tests / 11740 assertions / 65 test classes at last local verification).
+  should match it (384 tests / 11890 assertions / 66 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1105,6 +1105,54 @@ The High items below are blocked external integrations, not regressions.
   (K-61/K-40), live SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52),
   real-volume tuning and restore drills remain outstanding; item analysis remains classical
   test theory on recorded responses (no adaptive testing or predictive analytics).
+
+- Feature pass 63 (2026-12-26) delivered F-24 offline attendance capture with conflict-safe
+  sync: migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`
+  adds `attendance_sessions.revision` (optimistic concurrency, incremented by web store,
+  register lock, approved correction review and applied sync) and creates
+  `attendance_sync_submissions` (school-scoped idempotency key, SHA-256 payload hash,
+  nullable session FK, HTTP/result status, conflict code, JSON response payload; 34
+  migrations = 31 application + 3 framework, 98 tables). `AttendanceSyncService` +
+  `AttendanceSyncRequest` back web `POST /attendance/sync` (`attendance.sync`) and API
+  `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`) under `can:attendance.mark` with
+  per-key/per-register cache locks and payload-hash idempotency: same key+payload+user replays
+  HTTP 200 `status=replayed`/`replayed=true` without mutation; key reuse with different
+  payload/user returns 409 `idempotency_conflict`; locked, stale or roster-changed registers
+  return 409 `session_locked`/`session_changed`/`roster_changed` with `base_revision`,
+  `server_revision` and nullable `server_session`; conflict submissions are retained while
+  422 validation failures (missing current academic year, ungraded section, foreign-school
+  students) are not persisted. Applied syncs upsert the register transactionally, cancel
+  pending absence alerts when absent is corrected, queue alerts after commit via
+  `AttendanceAlertService::queueForSession()` and audit `attendance.synced`; conflicts audit
+  `attendance.sync_conflict`. Unprivileged teachers require a matching teacher profile and
+  section/subject assignment; section-wide marking is inferred from `attendance.approve`,
+  `attendance.lock` or `school.settings.manage`; tenant-less/unauthorised requests return 403
+  and unauthenticated requests 401. `AttendanceSessionPresenter::detail()` supplies the
+  canonical session payload including `revision`. The mark page adds an offline card/queue
+  list/live regions/conflict notice/hidden `base_revision`/`base_session_id` fields and
+  external `public/assets/attendance-offline.js` (`localStorage` scope
+  `iems.attendance.queue.v1.<school>-<user>`), which queues offline or network/5xx/auth
+  failures, auto-flushes on `online`/page load, updates revision/session after sync, redirects
+  to the session page after an immediate online save, retains conflict/failed entries with an
+  explicit discard action, and is disabled/hidden on locked registers. OpenAPI adds the 55th
+  operation and sync/conflict schemas; SDK adds `attendanceSync` (55 operations). New
+  `AttendanceOfflineSyncTest` **8 tests / 107 assertions**; updated `OpenApiSpecificationTest`
+  5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94 (syntax-checks the new script). Suite
+  **384 tests / 11890 assertions** across 66 classes; 405 routes (347 web + 55 API v1 + 2
+  callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83
+  models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+  schedules unchanged; no new permissions/roles/dependencies/config/env keys. Migration
+  verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database
+  dropped afterward; `vendor/bin/pint --dirty --format agent` clean, `view:cache`
+  compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `27d5988`
+  is local/unpushed and CI has not yet been run for pass 63 (latest CI-verified run
+  `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Limits: the offline
+  queue uses `localStorage` only, is per-device/per-account, and requires the mark page to
+  already be open on the device because the service worker still never caches API responses
+  or authenticated HTML; real browser PWA/offline/service-worker behavior requires manual
+  verification; general offline authenticated data storage, push notifications and a native
+  wrapper remain outstanding; manual WCAG/PDF audits (K-61/K-40), live provider credentials
+  (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

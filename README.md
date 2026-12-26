@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**376 tests / 11740 assertions**, 65 classes). Real SMS delivery and real online
+> passes (**384 tests / 11890 assertions**, 66 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, pass 55 browser SDK `iems-api-client.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -208,6 +208,29 @@ absence SMS and email templates, the student number format and an audit row.
   adds `indicator_definitions` and extends `educational_indicators` (33 migrations = 30
   application + 3 framework, 97 tables); no new permissions, roles, schedules, dependencies,
   config or env keys.
+- Offline attendance capture with conflict-safe sync (F-24, pass 63): `attendance_sessions.revision`
+  (incremented by web store, lock, approved correction review and applied sync) and
+  `attendance_sync_submissions` (per-school idempotency key, SHA-256 payload hash, HTTP/result
+  status, conflict code, response payload) support shared `AttendanceSyncService` at
+  `POST /attendance/sync` (`attendance.sync`) and `POST /api/v1/attendance/sync`
+  (`api.v1.attendance.sync`), both under `can:attendance.mark`. Same key+payload+user replays
+  HTTP 200 `status=replayed` without mutation; key reuse with different payload/user or
+  locked/stale/roster-changed registers return HTTP 409 (`idempotency_conflict`,
+  `session_locked`, `session_changed`, `roster_changed`) with base/server revisions and the
+  canonical server session; 422 validation failures are not persisted. Applied syncs upsert
+  records transactionally, cancel pending absence alerts when absent is corrected, queue
+  alerts after commit and audit `attendance.synced`; conflicts audit `attendance.sync_conflict`.
+  The mark page adds an offline card/queue UI, live regions, conflict notice, hidden
+  `base_revision`/`base_session_id` fields and external `public/assets/attendance-offline.js`
+  (`localStorage` key `iems.attendance.queue.v1.<school>-<user>`) that queues offline/network/
+  5xx/auth failures, auto-flushes on `online`/page load, retains conflict/failed entries for
+  explicit discard and is disabled on locked registers. Migration
+  `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` brings totals to 34
+  migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 405 routes
+  (347 web + 55 API v1 + 2 callbacks + 1 CSP report); no new permissions, roles, schedules,
+  dependencies, config or env keys. OpenAPI/SDK cover 55 operations. The service worker still
+  never caches API responses or authenticated HTML, so the mark page must already be open on
+  the device; real browser offline/PWA/service-worker behavior requires manual verification.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -316,9 +339,11 @@ absence SMS and email templates, the student number format and an audit row.
   `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php`), extending
   `predictive_models`/`predictions` without adding tables. Pass 62 adds configurable
   `indicator_definitions` and extends `educational_indicators` with calculation method,
-  responsible unit, performance threshold and threshold direction. Pass 27 adds
-  nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 33 after pass 62; 97 tables) with schema coverage tests. Pass 28 revokes the target user's
+  responsible unit, performance threshold and threshold direction. Pass 63 adds
+  `attendance_sessions.revision` and the `attendance_sync_submissions` table (migrations now
+  34 after pass 63; 98 tables). Pass 27 adds
+  nine composite query-path indexes for aggregate, report, list and audit filters with schema
+  coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -398,7 +423,7 @@ absence SMS and email templates, the student number format and an audit row.
   tests in `AnalyticsCachingTest`.
 - Per-user rate limiters on heavy endpoints (student export 10/min, analytics 20/min,
   reports 30/min) plus API limiters (`api` 60/min, login `api-auth` 5/min per `login|ip`).
-- REST/JSON API v1 (`/api/v1`, 54 routes): Sanctum bearer tokens (expiring, `api`-scoped
+- REST/JSON API v1 (`/api/v1`, 55 routes): Sanctum bearer tokens (expiring, `api`-scoped
   with scheduled pruning since pass 35) with login/logout/logout-all/token list/revoke,
   health check, school/academic/student/staff/attendance/
   exam/LMS/finance/SMS/analytics resources, student and parent portal endpoints including
@@ -410,18 +435,24 @@ absence SMS and email templates, the student number format and an audit row.
   `GET /api/v1/openapi.json` (`throttle:api`, no auth/tenant) generated from the registered
   `api.v1.*` routes with route/security/permission/tenant metadata and live payload schema
   tests. Pass 55 adds the zero-dependency browser client SDK `public/assets/iems-api-client.js`
-  (`IemsApi` 1.0.0, all 54 operations as methods and via `operation()`, bearer/`X-School-Id`
-  headers, `IemsApiError`, timeouts and login/logout token handling); routes and payloads are
-  unchanged.
+  (`IemsApi` 1.0.0, 55 operations after pass 63 adds `attendanceSync`, as methods and via
+  `operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeouts and login/logout token
+  handling); pass 63 adds `POST /api/v1/attendance/sync` and the matching web sync route.
 - PWA baseline (pass 55): static `public/manifest.webmanifest` with relative scope/start URL
   and 192/512/maskable/apple-touch PNG icons, accessible script-free `public/offline.html`, and
   `public/sw.js` registered from `public/assets/app.js` via the manifest-relative URL. The
   service worker precaches/cache-firsts only same-origin static assets under its scope and uses
   a network-first navigation fallback to the offline page; API responses and authenticated
-  HTML are never cached, so no school data is stored offline. All 7 HTML layouts include the
+  HTML are never cached (pass 63 stores only queued attendance registers in browser
+  `localStorage` on the mark page). All 7 HTML layouts include the
   PWA metadata partial; existing CSP already permits `manifest-src 'self'` and
-  `worker-src 'self'`. Service workers require HTTPS or localhost. Offline attendance capture,
-  conflict sync, push notifications and native apps remain future work.
+  `worker-src 'self'`. Service workers require HTTPS or localhost. Pass 63 adds an
+  attendance-only offline capture queue on the mark page (`public/assets/attendance-offline.js`,
+  `localStorage` per school+user, flushing via `/attendance/sync` with revision conflicts and
+  retained conflict/failed entries); the page must already be open on the device because the
+  service worker still never caches API or authenticated HTML. General offline authenticated
+  data storage, push notifications and native apps remain future work, and real browser
+  offline/PWA/service-worker behavior requires manual verification.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -462,12 +493,14 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51942463574` passed all four jobs on commit `d8da04c` (pass 61 CI fix; local
-  suite 371/11425 across 64 classes); pass 62 commits are local/unpushed and CI has not yet
-  been run for pass 62 (local suite 376/11740 across 65 classes; migration verified on fresh
-  MariaDB 10.11 temporary database); previous verified run `51895385805` passed all four jobs
-  (`tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) on commit
-  `e179dd5`, feature pass 60; previous run
+  verified run `51948576654` passed all four jobs on commit `6cb7415` (pass 62; local suite
+  376/11740 across 65 classes); pass 63 commits are local/unpushed and CI has not yet been
+  run for pass 63 (local suite 384/11890 across 66 classes; 34 migrations, 98 tables;
+  migration verified on fresh MariaDB 10.11 temporary database); previous verified runs
+  `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
+  classes) and `51895385805` on commit `e179dd5` (feature pass 60;
+  `tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) passed all
+  four jobs; previous run
   `51838485917` passed all four jobs (`tests` 351/10741, `database` 351/10741 on MariaDB 10.11,
   `lint`, `static`) on commit `641ede4`, passes 56-59; previous pass 54
   run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
@@ -529,7 +562,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **376 tests / 11740 assertions** across 65 classes covering tenancy, RBAC, two-factor
+  **384 tests / 11890 assertions** across 66 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -548,7 +581,9 @@ absence SMS and email templates, the student number format and an audit row.
   forecasts (pass 61), school/multi-school comparative analysis across grades/sections/
   subjects/courses/periods with filters and access boundaries (pass 61), configurable
   indicator definitions and 18-metric educational M&E dashboards with threshold statuses,
-  registration trends, filters and platform overview (pass 62),
+  registration trends, filters and platform overview (pass 62), idempotent conflict-safe
+  offline attendance sync with replay, 409 conflict payloads, retained conflict submissions,
+  post-commit absence alerts/audits and permission/assignment boundaries (pass 63),
   file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
@@ -606,16 +641,23 @@ absence SMS and email templates, the student number format and an audit row.
   remote storage credentials are configured here (K-43 deferred for now); with the default
   `log` mailer email is recorded as `unconfigured` and snapshot delivery reports the honest
   outcome rather than claiming success.
-- Native mobile apps and offline authenticated data/conflict sync/push are not implemented;
-  pass 55 adds a zero-dependency browser client SDK (`public/assets/iems-api-client.js`) and an
-  installable PWA static shell (manifest, icons, static-only service worker and offline
-  fallback; no offline API/authenticated data caching). Only the local-only
+- Native mobile apps, general offline authenticated data storage, push notifications and
+  real-browser PWA/offline verification are not complete: pass 55 adds a zero-dependency
+  browser client SDK (`public/assets/iems-api-client.js`) and an installable PWA static shell
+  (manifest, icons, static-only service worker and offline fallback; no offline
+  API/authenticated data caching), and pass 63 adds attendance-only offline capture with
+  conflict-safe idempotent sync (`POST /attendance/sync`, `POST /api/v1/attendance/sync`,
+  `attendance_sessions.revision`, `attendance_sync_submissions`, mark-page `localStorage`
+  queue). The service worker still never caches API or authenticated HTML, so offline capture
+  requires the mark page to already be open on the device and real browser offline/PWA/
+  service-worker behavior must be verified manually. Only the local-only
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (`tests` 331/9994, `database` 331/9994 on
-  MariaDB 10.11, `lint`, `static`; feature pass 55 latest verified run `51639304688`,
-  commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
+  GitHub in `astawus/astu` and passes all jobs (latest verified pass 62 run `51948576654`
+  on commit `6cb7415`, tests 376/11740 on SQLite and MariaDB 10.11, `lint`, `static`; pass 63
+  is local/unpushed with suite 384/11890 across 66 classes and CI not yet run; feature pass 55
+  run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
   `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run
   `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,
   commit `cba2ed3`, tests 299/7145; previous pass 51 run `51335504811`,

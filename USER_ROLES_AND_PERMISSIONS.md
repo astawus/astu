@@ -140,7 +140,15 @@ one school.
   (`indicators.definitions.store/update/destroy/restore`) reuse `indicators.manage`; and the
   platform M&E overview (`GET /platform/reports/monitoring`,
   `platform.reports.monitoring`) requires `platform.reports.view` (`throttle:reports`). No
-  seeder re-run is required (catalogue remains 89 permissions / 17 roles).
+  seeder re-run is required (catalogue remains 89 permissions / 17 roles). Pass 63 (offline
+  attendance capture with conflict-safe sync) changes no permissions, roles or grants:
+  `POST /attendance/sync` (`attendance.sync`) and `POST /api/v1/attendance/sync`
+  (`api.v1.attendance.sync`) both use the existing `attendance.mark` permission. Unprivileged
+  teachers must still have a matching teacher profile and section/subject assignment (403
+  otherwise); section-wide sync marking is inferred for holders of `attendance.approve`,
+  `attendance.lock` or `school.settings.manage`; missing tenant context is 403 and
+  unauthenticated requests return 401. No seeder re-run is required (catalogue remains 89
+  permissions / 17 roles).
 
 ## 2. Role catalogue
 
@@ -239,7 +247,10 @@ holds lock + correct, and `school_admin` receives all three via its school-scope
 `attendance.lock`, `attendance.reports`, `sms.view`, `sms.retry`, `sms.configure`,
 `sms.campaigns`
 
-`sms.view` gates the SMS outbox and campaign list/detail screens; `sms.campaigns` gates
+Pass 63 adds no attendance permission: `attendance.mark` covers both the register form
+(`attendance.mark`/`attendance.store`) and conflict-safe offline sync (`attendance.sync` web
+and `api.v1.attendance.sync` API, both requiring a matching teacher assignment unless the user
+holds `attendance.approve`, `attendance.lock` or `school.settings.manage`). `sms.view` gates the SMS outbox and campaign list/detail screens; `sms.campaigns` gates
 creating/previewing/saving/scheduling/dispatching/deleting SMS campaigns. `principal` and
 `ict_admin` hold `sms.campaigns` (plus `sms.view` for `ict_admin`); `school_admin` receives
 it via its school-scoped wildcard. Per-school bulk campaign switch and rate limits
@@ -359,6 +370,8 @@ only IDs present in the allowed-recipient list.
 | Verify guardian | `students.guardians.verify` | `guardians.manage` |
 | Create student portal account | `students.account` | `students.edit` |
 | Mark attendance | `attendance.mark`, `attendance.store` | `attendance.mark` |
+| Sync offline attendance (web) | `attendance.sync` (`POST /attendance/sync`, JSON, CSRF) | `attendance.mark` (pass 63; same contract as API sync, teacher assignment or `attendance.approve`/`attendance.lock`/`school.settings.manage`) |
+| Sync offline attendance (API) | `api.v1.attendance.sync` (`POST /api/v1/attendance/sync`, bearer token + school context) | `attendance.mark` + `api` ability (pass 63; idempotent replay 200, 409 conflict codes, 422 validation not persisted) |
 | Lock register | `attendance.sessions.lock` | `attendance.lock` |
 | Approve correction | `attendance.corrections.review` | `attendance.approve` |
 | View attendance reports and attendance/absenteeism analysis | `attendance.reports` | `attendance.reports` (pass 60 adds period modes, breakdowns, follow-up thresholds, accessible charts) |
@@ -479,7 +492,13 @@ definitions index uses `analytics.view` on `/indicators/definitions`, definition
 create/update/delete/restore use `indicators.manage` with tenant-scoped cross-school 404s and
 audits `indicator_definition.created/updated/deleted/restored`, and the platform M&E overview
 uses `platform.reports.view` on `/platform/reports/monitoring` with 403 for school-scoped
-admins.
+admins. Pass 63 likewise adds no permission or role: web `POST /attendance/sync`
+(`attendance.sync`) and API `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`) both
+use `attendance.mark`, enforce teacher section/subject assignment unless the user holds
+`attendance.approve`/`attendance.lock`/`school.settings.manage` (or a wildcard/privileged
+school role), require tenant context (403 unauthorised/tenant-less, 401 unauthenticated), and
+return 409 conflicts (`session_locked`, `session_changed`, `roster_changed`,
+`idempotency_conflict`) or 422 validation errors without changing permissions.
 
 ### REST/JSON API v1 (`/api/v1`)
 
@@ -495,7 +514,7 @@ never grants more than the user's roles. Token routes (`login`, `logout`, `logou
 | `/api/v1/academic/*` | `academic.view` |
 | `/api/v1/students`, `/students/{student}` | `students.view`; `/students/{student}/results` also `results.view` |
 | `/api/v1/teachers`, `/api/v1/staff` | `teachers.view`, `staff.view` |
-| `/api/v1/attendance/*` | `attendance.view` |
+| `/api/v1/attendance/*` | `attendance.view` for session/student reads; `POST /api/v1/attendance/sync` uses `attendance.mark` (pass 63; assignment/privileged capability checks, idempotent replay/409 conflicts/422 validation) |
 | `/api/v1/exams`, `/exams/{exam}` | `exams.view` (teachers limited to taught sections unless holding approve/lock/publish) |
 | `/api/v1/lms/courses`, `/courses/{course}` | `lms.view` (draft visibility requires `lms.manage`/`lms.courses.publish`/ownership/instructor) |
 | `/api/v1/finance/invoices*`, `/finance/payments` | `finance.view` |
@@ -521,7 +540,9 @@ handling rather than a permission.
 Pass 54 adds no permission or role changes; its public OpenAPI contract endpoint requires no
 permission. Pass 55 adds no permission or role changes either; the browser SDK and PWA
 static shell are static assets, the service worker never caches API or authenticated HTML,
-and the SDK sends bearer/`X-School-Id` headers under the same API auth rules. See
+and the SDK sends bearer/`X-School-Id` headers under the same API auth rules. Pass 63 adds
+`POST /api/v1/attendance/sync` (`api.v1.attendance.sync`, `attendance.mark`) with no
+permission/role change; the browser SDK now covers 55 operations. See
 `API_DOCUMENTATION.md` §8-9.
 
 ## 5. Adding or changing access

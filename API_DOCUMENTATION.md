@@ -5,17 +5,20 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (346 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (347 routes; JSON responses are also returned by the web attendance
+   sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
-   `routes/api.php` (54 routes), documented in Section 8. It uses Laravel Sanctum
+   `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
    middleware and named rate limiters. Pass 54 adds a public machine-readable OpenAPI
    3.1.0 contract at `GET /api/v1/openapi.json` (`api.v1.openapi`, `throttle:api`), built
    from the registered `api.v1.*` routes by `App\Services\OpenApiSpecification`; this
    document and `php artisan route:list` remain the human-readable contract. Pass 55 adds
    the zero-dependency browser client SDK `public/assets/iems-api-client.js` (`IemsApi`
-   1.0.0, all 54 operations) and an installable PWA static shell; these are static
-   front-end assets with no API route or payload changes (see §8.7).
+   1.0.0, currently 55 operations after pass 63) and an installable PWA static shell; these
+   are static front-end assets with no build step (see §8.7). Pass 63 adds offline
+   attendance capture and conflict-safe idempotent sync at `POST /attendance/sync` and
+   `POST /api/v1/attendance/sync` (see §7.4, §8.3 and §8.7).
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -32,8 +35,15 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **403 routes** (346 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 62 added 7 web routes (`GET /analytics/monitoring`
+Authoritative non-vendor route totals: **405 routes** (347 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 63 added 1 web route `POST /attendance/sync`
+(`attendance.sync`, `can:attendance.mark`) and 1 API v1 route `POST /api/v1/attendance/sync`
+(`api.v1.attendance.sync`, `can:attendance.mark`) backed by shared `AttendanceSyncService` and
+`AttendanceSyncRequest`, plus migration
+`2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` adding
+`attendance_sessions.revision` and `attendance_sync_submissions` (34 migrations = 31
+application + 3 framework, 98 tables); no permission or role changes (still 89/17). Pass 62
+added 7 web routes (`GET /analytics/monitoring`
 `analytics.monitoring` under `analytics.view`/`throttle:analytics`; `GET
 /platform/reports/monitoring` `platform.reports.monitoring` under
 `platform.reports.view`/`throttle:reports`; `GET /indicators/definitions`
@@ -247,7 +257,13 @@ adds the educational M&E dashboard and configurable indicator definitions, adds 
 `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extending
 `educational_indicators` and creating `indicator_definitions` (33 migrations = 30
 application + 3 framework, 97 tables), and changes no permission, role (still 89/17) or API
-v1 route/payload.
+v1 route/payload. Pass 63 adds 1 web route and 1 API v1 route (`POST /attendance/sync` and
+`POST /api/v1/attendance/sync`, both under `can:attendance.mark`; 347 web, 55 API v1, 405
+non-vendor routes total), adds migration
+`2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` (`attendance_sessions.revision`
+and `attendance_sync_submissions`; 34 migrations = 31 application + 3 framework, 98 tables),
+adds the sync operation and conflict/response schemas to the OpenAPI contract and SDK (55
+operations), and changes no permission or role (still 89/17).
 
 ## 2. Authentication model
 
@@ -521,6 +537,7 @@ flash message/audit, and rejected requests do not touch attendance.
 | --- | --- | --- | --- |
 | GET | `/attendance/mark` | `attendance.mark` | attendance.mark |
 | POST | `/attendance` | `attendance.store` | attendance.mark |
+| POST | `/attendance/sync` | `attendance.sync` | attendance.mark (JSON; pass 63 offline sync) |
 | GET | `/attendance/sessions` | `attendance.sessions` | attendance.view |
 | GET | `/attendance/sessions/{session}` | `attendance.sessions.show` | attendance.view |
 | POST | `/attendance/sessions/{session}/lock` | `attendance.sessions.lock` | attendance.lock |
@@ -542,6 +559,20 @@ flash message/audit, and rejected requests do not touch attendance.
 Attendance payload: `section_id` (required), `subject_id?`, `date` (required, not future),
 `session_label?`, `remarks[student_id]?`, `statuses[student_id]` (required array, values
 `present|absent|late|excused`).
+
+Offline attendance sync (`POST /attendance/sync`, `attendance.sync`, `can:attendance.mark`;
+same payload/response contract as the API v1 route in §8.3): the mark page embeds hidden
+`base_revision`/`base_session_id` from the current session and loads external
+`public/assets/attendance-offline.js`. The script queues one register per school+user in
+`localStorage` (`iems.attendance.queue.v1.<school>-<user>`), sends CSRF-protected JSON to
+`/attendance/sync`, flushes on reconnect/page load, updates the hidden revision/session
+fields after sync, redirects to the session page after an immediate online save, and retains
+conflict/failed entries with an explicit "Discard offline entry" action. Online web saves
+(`attendance.store`), locks and approved corrections increment `attendance_sessions.revision`
+so stale offline captures conflict rather than overwrite newer data. Web registration
+requires `attendance.mark`; unprivileged teachers must have a matching teacher profile and
+section/subject assignment, and section-wide marking for privileged staff is inferred from
+`attendance.approve`, `attendance.lock` or `school.settings.manage`.
 
 SMS campaign payload: `name` (required, ≤150), `body` (required, ≤1000), `audience`
 (`parents|teachers|staff|students`), optional filters `grade_level_id`, `section_id`
@@ -960,8 +991,9 @@ User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`,
 
 | Method | URI | Permission | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/attendance/sessions/{session}` | `attendance.view` | Session with register records |
+| GET | `/api/v1/attendance/sessions/{session}` | `attendance.view` | Session with register records, `revision` and resolved records via `AttendanceSessionPresenter::detail()` |
 | GET | `/api/v1/attendance/students/{student}` | `attendance.view` | Paginated attendance records + totals/percentage |
+| POST | `/api/v1/attendance/sync` | `attendance.mark` | Pass 63 idempotent offline capture sync. Payload: `idempotency_key` (required, max 100, `^[A-Za-z0-9._:-]+$`), `base_revision` (required integer ≥0, 0 for a new register), `base_session_id?`, `section_id` (same school), `subject_id?` (same school), `date` (required, not after today), `session_label?` (≤40), `remarks[student_id]?` (≤255), `statuses[student_id]` (required non-empty, `present|absent|late|excused`). Returns HTTP 200 `{message, data: {status: applied|replayed, replayed, created, idempotency_key, alerts: {queued, skipped, in_app}, session}}`; replaying the same key+payload+user returns the prior result with `status: replayed` without mutating records. Conflicts return HTTP 409 `{message, code, base_revision, server_revision, server_session}` with `code` one of `session_locked`, `session_changed`, `roster_changed`, `idempotency_conflict`; conflict submissions are retained. Validation failures return 422 (including missing current academic year, ungraded section or foreign-school students/unknown section) and are not persisted, so a corrected request may reuse its key. Unprivileged teachers require a matching teacher profile and section/subject assignment (403 otherwise); missing tenant context returns 403 and unauthenticated requests 401 |
 | GET | `/api/v1/exams` | `exams.view` | Paginated exams; teachers limited to sections they teach unless they hold `exams.approve`, `exams.lock` or `exams.publish` |
 | GET | `/api/v1/exams/{exam}` | `exams.view` | Exam with marks/analysis; same teacher restriction |
 | GET | `/api/v1/lms/courses` | `lms.view` | Paginated (`per_page` default 15, max 100); filters `category_id`, `type`, `status`, `q`; users without `lms.manage`/`lms.courses.publish` see published courses (teachers also see courses they instruct) |
@@ -1036,15 +1068,19 @@ component schemas/responses, `bearerAuth` (`http`/`bearer`) security on secured 
 on secured routes and `404` where path parameters exist. `OpenApiSpecificationTest`
 verifies the endpoint/CSP headers and document structure, full route/security/permission
 metadata coverage, `$ref` resolution and unique operation IDs/path parameters, live error
-schemas and live success payload schemas for all 54 operations. No API v1 payload,
-permission, migration or schema changed in pass 54.
+schemas and live success payload schemas for all 55 operations (5 tests / 1831 assertions).
+Pass 54 introduced the contract; pass 63 adds `POST /api/v1/attendance/sync` plus
+`AttendanceSyncRequest`, `AttendanceSyncResponse`, `AttendanceSyncAlerts` and
+`AttendanceSyncConflictResponse` schemas (409 conflict code enum) and includes `revision`
+in the shared session detail schema (`OpenApiSpecificationTest` now 5/1831).
 
 ### 8.7 Browser client SDK and PWA shell (pass 55)
 
 `public/assets/iems-api-client.js` is a zero-dependency UMD script (global `IemsApi` in
-browsers, `module.exports` in CommonJS) version `1.0.0` covering all 54 API v1 operations
-from `/api/v1/openapi.json`. No dependency or build step is required; load it with a normal
-external/nonce'd script tag or in Node/modern runtimes.
+browsers, `module.exports` in CommonJS) version `1.0.0` covering all 55 API v1 operations
+from `/api/v1/openapi.json` (pass 63 adds `attendanceSync` for `POST /attendance/sync`). No
+dependency or build step is required; load it with a normal external/nonce'd script tag or
+in Node/modern runtimes.
 
 ```js
 const api = new IemsApi({
@@ -1062,7 +1098,7 @@ const api = new IemsApi({
 - Instance methods: `request(method, path, options)`, `operation(operationId, options)`,
   `setToken(token)`, `setSchoolId(schoolId)`, `getToken()`, plus one method per OpenAPI
   `operationId` (e.g. `authLogin()`, `authMe()`, `studentsIndex()`, `studentsShow()`,
-  `financePaymentsVerify()`, `portalStudentInvoicesIndex()`). Static members:
+  `financePaymentsVerify()`, `portalStudentInvoicesIndex()`, `attendanceSync()`). Static members:
   `IemsApi.version` (`1.0.0`), `IemsApi.operations` (frozen `operationId => {method, path}`
   map), `IemsApi.IemsApiError` and `IemsApi.IemsApi`.
 - Per-call options: `params` (path placeholders substituted with `encodeURIComponent`;
@@ -1093,9 +1129,17 @@ are static files included by `resources/views/partials/pwa.blade.php` in all 7 H
 and registered from `public/assets/app.js`. The service worker caches only same-origin GET
 static assets (`assets/`, `vendor/`) under its scope and uses a network-first navigation
 fallback to `offline.html`; API requests (`/api/`) and authenticated HTML are never cached.
-Service workers require HTTPS or localhost. There is no offline data store, offline
-attendance capture, conflict resolution, push notification flow or native wrapper.
-`ClientSdkTest` (3/65) and `PwaBaselineTest` (5/93) cover the SDK and static PWA baseline.
+Service workers require HTTPS or localhost. Pass 63 adds an attendance-only offline capture
+queue (`public/assets/attendance-offline.js`) on the mark page, backed by `localStorage`
+(`iems.attendance.queue.v1.<school>-<user>`) and the conflict-safe sync endpoint; it queues
+when offline or on network/5xx/auth failure, auto-flushes on `online`/page load, retains
+conflict/failed entries for explicit discard, and requires the mark page to already be open
+on that device because the service worker still never caches API responses or authenticated
+HTML. There is still no general offline authenticated data store, offline course/exam
+content cache, push notification flow or native wrapper, and real browser PWA/offline/
+service-worker behavior requires manual verification. `ClientSdkTest` (3/66) and
+`PwaBaselineTest` (5/94, now syntax-checking `attendance-offline.js`) cover the SDK and
+static PWA baseline.
 
 ## 9. Webhooks and callbacks
 
@@ -1221,9 +1265,9 @@ php artisan route:list --except-vendor
 | 401 | JSON/web request without a valid session/token; suspended API user; revoked or expired token | HTML/JSON |
 | 403 | Missing permission, missing `api` token ability, cross-school record via explicit check, portal ownership failure, platform admin API without school context, forced password change, API login for privileged account without 2FA | HTML/JSON |
 | 404 | Unknown route, cross-tenant implicit binding, inactive school page, unknown callback integration, unmatched SMS callback | HTML/JSON |
-| 409 | API action on already-paid invoice/conflicting state | JSON |
+| 409 | API action on already-paid invoice/conflicting state; attendance sync conflicts (`session_locked`, `session_changed`, `roster_changed`, `idempotency_conflict`, with `base_revision`/`server_revision`/`server_session`) | JSON |
 | 419 | Missing/expired CSRF token | HTML error page |
-| 422 | Validation failure; invalid state transitions (verify/reject/release); API login failure or missing/invalid `two_factor_code`; unsupported webhook payload/ambiguous integration | HTML/JSON |
+| 422 | Validation failure (including attendance sync payload errors, missing current academic year, ungraded section or foreign-school students); invalid state transitions (verify/reject/release); API login failure or missing/invalid `two_factor_code`; unsupported webhook payload/ambiguous integration | HTML/JSON |
 | 423 | Locked attendance register | HTML |
 | 429 | Rate limited: login (5 attempts/60 s per login+IP), API `api` limiter (60/min), 2FA failures (5/60 s per user+IP), or named web per-user limiters `exports` (10/min), `analytics` (20/min), `reports` (30/min) | HTML/JSON |
 | 500 | Unhandled exception (check `storage/logs/laravel.log`) | HTML error page |
