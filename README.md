@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**351 tests / 10741 assertions**, 61 classes). Real SMS delivery and real online
+> passes (**362 tests / 11032 assertions**, 63 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -138,6 +138,15 @@ absence SMS and email templates, the student number format and an audit row.
   idempotency and honest delivery states; per-school SMS provider configuration; school-scoped
   email templates, queued email delivery with retries and honest `email_logs`
   (`queued`/`sent`/`failed`/`unconfigured`) plus a Settings test-email form and recent log.
+  Pass 60 expands `GET /attendance/reports` (and adds `GET /attendance/reports/export`) with
+  daily, weekly, monthly, term, annual and custom-range periods, summary rates that keep
+  present and late separate (`rate = (present + late) / total`, `absence_rate = absent /
+  total`), absenteeism breakdowns by subject, section, grade and school, configurable
+  per-school follow-up thresholds (attendance below 75%, absence above 20%, or 3 consecutive
+  absence days by default; consecutive trigger disabled at 0), flagged-student follow-up
+  lists with reasons and links to student monitoring, accessible daily and period trend
+  charts with data tables, guarded CSV/PDF exports and cross-school attendance comparison on
+  platform reports.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -234,9 +243,15 @@ absence SMS and email templates, the student number format and an audit row.
   attachment and/or off-site disk upload with `.sha256` sidecars, honest statuses and audits
   (`REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`). Pass 51 adds explicit finance adjustment
   ledger records (`finance_adjustments`, `finance.adjust` permission, two web routes, no
-  automatic payment/invoice mutation). Pass 27 adds
+  automatic payment/invoice mutation). Pass 60 adds student academic performance monitoring
+  (`/analytics/students`, `/analytics/students/{student}` under `analytics.view`): a filterable
+  student list with selected-year averages and attendance, and an individual dashboard joining
+  approved published subject/exam results, term and annual averages, attendance/absenteeism
+  and streaks, assignment completion, LMS activity and course progress, enrolment history,
+  promotion decisions and multi-year/multi-term history with an accessible trend chart and
+  table. Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 30 after pass 59; 96 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 30 after pass 59; 96 tables; pass 60 made no schema change) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -441,7 +456,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **351 tests / 10741 assertions** across 61 classes covering tenancy, RBAC, two-factor
+  **362 tests / 11032 assertions** across 63 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -451,7 +466,10 @@ absence SMS and email templates, the student number format and an audit row.
   (pass 57), expanded parent monitoring portal breadth and guardian boundaries (pass 58),
   school-fee/LMS billing separation, configurable LMS fee lifecycle/policies, optional-course
   pricing, exemption CRUD, payment/access safeguards preserving compulsory materials and
-  separate finance reporting (pass 59),
+  separate finance reporting (pass 59), individual student academic performance monitoring
+  across results, attendance, assignments, LMS progress, enrolment and promotion history, and
+  attendance/absenteeism period reports, configurable follow-up thresholds, trend charts and
+  CSV/PDF exports with cross-school comparison (pass 60),
   file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,

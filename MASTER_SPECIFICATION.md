@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42)
+Last updated: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44)
 
 ## 1. Vision
 
@@ -90,7 +90,14 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Registers can be locked; later changes require an approval workflow.
 - Correction requests record old/new status, reason and reviewer; approval updates the
   record and either cancels a pending absence alert (non-absent) or queues one (absent).
-- Attendance reports per period, per section, per student.
+- Attendance reports per period, per section, per student (expanded in pass 60, section 3.48):
+  daily, weekly, monthly, term, annual and custom periods; present/late kept separate while
+  both count as attended (`rate = (present + late) / total`, `absence_rate = absent / total`);
+  subject/section/grade/school absenteeism breakdowns; configurable per-school follow-up
+  thresholds (defaults 75% attendance / 20% absence / 3 consecutive absence days, `0`
+  disabling the streak trigger); follow-up student lists with reasons; accessible daily and
+  period trend charts with data tables; guarded CSV and PDF downloads; multi-school
+  comparison on platform reports.
 
 ### 3.5 Absence SMS
 
@@ -266,7 +273,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 - Educational indicators table for externally supplied indicators with explicit data
   quality flags.
 - Platform reports aggregate schools for super/multi-school administrators; CSV export for
-  school reports.
+  school reports. Pass 60 adds a date-range attendance/absence-rate and flagged-student
+  comparison per school (default last 30 days, reversed dates swapped).
+- Student academic performance monitoring (pass 60, section 3.48): filterable/paginated
+  student list (`/analytics/students`) with selected-year averages and attendance, and an
+  individual dashboard (`/analytics/students/{student}`) combining approved/published subject
+  results, examination scores, term and annual averages, attendance/absenteeism and streaks,
+  assignment completion, LMS activity/course progress, enrolment history, promotion
+  decisions, multi-year/multi-term historical comparisons and an accessible trend chart with
+  a data table.
 
 ### 3.11 Portals and public site
 
@@ -1602,6 +1617,62 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   database; `pint` clean, `view:cache` compiled and cleared. CI run 51838485917 passed all four jobs including MariaDB 10.11.
   Manual WCAG/PDF audits and live provider credentials remain outstanding.
 
+### 3.48 Student academic performance monitoring and attendance/absenteeism analysis (modules 43 and 44, pass 60)
+
+- Module 43 adds `StudentPerformanceMonitoringService::dashboard()` and
+  `StudentMonitoringController` with two tenant-scoped web routes under existing
+  `analytics.view`/`throttle:analytics`: `GET /analytics/students`
+  (`analytics.students.index`, search/grade/section/status/year filters, pagination, batch
+  selected-year averages/attendance) and `GET /analytics/students/{student}`
+  (`analytics.students.show`, explicit school and tenant checks, academic-year selection with
+  404 for unknown/other-school years). The dashboard integrates approved/published subject
+  results and examination scores (via `ResultService`), term and annual averages, attendance
+  and absenteeism summaries with consecutive-absence streaks (via
+  `AttendanceAnalysisService::studentAttendance()`), assignment completion and LMS activity/
+  course progress (via `ParentPortalService`), enrolment history, promotion decisions,
+  multi-year/multi-term historical comparisons and trend data. Views
+  `resources/views/analytics/students/{index,show}.blade.php` are CSP-safe with an accessible
+  Chart.js trend canvas (`studentPerformanceChart`) and `studentTrendData` table; links are
+  added from the analytics index, sidebar and student results page. Unpublished marks remain
+  excluded.
+- Module 44 adds `AttendanceAnalysisService` (`resolvePeriod()`, `thresholds()`,
+  `followupEvaluation()`, `analyze()`, `studentAttendance()`, `compareSchools()`,
+  `longestConsecutiveAbsences()`). Period precedence: explicit valid `period` wins;
+  otherwise `from`/`to` implies `custom`; `date` implies `daily`; empty defaults to
+  `monthly`. Monthly accepts `YYYY-MM` or month-to-date; term/annual use selected/current
+  term/year dates (or anchor-month fallback when none is configured); reversed ranges are
+  swapped; explicit other-school term/year returns 404. School thresholds in
+  `School->settings` are `attendance_followup_min_rate` (default 75),
+  `attendance_followup_absence_rate` (default 20) and
+  `attendance_followup_consecutive_absences` (default 3; `0` disables the streak trigger),
+  safely parsed/clamped with empty/non-numeric values falling back to defaults. Summaries
+  keep `present` and `late` separate (`rate = (present + late) / total`,
+  `absence_rate = absent / total`), sort per-student rows lowest rate first and produce
+  subject/section/grade/daily/trend (monthly buckets for term/annual) breakdowns plus
+  follow-up reasons.
+- `AttendanceController@reports` (`GET /attendance/reports`, `attendance.reports`) renders
+  period/anchor/month/from/to/year/term/grade/section/subject/student filters, summary and
+  rate cards, a follow-up table with reasons and monitoring links, per-student and breakdown
+  tables, accessible `attendanceChart`/`dailyBreakdown` and `attendanceTrendChart`/
+  `trendBreakdown`. `GET /attendance/reports/export`
+  (`attendance.reports.export`, `attendance.reports`, `throttle:exports`) streams CSV or
+  downloads DomPDF (`format=csv|pdf`, unknown format 404) using
+  `resources/views/attendance/pdf/reports.blade.php`.
+- School Settings add optional validated threshold fields (`0-100` rates, `0-365`
+  consecutive days), preserving previous/default values when omitted, with labelled inputs
+  and a read-only summary. `PlatformReportController@index` uses `compareSchools()` with
+  optional `from`/`to` filtering (default last 30 days, reversed dates swapped) to add
+  attendance/absence rates and flagged-student columns alongside finance/SMS summaries.
+- New `StudentPerformanceMonitoringTest` **4 tests / 109 assertions** and
+  `AttendanceAnalysisTest` **7 tests / 147 assertions**; updated `SecurityHeadersTest`
+  (13/471, excludes DomPDF-only `attendance/pdf` from the CSP inline-style scan) and
+  `AccessibilityTest` (17/1800). Full suite **362 tests / 11032 assertions** across 63
+  classes; **393 routes** (336 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations
+  (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17
+  roles and 9 schedules unchanged; 143 Blade views; no schema/permission/dependency/config/env
+  changes. `pint` clean, `view:cache` compiled and cleared; CI for pass 60 not yet run.
+  Manual WCAG/PDF audits and live provider credentials remain outstanding.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1609,8 +1680,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets; pass 55 PWA static manifest/service-worker assets use the existing `manifest-src 'self'`/`worker-src 'self'` CSP and the service worker never caches `/api/` responses or authenticated HTML |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only; pass 60 attendance aggregates read recorded registers only, keep present and late separate while counting late as attended in the rate, and derive follow-up flags from configured thresholds without mutating attendance records |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims; pass 60 labels attendance follow-up flags as indicators from recorded registers and configured thresholds rather than disciplinary actions, and renders honest empty states when terms/marks/registers are absent |
 | Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |

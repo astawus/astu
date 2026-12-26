@@ -119,7 +119,13 @@ one school.
   no permissions, roles or grants: the 4 new fee-exemption web routes
   (`finance.exemptions.index/store/toggle/destroy`) reuse the existing `finance.manage`
   permission, and `GET /finance/reports` keeps `finance.reports`; so no seeder re-run is
-  required (catalogue remains 89 permissions / 17 roles).
+  required (catalogue remains 89 permissions / 17 roles). Pass 60 (student performance
+  monitoring and attendance/absenteeism analysis) changes no permissions, roles or grants:
+  the 2 student monitoring routes (`analytics.students.index/show`) reuse `analytics.view`,
+  the attendance report export route (`attendance.reports.export`) reuses `attendance.reports`
+  (the report page keeps `attendance.reports`), and platform cross-school attendance
+  comparison remains under `platform.schools.view` on `/platform/reports`; so no seeder
+  re-run is required (catalogue remains 89 permissions / 17 roles).
 
 ## 2. Role catalogue
 
@@ -333,6 +339,10 @@ only IDs present in the allowed-recipient list.
 | Mark attendance | `attendance.mark`, `attendance.store` | `attendance.mark` |
 | Lock register | `attendance.sessions.lock` | `attendance.lock` |
 | Approve correction | `attendance.corrections.review` | `attendance.approve` |
+| View attendance reports and attendance/absenteeism analysis | `attendance.reports` | `attendance.reports` (pass 60 adds period modes, breakdowns, follow-up thresholds, accessible charts) |
+| Export attendance reports (CSV/PDF) | `attendance.reports.export` | `attendance.reports` (pass 60; `format=csv|pdf`, `throttle:exports`) |
+| View student performance monitoring list/dashboard | `analytics.students.index`, `analytics.students.show` | `analytics.view` (pass 60; tenant/cross-school guards) |
+| View cross-school attendance comparison | `platform.reports` | `platform.schools.view` (pass 60 adds date-range attendance/absence rates and flagged students) |
 | Save staff attendance / record and review leave | `staff.attendance.store`, `staff.leave.store/review` | `staff.manage` |
 | Lock staff attendance date | `staff.attendance.lock` | `staff.attendance.lock` |
 | Request staff attendance correction | `staff.attendance.corrections.store` | `staff.attendance.correct` |
@@ -423,6 +433,14 @@ for cross-school/unknown students or invalid report-card periods, and audits
 retain only `messages.use`/`certificates.view` (no `lms.view`), so direct e-library downloads
 are hidden. Staff-side message compose (`GET /messages/create?to={id}`) prefills only
 recipient IDs present in `MessageRecipientService::allowedRecipients()`.
+
+Pass 60 adds student monitoring (`analytics.students.index/show`, existing `analytics.view`)
+and attendance report/export surfaces (`attendance.reports` / `attendance.reports.export`
+route access, while the report page keeps `attendance.reports`); `/platform/reports`
+cross-school attendance comparison remains under `platform.schools.view`. Student monitoring
+list/show enforce tenant and explicit school checks with 404 for unknown/cross-school
+students or academic years; attendance report exports accept `format=csv|pdf` and return 404
+for unknown formats. No permission or role was added for pass 60.
 
 ### REST/JSON API v1 (`/api/v1`)
 

@@ -32,8 +32,11 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **390 routes** (333 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 59 added 4 fee-exemption web routes
+Authoritative non-vendor route totals: **393 routes** (336 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 60 added 3 web routes
+(`analytics.students.index`, `analytics.students.show` under `analytics.view`/`throttle:analytics`
+and `attendance.reports.export` under `attendance.reports`/`throttle:exports` CSV/DomPDF)
+with no API v1 route additions; pass 59 added 4 fee-exemption web routes
 (`finance.exemptions.index/store/toggle/destroy`, under `finance.manage`) with no API v1
 route additions; `GET /api/v1/portal/student/courses` additively includes LMS fee policy
 and access metadata, and portal/API invoice actions enforce same-school ownership. Pass 58
@@ -208,7 +211,11 @@ scholarship columns; 30 migrations, 96 tables), adds 4 fee-exemption web routes
 (`finance.exemptions.index/store/toggle/destroy` under existing `finance.manage`; 333 web,
 390 non-vendor routes total), and changes no API v1 route, permission or role; `GET
 /api/v1/portal/student/courses` gains additive `lms_fee_status`, `lms_policy` and per-course
-`access` fields.
+`access` fields. Pass 60 adds 3 web routes (`analytics.students.index`, `analytics.students.show`
+under `analytics.view`/`throttle:analytics`; `attendance.reports.export` under
+`attendance.reports`/`throttle:exports`, `format=csv|pdf`, unknown format 404; 336 web, 393
+non-vendor routes total), changes no schema (still 30 migrations, 96 tables), no permission or
+role (still 89/17) and no API v1 route or payload.
 
 ## 2. Authentication model
 

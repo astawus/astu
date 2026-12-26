@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-25 (feature pass 59 - school-fee/LMS billing separation, configurable LMS fee policy and separate finance reporting, modules 40 and 42) - Test suite: `php artisan test --compact` **351 passed, 10741 assertions** across 61 classes on SQLite locally (CI MariaDB verified through pass 55; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59); 390 routes (333 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
+Last verified: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44) - Test suite: `php artisan test --compact` **362 passed, 11032 assertions** across 63 classes on SQLite locally (CI MariaDB verified through pass 59; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59); 393 routes (336 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
 
 Status legend:
 
@@ -106,6 +106,8 @@ Status legend:
 | 84 | Parent monitoring portal breadth and guardian boundaries (pass 58) | **Verified** | New `ParentPortalService` and expanded `Portal\ParentPortalController` add 9 child-scoped web routes (`report-card`, `timetable`, `assignments`, `learning`, `resources`, `payments`, `announcements`, `teachers`, `notifications`) covering linked children, student profiles, results/report-card PDFs, attendance history/filtering, timetables, assignments, LMS learning engagement, library/e-library resource summaries and loans, payment obligations/history, school announcements, teacher communication links, and guardian SMS notification history/status. Every route verifies the authenticated guardian is linked to the requested child (403 for unrelated students, 404 for cross-school/unknown), checks the tenant, and audits `portal.parent.child_accessed`; invalid report-card year/term filters return 404. Parents keep only `messages.use`/`certificates.view` (no `lms.view`), so e-library downloads are not offered to parents; message compose prefills only recipients present in `MessageRecipientService::allowedRecipients()`. New `LmsMaterial::subject()`/`gradeLevel()` relations support material display. New `ParentPortalExperienceTest` **5 tests / 179 assertions**; full suite 343/10490 across 60 classes; 386 routes (329 web + 54 API v1 + 2 callbacks + 1 CSP report); 29 migrations, 95 tables, 80 models, 35 factories, 89 permissions, 17 roles, 9 schedules; no migration/dependency/config changes |
 | 85 | School-fee/LMS billing separation, LMS fee lifecycle/policies and payment/access safeguards (module 40, pass 59) | **Verified** | New migration `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `courses.optional_pricing_enabled`, `fee_structures.effective_date`, invoice `course_id`/`fee_category`/`billing_period`/`discount_amount`/`scholarship_amount` (+ `invoices_student_category_course_index`) and `fee_exemptions` (30 migrations = 27 app + 3 framework, 96 tables); new `FeeExemption` model/factory (`lms_access`, `optional_course`, `school_fees`, `all`). Fee types cover admission/tuition/registration/examination/laboratory/library/transport/boarding/uniform/lms/other; structures support effective dates. `FinanceService::generateInvoices()` skips future structures, separates LMS access fees (`category=lms`, `fee_category=lms_access`, `LMS-` numbering) from school fees, applies active exemptions/discounts/scholarships, marks zero-payable invoices paid and never rewrites existing invoices. School Settings configure the LMS access fee (default 500 ETB), enabled switch, billing period (`one_time`/`monthly`/`per_semester`/`annual`/`other`), effective/due dates, due days, grace/validity days, renewal, suspension rule (`suspend_after_grace`/`immediate`/`none`), refund policy (`administrative_review`/`no_refund`/`pro_rata`), LMS/school-fee discounts, optional-course billing and compulsory-material exemption; `LmsAccessService` evaluates lifecycle/access states with period-window cycle roll-forward. Access requires active student, active/authorised school, published same-school grade-eligible course, active enrolment where applicable, verified payment/validity where applicable and exemptions; pending/manual/online payments never unlock, only payment-gated denials create invoices, compulsory school-provided materials stay accessible without LMS payment, and opted-in/public paid courses create independent `optional_course` invoices; tenant-scoped audited exemption CRUD (`finance.exemptions.*`, `finance.manage`), portal/API same-school invoice guards, additive API student-courses fee/access fields. New `BillingPolicyAndReportingTest` **8 tests / 204 assertions**; full suite 351/10741 across 61 classes; 390 routes (333 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations, 96 tables, 81 models, 36 factories, 89 permissions, 17 roles, 9 schedules unchanged; no new permissions/roles/dependencies/config/env keys |
 | 86 | Separate finance reporting (module 42, pass 59) | **Verified** | `Finance\FeeController@reports()` (`GET /finance/reports`, `finance.reports`) and `finance/reports.blade.php` add mutually exclusive revenue streams (school fees, LMS access, optional course, registration, other, total without double counting), billed/collected/outstanding, discounts/scholarships, active exemptions count, collection rate, category/grade summaries, refunds summary (pending/approved/rejected counts and amounts), verified payment method distribution, verified daily (latest 14)/monthly/annual transactions, latest receipt/payment history rows, payments receipts/history links, school summary and optional admin/instructor revenue shares configured in Finance settings (`revenue_share_enabled` default false, `admin_revenue_percent`, `instructor_revenue_percent`, combined ≤100% validated; displayed only when enabled, report-only with no payout ledger). Covered by `BillingPolicyAndReportingTest` (revenue/refund/transaction/receipt/revenue-share report assertions and settings validation); no new routes beyond the 4 exemption routes, no permission/role/schedule/dependency/config changes |
+| 87 | Student academic performance monitoring (module 43, pass 60) | **Verified** | New `App\Services\StudentPerformanceMonitoringService`, `App\Http\Controllers\StudentMonitoringController` and 2 web routes (`analytics.students.index`, `analytics.students.show` under `can:analytics.view`/`throttle:analytics`) with `analytics/students/{index,show}.blade.php`: filterable/paginated student list with selected-year averages and attendance, and an individual dashboard combining approved/published subject results, examination scores, term/annual averages, attendance/absenteeism summaries and streaks, assignment completion, LMS activity/course progress, enrolment history, promotion decisions, multi-year/multi-term comparisons and an accessible trend chart with data table. Links added from analytics index, sidebar and student results; `PlatformReportController@index` adds cross-school attendance/absence rates and flagged students for a date range. New `StudentPerformanceMonitoringTest` **4 tests / 109 assertions**; no schema/permission/API changes |
+| 88 | Attendance and absenteeism analysis (module 44, pass 60) | **Verified** | New `App\Services\AttendanceAnalysisService` (daily/weekly/monthly/term/annual/custom period resolution, threshold parsing/clamping with safe fallbacks, per-student/subject/section/grade/daily/trend aggregates keeping present and late separate, consecutive-absence streaks, follow-up evaluation, multi-school comparison) and expanded `AttendanceController@reports` + new `GET /attendance/reports/export` (`attendance.reports.export` under `attendance.reports`/`throttle:exports`, CSV stream or DomPDF download, unknown format 404) with period/filter controls, follow-up list, breakdown tables, accessible daily/trend charts and data tables; new `attendance/pdf/reports.blade.php`. School Settings add optional follow-up threshold fields preserving defaults when omitted; platform reports compare attendance across schools. New `AttendanceAnalysisTest` **7 tests / 147 assertions**; no schema/permission/API changes |
 
 ## 2. Detail per module
 
@@ -776,6 +778,48 @@ admin/instructor revenue shares configured in `Finance\SettingsController`
 combined ≤100% validated) that display only when enabled and are report-only amounts (no
 payout ledger). Covered by `BillingPolicyAndReportingTest` (8 tests / 204 assertions).
 
+### Student academic performance monitoring (module 43) — Verified (pass 60)
+`StudentPerformanceMonitoringService::dashboard()` builds an integrated view for one
+student across approved/published marks (via `ResultService::summary()`), flattened
+examination rows, subject results, term and annual averages, attendance/absenteeism and
+consecutive-absence streaks (via `AttendanceAnalysisService::studentAttendance()`),
+assignment completion and LMS activity/course progress (via `ParentPortalService`),
+enrolment history, promotion decisions and multi-year/multi-term historical comparisons with
+trend data. `StudentMonitoringController` exposes `GET /analytics/students`
+(`analytics.students.index`) with `q`/`academic_year_id`/`grade_level_id`/`section_id`/
+`status` filters, pagination, batch selected-year averages and attendance rates, and
+`GET /analytics/students/{student}` (`analytics.students.show`) with tenant and explicit
+school checks (404 cross-school, 404 unknown other-school year). Both routes use existing
+`can:analytics.view` and `throttle:analytics`; views
+`resources/views/analytics/students/{index,show}.blade.php` are labelled/CSP-safe with an
+accessible Chart.js trend canvas (`studentPerformanceChart`) plus `studentTrendData` table.
+`PlatformReportController@index` now uses `AttendanceAnalysisService::compareSchools()` with
+optional `from`/`to` filtering (default last 30 days, reversed dates swapped) to show
+attendance/absence rates and flagged students alongside finance/SMS summaries. No schema or
+permission changes. Covered by `StudentPerformanceMonitoringTest` (4 tests / 109 assertions).
+
+### Attendance and absenteeism analysis (module 44) — Verified (pass 60)
+`AttendanceAnalysisService` resolves `daily`, `weekly` (Mon-Sun), `monthly` (`YYYY-MM` or
+month-to-date), `term` (selected/current term dates or anchor-month fallback when none is
+configured), `annual` (selected/current academic-year dates) and `custom` ranges (reversed
+ranges swapped; explicit valid period wins; explicit other-school term/year returns 404).
+`thresholds()` safely parses and clamps school settings (`attendance_followup_min_rate`
+default 75, `attendance_followup_absence_rate` default 20,
+`attendance_followup_consecutive_absences` default 3; `0` disables the streak trigger);
+`followupEvaluation()` compares strictly against thresholds. `analyze()` returns summary,
+per-student (sorted lowest rate first, with rates/absence rates/streaks/reasons), subject,
+section, grade, daily and trend aggregates (monthly buckets for term/annual) with
+`present` and `late` tracked separately (`rate = (present + late) / total`;
+`absence_rate = absent / total`). `AttendanceController@reports` (`GET /attendance/reports`,
+`attendance.reports`) renders period/filter controls, summary cards, follow-up and
+per-student tables, breakdown tables, accessible `attendanceChart`/`dailyBreakdown` and
+`attendanceTrendChart`/`trendBreakdown`; `GET /attendance/reports/export`
+(`attendance.reports.export`, `attendance.reports`, `throttle:exports`) streams CSV or
+downloads DomPDF (`format=csv|pdf`, unknown `404`) using
+`resources/views/attendance/pdf/reports.blade.php`. School Settings validates optional
+follow-up threshold fields and preserves previous/default values when absent. No schema or
+permission changes. Covered by `AttendanceAnalysisTest` (7 tests / 147 assertions).
+
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
@@ -1168,9 +1212,11 @@ classes on SQLite; CI run 51838485917 passed all four jobs); no schema/route/per
 changes (still 28 migrations, 95 tables, 89 permissions, 17 roles). Feature pass 57 was
 verified locally (`tests` 338/10272 across 59 classes; 29 SQLite-verified migrations, 95
 tables), feature pass 58 was verified locally (`tests` 343/10490 across 60 classes; 386
-routes, 29 migrations, 95 tables, 89 permissions, 17 roles), and feature pass 59 was verified
+routes, 29 migrations, 95 tables, 89 permissions, 17 roles), feature pass 59 was verified
 locally (`tests` 351/10741 across 61 classes; 390 routes, 30 SQLite-verified migrations, 96
-tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh temp DB);
+tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh temp DB), and
+feature pass 60 was verified locally (`tests` 362/11032 across 63 classes; 393 routes, 30
+migrations, 96 tables, 89 permissions, 17 roles; no schema change).
 CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
 
 ## 3. Blocked items (external dependencies)
@@ -1187,7 +1233,7 @@ CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 390 routes: 333 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 393 routes: 336 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
@@ -1211,5 +1257,8 @@ php -l app/Services/AttendanceAlertService.php  # spot check
 - It does not mean every unexercised route is tested — see `TESTING_REPORT.md` §5.
 - Pass 59 refund-policy settings are configuration metadata and refunds remain administrative
   records against verified payments; revenue-share figures are report-only display amounts
-  (no payout ledger). Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
+  (no payout ledger). Pass 60 attendance reports and exports reflect recorded registers only;
+  late arrivals remain separate from present counts while counting as attended for the rate;
+  thresholds are configuration-driven defaults and follow-up flags are indicators, not
+  disciplinary actions. Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
   real-volume tuning and restore drills remain outstanding non-code items.

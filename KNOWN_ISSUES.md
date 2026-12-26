@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (390 routes: 333 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (393 routes: 336 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 30 migrations (27 application + 3 framework), 96 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (351 tests / 10741 assertions / 61 test classes at last verification).
+  should match it (362 tests / 11032 assertions / 63 test classes at last verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,30 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 60 (2026-12-26) implemented modules 43 and 44: student academic performance
+  monitoring (`StudentPerformanceMonitoringService`, `StudentMonitoringController`,
+  `/analytics/students` and `/analytics/students/{student}` under `analytics.view`, filterable
+  student list with selected-year averages/attendance and individual dashboard combining
+  published-only subject results, examination scores, term/annual averages,
+  attendance/absenteeism/streaks, assignments, LMS progress, enrolment history, promotion
+  decisions, multi-year history and an accessible trend chart with data table) and
+  attendance/absenteeism analysis (`AttendanceAnalysisService`, expanded
+  `AttendanceController@reports`, guarded `GET /attendance/reports/export` CSV/DomPDF, period
+  modes daily/weekly/monthly/term/annual/custom, configurable follow-up thresholds defaulting
+  to 75% attendance / 20% absence / 3 consecutive absences with `0` disabling the streak
+  trigger, present/late kept separate with `rate = (present + late)/total`, subject/section/
+  grade/school breakdowns, follow-up reasons, accessible daily/trend charts with data tables,
+  optional Settings threshold fields preserving defaults, and cross-school attendance
+  comparison on platform reports). Covered by `AttendanceAnalysisTest` 7 tests / 147
+  assertions and `StudentPerformanceMonitoringTest` 4 tests / 109 assertions; suite **362
+  tests / 11032 assertions** across 63 classes; 393 routes (336 web + 54 API v1 + 2 callbacks
+  + 1 CSP report); 30 migrations (27 app + 3 framework), 96 tables, 81 models, 36 factories,
+  89 permissions, 17 roles and 9 schedules unchanged; 143 Blade views; no schema/permission/
+  dependency/config/env changes. Limits unchanged: manual WCAG/PDF audits (K-61/K-40), live
+  SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
+  drills remain outstanding; attendance follow-up flags are indicators from recorded registers
+  and configured thresholds, not disciplinary actions, and CI for pass 60 has not yet run.
 
 - Feature pass 59 (2026-12-25) implemented modules 40 and 42: migration
   `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `fee_exemptions` and

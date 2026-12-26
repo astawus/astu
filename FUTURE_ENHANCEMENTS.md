@@ -835,6 +835,28 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 60 (2026-12-26) implemented modules 43 and 44: student academic performance
+> monitoring (`StudentPerformanceMonitoringService`, `StudentMonitoringController`,
+> `/analytics/students` and `/analytics/students/{student}` under `analytics.view` with
+> filterable student list, selected-year averages/attendance and an individual dashboard
+> combining published-only subject results, examination scores, term/annual averages,
+> attendance/absenteeism/streaks, assignments, LMS progress, enrolment history, promotion
+> decisions, multi-year history and an accessible Chart.js trend chart with data table) and
+> attendance/absenteeism analysis (`AttendanceAnalysisService`, expanded
+> `AttendanceController@reports`, guarded `GET /attendance/reports/export` CSV/DomPDF, period
+> modes daily/weekly/monthly/term/annual/custom, safe configurable follow-up thresholds
+> defaulting to 75% attendance / 20% absence / 3 consecutive absences with `0` disabling the
+> streak trigger, present/late kept separate with `rate = (present + late)/total`,
+> subject/section/grade/school breakdowns, follow-up reasons, accessible daily/trend charts
+> with data tables, optional Settings threshold fields preserving defaults, and cross-school
+> attendance comparison on platform reports). New `AttendanceAnalysisTest` **7 tests / 147
+> assertions** and `StudentPerformanceMonitoringTest` **4 tests / 109 assertions**; suite
+> **362 tests / 11032 assertions** across 63 classes; 393 routes (336 web + 54 API v1 + 2
+> callbacks + 1 CSP report); 30 migrations (27 app + 3 framework), 96 tables, 81 models, 36
+> factories, 89 permissions, 17 roles and 9 schedules unchanged; 143 Blade views; no schema,
+> permission, dependency, config or env changes; CI for pass 60 not yet run. Manual WCAG/PDF
+> audits and live provider credentials remain open.
+>
 > Feature pass 59 (2026-12-25) implemented modules 40 and 42: separate school-fee and LMS
 > billing with admission/registration/tuition/etc. fee categories, `fee_structures.effective_date`,
 > `fee_exemptions`, invoice `course_id`/`fee_category`/`billing_period`/discount/scholarship

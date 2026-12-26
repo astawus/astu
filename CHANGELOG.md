@@ -3,6 +3,25 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 60 (2026-12-26)
+
+### Added
+
+- **Student academic performance monitoring (module 43, pass 60)**:
+  - New `App\Services\StudentPerformanceMonitoringService` aggregates one student's approved, published subject results, examination scores, term and annual averages (reusing `ResultService`), attendance/absenteeism summaries and consecutive-absence streaks, assignment completion and LMS activity/course progress (reusing `ParentPortalService`), enrolment history and promotion decisions, historical comparisons across academic years and terms, and trend chart data.
+  - New `App\Http\Controllers\StudentMonitoringController` adds `GET /analytics/students` (`analytics.students.index`) with search/grade/section/status/year filters, pagination and selected-year average/attendance columns, and `GET /analytics/students/{student}` (`analytics.students.show`) with tenant/cross-school guards, academic-year selection (`404` on unknown/other-school years), profile, results, term averages, examination scores, attendance summary, assignment/LMS panels, enrolment/promotion history and an accessible Chart.js trend chart with a data table under existing `analytics.view` and `throttle:analytics`; linked from the analytics index, sidebar and student results page. New `resources/views/analytics/students/{index,show}.blade.php`.
+  - Multi-school comparison (`AttendanceAnalysisService::compareSchools`) and date filtering extend `GET /platform/reports` with attendance/absence rates and flagged-student counts per school (default last 30 days, swapped reversed dates, school-scoped admins remain forbidden).
+- **Attendance and absenteeism analysis (module 44, pass 60)**:
+  - New `App\Services\AttendanceAnalysisService` resolves daily, weekly (Mon-Sun), monthly (selected `YYYY-MM` or month-to-date), term (selected/current term dates), annual (selected/current year dates) and custom periods (reversed ranges swapped; explicit valid period wins; fallback rules when no term/year is configured), reads configurable school follow-up thresholds with safe fallback/clamping (`attendance_followup_min_rate` 75, `attendance_followup_absence_rate` 20, `attendance_followup_consecutive_absences` 3; `0` disables the consecutive-day trigger), and produces summary, per-student, per-subject, per-section, per-grade, daily and bucketed trend aggregates with present/late kept separate (`rate = (present + late) / total`; `absence_rate = absent / total`).
+  - `AttendanceController@reports` (`GET /attendance/reports`, `attendance.reports`) rewritten around the service: period/anchor date/month/from/to/year/term/grade/section/subject/student filters, summary cards, flagged follow-up table with reasons and monitoring links, per-student and breakdown tables, accessible daily chart/table plus period trend chart/table, with existing school scoping and existing response assertions preserved. New guarded `GET /attendance/reports/export` (`attendance.reports.export`, `attendance.reports`, `throttle:exports`) streams CSV or downloads a DomPDF report (`format=csv|pdf`, unknown formats `404`); new `resources/views/attendance/pdf/reports.blade.php` PDF template.
+  - School Settings gains optional validated attendance follow-up threshold fields (`0-100` rates, `0-365` consecutive days) preserving prior/default values when omitted, with labelled inputs and a read-only threshold summary. No new schema, migration, permission, role, schedule, dependency, config or env changes.
+
+### Tests
+
+- New `tests/Feature/StudentPerformanceMonitoringTest.php` (**4 tests / 109 assertions**) covers the integrated dashboard (published-only marks, subject/term/annual summaries, exam rows, attendance/streak/follow-up, assignments, LMS progress, history/trend, enrolment/promotion), list filters/search/status/grade/section, year switching, authorization and cross-school guards, and empty states.
+- New `tests/Feature/AttendanceAnalysisTest.php` (**7 tests / 147 assertions**) covers report summary/breakdowns/follow-ups/accessible chart markup, all period-resolution modes, configurable thresholds with validation/preservation/fallback/boundaries, CSV/PDF exports and forbidden roles, tenant isolation with cross-school period 404s, and platform multi-school comparison.
+- Full suite **362 tests / 11032 assertions** across 63 classes; 393 non-vendor routes (336 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17 roles and 9 schedules unchanged; 143 Blade views; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared, `git diff --check` clean; no dependency, config or env changes.
+
 ## [Unreleased] - feature pass 59 (2026-12-25)
 
 ### Added

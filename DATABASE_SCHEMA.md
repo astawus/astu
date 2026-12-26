@@ -111,7 +111,13 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   and the new `fee_exemptions` table (30 migrations = 27 application + 3 framework, 96
   tables, 81 models, 36 factories, unchanged 89 permissions / 17 roles); verified on SQLite
   fresh/rollback/re-apply and fresh temp database, and by CI run 51838485917 (MariaDB
-  10.11).
+  10.11). Pass 60 (student academic performance monitoring and attendance/absenteeism
+  analysis) adds no migration or schema change (still 30 migrations = 27 application + 3
+  framework, 96 tables, 81 models, 36 factories, 89 permissions / 17 roles): it derives
+  performance dashboards and attendance reports from existing student, enrolment,
+  attendance, exam, LMS, promotion and guardian tables, stores configurable attendance
+  follow-up thresholds in the existing `schools.settings` JSON column, and adds no new
+  persistence.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
