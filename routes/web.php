@@ -8,6 +8,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\ComparativeAnalysisController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamInvigilationController;
@@ -132,6 +133,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/schools/{school}', [PlatformSchoolController::class, 'update'])->middleware('can:platform.schools.manage')->name('schools.update');
         Route::patch('/schools/{school}/status', [PlatformSchoolController::class, 'updateStatus'])->middleware('can:platform.schools.manage')->name('schools.status');
         Route::get('/reports', [PlatformReportController::class, 'index'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.index');
+        Route::get('/reports/comparison', [PlatformReportController::class, 'comparison'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.comparison');
+        Route::get('/reports/predictions', [PlatformReportController::class, 'predictions'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.predictions');
         Route::get('/backups', [BackupController::class, 'index'])->middleware('can:backups.manage')->name('backups.index');
         Route::get('/backups/{filename}', [BackupController::class, 'download'])->middleware('can:backups.manage')->where('filename', '[A-Za-z0-9._-]+')->name('backups.download');
         Route::get('/queue', [QueueController::class, 'index'])->middleware('can:platform.queue.manage')->name('queue.index');
@@ -316,6 +319,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.index');
     Route::post('/analytics/predict', [AnalyticsController::class, 'train'])->middleware(['can:analytics.predict', 'throttle:analytics'])->name('analytics.train');
+    Route::get('/analytics/comparison', [ComparativeAnalysisController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.comparison');
     Route::get('/analytics/students', [StudentMonitoringController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.index');
     Route::get('/analytics/students/{student}', [StudentMonitoringController::class, 'show'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.show');
 

@@ -627,6 +627,7 @@ class StudentPerformanceMonitoringTest extends TestCase
         $school = School::factory()->create(['name' => 'Empty Monitoring School']);
         $student = Student::factory()->forSchool($school)->create([
             'first_name' => 'New',
+            'middle_name' => null,
             'last_name' => 'Arrival',
             'student_number' => 'MON-EMPTY',
         ]);

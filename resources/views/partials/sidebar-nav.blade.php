@@ -10,8 +10,14 @@
             <i class="bi bi-buildings" aria-hidden="true"></i> Schools
         </a>
         @if (! ($tenantSchool ?? null))
-            <a class="nav-link {{ request()->routeIs('platform.reports.*') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.*')) aria-current="page" @endif href="{{ route('platform.reports.index') }}">
+            <a class="nav-link {{ request()->routeIs('platform.reports.index') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.index')) aria-current="page" @endif href="{{ route('platform.reports.index') }}">
                 <i class="bi bi-graph-up" aria-hidden="true"></i> Platform reports
+            </a>
+            <a class="nav-link {{ request()->routeIs('platform.reports.comparison') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.comparison')) aria-current="page" @endif href="{{ route('platform.reports.comparison') }}">
+                <i class="bi bi-bar-chart-line" aria-hidden="true"></i> School comparison
+            </a>
+            <a class="nav-link {{ request()->routeIs('platform.reports.predictions') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.predictions')) aria-current="page" @endif href="{{ route('platform.reports.predictions') }}">
+                <i class="bi bi-cpu" aria-hidden="true"></i> School predictions
             </a>
         @endif
         @can('backups.manage')
@@ -109,6 +115,9 @@
             @can('analytics.view')
                 <a class="nav-link {{ request()->routeIs('analytics.index') ? 'active' : '' }}" @if (request()->routeIs('analytics.index')) aria-current="page" @endif href="{{ route('analytics.index') }}">
                     <i class="bi bi-activity" aria-hidden="true"></i> Analytics
+                </a>
+                <a class="nav-link {{ request()->routeIs('analytics.comparison') ? 'active' : '' }}" @if (request()->routeIs('analytics.comparison')) aria-current="page" @endif href="{{ route('analytics.comparison') }}">
+                    <i class="bi bi-bar-chart-line" aria-hidden="true"></i> School comparison
                 </a>
                 <a class="nav-link {{ request()->routeIs('analytics.students.*') ? 'active' : '' }}" @if (request()->routeIs('analytics.students.*')) aria-current="page" @endif href="{{ route('analytics.students.index') }}">
                     <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Student monitoring

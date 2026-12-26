@@ -5,6 +5,8 @@
 @section('subtitle', 'Cross-school monitoring view for platform administrators. Attendance covers '.$from.' to '.$to.' and only aggregate totals are shown.')
 
 @section('actions')
+    <a href="{{ route('platform.reports.comparison') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>School comparison</a>
+    <a href="{{ route('platform.reports.predictions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cpu me-1" aria-hidden="true"></i>School predictions</a>
     <a href="{{ route('platform.schools.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-buildings me-1" aria-hidden="true"></i>Schools</a>
 @endsection
 

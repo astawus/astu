@@ -7,6 +7,8 @@ use App\Models\Invoice;
 use App\Models\NotificationOutbox;
 use App\Models\School;
 use App\Services\AttendanceAnalysisService;
+use App\Services\ComparativeAnalysisService;
+use App\Services\RegressionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -93,6 +95,22 @@ class PlatformReportController extends Controller
                 'sms_failed' => $rows->sum('sms_failed'),
             ],
         ]);
+    }
+
+    public function comparison(Request $request, ComparativeAnalysisService $analysis): View
+    {
+        $data = $analysis->compareSchools($request->only([
+            'school_id',
+            'academic_year_name',
+            'academic_term_name',
+        ]));
+
+        return view('platform.reports.comparison', $data);
+    }
+
+    public function predictions(RegressionService $regression): View
+    {
+        return view('platform.reports.predictions', $regression->multiSchoolForecasts());
     }
 
     protected function parseDate(mixed $value): ?string
