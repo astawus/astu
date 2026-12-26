@@ -152,7 +152,14 @@ one school.
   permissions, roles, grants or routes: it updates existing front-end
   `public/assets/app.js`/`app.css`, three Blade views (`academic/index`, `results/student`,
   `timetable/index`) and tests only, so no seeder re-run is required (catalogue remains 89
-  permissions / 17 roles).
+  permissions / 17 roles). Pass 65 (empty-state illustrations and onboarding checklist, F-48)
+  changes no permissions, roles, grants or routes: the anonymous `<x-empty-state>`
+  component is presentation-only, and `SchoolOnboardingService::checklist()` filters its
+  seven setup steps with existing permissions (`academic.manage` for academic year,
+  grades/sections and subjects; `teachers.manage`; `students.create`; `finance.manage`;
+  `timetable.manage`) and hides the dashboard card when no permitted step applies or all
+  visible steps are complete. No seeder re-run is required (catalogue remains 89 permissions
+  / 17 roles).
 
 ## 2. Role catalogue
 
@@ -506,6 +513,12 @@ return 409 conflicts (`session_locked`, `session_changed`, `roster_changed`,
 likewise adds no permission, role, grant or route: mobile-first table stacking/labels and
 scroll regions are front-end progressive enhancement only (existing `app.js`/`app.css` and
 three Blade views), with no access-control or schema change and no seeder re-run required.
+Pass 65 (empty-state illustrations and onboarding checklist, F-48) likewise adds no
+permission, role, grant or route: `<x-empty-state>` is presentation-only and
+`SchoolOnboardingService::checklist()` filters its seven setup steps using the existing
+`academic.manage`, `teachers.manage`, `students.create`, `finance.manage` and
+`timetable.manage` permissions (hiding the card when no permitted step remains), with no
+schema change and no seeder re-run required.
 
 ### REST/JSON API v1 (`/api/v1`)
 
@@ -552,7 +565,10 @@ and the SDK sends bearer/`X-School-Id` headers under the same API auth rules. Pa
 permission/role change; the browser SDK now covers 55 operations. Pass 64 adds no permission,
 role or API/web route change either: it updates existing front-end assets and views only
 (mobile-first table enhancement); the SDK remains at 55 operations and no seeder re-run is
-required. See `API_DOCUMENTATION.md` §8-9.
+required. Pass 65 also adds no permission, role, grant or route change: empty-state
+illustrations are presentation-only and the onboarding checklist is filtered by existing
+school permissions with no API effect; the SDK remains at 55 operations and no seeder re-run
+is required. See `API_DOCUMENTATION.md` §8-9.
 
 ## 5. Adding or changing access
 

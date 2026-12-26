@@ -17,7 +17,7 @@ Laravel 13 ── routes/web.php (347) ── routes/api.php (55) ── callbac
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
         ├── API middleware: auth:sanctum → abilities:api → ResolveTenant (JSON abort, X-School-Id for platform) → throttle:api → can gates
         ├── Controllers: web + 16 API controllers + 15 API Resources
-        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients), ParentPortalService (pass 58 child-scoped parent monitoring aggregates), LmsAccessService (pass 59 configurable LMS fee lifecycle/access policy, invoices, optional-course pricing and compulsory-material safeguards), AttendanceAnalysisService and StudentPerformanceMonitoringService (pass 60 period/threshold/follow-up attendance analysis, cross-school comparison and integrated student performance dashboards), RegressionService (pass 61 leakage-free historical student-period modelling, OLS multiple regression, held-out support classifier, descriptive/correlation/simple-regression diagnostics, trends, student/level forecasts and `multiSchoolForecasts()` latest-model platform aggregation) and ComparativeAnalysisService (pass 61 observed school indicators and cross-school/grade/section/subject/course/period comparisons for attendance, examination, progression, LMS engagement and course completion) + MonitoringEvaluationService (pass 62 observed 18-metric educational M&E evaluation by school/year/term/grade/section/subject, registration trend, threshold statuses and platform overviews) + AttendanceSyncService (pass 63 idempotent conflict-safe offline attendance sync shared by web and API v1)
+        ├── Services: domain logic incl. AnalyticsSummaryService (passes 40-42 cached dashboard + API overview aggregates) + AnalyticsCacheInvalidator (18-model event invalidation, per-school generation), Sms (manager/webhook/sandbox/campaigns), Payments (manager/service/webhook/adapters), Email, Backup, NotificationService, ExamMarkImportService (pass 47 CSV marks wizard), GuardianImportService (pass 48 CSV guardians wizard), ReportBuilderService (pass 49 custom reports + local snapshots), ReportDeliveryService (pass 50 scheduled snapshot email/off-site delivery), FinanceAdjustmentService (pass 51 explicit adjustment ledger records), AikenExamImporter (pass 53 Aiken multiple-choice import), LmsPackageService (pass 53 SCORM 1.2/H5P package install/runtime tokens/attempts), OpenApiSpecification (pass 54 OpenAPI 3.1 contract built from registered api.v1.* routes), MessageRecipientService (pass 57 relationship-scoped active messaging recipients), ParentPortalService (pass 58 child-scoped parent monitoring aggregates), LmsAccessService (pass 59 configurable LMS fee lifecycle/access policy, invoices, optional-course pricing and compulsory-material safeguards), AttendanceAnalysisService and StudentPerformanceMonitoringService (pass 60 period/threshold/follow-up attendance analysis, cross-school comparison and integrated student performance dashboards), RegressionService (pass 61 leakage-free historical student-period modelling, OLS multiple regression, held-out support classifier, descriptive/correlation/simple-regression diagnostics, trends, student/level forecasts and `multiSchoolForecasts()` latest-model platform aggregation) and ComparativeAnalysisService (pass 61 observed school indicators and cross-school/grade/section/subject/course/period comparisons for attendance, examination, progression, LMS engagement and course completion) + MonitoringEvaluationService (pass 62 observed 18-metric educational M&E evaluation by school/year/term/grade/section/subject, registration trend, threshold statuses and platform overviews) + AttendanceSyncService (pass 63 idempotent conflict-safe offline attendance sync shared by web and API v1) + SchoolOnboardingService (pass 65 permission-filtered 7-step school setup checklist)
         ├── Eloquent models (83) + BelongsToSchool global scope
         ├── Queue: SendSmsJob → SmsManager → live or sandbox adapter; SendSmsCampaignJob → SmsCampaignService → sendBulk; SendEmailJob → EmailManager; QueueHealthService reads jobs/failed_jobs with platform Retry/Forget controls and scheduled read-only `queue:health` warnings
         ├── Scheduler: db:backup (01:30, encrypted dumps) + backup:files (01:45) + library:accrue-fines (02:00 daily overdue fines) + audit:prune (02:15) + payments:reconcile (hourly :15) + sms:dispatch-scheduled (every minute) + queue:health (every 15 minutes) + sanctum:prune-expired --hours=24 (02:30) + reports:run-scheduled (02:45 local CSV snapshots + pass 50 opt-in email/off-site delivery)
@@ -28,10 +28,11 @@ The REST API v1 is stateless bearer-token JSON; the primary UI remains server-re
 Blade forms. There is no SPA or native mobile app; pass 55 adds a zero-dependency browser
 SDK and an installable PWA static shell with an offline fallback, pass 63 adds
 attendance-only offline capture on the mark page with conflict-safe idempotent sync
-(`POST /attendance/sync`, `POST /api/v1/attendance/sync`), and pass 64 adds progressive
+(`POST /attendance/sync`, `POST /api/v1/attendance/sync`), pass 64 adds progressive
 mobile-first stacked tables and overflow-derived focusable scroll regions in
-`public/assets/app.js`/`app.css`; the service worker still never caches API responses or
-authenticated HTML.
+`public/assets/app.js`/`app.css`, and pass 65 adds the reusable server-rendered `<x-empty-state>`
+illustration component and permission-filtered school onboarding checklist; the service worker
+still never caches API responses or authenticated HTML.
 
 ## 2. Directory map
 
@@ -73,17 +74,17 @@ authenticated HTML.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 37 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, and pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped; 151 Blade views) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback) with no build step |
-| `tests/Feature` | 67 test classes (388 tests / 12192 assertions; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`; 153 Blade views) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step |
+| `tests/Feature` | 68 test classes (392 tests / 12467 assertions; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest verified run `51948576654`, pass 62, commit `6cb7415`, all four jobs
-  passed including MariaDB 10.11); pass 63 and pass 64 code/docs commits are local/unpushed
-  and CI has not yet been run for passes 63-64 (local SQLite suite 388/12192 across 67
-  classes; 34 migrations, 98 tables; pass 64 changed no schema; fresh MariaDB 10.11 temporary
-  database verified locally for pass 63); previous verified runs
+  passed including MariaDB 10.11); pass 63, pass 64 and pass 65 code/docs commits are
+  local/unpushed and CI has not yet been run for passes 63-65 (local SQLite suite 392/12467
+  across 68 classes; 34 migrations, 98 tables; passes 64-65 changed no schema; fresh MariaDB
+  10.11 temporary database verified locally for pass 63); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix) and `51895385805` on commit `e179dd5`
   (feature pass 60, tests 362/11032 on SQLite and 362/11032 on MariaDB 10.11) passed all four
   jobs including MariaDB 10.11; previous
@@ -564,10 +565,18 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   visually hides `thead` for assistive technology, handles `tfoot`/empty rows/controls and
   keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opted-out
   tables; `academic/index` and `results/student` tables were wrapped and `timetable/index`
-  opts out with `data-no-mobile-table`. There is still no general offline authenticated data
-  store, push notification flow or native wrapper, and real browser offline/PWA/
-  service-worker behavior plus real-device mobile-table visual/keyboard/screen-reader
-  verification require manual checks.
+  opts out with `data-no-mobile-table`. Pass 65 adds the reusable server-rendered
+  `<x-empty-state>` illustration component (`resources/views/components/empty-state.blade.php`
+  plus `resources/views/partials/empty-illustration.blade.php`, 10 decorative variants, wrapper
+  `aria-hidden="true"`, SVG `role="presentation"`/`focusable="false"`/`aria-hidden="true"`, no
+  inline styles) used by all 122 former legacy empty-state blocks across 90 Blade views, and
+  the permission-filtered 7-step school onboarding checklist card via
+  `SchoolOnboardingService`/`DashboardController::school()` on `dashboard/school` (accessible
+  progress bar, completion markers and safe action links, hidden when no accessible incomplete
+  steps remain). There is still no general offline authenticated data store, push notification
+  flow or native wrapper, and real browser offline/PWA/service-worker behavior, real-device
+  mobile-table visual/keyboard/screen-reader verification plus empty-state/onboarding
+  checklist visual/keyboard/assistive-technology verification require manual checks.
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
   `aria-atomic="true"`; pagination uses Bootstrap 5.
@@ -593,7 +602,13 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `thead` while keeping assistive-technology semantics, handle `tfoot`/empty rows/controls,
   and expose overflowing `.table-responsive` wrappers as focusable labelled scroll regions
   with `:focus-visible` outlines; real-device visual/keyboard/screen-reader verification of
-  those table patterns remains manual. Remaining
+  those table patterns remains manual. Pass 65 empty-state illustrations are decorative and
+  hidden from assistive technology (`aria-hidden="true"` wrapper/SVG, `focusable="false"`, no
+  inline styles); the onboarding checklist uses an accessible labelled progress bar
+  (`role="progressbar"`, `aria-label="School setup progress"`, `aria-valuenow`/min/max),
+  hidden decorative icons, visually hidden complete labels and action links with visually
+  hidden step names. Real-device visual/keyboard/assistive-technology verification of those
+  empty-state and checklist surfaces remains manual. Remaining
   manual WCAG/contrast/colour-blind/screen-reader audit, Bootstrap component states outside
   `app.css` and PDF visual/accessibility limits are recorded as K-61/K-40.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
@@ -1406,6 +1421,42 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   not yet been run for pass 64 (latest CI-verified run `51948576654` on commit `6cb7415`
   passed all four jobs for pass 62). CSS/JS static and rendered-markup tests only: real-device
   visual, keyboard and screen-reader verification remains manual.
+
+  Pass 65 implements F-48 empty-state illustrations and onboarding checklist. New anonymous
+  `resources/views/components/empty-state.blade.php` (`icon`, `title`, `message`, `variant`,
+  `compact` props) renders shared inline SVG partial
+  `resources/views/partials/empty-illustration.blade.php` with 10 decorative variants
+  (`students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`,
+  `library`, `generic`) and maps common Bootstrap icon names to variants; wrapping the
+  illustration with `aria-hidden="true"` and SVG with `role="presentation"`,
+  `focusable="false"`, `aria-hidden="true"` and no inline styles. All 122 legacy
+  `<div class="empty-state">` blocks across 90 Blade views were migrated to `<x-empty-state>`;
+  no raw legacy empty-state markup remains. `public/assets/app.css` adds empty-state
+  illustration/title/message/action/compact, compact table/list-group and onboarding checklist
+  card/step/progress styles. New `App\Services\SchoolOnboardingService::checklist(School
+  $school, User $user)` returns a school-scoped, permission-filtered 7-step setup checklist
+  (current academic year, grades/sections, subjects, active teacher, active student, active fee
+  structure, timetable session) filtered by existing `academic.manage`/`teachers.manage`/
+  `students.create`/`finance.manage`/`timetable.manage` permissions with `visible` (`total > 0
+  && completed < total`), `completed`, `total`, rounded `percent`, 5%-stepped `width` and safe
+  step data. `DashboardController::school()` passes `$onboardingChecklist` to
+  `dashboard/school.blade.php`, which renders the card at the top only when visible with a
+  labelled progress bar (`role="progressbar"`, `aria-label="School setup progress"`,
+  `aria-valuenow`/min/max), completion icons, visually hidden complete/action labels and
+  `Open` links only for incomplete steps; `principal` sees no checklist and `finance_officer`
+  sees only the fee step. New `OnboardingAndEmptyStatesTest` 4/267 covers service/dashboard
+  behavior, inactive-record exclusion, cross-school isolation, permission-aware rendering/
+  hiding, representative illustrated empty states and static all-view usage/10 SVG variants.
+  Full suite **392 tests / 12467 assertions** across 68 classes; 405 routes (347 web + 55 API
+  v1 + 2 callbacks + 1 CSP report); 34 migrations, 98 tables, 83 models, 37 factories, 153
+  Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+  schema/route/permission/role/schedule/dependency/config/env changes. `pint`, `view:cache`
+  compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` is
+  local/unpushed and CI has not yet been run for pass 65 (latest CI-verified run
+  `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
+  Static/rendered-markup tests only: real browser/device visual, keyboard and
+  assistive-technology verification of empty-state illustrations and onboarding checklist
+  remains manual.
 
 ## 12. Extension points
 

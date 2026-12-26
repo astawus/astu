@@ -1404,7 +1404,8 @@ requires the mark page to already be open on the device because the service work
 never caches API responses or authenticated HTML; real browser offline/PWA/service-worker
 behavior requires manual verification; general offline authenticated data storage, push
 notifications and a native wrapper remain outstanding. Pass 64 adds mobile-first table
-patterns and overflow-derived scroll regions in §42.
+patterns and overflow-derived scroll regions in §42; pass 65 adds empty-state illustrations
+and the permission-filtered onboarding checklist in §43.
 
 ## 42. Mobile-first table enhancement flow (F-47, pass 64)
 
@@ -1463,3 +1464,62 @@ public/assets/app.js`, `pint`, `view:cache`/`view:clear`, strict UTF-8 scan and
 pass 64 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
 pass 62). CSS/JS static and rendered-markup tests only: real-device visual, keyboard and
 screen-reader verification of stacked tables and scroll regions remains manual.
+
+## 43. Empty-state illustrations and onboarding checklist flow (F-48, pass 65)
+
+```mermaid
+flowchart TD
+    A[School dashboard GET /dashboard as school_admin/role with school context] --> B[DashboardController::school injects SchoolOnboardingService]
+    B --> C[SchoolOnboardingService::checklist: build 7 steps scoped by school_id]
+    C --> D[academic_year: current academic year; academic_structure: grade + section; subjects: subject; teachers: active teacher; students: active student; fees: active fee structure; timetable: timetable session]
+    D --> E[Filter steps by user->hasPermission: academic.manage / teachers.manage / students.create / finance.manage / timetable.manage]
+    E --> F[Compute completed, total, rounded percent and 5%-stepped width]
+    F --> G{total > 0 and completed < total?}
+    G -- no --> H[visible=false; dashboard renders no onboarding card]
+    G -- yes --> I[visible=true; dashboard/school renders School setup checklist card at top]
+    I --> J[Accessible progress bar role=progressbar aria-label=School setup progress aria-valuenow/min/max]
+    I --> K[Steps show completion icon/label; incomplete steps show safe Open link; completed steps show visually hidden complete text]
+    A2[Any Blade view rendering an empty list/state] --> B2[<x-empty-state icon title message variant compact>]
+    B2 --> C2[Map icon to decorative variant or use explicit variant]
+    C2 --> D2[partials/empty-illustration renders inline SVG: wrapper aria-hidden=true; SVG role=presentation focusable=false aria-hidden=true; no inline styles]
+    D2 --> E2[public/assets/app.css styles illustration/title/message/action/compact and onboarding card/steps/progress]
+    E2 --> F2[122 migrated usages across 90 Blade views; no legacy div.empty-state markup; static/rendered-markup tests only, real browser/device visual/keyboard/AT verification manual]
+```
+
+Pass 65 implements F-48 without schema, route, permission, role, schedule, dependency, config or
+env changes. New anonymous `resources/views/components/empty-state.blade.php`
+(`icon`, `title`, `message`, `variant`, `compact` props) renders the shared inline SVG partial
+`resources/views/partials/empty-illustration.blade.php` with 10 decorative variants
+(`students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`,
+`library`, `generic`) and maps common Bootstrap icon names to variants; the wrapper is
+`aria-hidden="true"` and the SVG uses `role="presentation"`, `focusable="false"`,
+`aria-hidden="true"` and no inline styles. All 122 legacy `<div class="empty-state">` blocks
+across 90 Blade views were migrated to `<x-empty-state>`; no raw legacy empty-state markup
+remains. `public/assets/app.css` adds empty-state illustration/title/message/action/compact,
+compact table/list-group sizing and onboarding checklist card/step/progress styles (no inline
+styles; CSP unchanged). New `SchoolOnboardingService::checklist(School $school, User $user)`
+returns a school-scoped, permission-filtered 7-step setup checklist (current academic year,
+grades and sections, subjects, active teacher, active student, active fee structure, timetable
+session) with `visible` (`total > 0 && completed < total`), `completed`, `total`, rounded
+`percent`, 5%-stepped progress `width` and safe step data; permission filtering uses existing
+`academic.manage`/`teachers.manage`/`students.create`/`finance.manage`/`timetable.manage`.
+`DashboardController::school()` passes `$onboardingChecklist` to `dashboard/school.blade.php`,
+which renders the card at the top only when visible with a `role="progressbar"` labelled
+`School setup progress` (`aria-valuenow`/min/max), completion icons, visually hidden
+complete/action labels and `Open` action links only for incomplete steps; roles without
+accessible steps (`principal`) or with all visible steps complete see no card. New
+`OnboardingAndEmptyStatesTest` **4 tests / 267 assertions** covers service checklist
+completion, inactive-record exclusion, cross-school isolation, progress and hiding when
+complete, permission-aware school dashboard rendering/hiding (`school_admin` 7 steps,
+`finance_officer` fee step only, `principal` none), representative illustrated empty states
+with accessible hidden SVG and no inline styles, static all-view `<x-empty-state>` usage with
+no legacy markup, and accessible rendering of all 10 SVG variants. Full suite **392 tests /
+12467 assertions** across 68 classes; 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP
+report); 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 153
+Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+schema/route/permission/role/schedule/dependency/config/env changes. `vendor/bin/pint --dirty
+--format agent`, `view:cache`/`view:clear`, strict UTF-8 scan and `git diff --check` clean. Code
+commit `65ce53e` is local/unpushed; CI has not yet been run for pass 65 (latest CI-verified run
+`51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static/rendered-markup
+tests only: real browser/device visual, keyboard and assistive-technology verification of
+empty-state illustrations and the onboarding checklist remains manual.

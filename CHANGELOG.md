@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 65 (2026-12-26)
+
+### Added
+
+- **Empty-state illustrations and onboarding checklist (F-48, pass 65)**:
+  - New anonymous Blade component `resources/views/components/empty-state.blade.php` (`icon`, `title`, `message`, `variant`, `compact` props) with a shared inline SVG partial `resources/views/partials/empty-illustration.blade.php` providing 10 decorative variants (`students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`, `library`, `generic`); the illustration wrapper is `aria-hidden="true"` and the SVG uses `role="presentation"`, `focusable="false"`, `aria-hidden="true"` with no inline styles. All 122 legacy `<div class="empty-state">` blocks across 90 Blade views were migrated to `<x-empty-state>`; no raw legacy empty-state markup remains.
+  - `public/assets/app.css` adds empty-state illustration/title/message/action/compact and compact table/list-group sizing rules plus onboarding checklist card/step/progress styles (no inline styles; CSP unchanged).
+  - New `App\Services\SchoolOnboardingService::checklist(School $school, User $user)` returns a school-scoped, permission-filtered 7-step setup checklist (`academic_year` current year, `academic_structure` grades and sections, `subjects`, active `teachers`, active `students`, active `fees` structure, `timetable` session) with `completed`, `total`, `percent`, 5%-rounded `width`, `visible` (false when no steps apply or all visible steps are complete) and safe linked step data. `DashboardController::school()` passes `$onboardingChecklist` to `dashboard/school.blade.php`, which renders the checklist card at the top only when visible, with an accessible progress bar (`role="progressbar"`, `aria-label="School setup progress"`, `aria-valuenow`/min/max), completion icons, visually hidden complete/action labels and no inline styles.
+  - No schema, migration, model, factory, route, permission, role, schedule, dependency, config or env change; 405 routes, 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 153 Blade views (was 151), 80 controllers, 89 permissions, 17 roles and 9 schedules.
+
+### Tests
+
+- New `tests/Feature/OnboardingAndEmptyStatesTest.php` (**4 tests / 267 assertions**) covers checklist completion/inactive-record exclusion/cross-school isolation/progress and hiding when complete, permission-aware school dashboard rendering/hiding (school admin 7 steps, finance officer fee step only, principal none), representative illustrated empty states with accessible hidden SVG and no inline styles, static all-view `<x-empty-state>` usage with no legacy empty-state markup, and accessible rendering of all 10 SVG variants.
+- Full suite **392 tests / 12467 assertions** across 68 classes; 405 non-vendor routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 153 Blade views, 80 controllers; 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared, strict UTF-8 scan and `git diff --check` clean; no dependency, config or env changes. Rendered-markup/static checks only; real browser/device visual, keyboard and assistive-technology verification remains a manual item. CI has not yet been run for pass 65; latest CI run `51948576654` on commit `6cb7415` passed all four jobs for pass 62.
+
 ## [Unreleased] - feature pass 64 (2026-12-26)
 
 ### Added

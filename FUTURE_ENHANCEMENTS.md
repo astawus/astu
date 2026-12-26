@@ -883,6 +883,32 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
 > are school-defined reporting aids, not automatic decisions.
 >
+> Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
+> checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`
+> renders the shared inline SVG partial `resources/views/partials/empty-illustration.blade.php`
+> with 10 decorative variants (`students`, `calendar`, `finance`, `exams`, `courses`,
+> `messages`, `platform`, `security`, `library`, `generic`), mapping common icon names to
+> variants; wrapper `aria-hidden="true"`, SVG `role="presentation"`/`focusable="false"`/
+> `aria-hidden="true"`, no inline styles. All 122 legacy `<div class="empty-state">` blocks
+> across 90 Blade views were migrated to `<x-empty-state>`; `public/assets/app.css` adds
+> illustration/title/message/action/compact, compact table/list-group and onboarding
+> checklist styles. New `SchoolOnboardingService::checklist()` returns a school-scoped,
+> permission-filtered 7-step setup checklist (current academic year, grades+sections,
+> subjects, active teacher, active student, active fee structure, timetable session) with
+> completion/percent/5%-rounded width and visible-until-complete flag; the school dashboard
+> renders an accessible checklist card (progress bar with label/aria-valuenow, completion
+> icons, visually hidden complete/action labels, safe action links) only when accessible
+> incomplete steps exist. New `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**;
+> full suite **392 tests / 12467 assertions** across 68 classes; 405 routes (347 web + 55 API
+> v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables,
+> 83 models, 37 factories, 153 Blade views (was 151), 80 controllers, 89 permissions, 17
+> roles and 9 schedules unchanged; no schema/route/permission/role/schedule/dependency/
+> config/env changes. `vendor/bin/pint --dirty --format agent` clean, `view:cache`
+> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` is
+> local/unpushed; CI has not yet been run for pass 65 (latest CI-verified run 51948576654 on
+> commit `6cb7415` passed all four jobs for pass 62). Rendered-markup/static tests only:
+> real browser/device visual, keyboard and assistive-technology verification remains manual.
+>
 > Feature pass 64 (2026-12-26) delivered F-47 mobile-first table patterns: `public/assets/app.js`
 > adds `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`/`tableHeaderLabels()` and
 > `syncScrollableRegions()`/`scrollRegionLabel()` to `initEnhancements()` on load and debounced
@@ -1207,7 +1233,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | --- | --- | --- |
 | F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; pass 55 labels all 21 modal close buttons and adds PDF template contrast/print/semantic-table static checks; remaining manual WCAG 2.1 AA, screen-reader, PDF visual/accessibility and Bootstrap component-state gaps are tracked as K-61/K-40 |
 | F-47 | Mobile-first table patterns — **implemented in pass 64** | Wide data tables are hard on small screens. Pass 64 progressively enhances `.table-responsive` tables in `public/assets/app.js` (first-row `thead` labels copied to `tbody`/`tfoot` cells, `iems-mobile-table`, `tfoot`/empty-colspan handling, nested-table scoping, overflow-derived focusable `role="region"` scroll wrappers with derived `aria-label` on load/debounced resize, `data-no-mobile-table` opt-out); `public/assets/app.css` stacks labelled rows as cards below 768 px, visually hides `thead` for assistive technology and keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opt-out fallback; `academic/index`, `results/student` and `timetable/index` adjusted so all non-PDF web tables are wrapped. `ResponsiveTablesTest` 4/302 static/rendered-markup checks; no schema/route/permission/dependency/config/env changes; real-device visual/keyboard/screen-reader verification remains manual |
-| F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
+| F-48 | Empty-state illustrations and onboarding checklist — **implemented in pass 65** | New school administrators need guidance. Pass 65 adds the anonymous `<x-empty-state>` Blade component with an inline SVG partial (10 decorative `aria-hidden` variants, no inline styles) and migrates all 122 legacy empty-state blocks across 90 Blade views to it; `public/assets/app.css` adds illustration/compact and onboarding checklist styles. `SchoolOnboardingService::checklist()` returns a school-scoped, permission-filtered 7-step setup checklist (current academic year, grades+sections, subjects, active teacher, active student, active fee structure, timetable session) rendered on the school dashboard only when accessible incomplete steps exist, with an accessible progress bar, completion markers and safe action links. `OnboardingAndEmptyStatesTest` 4/267 static/rendered-markup checks; 392/12467 full suite across 68 classes; no schema/route/permission/role/dependency/config/env changes; real browser/device visual/keyboard/assistive-technology verification remains manual |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |
 | F-50 | Dark mode polish | Bootstrap utilities support it; needs testing across views |
 

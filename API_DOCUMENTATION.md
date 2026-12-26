@@ -20,7 +20,10 @@ IEMS exposes two HTTP interfaces:
    attendance capture and conflict-safe idempotent sync at `POST /attendance/sync` and
    `POST /api/v1/attendance/sync` (see §7.4, §8.3 and §8.7). Pass 64 changes no web or API
    v1 routes, schema or permissions; it adds progressive mobile-first table enhancement in
-   `public/assets/app.js`/`app.css` (see §8.7).
+   `public/assets/app.js`/`app.css` (see §8.7). Pass 65 changes no web or API v1 routes,
+   schema or permissions; it adds the reusable `<x-empty-state>` Blade component with inline
+   SVG illustrations and a permission-filtered school onboarding checklist on the school
+   dashboard via `SchoolOnboardingService` (see §8.7).
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -47,7 +50,11 @@ callbacks + 1 CSP report endpoint). Pass 63 added 1 web route `POST /attendance/
 application + 3 framework, 98 tables); no permission or role changes (still 89/17). Pass 64
 changes no routes, schema, permissions or roles (still 405 routes, 34 migrations / 98
 tables, 89 permissions / 17 roles) and only updates existing `public/assets/app.js`/`app.css`,
-three Blade views (`academic/index`, `results/student`, `timetable/index`) and tests. Pass 62
+three Blade views (`academic/index`, `results/student`, `timetable/index`) and tests. Pass 65
+changes no routes, schema, permissions or roles (still 405 routes, 34 migrations / 98
+tables, 89 permissions / 17 roles) and adds `SchoolOnboardingService`, the
+`components/empty-state` and `partials/empty-illustration` Blade views (153 Blade views),
+CSS and tests. Pass 62
 added 7 web routes (`GET /analytics/monitoring`
 `analytics.monitoring` under `analytics.view`/`throttle:analytics`; `GET
 /platform/reports/monitoring` `platform.reports.monitoring` under
@@ -270,7 +277,10 @@ and `attendance_sync_submissions`; 34 migrations = 31 application + 3 framework,
 adds the sync operation and conflict/response schemas to the OpenAPI contract and SDK (55
 operations), and changes no permission or role (still 89/17). Pass 64 changes no web or API
 v1 route/payload, permission, role or schema (405 routes, 89/17, 34 migrations / 98 tables)
-and adds only progressive mobile-table enhancement in `public/assets/app.js`/`app.css`.
+and adds only progressive mobile-table enhancement in `public/assets/app.js`/`app.css`. Pass
+65 likewise changes no web or API v1 route/payload, permission, role or schema (405 routes,
+89/17, 34 migrations / 98 tables) and adds only the server-rendered empty-state
+illustrations and school onboarding checklist described in §8.7.
 
 ## 2. Authentication model
 
@@ -1166,6 +1176,23 @@ suite **388 tests / 12192 assertions** across 67 classes; no OpenAPI/SDK operati
 run `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static CSS/JS and
 rendered-markup tests only: real-device visual, keyboard and screen-reader verification
 remains manual.
+
+Pass 65 adds no API or route changes. It adds the anonymous `<x-empty-state>` Blade component
+with an inline SVG partial (10 decorative variants, `aria-hidden`/`focusable="false"`, no
+inline styles) and migrates all 122 legacy `<div class="empty-state">` blocks across 90 Blade
+views to it; `public/assets/app.css` gains illustration/compact and onboarding checklist
+styles. `SchoolOnboardingService::checklist()` builds a school-scoped, permission-filtered
+7-step setup checklist (current year, grades+sections, subjects, active teacher, active
+student, active fee structure, timetable session) returned to the school dashboard, where
+the checklist card renders only when visible (hidden when no permitted steps apply or all
+visible steps are complete) with an accessible progress bar, completion markers and safe
+action links. `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**; full local suite
+**392 tests / 12467 assertions** across 68 classes; 153 Blade views; no OpenAPI/SDK operation
+changes (still 55 operations), no schema/route/permission/role/dependency/config/env changes.
+Code commit `65ce53e` is local/unpushed and CI has not yet been run for pass 65 (latest
+CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
+Rendered-markup/static tests only: real browser/device visual, keyboard and
+assistive-technology verification remains manual.
 
 ## 9. Webhooks and callbacks
 

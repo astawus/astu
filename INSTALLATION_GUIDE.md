@@ -236,8 +236,15 @@ makes no migration, schema, permission/role, dependency or config/env change (st
 migrations = 31 application + 3 framework, 98 tables, 89 permissions, 17 roles); it updates
 existing `public/assets/app.js`, `public/assets/app.css`, three Blade views
 (`academic/index`, `results/student`, `timetable/index`) and tests, so existing databases
-need no migration and no seeder re-run — deploy the updated assets and views. Passes 63-64
-are local/unpushed and CI has not yet been run for them.
+need no migration and no seeder re-run — deploy the updated assets and views. Pass 65
+(empty-state illustrations and onboarding checklist, F-48) makes no migration, schema,
+permission/role, dependency or config/env change (still 34 migrations = 31 application + 3
+framework, 98 tables, 89 permissions, 17 roles); it adds
+`app/Services/SchoolOnboardingService.php`, `resources/views/components/empty-state.blade.php`
+and `resources/views/partials/empty-illustration.blade.php` (153 Blade views), updates
+`DashboardController`, `dashboard/school`, 90 Blade views and `public/assets/app.css`, so
+existing databases need no migration and no seeder re-run — deploy the updated assets,
+views and code. Passes 63-65 are local/unpushed and CI has not yet been run for them.
 
 ### 2.6 Serve the application
 
@@ -273,7 +280,11 @@ adds no new front-end file or build step: the responsive-table enhancement is pa
 existing `public/assets/app.js`/`app.css` (served directly from `public/`), with wrapped
 non-PDF Blade tables and the weekly timetable grid opted out via `data-no-mobile-table`.
 Narrow-viewport stacking and focusable scroll-region behaviour must be verified manually on
-a real device/browser and with assistive technology (see §6).
+a real device/browser and with assistive technology (see §6). Pass 65 adds no new front-end
+file or build step either: empty-state illustrations (inline SVG in Blade) and the
+school onboarding checklist are server-rendered and styled by existing
+`public/assets/app.css`; real browser/device visual, keyboard and assistive-technology
+verification of the illustrations and checklist remains manual (see §6).
 
 ### 2.7 Run the queue worker
 
@@ -459,7 +470,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 388 passed / 12192 assertions (67 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 392 passed / 12467 assertions (68 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -494,7 +505,17 @@ tables scroll horizontally inside `.table-responsive`, overflowing wrappers rece
 keyboard focus ring/accessible region label, and screen-reader table semantics (visually
 hidden `thead`) and focus order remain usable. `ResponsiveTablesTest` covers CSS/JS rules and
 rendered markup only, so real-device visual/keyboard/assistive-technology verification
-remains a manual item. Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
+remains a manual item. Manual pass 65 empty-state/onboarding check: sign in as `school_admin`
+on an empty school and confirm the School setup checklist card shows 7 steps, 0 of 7, a
+labelled progress bar and safe action links; confirm `finance_officer` sees only the fee
+step and `principal` sees no checklist; complete a current academic year, grades/sections,
+subjects, active teacher, active student, active fee structure and timetable session and
+confirm the card disappears when all steps are complete. Open representative empty lists
+(students filter, invoices, teachers, messages, timetable, etc.) and confirm decorative SVG
+illustrations render with `aria-hidden` semantics, no inline styles and no layout breakage.
+`OnboardingAndEmptyStatesTest` covers service/dashboard behaviour and static/rendered markup
+only, so real browser/device visual, keyboard and assistive-technology verification remains
+a manual item. Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
 remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
@@ -508,9 +529,10 @@ agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
 `51948576654` (commit `6cb7415`, feature pass 62 docs) passed all four jobs for pass 62
 (`tests` 376/11740 on SQLite, `database` MariaDB 10.11 migrations/seeders + 376/11740, `lint`,
-`static`); pass 63 and pass 64 commits are local/unpushed and CI has not yet been run for
-passes 63-64 (local suite 388/12192 across 67 classes; pass 64 changed no schema; 34
-migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally for pass 63);
+`static`); pass 63, pass 64 and pass 65 commits are local/unpushed and CI has not yet been
+run for passes 63-65 (local suite 392/12467 across 68 classes; passes 64-65 changed no
+schema; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally
+for pass 63);
 previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
 jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
 `static`); previous feature pass 54 run `51546954713` (commit `dc6f0ca`) passed all four

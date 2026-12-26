@@ -115,7 +115,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (388 tests / 12192 assertions / 67 test classes at last local verification).
+  should match it (392 tests / 12467 assertions / 68 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1181,6 +1181,35 @@ The High items below are blocked external integrations, not regressions.
   `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Limits: CSS/JS static
   rules and rendered-markup tests only — real-device visual, keyboard and screen-reader
   verification of stacked tables and scroll regions remains manual; manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
+
+- Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
+  checklist: new anonymous `<x-empty-state>` Blade component with shared inline SVG partial
+  `resources/views/partials/empty-illustration.blade.php` (10 decorative variants:
+  `students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`,
+  `library`, `generic`; wrapper `aria-hidden="true"`, SVG `role="presentation"`/
+  `focusable="false"`/`aria-hidden="true"`, no inline styles), icon-to-variant mapping and
+  all 122 legacy `<div class="empty-state">` blocks across 90 Blade views migrated to the
+  component; `public/assets/app.css` adds empty-state illustration/compact and onboarding
+  checklist styles. New `SchoolOnboardingService::checklist()` returns a school-scoped,
+  permission-filtered 7-step setup checklist (current academic year, grades+sections,
+  subjects, active teacher, active student, active fee structure, timetable session) with
+  completion/percent/5%-rounded width/visible flags; `DashboardController::school()` passes
+  it to `dashboard/school.blade.php`, which renders an accessible checklist card (progress
+  bar label/`aria-valuenow`, completion markers, visually hidden complete/action labels,
+  safe action links) only when visible (hidden when no accessible steps remain or all
+  visible steps complete). New `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**;
+  full suite **392 tests / 12467 assertions** across 68 classes; 405 routes (347 web + 55 API
+  v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables,
+  83 models, 37 factories, 153 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+  schedules unchanged; no schema/route/permission/role/schedule/dependency/config/env
+  changes. `vendor/bin/pint --dirty --format agent`, `view:cache` compiled/cleared, strict
+  UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` is local/unpushed and CI has
+  not yet been run for pass 65 (latest CI-verified run `51948576654` on commit `6cb7415`
+  passed all four jobs for pass 62). Limits: static/rendered-markup tests only — real
+  browser/device visual, keyboard and assistive-technology verification of empty-state
+  illustrations and onboarding checklist remains manual; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
   restore drills remain outstanding.
 
