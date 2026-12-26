@@ -7,6 +7,7 @@
 @section('actions')
     <a href="{{ route('platform.reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-graph-up me-1" aria-hidden="true"></i>Platform reports</a>
     <a href="{{ route('platform.reports.predictions') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cpu me-1" aria-hidden="true"></i>School predictions</a>
+    <a href="{{ route('platform.reports.monitoring') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>M&amp;E dashboard</a>
     <a href="{{ route('platform.schools.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-buildings me-1" aria-hidden="true"></i>Schools</a>
 @endsection
 

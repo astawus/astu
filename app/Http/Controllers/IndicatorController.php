@@ -34,6 +34,7 @@ class IndicatorController extends Controller
             'indicators' => $query->orderBy('name')->paginate(20)->withQueryString(),
             'units' => EducationalIndicator::UNITS,
             'qualities' => EducationalIndicator::DATA_QUALITIES,
+            'thresholdDirections' => EducationalIndicator::THRESHOLD_DIRECTIONS,
             'stats' => [
                 'total' => (clone $base)->count(),
                 'verified' => (clone $base)->where('data_quality', 'verified')->count(),
@@ -46,6 +47,7 @@ class IndicatorController extends Controller
     {
         $schoolId = $this->schoolId();
         $data = $this->validated($request, $schoolId);
+        $data['threshold_direction'] = $data['threshold_direction'] ?? 'at_least';
 
         $indicator = EducationalIndicator::query()->create([
             ...$data,
@@ -63,6 +65,7 @@ class IndicatorController extends Controller
         $this->authorizeIndicator($indicator);
 
         $data = $this->validated($request, $schoolId, $indicator);
+        $data['threshold_direction'] = $data['threshold_direction'] ?? ($indicator->threshold_direction ?: 'at_least');
 
         $indicator->update($data);
 
@@ -102,10 +105,14 @@ class IndicatorController extends Controller
             'definition' => ['nullable', 'string', 'max:2000'],
             'numerator_label' => ['nullable', 'string', 'max:150'],
             'denominator_label' => ['nullable', 'string', 'max:150'],
+            'calculation_method' => ['nullable', 'string', 'max:200'],
             'value' => ['nullable', 'numeric', 'min:-1000000000', 'max:1000000000'],
             'unit' => ['required', Rule::in(EducationalIndicator::UNITS)],
             'period' => ['nullable', 'string', 'max:40'],
             'data_source' => ['nullable', 'string', 'max:150'],
+            'responsible_unit' => ['nullable', 'string', 'max:120'],
+            'performance_threshold' => ['nullable', 'numeric', 'min:-1000000000', 'max:1000000000'],
+            'threshold_direction' => ['nullable', Rule::in(array_keys(EducationalIndicator::THRESHOLD_DIRECTIONS))],
             'data_quality' => ['required', Rule::in(EducationalIndicator::DATA_QUALITIES)],
         ]);
     }

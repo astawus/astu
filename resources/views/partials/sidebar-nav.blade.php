@@ -19,6 +19,9 @@
             <a class="nav-link {{ request()->routeIs('platform.reports.predictions') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.predictions')) aria-current="page" @endif href="{{ route('platform.reports.predictions') }}">
                 <i class="bi bi-cpu" aria-hidden="true"></i> School predictions
             </a>
+            <a class="nav-link {{ request()->routeIs('platform.reports.monitoring') ? 'active' : '' }}" @if (request()->routeIs('platform.reports.monitoring')) aria-current="page" @endif href="{{ route('platform.reports.monitoring') }}">
+                <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> M&amp;E dashboard
+            </a>
         @endif
         @can('backups.manage')
             <a class="nav-link {{ request()->routeIs('platform.backups.*') ? 'active' : '' }}" @if (request()->routeIs('platform.backups.*')) aria-current="page" @endif href="{{ route('platform.backups.index') }}">
@@ -122,8 +125,14 @@
                 <a class="nav-link {{ request()->routeIs('analytics.students.*') ? 'active' : '' }}" @if (request()->routeIs('analytics.students.*')) aria-current="page" @endif href="{{ route('analytics.students.index') }}">
                     <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Student monitoring
                 </a>
-                <a class="nav-link {{ request()->routeIs('indicators.*') ? 'active' : '' }}" @if (request()->routeIs('indicators.*')) aria-current="page" @endif href="{{ route('indicators.index') }}">
+                <a class="nav-link {{ request()->routeIs('analytics.monitoring') ? 'active' : '' }}" @if (request()->routeIs('analytics.monitoring')) aria-current="page" @endif href="{{ route('analytics.monitoring') }}">
+                    <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> M&amp;E dashboard
+                </a>
+                <a class="nav-link {{ request()->routeIs('indicators.index') ? 'active' : '' }}" @if (request()->routeIs('indicators.index')) aria-current="page" @endif href="{{ route('indicators.index') }}">
                     <i class="bi bi-clipboard-data" aria-hidden="true"></i> Indicators
+                </a>
+                <a class="nav-link {{ request()->routeIs('indicators.definitions.*') ? 'active' : '' }}" @if (request()->routeIs('indicators.definitions.*')) aria-current="page" @endif href="{{ route('indicators.definitions.index') }}">
+                    <i class="bi bi-sliders" aria-hidden="true"></i> Indicator definitions
                 </a>
             @endcan
         @endcan

@@ -10,13 +10,23 @@ class EducationalIndicator extends Model
 
     public const DATA_QUALITIES = ['verified', 'estimated', 'partial', 'unverified'];
 
+    public const THRESHOLD_DIRECTIONS = [
+        'at_least' => 'At least threshold',
+        'at_most' => 'At most threshold',
+    ];
+
     protected $fillable = [
         'school_id', 'code', 'name', 'definition', 'numerator_label',
-        'denominator_label', 'value', 'unit', 'period', 'data_source', 'data_quality',
+        'denominator_label', 'calculation_method', 'value', 'unit', 'period',
+        'data_source', 'responsible_unit', 'performance_threshold', 'threshold_direction',
+        'data_quality',
     ];
 
     protected function casts(): array
     {
-        return ['value' => 'decimal:2'];
+        return [
+            'value' => 'decimal:2',
+            'performance_threshold' => 'decimal:2',
+        ];
     }
 }

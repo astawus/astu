@@ -2,10 +2,12 @@
 
 @section('title', 'Educational indicators')
 @section('header', 'Educational indicators')
-@section('subtitle', 'Externally supplied indicators with explicit data quality flags.')
+@section('subtitle', 'Externally supplied indicators with explicit data quality flags. Computed indicators are available on the M&E dashboard.')
 
 @section('actions')
     <a href="{{ route('analytics.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Analytics</a>
+    <a href="{{ route('analytics.monitoring') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>M&amp;E dashboard</a>
+    <a href="{{ route('indicators.definitions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Indicator definitions</a>
     @can('indicators.manage')
         <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#indicatorCreateModal"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>New indicator</button>
     @endcan
@@ -68,6 +70,9 @@
                             @else
                                 {{ number_format((float) $indicator->value, 0) }} {{ $indicator->unit }}
                             @endif
+                            @if ($indicator->performance_threshold !== null)
+                                <div class="small text-muted fw-normal">Threshold @if ($indicator->threshold_direction === 'at_most') &le; @else &ge; @endif {{ number_format((float) $indicator->performance_threshold, 2) }}{{ $indicator->unit === 'percent' ? '%' : '' }}</div>
+                            @endif
                         </td>
                         <td class="small">{{ $indicator->period ?? '-' }}</td>
                         <td class="small">{{ $indicator->data_source ?? '-' }}</td>
@@ -109,7 +114,18 @@
                                                 </div>
                                                 <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ $indicator->numerator_label }}" class="form-control form-control-sm" maxlength="150" aria-label="Numerator label"></div>
                                                 <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ $indicator->denominator_label }}" class="form-control form-control-sm" maxlength="150" aria-label="Denominator label"></div>
+                                                <div class="col-md-6"><label class="form-label">Calculation method</label><input name="calculation_method" value="{{ $indicator->calculation_method }}" class="form-control form-control-sm" maxlength="200" aria-label="Calculation method"></div>
                                                 <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ $indicator->data_source }}" class="form-control form-control-sm" maxlength="150" aria-label="Data source"></div>
+                                                <div class="col-md-4"><label class="form-label">Responsible unit</label><input name="responsible_unit" value="{{ $indicator->responsible_unit }}" class="form-control form-control-sm" maxlength="120" aria-label="Responsible unit"></div>
+                                                <div class="col-md-4"><label class="form-label">Performance threshold</label><input type="number" step="0.01" name="performance_threshold" value="{{ $indicator->performance_threshold }}" class="form-control form-control-sm" aria-label="Performance threshold"></div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label">Threshold direction</label>
+                                                    <select name="threshold_direction" class="form-select form-select-sm" aria-label="Threshold direction">
+                                                        @foreach ($thresholdDirections as $direction => $directionLabel)
+                                                            <option value="{{ $direction }}" @selected(($indicator->threshold_direction ?: 'at_least') === $direction)>{{ $directionLabel }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
                                                 <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Definition">{{ $indicator->definition }}</textarea></div>
                                             </div>
                                             <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Save changes</button></div>
@@ -159,7 +175,18 @@
                     </div>
                     <div class="col-md-6"><label class="form-label">Numerator label</label><input name="numerator_label" value="{{ old('numerator_label') }}" class="form-control form-control-sm" maxlength="150" aria-label="Numerator label"></div>
                     <div class="col-md-6"><label class="form-label">Denominator label</label><input name="denominator_label" value="{{ old('denominator_label') }}" class="form-control form-control-sm" maxlength="150" aria-label="Denominator label"></div>
+                    <div class="col-md-6"><label class="form-label">Calculation method</label><input name="calculation_method" value="{{ old('calculation_method') }}" class="form-control form-control-sm" maxlength="200" aria-label="Calculation method"></div>
                     <div class="col-md-6"><label class="form-label">Data source</label><input name="data_source" value="{{ old('data_source') }}" class="form-control form-control-sm" maxlength="150" aria-label="Data source"></div>
+                    <div class="col-md-4"><label class="form-label">Responsible unit</label><input name="responsible_unit" value="{{ old('responsible_unit') }}" class="form-control form-control-sm" maxlength="120" aria-label="Responsible unit"></div>
+                    <div class="col-md-4"><label class="form-label">Performance threshold</label><input type="number" step="0.01" name="performance_threshold" value="{{ old('performance_threshold') }}" class="form-control form-control-sm" aria-label="Performance threshold"></div>
+                    <div class="col-md-4">
+                        <label class="form-label">Threshold direction</label>
+                        <select name="threshold_direction" class="form-select form-select-sm" aria-label="Threshold direction">
+                            @foreach ($thresholdDirections as $direction => $directionLabel)
+                                <option value="{{ $direction }}" @selected(old('threshold_direction', 'at_least') === $direction)>{{ $directionLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="col-12"><label class="form-label">Definition</label><textarea name="definition" rows="2" class="form-control form-control-sm" maxlength="2000" aria-label="Definition">{{ old('definition') }}</textarea></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-sm btn-primary">Add indicator</button></div>

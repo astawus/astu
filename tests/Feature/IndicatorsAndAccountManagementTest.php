@@ -229,10 +229,14 @@ class IndicatorsAndAccountManagementTest extends TestCase
                 'definition' => 'Students who left during the year divided by enrolled students.',
                 'numerator_label' => 'Dropouts',
                 'denominator_label' => 'Enrolment',
+                'calculation_method' => 'Dropouts / enrolment x 100',
                 'value' => 3.25,
                 'unit' => 'percent',
                 'period' => '2026 Term 1',
                 'data_source' => 'School register audit',
+                'responsible_unit' => 'Registrar',
+                'performance_threshold' => 5,
+                'threshold_direction' => 'at_most',
                 'data_quality' => 'estimated',
             ])
             ->assertRedirect()
@@ -242,6 +246,10 @@ class IndicatorsAndAccountManagementTest extends TestCase
         $this->assertSame($school->id, $indicator->school_id);
         $this->assertSame('3.25', (string) $indicator->value);
         $this->assertSame('estimated', $indicator->data_quality);
+        $this->assertSame('Dropouts / enrolment x 100', $indicator->calculation_method);
+        $this->assertSame('Registrar', $indicator->responsible_unit);
+        $this->assertSame('5.00', (string) $indicator->performance_threshold);
+        $this->assertSame('at_most', $indicator->threshold_direction);
         $this->assertTrue(AuditLog::query()->where('action', 'indicator.created')->exists());
 
         // The same code is allowed in another school, but duplicate codes within a school are rejected.
@@ -295,6 +303,8 @@ class IndicatorsAndAccountManagementTest extends TestCase
                 'value' => 2.5,
                 'unit' => 'percent',
                 'period' => '2026 Term 1',
+                'responsible_unit' => 'Academic office',
+                'performance_threshold' => 4,
                 'data_quality' => 'verified',
             ])
             ->assertRedirect()
@@ -303,6 +313,9 @@ class IndicatorsAndAccountManagementTest extends TestCase
         $this->assertSame('Annual dropout rate', $indicator->name);
         $this->assertSame('2.50', (string) $indicator->value);
         $this->assertSame('verified', $indicator->data_quality);
+        $this->assertSame('Academic office', $indicator->responsible_unit);
+        $this->assertSame('4.00', (string) $indicator->performance_threshold);
+        $this->assertSame('at_most', $indicator->threshold_direction);
         $this->assertTrue(AuditLog::query()->where('action', 'indicator.updated')->exists());
 
         $this->actingAs($principal)

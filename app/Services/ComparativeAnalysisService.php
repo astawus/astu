@@ -80,6 +80,7 @@ class ComparativeAnalysisService
 
         $data = [
             'school' => $school,
+            'matched' => true,
             'selected' => $this->selectedFilters($scope),
             'options' => $scope['options'],
             'period_label' => $this->periodLabel($scope),
@@ -463,6 +464,7 @@ class ComparativeAnalysisService
     {
         return [
             'school' => $school,
+            'matched' => false,
             'selected' => $this->selectedFilters($scope),
             'options' => $scope['options'],
             'period_label' => 'No matching academic period or filters',

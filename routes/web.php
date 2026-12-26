@@ -22,6 +22,7 @@ use App\Http\Controllers\Finance\ScholarshipController;
 use App\Http\Controllers\Finance\SettingsController as FinanceSettingsController;
 use App\Http\Controllers\GuardianImportController;
 use App\Http\Controllers\IndicatorController;
+use App\Http\Controllers\IndicatorDefinitionController;
 use App\Http\Controllers\Library\CatalogueController as LibraryCatalogueController;
 use App\Http\Controllers\Library\CirculationController as LibraryCirculationController;
 use App\Http\Controllers\Lms\AssignmentController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\Lms\LibraryController;
 use App\Http\Controllers\Lms\PackageController;
 use App\Http\Controllers\Lms\QuizController;
 use App\Http\Controllers\MessageController;
+use App\Http\Controllers\MonitoringEvaluationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Platform\BackupController;
 use App\Http\Controllers\Platform\PlatformReportController;
@@ -135,6 +137,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports', [PlatformReportController::class, 'index'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.index');
         Route::get('/reports/comparison', [PlatformReportController::class, 'comparison'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.comparison');
         Route::get('/reports/predictions', [PlatformReportController::class, 'predictions'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.predictions');
+        Route::get('/reports/monitoring', [MonitoringEvaluationController::class, 'platform'])->middleware(['can:platform.reports.view', 'throttle:reports'])->name('reports.monitoring');
         Route::get('/backups', [BackupController::class, 'index'])->middleware('can:backups.manage')->name('backups.index');
         Route::get('/backups/{filename}', [BackupController::class, 'download'])->middleware('can:backups.manage')->where('filename', '[A-Za-z0-9._-]+')->name('backups.download');
         Route::get('/queue', [QueueController::class, 'index'])->middleware('can:platform.queue.manage')->name('queue.index');
@@ -322,6 +325,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/analytics/comparison', [ComparativeAnalysisController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.comparison');
     Route::get('/analytics/students', [StudentMonitoringController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.index');
     Route::get('/analytics/students/{student}', [StudentMonitoringController::class, 'show'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.show');
+    Route::get('/analytics/monitoring', [MonitoringEvaluationController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.monitoring');
+
+    Route::get('/indicators/definitions', [IndicatorDefinitionController::class, 'index'])->middleware('can:analytics.view')->name('indicators.definitions.index');
+    Route::middleware('can:indicators.manage')->group(function () {
+        Route::post('/indicators/definitions', [IndicatorDefinitionController::class, 'store'])->name('indicators.definitions.store');
+        Route::post('/indicators/definitions/restore-defaults', [IndicatorDefinitionController::class, 'restoreDefaults'])->name('indicators.definitions.restore');
+        Route::put('/indicators/definitions/{definition}', [IndicatorDefinitionController::class, 'update'])->name('indicators.definitions.update');
+        Route::delete('/indicators/definitions/{definition}', [IndicatorDefinitionController::class, 'destroy'])->name('indicators.definitions.destroy');
+    });
 
     Route::get('/indicators', [IndicatorController::class, 'index'])->middleware('can:analytics.view')->name('indicators.index');
     Route::post('/indicators', [IndicatorController::class, 'store'])->middleware('can:indicators.manage')->name('indicators.store');

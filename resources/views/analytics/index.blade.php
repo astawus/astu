@@ -16,6 +16,7 @@
     @endcan
     <a href="{{ route('analytics.comparison', array_filter(['academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>School comparison</a>
     <a href="{{ route('analytics.students.index', array_filter(['academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Student monitoring</a>
+    <a href="{{ route('analytics.monitoring', array_filter(['academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>M&amp;E dashboard</a>
     <a href="{{ route('indicators.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Educational indicators</a>
 @endsection
 
