@@ -6,6 +6,9 @@
 
 @section('actions')
     <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1" aria-hidden="true"></i>Profile</a>
+    @can('analytics.view')
+        <a href="{{ route('analytics.students.show', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Monitoring</a>
+    @endcan
     <a href="{{ route('results.report-card', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</a>
     <a href="{{ route('results.transcript', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Transcript PDF</a>
 @endsection

@@ -54,6 +54,7 @@ use App\Http\Controllers\SmsNotificationController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
+use App\Http\Controllers\StudentMonitoringController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\TimetableSubstitutionController;
@@ -251,6 +252,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/attendance/records/{record}/corrections', [AttendanceController::class, 'requestCorrection'])->middleware('can:attendance.correct')->name('attendance.corrections.store');
     Route::post('/attendance/corrections/{correction}/review', [AttendanceController::class, 'reviewCorrection'])->middleware('can:attendance.approve')->name('attendance.corrections.review');
     Route::get('/attendance/reports', [AttendanceController::class, 'reports'])->middleware(['can:attendance.reports', 'throttle:reports'])->name('attendance.reports');
+    Route::get('/attendance/reports/export', [AttendanceController::class, 'exportReports'])->middleware(['can:attendance.reports', 'throttle:exports'])->name('attendance.reports.export');
 
     Route::get('/sms', [SmsNotificationController::class, 'index'])->middleware('can:sms.view')->name('sms.index');
     Route::prefix('sms/campaigns')->name('sms.campaigns.')->group(function () {
@@ -314,6 +316,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.index');
     Route::post('/analytics/predict', [AnalyticsController::class, 'train'])->middleware(['can:analytics.predict', 'throttle:analytics'])->name('analytics.train');
+    Route::get('/analytics/students', [StudentMonitoringController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.index');
+    Route::get('/analytics/students/{student}', [StudentMonitoringController::class, 'show'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.students.show');
 
     Route::get('/indicators', [IndicatorController::class, 'index'])->middleware('can:analytics.view')->name('indicators.index');
     Route::post('/indicators', [IndicatorController::class, 'store'])->middleware('can:indicators.manage')->name('indicators.store');

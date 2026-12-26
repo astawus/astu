@@ -107,8 +107,11 @@
                 </a>
             @endcan
             @can('analytics.view')
-                <a class="nav-link {{ request()->routeIs('analytics.*') ? 'active' : '' }}" @if (request()->routeIs('analytics.*')) aria-current="page" @endif href="{{ route('analytics.index') }}">
+                <a class="nav-link {{ request()->routeIs('analytics.index') ? 'active' : '' }}" @if (request()->routeIs('analytics.index')) aria-current="page" @endif href="{{ route('analytics.index') }}">
                     <i class="bi bi-activity" aria-hidden="true"></i> Analytics
+                </a>
+                <a class="nav-link {{ request()->routeIs('analytics.students.*') ? 'active' : '' }}" @if (request()->routeIs('analytics.students.*')) aria-current="page" @endif href="{{ route('analytics.students.index') }}">
+                    <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Student monitoring
                 </a>
                 <a class="nav-link {{ request()->routeIs('indicators.*') ? 'active' : '' }}" @if (request()->routeIs('indicators.*')) aria-current="page" @endif href="{{ route('indicators.index') }}">
                     <i class="bi bi-clipboard-data" aria-hidden="true"></i> Indicators

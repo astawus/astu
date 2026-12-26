@@ -14,6 +14,7 @@
     @can('reports.export')
         <a href="{{ route('reports.export', 'results') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i>Export results</a>
     @endcan
+    <a href="{{ route('analytics.students.index', array_filter(['academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Student monitoring</a>
     <a href="{{ route('indicators.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Educational indicators</a>
 @endsection
 

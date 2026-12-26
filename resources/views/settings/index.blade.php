@@ -107,6 +107,20 @@
                         <div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lms_renewal_enabled" value="1" id="lmsRenewalEnabled" @checked($school->setting('lms_renewal_enabled', true))><label class="form-check-label small" for="lmsRenewalEnabled">Enable LMS renewal billing</label></div></div>
                         <div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lms_compulsory_materials_exempt" value="1" id="lmsCompulsoryMaterials" @checked($school->setting('lms_compulsory_materials_exempt', true))><label class="form-check-label small" for="lmsCompulsoryMaterials">Keep compulsory materials available without optional LMS fee</label></div></div>
                         <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="attendance_absence_alert" value="1" id="absenceAlert" @checked($school->setting('attendance_absence_alert', true))><label class="form-check-label small" for="absenceAlert">Queue SMS absence alerts when a student is marked absent</label></div></div>
+                        <div class="col-12"><div class="fw-semibold small">Attendance follow-up thresholds</div></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="attendanceFollowupMinRate">Minimum attendance rate (%)</label>
+                            <input type="number" id="attendanceFollowupMinRate" name="attendance_followup_min_rate" min="0" max="100" step="0.1" value="{{ old('attendance_followup_min_rate', $school->setting('attendance_followup_min_rate', 75)) }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="attendanceFollowupAbsenceRate">Maximum absence rate (%)</label>
+                            <input type="number" id="attendanceFollowupAbsenceRate" name="attendance_followup_absence_rate" min="0" max="100" step="0.1" value="{{ old('attendance_followup_absence_rate', $school->setting('attendance_followup_absence_rate', 20)) }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="attendanceFollowupConsecutive">Consecutive absence days</label>
+                            <input type="number" id="attendanceFollowupConsecutive" name="attendance_followup_consecutive_absences" min="0" max="365" step="1" value="{{ old('attendance_followup_consecutive_absences', $school->setting('attendance_followup_consecutive_absences', 3)) }}" class="form-control form-control-sm">
+                            <div class="form-text">Use 0 to disable the consecutive-day trigger.</div>
+                        </div>
                         <div class="col-12"><hr class="my-1"></div>
                         <div class="col-12"><div class="fw-semibold small">Bulk SMS campaign controls</div></div>
                         <div class="col-12">
@@ -139,6 +153,7 @@
                         <div class="col-md-4"><div class="text-muted">Promotion attendance</div><div class="fw-semibold">{{ $school->setting('promotion_min_attendance', 75) }}%</div></div>
                         <div class="col-md-4"><div class="text-muted">LMS fee</div><div class="fw-semibold">{{ number_format((float) $school->setting('lms_access_fee', 500), 2) }} ETB</div></div>
                         <div class="col-12"><div class="text-muted">LMS billing policy</div><div class="fw-semibold">{{ ucfirst(str_replace('_', ' ', (string) $school->setting('lms_billing_period', 'annual'))) }} &middot; grace {{ (int) $school->setting('lms_grace_period_days', 0) }} day(s) &middot; suspension: {{ str_replace('_', ' ', (string) $school->setting('lms_suspension_rule', 'suspend_after_grace')) }} &middot; refunds: {{ str_replace('_', ' ', (string) $school->setting('lms_refund_policy', 'administrative_review')) }}</div></div>
+                        <div class="col-12"><div class="text-muted">Attendance follow-up thresholds</div><div class="fw-semibold">Below {{ (float) $school->setting('attendance_followup_min_rate', 75) }}% attendance &middot; above {{ (float) $school->setting('attendance_followup_absence_rate', 20) }}% absence &middot; {{ (int) $school->setting('attendance_followup_consecutive_absences', 3) }} consecutive absence day(s)</div></div>
                         <div class="col-12"><div class="text-muted">Bulk SMS campaigns</div><div class="fw-semibold">{{ $campaignLimits['enabled'] ? 'Enabled' : 'Disabled' }} · max {{ $campaignLimits['max_recipients'] }} recipient(s) per campaign · {{ $campaignLimits['daily_limit'] }} recipient message(s) per day ({{ $campaignLimits['queued_today'] }} queued today)</div></div>
                     </div>
                 @endif

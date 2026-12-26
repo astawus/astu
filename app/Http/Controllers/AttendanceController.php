@@ -9,17 +9,23 @@ use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\GradeLevel;
 use App\Models\NotificationOutbox;
+use App\Models\School;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\AttendanceAlertService;
+use App\Services\AttendanceAnalysisService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceController extends Controller
 {
@@ -339,70 +345,194 @@ class AttendanceController extends Controller
         return back()->with('success', 'Correction '.$data['decision'].'.');
     }
 
-    public function reports(Request $request): View
+    public function reports(Request $request, AttendanceAnalysisService $analysis): View
     {
-        $schoolId = $this->schoolId();
-        $from = $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString();
-        $to = $request->date('to')?->toDateString() ?? now()->toDateString();
+        $school = $this->currentSchool();
+        abort_unless($school, 403);
 
-        $sessions = AttendanceSession::query()
-            ->whereDate('date', '>=', $from)
-            ->whereDate('date', '<=', $to)
-            ->when($request->filled('grade_level_id'), fn ($q) => $q->where('grade_level_id', $request->integer('grade_level_id')))
-            ->when($request->filled('section_id'), fn ($q) => $q->where('section_id', $request->integer('section_id')))
-            ->get();
-
-        $records = AttendanceRecord::query()
-            ->whereIn('attendance_session_id', $sessions->pluck('id'))
-            ->with('student')
-            ->get();
-
-        $summary = [
-            'present' => $records->where('status', 'present')->count(),
-            'absent' => $records->where('status', 'absent')->count(),
-            'late' => $records->where('status', 'late')->count(),
-            'excused' => $records->where('status', 'excused')->count(),
-            'total' => $records->count(),
-        ];
-
-        $summary['rate'] = $summary['total'] > 0
-            ? round(($summary['present'] + $summary['late']) / $summary['total'] * 100, 1)
-            : null;
-
-        $byStudent = $records->groupBy('student_id')->map(function ($group) {
-            $student = $group->first()->student;
-            $total = $group->count();
-            $present = $group->whereIn('status', ['present', 'late'])->count();
-
-            return [
-                'student' => $student,
-                'total' => $total,
-                'present' => $present,
-                'absent' => $group->where('status', 'absent')->count(),
-                'late' => $group->where('status', 'late')->count(),
-                'excused' => $group->where('status', 'excused')->count(),
-                'rate' => $total > 0 ? round($present / $total * 100, 1) : null,
-            ];
-        })->filter(fn ($row) => $row['student'] !== null)->sortBy('rate')->values();
-
-        $byDate = $records->groupBy(fn ($record) => $record->session?->date?->format('Y-m-d'))
-            ->filter()
-            ->sortKeys()
-            ->map(fn ($group) => round(
-                $group->whereIn('status', ['present', 'late'])->count() / max($group->count(), 1) * 100,
-                1,
-            ));
+        $context = $this->reportContext($request, $analysis, $school);
+        $data = $context['data'];
 
         return view('attendance.reports', [
-            'from' => $from,
-            'to' => $to,
-            'summary' => $summary,
-            'byStudent' => $byStudent,
-            'byDate' => $byDate,
-            'grades' => GradeLevel::query()->orderBy('level')->get(),
-            'sections' => Section::query()->with('gradeLevel')->orderBy('name')->get(),
-            'filters' => $request->only(['grade_level_id', 'section_id']),
+            'from' => $context['period']['from'],
+            'to' => $context['period']['to'],
+            'period' => $context['period']['period'],
+            'periodLabel' => $context['period']['period_label'],
+            'anchor' => $context['period']['anchor'],
+            'summary' => $data['summary'],
+            'byStudent' => $data['byStudent'],
+            'bySubject' => $data['bySubject'],
+            'bySection' => $data['bySection'],
+            'byGrade' => $data['byGrade'],
+            'byDate' => $data['byDate'],
+            'followups' => $data['followups'],
+            'trend' => $data['trend'],
+            'thresholds' => $data['thresholds'],
+            'grades' => GradeLevel::query()->where('school_id', $school->id)->orderBy('level')->get(),
+            'sections' => Section::query()->where('school_id', $school->id)->with('gradeLevel')->orderBy('name')->get(),
+            'subjects' => Subject::query()->where('school_id', $school->id)->orderBy('name')->get(),
+            'students' => Student::query()->where('school_id', $school->id)->orderBy('last_name')->orderBy('first_name')->get(['id', 'school_id', 'student_number', 'first_name', 'middle_name', 'last_name']),
+            'academicYears' => AcademicYear::query()->where('school_id', $school->id)->orderByDesc('start_date')->get(),
+            'academicTerms' => AcademicTerm::query()->where('school_id', $school->id)->orderByDesc('start_date')->get(),
+            'filters' => $context['filters'],
+            'periods' => AttendanceAnalysisService::PERIODS,
         ]);
+    }
+
+    public function exportReports(Request $request, AttendanceAnalysisService $analysis): Response|StreamedResponse
+    {
+        $school = $this->currentSchool();
+        abort_unless($school, 403);
+
+        $context = $this->reportContext($request, $analysis, $school);
+        $data = $context['data'];
+        $format = strtolower((string) $request->query('format', 'csv'));
+        abort_unless(in_array($format, ['csv', 'pdf'], true), 404);
+
+        $from = $context['period']['from'];
+        $to = $context['period']['to'];
+        $baseName = 'attendance-report-'.$from.'-to-'.$to;
+
+        if ($format === 'pdf') {
+            $pdf = Pdf::loadView('attendance.pdf.reports', [
+                'school' => $school,
+                'period' => $context['period'],
+                'summary' => $data['summary'],
+                'byStudent' => $data['byStudent'],
+                'bySubject' => $data['bySubject'],
+                'bySection' => $data['bySection'],
+                'byGrade' => $data['byGrade'],
+                'followups' => $data['followups'],
+                'thresholds' => $data['thresholds'],
+                'filters' => $context['filters'],
+                'generatedAt' => now(),
+            ])->setPaper('a4');
+
+            return $pdf->download($baseName.'.pdf');
+        }
+
+        return response()->streamDownload(function () use ($school, $context, $data): void {
+            $out = fopen('php://output', 'w');
+            $period = $context['period'];
+
+            fputcsv($out, ['Attendance report', $school->name, $period['period_label'], 'From', $period['from'], 'To', $period['to']]);
+            fputcsv($out, ['Present', 'Late', 'Absent', 'Excused', 'Total', 'Attendance rate (%)', 'Absence rate (%)']);
+            fputcsv($out, [
+                $data['summary']['present'],
+                $data['summary']['late'],
+                $data['summary']['absent'],
+                $data['summary']['excused'],
+                $data['summary']['total'],
+                $data['summary']['rate'] ?? '',
+                $data['summary']['absence_rate'] ?? '',
+            ]);
+
+            fputcsv($out, []);
+            fputcsv($out, ['Students requiring follow-up']);
+            fputcsv($out, ['Student number', 'Student', 'Attendance rate (%)', 'Absence rate (%)', 'Longest absence streak', 'Reasons']);
+
+            foreach ($data['followups'] as $row) {
+                fputcsv($out, [
+                    $row['student']->student_number,
+                    $row['student']->fullName(),
+                    $row['rate'] ?? '',
+                    $row['absence_rate'] ?? '',
+                    $row['consecutive_absences'],
+                    implode('; ', $row['followup_reasons']),
+                ]);
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['Per-student attendance']);
+            fputcsv($out, ['Student number', 'Student', 'Total', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate (%)', 'Absence rate (%)', 'Longest absence streak', 'Requires follow-up']);
+
+            foreach ($data['byStudent'] as $row) {
+                fputcsv($out, [
+                    $row['student']->student_number,
+                    $row['student']->fullName(),
+                    $row['total'],
+                    $row['present'],
+                    $row['late'],
+                    $row['absent'],
+                    $row['excused'],
+                    $row['rate'] ?? '',
+                    $row['absence_rate'] ?? '',
+                    $row['consecutive_absences'],
+                    $row['requires_followup'] ? 'yes' : 'no',
+                ]);
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['Absenteeism by subject']);
+            fputcsv($out, ['Subject', 'Total', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate (%)', 'Absence rate (%)']);
+
+            foreach ($data['bySubject'] as $row) {
+                fputcsv($out, [
+                    $row['subject'], $row['total'], $row['present'], $row['late'], $row['absent'], $row['excused'],
+                    $row['rate'] ?? '', $row['absence_rate'] ?? '',
+                ]);
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['Absenteeism by section']);
+            fputcsv($out, ['Grade', 'Section', 'Total', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate (%)', 'Absence rate (%)']);
+
+            foreach ($data['bySection'] as $row) {
+                fputcsv($out, [
+                    $row['grade'], $row['section'], $row['total'], $row['present'], $row['late'], $row['absent'], $row['excused'],
+                    $row['rate'] ?? '', $row['absence_rate'] ?? '',
+                ]);
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['Absenteeism by grade']);
+            fputcsv($out, ['Grade', 'Total', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate (%)', 'Absence rate (%)']);
+
+            foreach ($data['byGrade'] as $row) {
+                fputcsv($out, [
+                    $row['grade'], $row['total'], $row['present'], $row['late'], $row['absent'], $row['excused'],
+                    $row['rate'] ?? '', $row['absence_rate'] ?? '',
+                ]);
+            }
+
+            fputcsv($out, []);
+            fputcsv($out, ['Attendance trend']);
+            fputcsv($out, ['Period', 'Total records', 'Attendance rate (%)', 'Absence rate (%)']);
+
+            foreach ($data['trend']['rows'] as $row) {
+                fputcsv($out, [$row['label'], $row['total'], $row['rate'] ?? '', $row['absence_rate'] ?? '']);
+            }
+
+            fclose($out);
+        }, $baseName.'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Resolve report period filters and run attendance analysis for the current school.
+     *
+     * @return array{period: array{period: string, from: string, to: string, period_label: string, anchor: string}, data: array<string, mixed>, filters: array<string, mixed>}
+     */
+    protected function reportContext(Request $request, AttendanceAnalysisService $analysis, School $school): array
+    {
+        $input = $request->only([
+            'period', 'date', 'month', 'from', 'to',
+            'academic_year_id', 'academic_term_id',
+            'grade_level_id', 'section_id', 'subject_id', 'student_id',
+        ]);
+
+        $period = $analysis->resolvePeriod($input, $school);
+        $filters = array_merge($input, [
+            'period' => $period['period'],
+            'from' => $period['from'],
+            'to' => $period['to'],
+        ]);
+        $data = $analysis->analyze($school, $filters);
+
+        return [
+            'period' => $period,
+            'data' => $data,
+            'filters' => $filters,
+        ];
     }
 
     protected function teacherProfile(Request $request): ?Teacher

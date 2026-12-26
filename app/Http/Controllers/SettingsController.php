@@ -10,6 +10,7 @@ use App\Models\NotificationTemplate;
 use App\Models\School;
 use App\Models\SmsLog;
 use App\Models\Student;
+use App\Services\AttendanceAnalysisService;
 use App\Services\Email\EmailManager;
 use App\Services\Email\EmailNotifier;
 use App\Services\LmsAccessService;
@@ -150,6 +151,9 @@ class SettingsController extends Controller
             'school_fee_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'optional_course_billing_period' => ['nullable', Rule::in(['one_time', 'monthly', 'per_semester', 'annual', 'other'])],
             'attendance_absence_alert' => ['nullable', 'boolean'],
+            'attendance_followup_min_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'attendance_followup_absence_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'attendance_followup_consecutive_absences' => ['nullable', 'integer', 'min:0', 'max:365'],
             'sms_campaigns_enabled' => ['nullable', 'boolean'],
             'sms_campaign_max_recipients' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'sms_campaign_daily_limit' => ['nullable', 'integer', 'min:1', 'max:1000000'],
@@ -221,6 +225,15 @@ class SettingsController extends Controller
             : (float) $school->setting('school_fee_discount_percent', 0);
         $settings['optional_course_billing_period'] = $data['optional_course_billing_period'] ?? $school->setting('optional_course_billing_period', 'one_time');
         $settings['attendance_absence_alert'] = $request->boolean('attendance_absence_alert');
+        $settings['attendance_followup_min_rate'] = filled($data['attendance_followup_min_rate'] ?? null)
+            ? (float) $data['attendance_followup_min_rate']
+            : (float) $school->setting('attendance_followup_min_rate', AttendanceAnalysisService::DEFAULT_MIN_RATE);
+        $settings['attendance_followup_absence_rate'] = filled($data['attendance_followup_absence_rate'] ?? null)
+            ? (float) $data['attendance_followup_absence_rate']
+            : (float) $school->setting('attendance_followup_absence_rate', AttendanceAnalysisService::DEFAULT_ABSENCE_RATE);
+        $settings['attendance_followup_consecutive_absences'] = filled($data['attendance_followup_consecutive_absences'] ?? null)
+            ? (int) $data['attendance_followup_consecutive_absences']
+            : (int) $school->setting('attendance_followup_consecutive_absences', AttendanceAnalysisService::DEFAULT_CONSECUTIVE_ABSENCES);
         $settings['sms_campaigns_enabled'] = $request->boolean('sms_campaigns_enabled');
         $settings['sms_campaign_max_recipients'] = filled($data['sms_campaign_max_recipients'] ?? null)
             ? (int) $data['sms_campaign_max_recipients']
