@@ -66,21 +66,23 @@
                     </tr>
                     <tr class="collapse" id="subject-{{ $row['subject']?->id ?? md5($row['subject_name']) }}">
                         <td colspan="6" class="bg-light">
-                            <table class="table table-sm mb-0">
-                                <thead><tr><th scope="col">Examination</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="text-end">Marks</th><th scope="col" class="text-end">Max</th><th scope="col" class="text-end">%</th></tr></thead>
-                                <tbody>
-                                    @foreach ($row['exams'] as $examRow)
-                                        <tr>
-                                            <td>{{ $examRow['title'] }}</td>
-                                            <td class="small">{{ ucfirst(str_replace('_', ' ', $examRow['type'])) }}</td>
-                                            <td class="small">{{ $examRow['date']?->format('d M Y') ?? '—' }}</td>
-                                            <td class="text-end">{{ $examRow['absent'] ? 'Absent' : number_format((float) $examRow['marks'], 2) }}</td>
-                                            <td class="text-end">{{ number_format($examRow['max'], 2) }}</td>
-                                            <td class="text-end">{{ $examRow['percentage'] !== null ? number_format($examRow['percentage'], 1).'%' : '—' }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0">
+                                    <thead><tr><th scope="col">Examination</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="text-end">Marks</th><th scope="col" class="text-end">Max</th><th scope="col" class="text-end">%</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($row['exams'] as $examRow)
+                                            <tr>
+                                                <td>{{ $examRow['title'] }}</td>
+                                                <td class="small">{{ ucfirst(str_replace('_', ' ', $examRow['type'])) }}</td>
+                                                <td class="small">{{ $examRow['date']?->format('d M Y') ?? '—' }}</td>
+                                                <td class="text-end">{{ $examRow['absent'] ? 'Absent' : number_format((float) $examRow['marks'], 2) }}</td>
+                                                <td class="text-end">{{ number_format($examRow['max'], 2) }}</td>
+                                                <td class="text-end">{{ $examRow['percentage'] !== null ? number_format($examRow['percentage'], 1).'%' : '—' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                         </td>
                     </tr>
                 @empty

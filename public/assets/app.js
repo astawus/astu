@@ -183,6 +183,116 @@
         }
     });
 
+    function normalizeLabel(element) {
+        return (element.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function tableHeaderLabels(table) {
+        const headerRow = table.querySelector('thead tr');
+
+        if (!headerRow) {
+            return [];
+        }
+
+        return Array.from(headerRow.children)
+            .filter(function (cell) {
+                return cell.matches('th, td');
+            })
+            .map(normalizeLabel);
+    }
+
+    function applyResponsiveTableLabels(table) {
+        const labels = tableHeaderLabels(table);
+
+        if (labels.length < 2 || labels.every(function (label) { return label === ''; })) {
+            return;
+        }
+
+        table.classList.add('iems-mobile-table');
+
+        Array.from(table.querySelectorAll('tbody tr, tfoot tr')).filter(function (row) {
+            return row.closest('table') === table;
+        }).forEach(function (row) {
+            const cells = Array.from(row.children).filter(function (cell) {
+                return cell.matches('td, th');
+            });
+
+            if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
+                cells[0].classList.add('iems-mobile-empty');
+
+                return;
+            }
+
+            cells.forEach(function (cell, index) {
+                if (cell.hasAttribute('colspan') || !labels[index] || cell.hasAttribute('data-label')) {
+                    return;
+                }
+
+                cell.setAttribute('data-label', labels[index]);
+            });
+        });
+    }
+
+    function scrollRegionLabel(wrapper) {
+        const table = wrapper.querySelector('table');
+        const caption = table ? table.querySelector('caption') : null;
+
+        if (caption && normalizeLabel(caption) !== '') {
+            return normalizeLabel(caption);
+        }
+
+        if (table && table.getAttribute('aria-label')) {
+            return table.getAttribute('aria-label');
+        }
+
+        const card = wrapper.closest('.card');
+        const header = card ? card.querySelector('.card-header') : null;
+
+        if (header && normalizeLabel(header) !== '') {
+            return normalizeLabel(header) + ' (scrollable)';
+        }
+
+        return 'Scrollable content';
+    }
+
+    function syncScrollableRegions() {
+        document.querySelectorAll('.table-responsive').forEach(function (wrapper) {
+            const overflowing = wrapper.scrollWidth > wrapper.clientWidth + 1;
+
+            if (overflowing) {
+                if (!wrapper.hasAttribute('tabindex')) {
+                    wrapper.setAttribute('tabindex', '0');
+                    wrapper.setAttribute('data-iems-scroll-region', 'true');
+                }
+
+                if (!wrapper.hasAttribute('role')) {
+                    wrapper.setAttribute('role', 'region');
+                }
+
+                if (!wrapper.hasAttribute('aria-label') && !wrapper.hasAttribute('aria-labelledby')) {
+                    wrapper.setAttribute('aria-label', scrollRegionLabel(wrapper));
+                }
+            } else if (wrapper.getAttribute('data-iems-scroll-region') === 'true') {
+                wrapper.removeAttribute('tabindex');
+                wrapper.removeAttribute('role');
+                wrapper.removeAttribute('aria-label');
+                wrapper.removeAttribute('data-iems-scroll-region');
+            }
+        });
+    }
+
+    function enhanceResponsiveTables() {
+        document.querySelectorAll('.table-responsive').forEach(function (wrapper) {
+            const table = wrapper.querySelector('table.table');
+
+            if (table && !table.hasAttribute('data-no-mobile-table')) {
+                applyResponsiveTableLabels(table);
+            }
+        });
+
+        syncScrollableRegions();
+    }
+
     function registerServiceWorker() {
         const manifestLink = document.querySelector('link[rel="manifest"]');
 
@@ -198,9 +308,21 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', registerServiceWorker);
-    } else {
+    let scrollRegionTimer = null;
+
+    window.addEventListener('resize', function () {
+        window.clearTimeout(scrollRegionTimer);
+        scrollRegionTimer = window.setTimeout(syncScrollableRegions, 150);
+    });
+
+    function initEnhancements() {
         registerServiceWorker();
+        enhanceResponsiveTables();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initEnhancements);
+    } else {
+        initEnhancements();
     }
 })();

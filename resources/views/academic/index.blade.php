@@ -379,10 +379,12 @@
                             <button class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i> Save grading scale</button>
                         </form>
                     @else
-                        <table class="table table-sm">
-                            <thead><tr><th scope="col">Min %</th><th scope="col">Max %</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
-                            <tbody>@foreach ($gradingScale->rules as $rule)<tr><td>{{ $rule->min_score }}</td><td>{{ $rule->max_score }}</td><td>{{ $rule->grade }}</td><td>{{ $rule->remark }}</td></tr>@endforeach</tbody>
-                        </table>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead><tr><th scope="col">Min %</th><th scope="col">Max %</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
+                                <tbody>@foreach ($gradingScale->rules as $rule)<tr><td>{{ $rule->min_score }}</td><td>{{ $rule->max_score }}</td><td>{{ $rule->grade }}</td><td>{{ $rule->remark }}</td></tr>@endforeach</tbody>
+                            </table>
+                        </div>
                     @endif
                 @else
                     <div class="empty-state"><i class="bi bi-award" aria-hidden="true"></i>No grading scale configured for this school.</div>

@@ -49,7 +49,7 @@
                     <span class="badge-soft blue">{{ $sessions->count() }} period(s)</span>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0">
+                    <table class="table table-bordered align-middle mb-0" data-no-mobile-table>
                         <thead>
                             <tr class="table-light">
                                 <th scope="col" class="iems-w-110">Time</th>
