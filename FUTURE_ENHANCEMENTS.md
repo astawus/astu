@@ -854,8 +854,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > **362 tests / 11032 assertions** across 63 classes; 393 routes (336 web + 54 API v1 + 2
 > callbacks + 1 CSP report); 30 migrations (27 app + 3 framework), 96 tables, 81 models, 36
 > factories, 89 permissions, 17 roles and 9 schedules unchanged; 143 Blade views; no schema,
-> permission, dependency, config or env changes; CI for pass 60 not yet run. Manual WCAG/PDF
-> audits and live provider credentials remain open.
+> permission, dependency, config or env changes; CI run 51895385805 (commit `e179dd5`) passed
+> all four jobs including MariaDB 10.11 (`tests` 362/11032 SQLite, `database` 362/11032
+> MariaDB, `lint`, `static`). Manual WCAG/PDF audits and live provider credentials remain open.
 >
 > Feature pass 59 (2026-12-25) implemented modules 40 and 42: separate school-fee and LMS
 > billing with admission/registration/tuition/etc. fee categories, `fee_structures.effective_date`,

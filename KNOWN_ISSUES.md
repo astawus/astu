@@ -931,7 +931,9 @@ The High items below are blocked external integrations, not regressions.
   dependency/config/env changes. Limits unchanged: manual WCAG/PDF audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding; attendance follow-up flags are indicators from recorded registers
-  and configured thresholds, not disciplinary actions, and CI for pass 60 has not yet run.
+  and configured thresholds, not disciplinary actions. CI run 51895385805 (commit `e179dd5`)
+  passed all four jobs including MariaDB 10.11 (`tests` 362/11032 SQLite, `database`
+  362/11032 MariaDB, `lint`, `static`).
 
 - Feature pass 59 (2026-12-25) implemented modules 40 and 42: migration
   `2026_12_25_070000_add_billing_policy_and_reporting_support.php` adds `fee_exemptions` and

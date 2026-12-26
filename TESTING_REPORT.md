@@ -2,7 +2,7 @@
 
 Last run: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44)
 Command: `php artisan test --compact`
-Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLite locally; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59; CI for pass 60 not yet run)
+Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLite locally; CI run 51895385805 (commit `e179dd5`) passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -566,8 +566,9 @@ vendor\bin\phpunit --filter=PromotionTest
   17 roles) verified on SQLite fresh/rollback/re-apply and a fresh temp database; pass 60
   (student performance monitoring and attendance analysis) made no schema change (still 30
   migrations, 96 tables, 89 permissions, 17 roles). MariaDB CI
-  verification for passes 56-59 was provided by CI run 51838485917 (commit `641ede4`),
-  which passed all four jobs; CI for pass 60 has not yet been run.
+  verification for passes 56-59 was provided by CI run 51838485917 (commit `641ede4`), and for
+  pass 60 by CI run 51895385805 (commit `e179dd5`); both passed all four jobs, with pass 60
+  recording `tests` 362/11032 SQLite and `database` 362/11032 MariaDB 10.11.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -675,8 +676,9 @@ vendor\bin\phpunit --filter=PromotionTest
   across 59 classes on SQLite, feature pass 58 (commit `eff3a47`) by a local run of
   **343 passed / 10490 assertions** across 60 classes on SQLite, feature pass 59 by a
   local run of **351 passed / 10741 assertions** across 61 classes on SQLite, and feature
-  pass 60 by a local run of **362 passed / 11032 assertions** across 63 classes on SQLite
-  (CI for pass 60 pending a push);
+  pass 60 commit `e179dd5` by CI run `51895385805` passed all four jobs (`tests` 362 passed /
+  11032 assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 362 passed /
+  11032 assertions, `lint`, `static`) on 2026-12-26;
   earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for

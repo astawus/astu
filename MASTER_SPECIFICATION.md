@@ -1670,7 +1670,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   classes; **393 routes** (336 web + 54 API v1 + 2 callbacks + 1 CSP report); 30 migrations
   (27 application + 3 framework), 96 tables, 81 models, 36 factories, 89 permissions, 17
   roles and 9 schedules unchanged; 143 Blade views; no schema/permission/dependency/config/env
-  changes. `pint` clean, `view:cache` compiled and cleared; CI for pass 60 not yet run.
+  changes. `pint` clean, `view:cache` compiled and cleared; CI run 51895385805 (commit
+  `e179dd5`) passed all four jobs including MariaDB 10.11 (`tests` 362/11032 SQLite,
+  `database` 362/11032 MariaDB, `lint`, `static`).
   Manual WCAG/PDF audits and live provider credentials remain outstanding.
 
 ## 4. Non-functional requirements

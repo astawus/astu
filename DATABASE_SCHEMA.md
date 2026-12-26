@@ -117,7 +117,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   performance dashboards and attendance reports from existing student, enrolment,
   attendance, exam, LMS, promotion and guardian tables, stores configurable attendance
   follow-up thresholds in the existing `schools.settings` JSON column, and adds no new
-  persistence.
+  persistence; CI run 51895385805 (MariaDB 10.11, commit `e179dd5`) re-ran fresh
+  migrations/seeders and the full suite against this unchanged schema.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

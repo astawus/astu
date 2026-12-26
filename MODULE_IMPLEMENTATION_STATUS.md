@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44) - Test suite: `php artisan test --compact` **362 passed, 11032 assertions** across 63 classes on SQLite locally (CI MariaDB verified through pass 59; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59); 393 routes (336 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
+Last verified: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44) - Test suite: `php artisan test --compact` **362 passed, 11032 assertions** across 63 classes on SQLite locally (CI run 51895385805 on commit `e179dd5` passed all four jobs including MariaDB 10.11; CI MariaDB verified through pass 60; CI run 51838485917 on commit `641ede4` covered passes 56-59); 393 routes (336 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
 
 Status legend:
 
@@ -1215,8 +1215,9 @@ tables), feature pass 58 was verified locally (`tests` 343/10490 across 60 class
 routes, 29 migrations, 95 tables, 89 permissions, 17 roles), feature pass 59 was verified
 locally (`tests` 351/10741 across 61 classes; 390 routes, 30 SQLite-verified migrations, 96
 tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh temp DB), and
-feature pass 60 was verified locally (`tests` 362/11032 across 63 classes; 393 routes, 30
-migrations, 96 tables, 89 permissions, 17 roles; no schema change).
+feature pass 60 was verified locally and in CI (`tests` 362/11032 across 63 classes on SQLite
+and MariaDB 10.11; 393 routes, 30 migrations, 96 tables, 89 permissions, 17 roles; no schema
+change). CI run 51895385805 (commit `e179dd5`) passed all four jobs including MariaDB 10.11;
 CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
 
 ## 3. Blocked items (external dependencies)

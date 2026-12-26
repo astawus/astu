@@ -395,8 +395,10 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51639304688` passed all four jobs (`tests` 331/9994, `database` 331/9994 on
-  MariaDB 10.11, `lint`, `static`) on commit `df8ffa4`, feature pass 55; previous pass 54
+  verified run `51895385805` passed all four jobs (`tests` 362/11032, `database` 362/11032 on
+  MariaDB 10.11, `lint`, `static`) on commit `e179dd5`, feature pass 60; previous run
+  `51838485917` passed all four jobs (`tests` 351/10741, `database` 351/10741 on MariaDB 10.11,
+  `lint`, `static`) on commit `641ede4`, passes 56-59; previous pass 54
   run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
   MariaDB 10.11, `lint`, `static`) on commit `dc6f0ca`; previous pass 53
   run `51539318724` passed all four jobs (`tests` 315/7901, `database` 315/7901 on
