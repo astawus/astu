@@ -178,7 +178,7 @@ class OpenApiSpecificationTest extends TestCase
         sort($actualKeys);
 
         $this->assertSame($expectedKeys, $actualKeys, 'Spec operations must match registered api.v1 routes exactly.');
-        $this->assertCount(54, $routes);
+        $this->assertCount(55, $routes);
     }
 
     public function test_every_reference_resolves_and_operation_ids_and_paths_are_valid(): void
@@ -239,6 +239,22 @@ class OpenApiSpecificationTest extends TestCase
             'status' => 'paid',
         ]);
 
+        $attendanceSetup = $this->academicSetup($school);
+        $attendanceStudent = $this->enrolledStudent(
+            $school,
+            $attendanceSetup['year'],
+            $attendanceSetup['grade'],
+            $attendanceSetup['section'],
+        );
+        $staleSession = AttendanceSession::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $attendanceSetup['year']->id,
+            'grade_level_id' => $attendanceSetup['grade']->id,
+            'section_id' => $attendanceSetup['section']->id,
+            'subject_id' => $attendanceSetup['subject']->id,
+            'date' => now()->toDateString(),
+        ]);
+
         $unauthorized = $this->getJson('/api/v1/school')->assertUnauthorized();
         $this->assertPayloadMatchesOperation($document, 'api.v1.school.show', 401, $unauthorized->json());
 
@@ -256,6 +272,17 @@ class OpenApiSpecificationTest extends TestCase
         Sanctum::actingAs($admin, ['api']);
         $notFound = $this->getJson('/api/v1/students/999999')->assertNotFound();
         $this->assertPayloadMatchesOperation($document, 'api.v1.students.show', 404, $notFound->json());
+
+        $attendanceConflict = $this->postJson('/api/v1/attendance/sync', [
+            'idempotency_key' => 'contract-attendance-conflict-1',
+            'base_revision' => 0,
+            'base_session_id' => $staleSession->id,
+            'section_id' => $attendanceSetup['section']->id,
+            'subject_id' => $attendanceSetup['subject']->id,
+            'date' => now()->toDateString(),
+            'statuses' => [$attendanceStudent->id => 'present'],
+        ])->assertStatus(409);
+        $this->assertPayloadMatchesOperation($document, 'api.v1.attendance.sync', 409, $attendanceConflict->json());
 
         $conflict = $this->postJson('/api/v1/finance/invoices/'.$paidInvoice->id.'/payments', [
             'amount' => 100,
@@ -488,6 +515,19 @@ class OpenApiSpecificationTest extends TestCase
             $document,
             'api.v1.attendance.students.show',
             $this->getJson('/api/v1/attendance/students/'.$student->id),
+        );
+        $this->assertLiveResponse(
+            $document,
+            'api.v1.attendance.sync',
+            $this->postJson('/api/v1/attendance/sync', [
+                'idempotency_key' => 'contract-attendance-sync-1',
+                'base_revision' => 1,
+                'base_session_id' => $session->id,
+                'section_id' => $setup['section']->id,
+                'subject_id' => $setup['subject']->id,
+                'date' => now()->toDateString(),
+                'statuses' => [$student->id => 'present'],
+            ]),
         );
 
         $this->assertLiveResponse($document, 'api.v1.exams.index', $this->getJson('/api/v1/exams'));

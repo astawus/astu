@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceRecord;
 use App\Models\Payment;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -91,7 +92,7 @@ class OpenApiSpecification
         return [
             ['name' => 'Academics', 'description' => 'Academic years, terms, grade levels and subjects.'],
             ['name' => 'Analytics', 'description' => 'School analytics and indicator summaries.'],
-            ['name' => 'Attendance', 'description' => 'Attendance sessions and student attendance history.'],
+            ['name' => 'Attendance', 'description' => 'Attendance sessions, conflict-safe offline capture sync and student attendance history.'],
             ['name' => 'Authentication', 'description' => 'Bearer-token login, current user and token management.'],
             ['name' => 'Exams', 'description' => 'Examination listings and published exam details.'],
             ['name' => 'Finance', 'description' => 'Invoices, payment submission and finance verification.'],
@@ -248,6 +249,16 @@ class OpenApiSpecification
                 'summary' => 'Get an attendance session register',
                 'response' => 'AttendanceSessionResponse',
                 'response_description' => 'Attendance session with student register records.',
+            ],
+            'api.v1.attendance.sync' => [
+                'tag' => 'Attendance',
+                'summary' => 'Synchronize offline attendance capture',
+                'description' => 'Applies one client-queued attendance register idempotently with idempotency_key and optimistic concurrency through base_revision/base_session_id. Locked registers, changed revisions, roster changes and idempotency-key reuse return 409 with the current server session when available.',
+                'request' => 'AttendanceSyncRequest',
+                'response' => 'AttendanceSyncResponse',
+                'response_description' => 'Applied or replayed attendance register with absence alert queue counts.',
+                'errors' => [409, 422],
+                'error_schemas' => [409 => 'AttendanceSyncConflictResponse'],
             ],
             'api.v1.attendance.students.show' => [
                 'tag' => 'Attendance',
@@ -630,6 +641,19 @@ class OpenApiSpecification
         ];
 
         foreach ($metadata['errors'] ?? [] as $status) {
+            if (isset($metadata['error_schemas'][$status])) {
+                $responses[(string) $status] = [
+                    'description' => $errorResponseNames[$status],
+                    'content' => [
+                        'application/json' => [
+                            'schema' => $this->ref((string) $metadata['error_schemas'][$status]),
+                        ],
+                    ],
+                ];
+
+                continue;
+            }
+
             $responses[(string) $status] = $this->responseRef($errorResponseNames[$status]);
         }
 
@@ -1397,40 +1421,90 @@ class OpenApiSpecification
                 'session' => $this->nullableRef('AttendanceSessionSummary'),
                 'created_at' => $nullableDateTime,
             ], ['id', 'attendance_session_id', 'student_id', 'status', 'remarks', 'created_at']),
-            'AttendanceSessionResponse' => $this->object([
-                'data' => $this->object([
+            'AttendanceSessionDetail' => $this->object([
+                'id' => ['type' => 'integer'],
+                'date' => $this->nullable('string', ['format' => 'date']),
+                'session_label' => $this->nullable('string'),
+                'status' => ['type' => 'string'],
+                'revision' => ['type' => 'integer'],
+                'submitted_at' => $nullableDateTime,
+                'locked_at' => $nullableDateTime,
+                'subject' => $this->nullableObject([
                     'id' => ['type' => 'integer'],
-                    'date' => $this->nullable('string', ['format' => 'date']),
-                    'session_label' => $this->nullable('string'),
-                    'status' => ['type' => 'string'],
-                    'submitted_at' => $nullableDateTime,
-                    'locked_at' => $nullableDateTime,
-                    'subject' => $this->nullableObject([
+                    'name' => ['type' => 'string'],
+                    'code' => ['type' => 'string'],
+                ], ['id', 'name', 'code']),
+                'section' => $this->nullableObject([
+                    'id' => ['type' => 'integer'],
+                    'name' => ['type' => 'string'],
+                    'grade_level' => $this->nullableObject([
                         'id' => ['type' => 'integer'],
                         'name' => ['type' => 'string'],
-                        'code' => ['type' => 'string'],
-                    ], ['id', 'name', 'code']),
-                    'section' => $this->nullableObject([
-                        'id' => ['type' => 'integer'],
-                        'name' => ['type' => 'string'],
-                        'grade_level' => $this->nullableObject([
-                            'id' => ['type' => 'integer'],
-                            'name' => ['type' => 'string'],
-                        ], ['id', 'name']),
-                    ], ['id', 'name', 'grade_level']),
-                    'teacher' => $this->nullableObject([
-                        'id' => ['type' => 'integer'],
-                        'full_name' => ['type' => 'string'],
-                    ], ['id', 'full_name']),
-                    'records' => [
-                        'type' => 'array',
-                        'items' => $this->ref('AttendanceRecord'),
-                    ],
-                ], [
-                    'id', 'date', 'session_label', 'status', 'submitted_at', 'locked_at',
-                    'subject', 'section', 'teacher', 'records',
-                ]),
+                    ], ['id', 'name']),
+                ], ['id', 'name', 'grade_level']),
+                'teacher' => $this->nullableObject([
+                    'id' => ['type' => 'integer'],
+                    'full_name' => ['type' => 'string'],
+                ], ['id', 'full_name']),
+                'records' => [
+                    'type' => 'array',
+                    'items' => $this->ref('AttendanceRecord'),
+                ],
+            ], [
+                'id', 'date', 'session_label', 'status', 'revision', 'submitted_at', 'locked_at',
+                'subject', 'section', 'teacher', 'records',
+            ]),
+            'AttendanceSessionResponse' => $this->object([
+                'data' => $this->ref('AttendanceSessionDetail'),
             ], ['data']),
+            'AttendanceSyncRequest' => $this->object([
+                'idempotency_key' => ['type' => 'string', 'maxLength' => 100, 'pattern' => '^[A-Za-z0-9._:-]+$'],
+                'base_revision' => ['type' => 'integer', 'minimum' => 0],
+                'base_session_id' => $this->nullable('integer', ['minimum' => 1]),
+                'section_id' => ['type' => 'integer', 'minimum' => 1],
+                'subject_id' => $this->nullable('integer', ['minimum' => 1]),
+                'date' => ['type' => 'string', 'format' => 'date'],
+                'session_label' => $this->nullable('string', ['maxLength' => 40]),
+                'remarks' => $this->nullable('object', [
+                    'additionalProperties' => ['type' => ['string', 'null'], 'maxLength' => 255],
+                ]),
+                'statuses' => [
+                    'type' => 'object',
+                    'minProperties' => 1,
+                    'additionalProperties' => ['type' => 'string', 'enum' => AttendanceRecord::STATUSES],
+                ],
+            ], ['idempotency_key', 'base_revision', 'section_id', 'date', 'statuses']),
+            'AttendanceSyncAlerts' => $this->object([
+                'queued' => ['type' => 'integer'],
+                'skipped' => ['type' => 'integer'],
+                'in_app' => ['type' => 'integer'],
+            ], ['queued', 'skipped', 'in_app']),
+            'AttendanceSyncResponse' => $this->object([
+                'message' => ['type' => 'string'],
+                'data' => $this->object([
+                    'status' => ['type' => 'string', 'enum' => ['applied', 'replayed']],
+                    'replayed' => ['type' => 'boolean'],
+                    'created' => ['type' => 'boolean'],
+                    'idempotency_key' => ['type' => 'string'],
+                    'alerts' => $this->ref('AttendanceSyncAlerts'),
+                    'session' => $this->ref('AttendanceSessionDetail'),
+                ], ['status', 'replayed', 'created', 'idempotency_key', 'alerts', 'session']),
+            ], ['message', 'data']),
+            'AttendanceSyncConflictResponse' => $this->object([
+                'message' => ['type' => 'string'],
+                'code' => [
+                    'type' => 'string',
+                    'enum' => [
+                        AttendanceSyncService::CONFLICT_SESSION_LOCKED,
+                        AttendanceSyncService::CONFLICT_SESSION_CHANGED,
+                        AttendanceSyncService::CONFLICT_ROSTER_CHANGED,
+                        AttendanceSyncService::CONFLICT_IDEMPOTENCY,
+                    ],
+                ],
+                'base_revision' => ['type' => 'integer'],
+                'server_revision' => $this->nullable('integer'),
+                'server_session' => $this->nullableRef('AttendanceSessionDetail'),
+            ], ['message', 'code', 'base_revision', 'server_revision', 'server_session']),
             'AttendanceTotals' => $this->object([
                 'present' => ['type' => 'integer'],
                 'late' => ['type' => 'integer'],

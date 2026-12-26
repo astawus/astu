@@ -68,6 +68,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('attendance/students/{student}', [AttendanceController::class, 'student'])->name('attendance.students.show');
         });
 
+        Route::post('attendance/sync', [AttendanceController::class, 'sync'])
+            ->middleware('can:attendance.mark')
+            ->name('attendance.sync');
+
         Route::middleware('can:exams.view')->group(function () {
             Route::get('exams', [ExamController::class, 'index'])->name('exams.index');
             Route::get('exams/{exam}', [ExamController::class, 'show'])->name('exams.show');

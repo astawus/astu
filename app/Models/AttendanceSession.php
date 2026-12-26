@@ -15,13 +15,14 @@ class AttendanceSession extends Model
     protected $fillable = [
         'school_id', 'academic_year_id', 'academic_term_id', 'grade_level_id',
         'section_id', 'subject_id', 'teacher_id', 'date', 'session_label',
-        'status', 'submitted_by', 'submitted_at', 'locked_by', 'locked_at',
+        'status', 'revision', 'submitted_by', 'submitted_at', 'locked_by', 'locked_at',
     ];
 
     protected function casts(): array
     {
         return [
             'date' => 'date',
+            'revision' => 'integer',
             'submitted_at' => 'datetime',
             'locked_at' => 'datetime',
         ];

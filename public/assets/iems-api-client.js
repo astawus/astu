@@ -24,6 +24,7 @@
         analyticsOverview: { method: 'GET', path: '/analytics/overview' },
         attendanceSessionsShow: { method: 'GET', path: '/attendance/sessions/{session}' },
         attendanceStudentsShow: { method: 'GET', path: '/attendance/students/{student}' },
+        attendanceSync: { method: 'POST', path: '/attendance/sync' },
         authLogin: { method: 'POST', path: '/auth/login' },
         authLogout: { method: 'POST', path: '/auth/logout' },
         authLogoutAll: { method: 'POST', path: '/auth/logout-all' },

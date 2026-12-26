@@ -120,7 +120,7 @@ JS;
         ksort($result['operations']);
 
         $this->assertSame('1.0.0', $result['version']);
-        $this->assertCount(54, $expected);
+        $this->assertCount(55, $expected);
         $this->assertSame($expected, $result['operations']);
 
         foreach (array_keys($expected) as $operationId) {

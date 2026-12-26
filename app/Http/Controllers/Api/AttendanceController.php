@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AttendanceSyncRequest;
 use App\Http\Resources\AttendanceRecordResource;
 use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\Student;
+use App\Services\AttendanceSyncService;
+use App\Support\AttendanceSessionPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,42 +19,16 @@ class AttendanceController extends Controller
     {
         $this->ensureTenant($session);
 
-        $session->load([
-            'subject',
-            'section.gradeLevel',
-            'gradeLevel',
-            'teacher',
-            'records.student',
-        ]);
-
         return response()->json([
-            'data' => [
-                'id' => $session->id,
-                'date' => $session->date?->toDateString(),
-                'session_label' => $session->session_label,
-                'status' => $session->status,
-                'submitted_at' => $session->submitted_at?->toIso8601String(),
-                'locked_at' => $session->locked_at?->toIso8601String(),
-                'subject' => $session->subject ? [
-                    'id' => $session->subject->id,
-                    'name' => $session->subject->name,
-                    'code' => $session->subject->code,
-                ] : null,
-                'section' => $session->section ? [
-                    'id' => $session->section->id,
-                    'name' => $session->section->name,
-                    'grade_level' => $session->section->gradeLevel ? [
-                        'id' => $session->section->gradeLevel->id,
-                        'name' => $session->section->gradeLevel->name,
-                    ] : null,
-                ] : null,
-                'teacher' => $session->teacher ? [
-                    'id' => $session->teacher->id,
-                    'full_name' => $session->teacher->fullName(),
-                ] : null,
-                'records' => AttendanceRecordResource::collection($session->records),
-            ],
+            'data' => AttendanceSessionPresenter::detail($session),
         ]);
+    }
+
+    public function sync(AttendanceSyncRequest $request, AttendanceSyncService $sync): JsonResponse
+    {
+        $result = $sync->sync($this->schoolId(), $request->user(), $request->validated());
+
+        return response()->json($result['payload'], $result['status']);
     }
 
     public function student(Request $request, Student $student): JsonResponse

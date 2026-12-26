@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AttendanceSyncRequest;
 use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\AttendanceCorrection;
@@ -18,7 +19,9 @@ use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\AttendanceAlertService;
 use App\Services\AttendanceAnalysisService;
+use App\Services\AttendanceSyncService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -100,6 +103,7 @@ class AttendanceController extends Controller
             'statusOptions' => AttendanceRecord::STATUSES,
             'canMarkAny' => $canMarkAny,
             'teacher' => $teacher,
+            'schoolId' => $schoolId,
         ]);
     }
 
@@ -148,20 +152,32 @@ class AttendanceController extends Controller
         abort_if($existing?->isLocked(), 423, 'This attendance register is locked.');
 
         $session = DB::transaction(function () use ($data, $schoolId, $section, $year, $teacher, $existing) {
-            $session = $existing ?? AttendanceSession::query()->create([
-                'school_id' => $schoolId,
-                'academic_year_id' => $year->id,
-                'academic_term_id' => AcademicTerm::query()->where('is_current', true)->value('id'),
-                'grade_level_id' => $section->grade_level_id,
-                'section_id' => $section->id,
-                'subject_id' => $data['subject_id'] ?? null,
-                'teacher_id' => $teacher?->id,
-                'date' => $data['date'],
-                'session_label' => $data['session_label'] ?? null,
-                'status' => 'submitted',
-                'submitted_by' => auth()->id(),
-                'submitted_at' => now(),
-            ]);
+            if ($existing) {
+                $session = $existing;
+                $session->forceFill([
+                    'revision' => ((int) $session->revision) + 1,
+                    'session_label' => $data['session_label'] ?? $session->session_label,
+                    'status' => 'submitted',
+                    'submitted_by' => auth()->id(),
+                    'submitted_at' => now(),
+                ])->save();
+            } else {
+                $session = AttendanceSession::query()->create([
+                    'school_id' => $schoolId,
+                    'academic_year_id' => $year->id,
+                    'academic_term_id' => AcademicTerm::query()->where('is_current', true)->value('id'),
+                    'grade_level_id' => $section->grade_level_id,
+                    'section_id' => $section->id,
+                    'subject_id' => $data['subject_id'] ?? null,
+                    'teacher_id' => $teacher?->id,
+                    'date' => $data['date'],
+                    'session_label' => $data['session_label'] ?? null,
+                    'status' => 'submitted',
+                    'revision' => 1,
+                    'submitted_by' => auth()->id(),
+                    'submitted_at' => now(),
+                ]);
+            }
 
             foreach ($data['statuses'] as $studentId => $status) {
                 AttendanceRecord::withoutGlobalScopes()->updateOrCreate(
@@ -193,6 +209,13 @@ class AttendanceController extends Controller
         }
 
         return redirect()->route('attendance.sessions.show', $session)->with('success', $message);
+    }
+
+    public function sync(AttendanceSyncRequest $request, AttendanceSyncService $sync): JsonResponse
+    {
+        $result = $sync->sync($this->schoolId(), $request->user(), $request->validated());
+
+        return response()->json($result['payload'], $result['status']);
     }
 
     public function sessions(Request $request): View
@@ -260,7 +283,11 @@ class AttendanceController extends Controller
 
         abort_if($session->isLocked(), 422, 'This register is already locked.');
 
-        $session->update(['locked_by' => $request->user()->id, 'locked_at' => now()]);
+        $session->update([
+            'locked_by' => $request->user()->id,
+            'locked_at' => now(),
+            'revision' => ((int) $session->revision) + 1,
+        ]);
         $this->audit('attendance.locked', $session, 'Attendance register locked');
 
         return back()->with('success', 'Attendance register locked. Further changes require an approved correction.');
@@ -331,6 +358,7 @@ class AttendanceController extends Controller
             if ($data['decision'] === 'approved') {
                 $record = $correction->record;
                 $record->update(['status' => $correction->new_status]);
+                $record->session?->increment('revision');
 
                 if ($correction->new_status !== 'absent') {
                     $alerts->cancelForRecord($record);

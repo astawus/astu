@@ -251,6 +251,7 @@ Route::middleware('auth')->group(function () {
     */
     Route::get('/attendance/mark', [AttendanceController::class, 'mark'])->middleware('can:attendance.mark')->name('attendance.mark');
     Route::post('/attendance', [AttendanceController::class, 'store'])->middleware('can:attendance.mark')->name('attendance.store');
+    Route::post('/attendance/sync', [AttendanceController::class, 'sync'])->middleware('can:attendance.mark')->name('attendance.sync');
     Route::get('/attendance/sessions', [AttendanceController::class, 'sessions'])->middleware('can:attendance.view')->name('attendance.sessions');
     Route::get('/attendance/sessions/{session}', [AttendanceController::class, 'show'])->middleware('can:attendance.view')->name('attendance.sessions.show');
     Route::post('/attendance/sessions/{session}/lock', [AttendanceController::class, 'lock'])->middleware('can:attendance.lock')->name('attendance.sessions.lock');

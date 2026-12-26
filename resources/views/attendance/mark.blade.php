@@ -56,17 +56,41 @@
 @if ($section && $roster->isNotEmpty())
     @if ($session?->isLocked())
         <div class="alert alert-info"><i class="bi bi-lock me-1" aria-hidden="true"></i> This register was locked on {{ $session->locked_at?->format('d M Y H:i') }}. Corrections must be requested and approved.</div>
+    @else
+        <div class="card mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i> Offline capture and sync</span>
+                <span class="badge-soft gray" data-attendance-connection-badge>Online</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    If this page is already open when the connection drops, save the register and it is queued in this browser on this device, then synced to the server when the connection returns. Registers are never cached by the service worker, and queued entries are not available on other devices.
+                </p>
+                <p class="small mb-2" data-attendance-connection-status role="status" aria-live="polite"></p>
+                <div class="alert alert-warning d-none mb-2" data-attendance-conflict-notice role="alert"></div>
+                <ul class="list-group list-group-flush small mb-2" data-attendance-queue-list></ul>
+                <p class="small text-muted mb-0" data-attendance-queue-empty>No queued offline entries are stored on this device for this account.</p>
+                <div class="small" data-attendance-sync-status role="status" aria-live="polite"></div>
+            </div>
+        </div>
     @endif
 
-    <form method="POST" action="{{ route('attendance.store') }}">
+    <form method="POST" action="{{ route('attendance.store') }}"
+        data-attendance-form
+        data-sync-url="{{ route('attendance.sync') }}"
+        data-session-show-url="{{ route('attendance.sessions.show', ['session' => '__SESSION__']) }}"
+        data-queue-scope="{{ $schoolId }}-{{ auth()->id() }}"
+        data-locked="{{ $session?->isLocked() ? '1' : '0' }}">
         @csrf
         <input type="hidden" name="section_id" value="{{ $section->id }}">
         <input type="hidden" name="subject_id" value="{{ $selectedSubject ?: '' }}">
         <input type="hidden" name="date" value="{{ $date }}">
+        <input type="hidden" name="base_revision" value="{{ $session?->revision ?? 0 }}">
+        <input type="hidden" name="base_session_id" value="{{ $session?->id ?? '' }}">
 
         <div class="card">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span><i class="bi bi-journal-check me-1" aria-hidden="true"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
+                <span data-attendance-summary><i class="bi bi-journal-check me-1" aria-hidden="true"></i> {{ $section->gradeLevel?->name }} {{ $section->name }} · {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}{{ $selectedSubject ? ' · '.($subjects->firstWhere('id', $selectedSubject)?->name) : ' · General' }}</span>
                 <div class="d-flex gap-2 no-print">
                     <button type="button" class="btn btn-sm btn-outline-success" data-mark-all="present">All present</button>
                     <button type="button" class="btn btn-sm btn-outline-danger" data-mark-all="absent">All absent</button>
@@ -123,3 +147,7 @@
     </div>
 @endif
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/attendance-offline.js') }}"></script>
+@endpush

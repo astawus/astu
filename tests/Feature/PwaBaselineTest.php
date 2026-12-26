@@ -197,6 +197,7 @@ class PwaBaselineTest extends TestCase
             public_path('sw.js'),
             public_path('assets/app.js'),
             public_path('assets/iems-api-client.js'),
+            public_path('assets/attendance-offline.js'),
         ] as $script) {
             $process = new Process(['node', '--check', $script]);
             $process->run();
