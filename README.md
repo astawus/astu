@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**371 tests / 11425 assertions**, 64 classes). Real SMS delivery and real online
+> passes (**376 tests / 11740 assertions**, 65 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -167,7 +167,10 @@ absence SMS and email templates, the student number format and an audit row.
   school's latest independently trained model's stored school-level forecast with no
   cross-school training. Migration
   `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
-  `predictive_models`/`predictions` (31 migrations = 28 application + 3 framework, 96 tables).
+  `predictive_models`/`predictions`; a follow-up CI fix migration
+  `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php` widens
+  `predictions.split` for forecast labels (32 migrations = 29 application + 3 framework after
+  pass 61; 96 tables).
 - School performance and comparative analysis (module 46, pass 61):
   `ComparativeAnalysisService` computes school-level indicators and comparisons across
   schools, grades, sections, subjects, courses, academic years and terms covering attendance,
@@ -181,6 +184,30 @@ absence SMS and email templates, the student number format and an audit row.
   `platform.reports.view`/`throttle:reports`). Cross-school query IDs return 404; school-scoped
   admins receive 403 on platform comparison/predictions; no new permissions, roles,
   schedules, dependencies, config or env keys.
+- Educational M&E dashboard and configurable indicator definitions (module 47, pass 62):
+  `IndicatorDefinition` provides an 18-metric built-in catalogue (student enrolment,
+  registration trends, student attendance, absenteeism, academic achievement, examination
+  results, pass rates, failure rates, student retention, promotion, graduation, dropout, LMS
+  enrolment, LMS usage, learning progress, course completion, teacher workload and school
+  performance) with school overrides and custom definitions; definitions carry name,
+  definition, numerator/denominator, calculation method, data source, reporting period,
+  responsible unit, performance threshold/direction and data-quality status, and map to fixed
+  computed metrics (arbitrary formulas are not executed). `MonitoringEvaluationService`
+  evaluates all 18 indicators honestly from observed records by school, academic year, term,
+  grade, section and subject (including registration trend, threshold statuses, school-defined
+  threshold disclaimer, academic-year-scoped retention/dropout where dropout is a
+  transferred/withdrawn proxy, term exclusion of promotion/graduation, teacher workload and
+  school performance as the unweighted mean of available observed percentage rates) with
+  accessible Chart.js charts and data tables. New routes: `GET /analytics/monitoring`
+  (`analytics.monitoring`, `analytics.view`/`throttle:analytics`),
+  `GET /platform/reports/monitoring` (`platform.reports.monitoring`,
+  `platform.reports.view`/`throttle:reports`), `GET /indicators/definitions`
+  (`indicators.definitions.index`, `analytics.view`) and definitions CRUD/restore
+  (`indicators.definitions.store/update/destroy/restore`, `indicators.manage`; tenant-scoped
+  and audited). Migration `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php`
+  adds `indicator_definitions` and extends `educational_indicators` (33 migrations = 30
+  application + 3 framework, 97 tables); no new permissions, roles, schedules, dependencies,
+  config or env keys.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -285,10 +312,13 @@ absence SMS and email templates, the student number format and an audit row.
   promotion decisions and multi-year/multi-term history with an accessible trend chart and
   table. Pass 61 adds the historical regression/prediction model metadata and comparative
   analysis surfaces described above (migration
-  `2026_12_26_042711_add_performance_analytics_metadata_tables.php`), extending
-  `predictive_models`/`predictions` without adding tables. Pass 27 adds
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php`, followed by CI fix
+  `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php`), extending
+  `predictive_models`/`predictions` without adding tables. Pass 62 adds configurable
+  `indicator_definitions` and extends `educational_indicators` with calculation method,
+  responsible unit, performance threshold and threshold direction. Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 31 after pass 61; 96 tables) with schema coverage tests. Pass 28 revokes the target user's
+  now 33 after pass 62; 97 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -432,10 +462,12 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51895385805` passed all four jobs (`tests` 362/11032, `database` 362/11032 on
-  MariaDB 10.11, `lint`, `static`) on commit `e179dd5`, feature pass 60; pass 61 commits are
-  local/unpushed and CI has not yet been run for pass 61 (local suite 371/11425; migration
-  verified on fresh MariaDB 10.11 temporary database); previous run
+  verified run `51942463574` passed all four jobs on commit `d8da04c` (pass 61 CI fix; local
+  suite 371/11425 across 64 classes); pass 62 commits are local/unpushed and CI has not yet
+  been run for pass 62 (local suite 376/11740 across 65 classes; migration verified on fresh
+  MariaDB 10.11 temporary database); previous verified run `51895385805` passed all four jobs
+  (`tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) on commit
+  `e179dd5`, feature pass 60; previous run
   `51838485917` passed all four jobs (`tests` 351/10741, `database` 351/10741 on MariaDB 10.11,
   `lint`, `static`) on commit `641ede4`, passes 56-59; previous pass 54
   run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
@@ -497,7 +529,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **371 tests / 11425 assertions** across 64 classes covering tenancy, RBAC, two-factor
+  **376 tests / 11740 assertions** across 65 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -514,7 +546,9 @@ absence SMS and email templates, the student number format and an audit row.
   performance regression/prediction with model metadata, evaluation/diagnostic/variable
   tables, charts, confidence intervals, advisory disclaimers and platform latest-model
   forecasts (pass 61), school/multi-school comparative analysis across grades/sections/
-  subjects/courses/periods with filters and access boundaries (pass 61),
+  subjects/courses/periods with filters and access boundaries (pass 61), configurable
+  indicator definitions and 18-metric educational M&E dashboards with threshold statuses,
+  registration trends, filters and platform overview (pass 62),
   file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,

@@ -835,6 +835,54 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 62 (2026-12-26) implemented module 47: educational M&E dashboard and
+> configurable indicator definitions. `IndicatorDefinition` holds the built-in 18-metric
+> catalogue (student enrolment, registration trends, student attendance, absenteeism,
+> academic achievement, examination results, pass rates, failure rates, student retention,
+> promotion, graduation, dropout, LMS enrolment, LMS usage, learning progress, course
+> completion, teacher workload and school performance) with school overrides/custom
+> definitions merged by `effectiveForSchool()`; definitions store name, definition,
+> numerator/denominator, calculation method, data source, reporting period, responsible
+> unit, performance threshold/direction and data-quality status, map to fixed computed
+> metrics (arbitrary formulas are not executed) and can be restored to defaults (deleting
+> school rows). `MonitoringEvaluationService` evaluates all 18 indicators honestly from
+> observed records (reusing `ComparativeAnalysisService::analyze()`) by school/year/term/
+> grade/section/subject with registration trend (up to recent 12 months when unbounded),
+> threshold statuses (`meets`/`below`/`above`/`no_threshold`/`no_data`), school-defined
+> threshold disclaimer, academic-year-scoped retention/dropout (dropout = transferred +
+> withdrawn proxy), term exclusion of promotion/graduation, subject note for enrolment
+> indicators, teacher workload = active students per active teacher with matching
+> assignments and school performance = unweighted mean of available observed percentage
+> rates. `MonitoringEvaluationController` serves `GET /analytics/monitoring`
+> (`analytics.monitoring`, `analytics.view`/`throttle:analytics`) and
+> `GET /platform/reports/monitoring` (`platform.reports.monitoring`,
+> `platform.reports.view`/`throttle:reports`); `IndicatorDefinitionController` serves
+> `GET /indicators/definitions` (`analytics.view`) and definitions CRUD/restore
+> (`indicators.manage`), tenant-scoped with `indicator_definition.created/updated/deleted/
+> restored` audits. Shared `analytics/partials/monitoring-evaluation.blade.php` plus
+> `analytics/monitoring.blade.php`, `indicators/definitions.blade.php`,
+> `indicators/partials/definition-fields.blade.php` and `platform/reports/monitoring.blade.php`
+> provide accessible Chart.js charts/data tables and management UI; `IndicatorController`/
+> `EducationalIndicator` expose the new indicator fields; `ComparativeAnalysisService` adds
+> a backward-compatible `matched` key. Migration
+> `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extends
+> `educational_indicators` (`calculation_method`, `responsible_unit`,
+> `performance_threshold`, `threshold_direction`) and creates `indicator_definitions`
+> (33 migrations = 30 application + 3 framework, 97 tables; verified SQLite
+> fresh/rollback/re-apply and fresh MariaDB 10.11 temporary database dropped afterward).
+> New `MonitoringEvaluationTest` **5 tests / 260 assertions** and expanded
+> `IndicatorsAndAccountManagementTest` **3 tests / 97 assertions**; updated
+> `AccessibilityTest` to 17/1878 and `SecurityHeadersTest` to 13/487; `ComparativeAnalysisTest`
+> now 4/189 after the backward-compatible `matched` key. Suite **376 tests / 11740
+> assertions** across 65 classes; 403 routes (346 web + 54 API v1 + 2 callbacks + 1 CSP
+> report); 33 migrations (30 app + 3 framework), 97 tables, 82 models, 37 factories, 151
+> Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+> permission/role/dependency/config/env or API v1 changes. CI has not yet been run for pass
+> 62; latest CI run `51942463574` on commit `d8da04c` passed all four jobs for pass 61.
+> Remaining: manual WCAG/PDF audits and live provider credentials remain open; indicator
+> definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
+> are school-defined reporting aids, not automatic decisions.
+>
 > Feature pass 61 (2026-12-26) implemented modules 45 and 46: historical performance
 > regression/prediction (`RegressionService` leakage-free published-marks historical
 > student-period model with prior-only predictors, temporal/student holdout, OLS multiple
@@ -854,14 +902,17 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `platform.reports.view` with 403 for school-scoped admins and 404 for cross-school query
 > IDs). New `ComparativeAnalysisTest` **4 tests / 182 assertions** and
 > `RegressionServiceTest` **7 tests / 176 assertions**; suite **371 tests / 11425
-> assertions** across 64 classes; 396 routes (339 web + 54 API v1 + 2 callbacks + 1 CSP
-> report); 31 migrations (28 app + 3 framework), 96 tables, 81 models, 36 factories, 146
-> Blade views, 78 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
-> permission/role/dependency/config/env or API v1 changes; migration verified on SQLite
-> fresh/rollback/re-apply and fresh MariaDB 10.11 temporary database. CI has not yet been
-> run for pass 61. Remaining: manual WCAG/PDF audits and live provider credentials remain
-> open; predictions remain advisory estimates and never independently determine admission,
-> promotion, retention, punishment or graduation.
+> assertions** across 64 classes at pass 61; 396 routes (339 web + 54 API v1 + 2 callbacks
+> + 1 CSP report); 31 migrations (28 app + 3 framework), 96 tables, 81 models, 36
+> factories, 146 Blade views, 78 controllers, 89 permissions, 17 roles and 9 schedules
+> unchanged; no permission/role/dependency/config/env or API v1 changes; migration verified
+> on SQLite fresh/rollback/re-apply and fresh MariaDB 10.11 temporary database. A follow-up
+> CI fix migration `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php`
+> widens `predictions.split` for forecast labels (32 migrations = 29 application + 3
+> framework, 96 tables); CI run `51942463574` on commit `d8da04c` passed all four jobs.
+> Remaining: manual WCAG/PDF audits and live provider credentials remain open; predictions
+> remain advisory estimates and never independently determine admission, promotion,
+> retention, punishment or graduation.
 >
 > Feature pass 60 (2026-12-26) implemented modules 43 and 44: student academic performance
 > monitoring (`StudentPerformanceMonitoringService`, `StudentMonitoringController`,

@@ -5,8 +5,8 @@ Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additiv
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
 `database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php`,
-`database/migrations/2026_12_25_*.php` and `database/migrations/2026_12_26_*.php` (31
-migrations on disk: 28 application + 3 framework; 96 tables).
+`database/migrations/2026_12_25_*.php` and `database/migrations/2026_12_26_*.php` (33
+migrations on disk: 30 application + 3 framework; 97 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -140,8 +140,20 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   indexes before dropping the new composite indexes (MariaDB otherwise rejects rollback
   with error 1553). Verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11
   temporary database (dropped afterward; 31 migrations = 28 application + 3 framework, 96
-  tables, 81 models, 36 factories, 89 permissions / 17 roles); CI has not yet been run for
-  pass 61.
+  tables, 81 models, 36 factories, 89 permissions / 17 roles). A pass 61 CI fix adds
+  `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php`, widening
+  `predictions.split` so forecast labels fit MariaDB strict mode (32 migrations = 29
+  application + 3 framework, 96 tables; CI run 51942463574 on commit `d8da04c` passed all
+  four jobs). Pass 62 (educational M&E dashboard and configurable indicator definitions)
+  adds `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php`:
+  `educational_indicators` gains `calculation_method` (nullable string 200),
+  `responsible_unit` (nullable string 120), `performance_threshold` (nullable
+  `decimal(10,2)`) and `threshold_direction` (string 10 default `at_least`), and the new
+  `indicator_definitions` table stores school-scoped configurable definitions with
+  school cascade FK, unique `(school_id, code)` and index `(school_id, is_active)` (33
+  migrations = 30 application + 3 framework, 97 tables, 82 models, 37 factories, unchanged
+  89 permissions / 17 roles); verified on SQLite fresh/rollback/re-apply and a fresh
+  MariaDB 10.11 temporary database dropped afterward; CI has not yet been run for pass 62.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -695,7 +707,22 @@ timestamp), composite indexes `predictions_model_split_idx`
 
 ### `educational_indicators`
 `school_id`, `code`, `name`, `definition`, `numerator_label`, `denominator_label`, `value`,
-`unit`, `period`, `data_source`, `data_quality`.
+`unit`, `period`, `data_source`, `data_quality`; pass 62 adds `calculation_method`
+(nullable string 200), `responsible_unit` (nullable string 120), `performance_threshold`
+(nullable `decimal(10,2)`) and `threshold_direction` (string 10 default `at_least`;
+`at_least|at_most`).
+
+### `indicator_definitions` (pass 62, migration `2026_12_26_114425`)
+`school_id` (FK → `schools`, cascade delete), `code`, `name`, `category`, `metric_key`,
+`definition`, `numerator_label`, `denominator_label`, `calculation_method`, `data_source`,
+`reporting_period`, `responsible_unit`, `performance_threshold` (`decimal(10,2)` nullable),
+`threshold_direction` (default `at_least`), `unit`, `data_quality`, `is_active` (boolean
+default true), `display_order` (default 0), `created_by`/`updated_by` (nullable FK → `users`,
+null on delete), `created_at`/`updated_at`; unique `(school_id, code)` and index
+`(school_id, is_active)`. The built-in 18-metric catalogue lives in
+`IndicatorDefinition::METRICS`; school rows are overrides/custom definitions merged by
+`effectiveForSchool($schoolId)`, definitions map to fixed computed `metric_key`s (no
+arbitrary formula execution), and restoring defaults deletes school rows.
 
 ## 10. Reporting (`2026_12_23_020656`, extended `2026_12_23_025535`)
 
@@ -758,4 +785,5 @@ records honest delivery state/audits.
 | Messaging recipient rules (pass 57) | `MessageRecipientService` returns only active, same-school, non-self users connected by role/relationship: students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> same-school staff plus authorized students/guardians; parents -> children's teachers plus oversight staff; `messages.oversight` roles retain school-wide recipients; `MessageController` rejects disallowed/inactive same-school recipients, ignores cross-school IDs, audits non-participant oversight thread views (`message.thread_oversight_viewed`) and forbids non-participant replies |
 | Performance regression prediction integrity (pass 61) | `RegressionService` trains only from published examination marks with prior-only predictors, refuses insufficient or single-period data, uses temporal holdout when at least two target periods exist (deterministic student holdout otherwise), stores model metadata/training and testing periods/sample size/validation method/metrics/limitations, labels all predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), distinguishes observed from estimated values, skips the support classifier honestly when training classes are insufficient, and platform predictions combine each school's latest independently trained model's stored school-level forecast without cross-school training; predictions never independently determine admission, promotion, retention, punishment or graduation |
 | Comparative analysis integrity (pass 61) | `ComparativeAnalysisService` reports observed school/grade/section/subject/course/period indicators, excludes progression/promotion outcomes when a specific term is selected (views state this), verifies school-scoped academic structure IDs via `findOrFail` so cross-school query IDs return 404, returns 403 to school-scoped admins on platform comparison/predictions, and renders honest no-data states when periods or records are absent |
+| Educational M&E and indicator definition integrity (pass 62) | `IndicatorDefinition` definitions map to fixed computed `metric_key`s and never execute arbitrary formulas; school overrides/custom definitions merge over the built-in 18-metric catalogue for the same school, inactive definitions are excluded, and restoring defaults only deletes school rows; definition CRUD is tenant-scoped (cross-school IDs return 404), validates metric keys/categories/units/directions/thresholds and audits `indicator_definition.created/updated/deleted/restored`; `MonitoringEvaluationService` computes observed indicators by school/year/term/grade/section/subject with honest unavailable reasons, threshold statuses (`meets`/`below`/`above`/`no_threshold`/`no_data`) and a school-defined threshold disclaimer, scopes retention/dropout to academic-year enrolment status (dropout = transferred + withdrawn proxy), excludes promotion/graduation when a term is selected, notes subject does not narrow enrolment indicators, computes teacher workload as active students per active teacher with matching assignments and school performance as the unweighted mean of available observed percentage rates; platform overview returns 403 to school-scoped admins |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

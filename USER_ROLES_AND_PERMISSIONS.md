@@ -132,7 +132,15 @@ one school.
   `platform.reports.view` (`throttle:reports`), and existing `/analytics` and
   `POST /analytics/predict` keep `analytics.view` / `analytics.predict`; school-scoped admins
   receive 403 on platform comparison/predictions and no seeder re-run is required
-  (catalogue remains 89 permissions / 17 roles).
+  (catalogue remains 89 permissions / 17 roles). Pass 62 (educational M&E dashboard and
+  configurable indicator definitions) changes no permissions, roles or grants: the M&E
+  dashboard (`GET /analytics/monitoring`, `analytics.monitoring`) and definitions index
+  (`GET /indicators/definitions`, `indicators.definitions.index`) reuse `analytics.view`
+  (`throttle:analytics` on the dashboard); definitions create/update/delete/restore
+  (`indicators.definitions.store/update/destroy/restore`) reuse `indicators.manage`; and the
+  platform M&E overview (`GET /platform/reports/monitoring`,
+  `platform.reports.monitoring`) requires `platform.reports.view` (`throttle:reports`). No
+  seeder re-run is required (catalogue remains 89 permissions / 17 roles).
 
 ## 2. Role catalogue
 
@@ -193,7 +201,11 @@ hold it. The pass 43 scheduled read-only `queue:health` command is a console/sch
 with no HTTP route or additional permission. Pass 61 platform comparison and multi-school
 predictions (`GET /platform/reports/comparison`, `GET /platform/reports/predictions`) require
 `platform.reports.view` and sit inside the platform route group that also requires
-`platform.schools.view`; school-scoped admins receive 403.
+`platform.schools.view`; school-scoped admins receive 403. Pass 62 platform M&E overview
+(`GET /platform/reports/monitoring`, `platform.reports.monitoring`) likewise requires
+`platform.reports.view`, sits inside the platform group requiring `platform.schools.view`,
+and returns 403 to school-scoped admins; school definitions and the M&E dashboard remain
+under `analytics.view` with mutations under `indicators.manage`.
 
 ### School and academics
 `school.dashboard.view`, `school.settings.manage`, `academic.view`, `academic.manage`,
@@ -356,6 +368,9 @@ only IDs present in the allowed-recipient list.
 | Train/view performance regression predictions | `analytics.index`, `analytics.train` | `analytics.view` / `analytics.predict` (pass 61 adds model metadata, charts, diagnostics, forecasts and advisory disclaimers) |
 | View school comparative analysis | `analytics.comparison` | `analytics.view` (pass 61; defaults to current academic year, cross-school query IDs 404, `throttle:analytics`) |
 | Compare schools / view multi-school predictions | `platform.reports.comparison`, `platform.reports.predictions` | `platform.reports.view` (pass 61; school-scoped admins 403, `throttle:reports`) |
+| View educational M&E dashboard | `analytics.monitoring` | `analytics.view` (pass 62; school/year/term/grade/section/subject filters, honest unavailable reasons, `throttle:analytics`) |
+| Manage configurable indicator definitions | `indicators.definitions.index`, `indicators.definitions.store/update/destroy/restore` | `analytics.view` (index) / `indicators.manage` (mutations) (pass 62; tenant-scoped, cross-school IDs 404, restore-defaults deletes school rows, audits `indicator_definition.*`) |
+| View platform M&E overview | `platform.reports.monitoring` | `platform.reports.view` (pass 62; platform group also requires `platform.schools.view`, school-scoped admins 403, `throttle:reports`) |
 | Save staff attendance / record and review leave | `staff.attendance.store`, `staff.leave.store/review` | `staff.manage` |
 | Lock staff attendance date | `staff.attendance.lock` | `staff.attendance.lock` |
 | Request staff attendance correction | `staff.attendance.corrections.store` | `staff.attendance.correct` |
@@ -420,9 +435,9 @@ only IDs present in the allowed-recipient list.
 | Audit log CSV export | `audit.export` | `audit.export` (same filters and tenant scoping as the audit screen; platform administrators export all schools; audited `audit.exported`) |
 
 Heavy endpoints carry per-user rate limiters in addition to permissions: student export 10/min
-and audit CSV export 10/min (`exports`), analytics/index+train+comparison 20/min
+and audit CSV export 10/min (`exports`), analytics/index+train+comparison+monitoring 20/min
 (`analytics`), and reports/attendance reports/finance reports/platform reports (including
-platform comparison/predictions) 30/min (`reports`). Exceeding them returns 429.
+platform comparison/predictions/monitoring) 30/min (`reports`). Exceeding them returns 429.
 
 Portal routes do not use staff permissions: student routes require an authenticated user
 linked to a `students` record (and `lms.view` for the student group); parent routes require a
@@ -458,7 +473,13 @@ permission or role: school comparative analysis uses `analytics.view` on
 `/analytics/comparison`; platform comparison and multi-school predictions use
 `platform.reports.view` on `/platform/reports/comparison` and `/platform/reports/predictions`
 with 403 for school-scoped admins (platform route group), while cross-school academic
-structure IDs return 404 from the school comparison service.
+structure IDs return 404 from the school comparison service. Pass 62 also adds no permission
+or role: the educational M&E dashboard uses `analytics.view` on `/analytics/monitoring`,
+definitions index uses `analytics.view` on `/indicators/definitions`, definitions
+create/update/delete/restore use `indicators.manage` with tenant-scoped cross-school 404s and
+audits `indicator_definition.created/updated/deleted/restored`, and the platform M&E overview
+uses `platform.reports.view` on `/platform/reports/monitoring` with 403 for school-scoped
+admins.
 
 ### REST/JSON API v1 (`/api/v1`)
 

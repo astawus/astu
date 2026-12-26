@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-26 (feature pass 61 - historical performance regression/prediction and comparative analysis, modules 45 and 46) - Test suite: `php artisan test --compact` **371 passed, 11425 assertions** across 64 classes on SQLite locally (CI has not yet been run for pass 61; latest CI-verified run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032, and run 51838485917 on commit `641ede4` covered passes 56-59); 396 routes (339 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 31 migrations (28 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories; 146 Blade views; 78 controllers
+Last verified: 2026-12-26 (feature pass 62 - educational M&E dashboard and configurable indicator definitions, module 47) - Test suite: `php artisan test --compact` **376 passed, 11740 assertions** across 65 classes on SQLite locally (CI has not yet been run for pass 62; latest CI-verified run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 403 routes (346 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 33 migrations (30 application + 3 framework); 97 tables; 89 permissions; 17 roles; 82 models; 37 factories; 151 Blade views; 80 controllers
 
 Status legend:
 
@@ -109,7 +109,8 @@ Status legend:
 | 87 | Student academic performance monitoring (module 43, pass 60) | **Verified** | New `App\Services\StudentPerformanceMonitoringService`, `App\Http\Controllers\StudentMonitoringController` and 2 web routes (`analytics.students.index`, `analytics.students.show` under `can:analytics.view`/`throttle:analytics`) with `analytics/students/{index,show}.blade.php`: filterable/paginated student list with selected-year averages and attendance, and an individual dashboard combining approved/published subject results, examination scores, term/annual averages, attendance/absenteeism summaries and streaks, assignment completion, LMS activity/course progress, enrolment history, promotion decisions, multi-year/multi-term comparisons and an accessible trend chart with data table. Links added from analytics index, sidebar and student results; `PlatformReportController@index` adds cross-school attendance/absence rates and flagged students for a date range. New `StudentPerformanceMonitoringTest` **4 tests / 109 assertions**; no schema/permission/API changes |
 | 88 | Attendance and absenteeism analysis (module 44, pass 60) | **Verified** | New `App\Services\AttendanceAnalysisService` (daily/weekly/monthly/term/annual/custom period resolution, threshold parsing/clamping with safe fallbacks, per-student/subject/section/grade/daily/trend aggregates keeping present and late separate, consecutive-absence streaks, follow-up evaluation, multi-school comparison) and expanded `AttendanceController@reports` + new `GET /attendance/reports/export` (`attendance.reports.export` under `attendance.reports`/`throttle:exports`, CSV stream or DomPDF download, unknown format 404) with period/filter controls, follow-up list, breakdown tables, accessible daily/trend charts and data tables; new `attendance/pdf/reports.blade.php`. School Settings add optional follow-up threshold fields preserving defaults when omitted; platform reports compare attendance across schools. New `AttendanceAnalysisTest` **7 tests / 147 assertions**; no schema/permission/API changes |
 | 89 | Historical performance regression and prediction (module 45, pass 61) | **Verified** | New migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends `predictive_models` (`level`, `model_type`, `target_label`, training/testing period dates, `validation_method`, JSON `metrics`/`correlations`/`descriptive_statistics`/`simple_regressions`/`trend`/`metadata`, `outcome_threshold`, `limitations`, `prediction_date`) and `predictions` (`entity_type`, `entity_id`, `entity_label`, `grade_level_id`, `section_id`, `course_id`, `academic_year_id`, `academic_term_id`, `target_period`, `is_estimated`, `confidence_lower`, `confidence_upper`, `residual`, `classification_label`, `classification_probability`, `prediction_date`, composite indexes `predictions_model_split_idx`/`predictions_school_entity_idx`), backfills existing `entity_id` from `student_id`, and restores missing FK indexes before dropping composite indexes on rollback (31 migrations = 28 app + 3 framework, 96 tables; SQLite fresh/rollback/re-apply and fresh MariaDB 10.11 temp database verified). `RegressionService` builds a deterministic leakage-free historical student-period model from published marks only with prior-only predictors (prior average, subject performance, attendance/absence, assignment completion/marks, LMS engagement, lesson completion, quiz performance, historical academic progress), temporal holdout when at least two target periods exist else deterministic student holdout, OLS multiple linear regression with feature selection, train/test metrics, held-out logistic pass/support classifier (threshold 50, skipped when classes are insufficient), training-only descriptive statistics/correlations/simple regressions, three-period trend/forecast analysis, student/level forecasts with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), model metadata/validation/limitations, insufficient/single-period refusal and advisory-only disclaimers; `multiSchoolForecasts()` reports each school's latest independently trained model's stored school-level forecast with no cross-school training. `AnalyticsController@index`/`train` and `analytics/index.blade.php` expose model metadata, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables and forecast tables. `RegressionServiceTest` **7 tests / 176 assertions**; no new permissions/roles/API routes |
-| 90 | School performance and comparative analysis (module 46, pass 61) | **Verified** | New `App\Services\ComparativeAnalysisService` computes school-level indicators and comparisons across schools, grades, sections, subjects, courses, academic years and terms covering attendance, examination performance, student progression, LMS engagement and course completion with interactive filters, accessible visualizations/data tables and honest no-data states; progression/promotion outcomes are excluded when a specific term is selected. New `ComparativeAnalysisController` adds `GET /analytics/comparison` (`analytics.comparison`, `can:analytics.view`/`throttle:analytics`, defaults to current academic year) with `analytics/comparison.blade.php`; `PlatformReportController@comparison` adds `GET /platform/reports/comparison` (`platform.reports.comparison`, `can:platform.reports.view`/`throttle:reports`, matches shared academic year/term names, defaults to all periods) with `platform/reports/comparison.blade.php`; `PlatformReportController@predictions` adds `GET /platform/reports/predictions` (`platform.reports.predictions`, `can:platform.reports.view`/`throttle:reports`) with `platform/reports/predictions.blade.php` showing each school's latest stored school-level forecast and an estimated-not-observed disclaimer. School-scoped admins receive 403 on platform comparison/predictions; cross-school query IDs return 404. `ComparativeAnalysisTest` **4 tests / 182 assertions**; no new permissions/roles/API routes |
+| 90 | School performance and comparative analysis (module 46, pass 61) | **Verified** | New `App\Services\ComparativeAnalysisService` computes school-level indicators and comparisons across schools, grades, sections, subjects, courses, academic years and terms covering attendance, examination performance, student progression, LMS engagement and course completion with interactive filters, accessible visualizations/data tables and honest no-data states; progression/promotion outcomes are excluded when a specific term is selected. New `ComparativeAnalysisController` adds `GET /analytics/comparison` (`analytics.comparison`, `can:analytics.view`/`throttle:analytics`, defaults to current academic year) with `analytics/comparison.blade.php`; `PlatformReportController@comparison` adds `GET /platform/reports/comparison` (`platform.reports.comparison`, `can:platform.reports.view`/`throttle:reports`, matches shared academic year/term names, defaults to all periods) with `platform/reports/comparison.blade.php`; `PlatformReportController@predictions` adds `GET /platform/reports/predictions` (`platform.reports.predictions`, `can:platform.reports.view`/`throttle:reports`) with `platform/reports/predictions.blade.php` showing each school's latest stored school-level forecast and an estimated-not-observed disclaimer. School-scoped admins receive 403 on platform comparison/predictions; cross-school query IDs return 404. `ComparativeAnalysisTest` **4 tests / 189 assertions**; no new permissions/roles/API routes |
+| 91 | Educational M&E dashboard and configurable indicator definitions (module 47, pass 62) | **Verified** | New migration `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extends `educational_indicators` with `calculation_method` (nullable string 200), `responsible_unit` (nullable string 120), `performance_threshold` (nullable `decimal(10,2)`) and `threshold_direction` (string 10 default `at_least`) and creates `indicator_definitions` (school_id FK cascade, code, name, category, metric_key, definition, numerator_label, denominator_label, calculation_method, data_source, reporting_period, responsible_unit, performance_threshold, threshold_direction, unit, data_quality, is_active, display_order, created_by/updated_by nullable FK null on delete, unique `(school_id, code)`, index `(school_id, is_active)`; 33 migrations = 30 app + 3 framework, 97 tables). New `IndicatorDefinition` model/factory holds the built-in 18-metric catalogue (student enrolment, registration trends, student attendance, absenteeism, academic achievement, examination results, pass rates, failure rates, student retention, promotion, graduation, dropout, LMS enrolment, LMS usage, learning progress, course completion, teacher workload, school performance); `effectiveForSchool()` merges school overrides/custom definitions, arbitrary formulas are not executed (definitions map to fixed computed `metric_key`s), and restore-defaults deletes school rows. New `MonitoringEvaluationService` reuses `ComparativeAnalysisService::analyze()` and computes all 18 metrics by school/year/term/grade/section/subject with honest unavailable reasons, registration trend (recent 12 months when unbounded), threshold statuses (`meets`/`below`/`above`/`no_threshold`/`no_data`), school-defined threshold disclaimer, academic-year-scoped retention/dropout (dropout = transferred + withdrawn proxy), term exclusion of promotion/graduation, subject note for enrolment indicators, teacher workload = active students per active teacher with matching assignments and school performance = unweighted mean of available observed percentage rates; `ComparativeAnalysisService` adds backward-compatible `matched` key. New `MonitoringEvaluationController` adds `GET /analytics/monitoring` (`analytics.monitoring`, `can:analytics.view`/`throttle:analytics`) and `GET /platform/reports/monitoring` (`platform.reports.monitoring`, `can:platform.reports.view`/`throttle:reports`); new `IndicatorDefinitionController` adds `GET /indicators/definitions` (`indicators.definitions.index`, `can:analytics.view`) and CRUD/restore (`indicators.definitions.store/update/destroy/restore`, `can:indicators.manage`), tenant-scoped with audits `indicator_definition.created/updated/deleted/restored`. Shared `analytics/partials/monitoring-evaluation.blade.php` plus `analytics/monitoring.blade.php`, `indicators/definitions.blade.php`, `indicators/partials/definition-fields.blade.php` and `platform/reports/monitoring.blade.php` provide accessible Chart.js charts/data tables and definitions UI; sidebar/analytics/indicators/platform report links updated; `IndicatorController`/`EducationalIndicator` expose new indicator fields. New `MonitoringEvaluationTest` **5 tests / 260 assertions** and expanded `IndicatorsAndAccountManagementTest` **3 tests / 97 assertions**; `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487; no new permissions/roles/API routes |
 
 ## 2. Detail per module
 
@@ -870,7 +871,47 @@ defaults to all periods) with `resources/views/platform/reports/comparison.blade
 school-level forecast and an explicit estimated-not-observed disclaimer. Cross-school query
 IDs return 404; school-scoped admins receive 403 on platform comparison/predictions. No
 schema/permission/API changes beyond the module 45 migration. Covered by
-`ComparativeAnalysisTest` (4 tests / 182 assertions).
+`ComparativeAnalysisTest` (4 tests / 189 assertions).
+
+### Educational M&E dashboard (module 47) — Verified (pass 62)
+`IndicatorDefinition` (and `IndicatorDefinitionFactory`) provides the built-in 18-metric
+catalogue — student enrolment, registration trends, student attendance, absenteeism, academic
+achievement, examination results, pass rates, failure rates, student retention, promotion,
+graduation, dropout, LMS enrolment, LMS usage, learning progress, course completion, teacher
+workload and school performance — with school overrides/custom rows merged over defaults by
+`effectiveForSchool($schoolId)`. Definitions store name, definition, numerator/denominator
+labels, calculation method, data source, reporting period, responsible unit, performance
+threshold/direction, unit and data-quality status, but map to fixed computed `metric_key`s
+(arbitrary formulas are not executed); "restore default definitions" deletes school rows.
+`MonitoringEvaluationService` evaluates all 18 metrics from observed records (reusing
+`ComparativeAnalysisService::analyze()`) by school, academic year, term, grade, section and
+subject with honest unavailable reasons, registration trend (up to the recent 12 months when
+no period bounds are set), threshold statuses (`meets`/`below`/`above`/`no_threshold`/
+`no_data`), a school-defined threshold disclaimer, academic-year-scoped retention/dropout
+(dropout = transferred + withdrawn proxy), promotion/graduation excluded when a term is
+selected (views state this), a subject note that subject does not narrow enrolment
+indicators, teacher workload = active students per active teacher with matching assignments
+and school performance = unweighted mean of available observed percentage rates.
+`MonitoringEvaluationController` serves `GET /analytics/monitoring`
+(`analytics.monitoring`, `can:analytics.view`, `throttle:analytics`) and
+`GET /platform/reports/monitoring` (`platform.reports.monitoring`,
+`can:platform.reports.view`, `throttle:reports`); `IndicatorDefinitionController` serves
+`GET /indicators/definitions` (`indicators.definitions.index`, `can:analytics.view`) and
+`POST/PUT/DELETE /indicators/definitions*` plus `POST /indicators/definitions/restore-defaults`
+(`indicators.definitions.store/update/destroy/restore`, `can:indicators.manage`), tenant-scoped
+with audits `indicator_definition.created/updated/deleted/restored`. Shared
+`resources/views/analytics/partials/monitoring-evaluation.blade.php` renders accessible
+Chart.js charts/data tables in `analytics/monitoring.blade.php` and
+`platform/reports/monitoring.blade.php`; `resources/views/indicators/definitions.blade.php`
+and `indicators/partials/definition-fields.blade.php` provide the management UI; sidebar,
+analytics, indicators and platform report links updated. `IndicatorController` and
+`EducationalIndicator` expose/accept the new indicator columns. Migration
+`2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extends
+`educational_indicators` and creates `indicator_definitions` (33 migrations = 30 application
++ 3 framework, 97 tables). No new permissions/roles/API routes. Covered by
+`MonitoringEvaluationTest` (5 tests / 260 assertions) and expanded
+`IndicatorsAndAccountManagementTest` (3 tests / 97 assertions); `AccessibilityTest` 17/1878
+and `SecurityHeadersTest` 13/487.
 
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -1271,12 +1312,21 @@ feature pass 60 was verified locally and in CI (`tests` 362/11032 across 63 clas
 and MariaDB 10.11; 393 routes, 30 migrations, 96 tables, 89 permissions, 17 roles; no schema
 change). CI run 51895385805 (commit `e179dd5`) passed all four jobs including MariaDB 10.11;
 CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59. Feature pass 61
-was verified locally only so far (`tests` 371/11425 across 64 classes on SQLite; 396 routes,
-31 migrations = 28 application + 3 framework, 96 tables, 89 permissions, 17 roles, 146 Blade
+was verified locally (`tests` 371/11425 across 64 classes on SQLite; 396 routes, 31
+migrations = 28 application + 3 framework, 96 tables, 89 permissions, 17 roles, 146 Blade
 views, 78 controllers; migration verified on SQLite fresh/rollback/re-apply and a fresh
 MariaDB 10.11 temporary database dropped afterward; `RegressionServiceTest` 7/176,
-`ComparativeAnalysisTest` 4/182, stabilized `StudentPerformanceMonitoringTest` 4/109). CI
-has not yet been run for pass 61.
+`ComparativeAnalysisTest` 4/189, stabilized `StudentPerformanceMonitoringTest` 4/109). Its
+CI fix migration `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php`
+widened `predictions.split` for forecast labels (32 migrations = 29 application + 3
+framework, 96 tables), and CI run 51942463574 on commit `d8da04c` passed all four jobs.
+Feature pass 62 was verified locally only so far (`tests` 376/11740 across 65 classes on
+SQLite; 403 routes, 33 migrations = 30 application + 3 framework, 97 tables, 89 permissions,
+17 roles, 82 models, 37 factories, 151 Blade views, 80 controllers; migration verified on
+SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database dropped
+afterward; `MonitoringEvaluationTest` 5/260, `IndicatorsAndAccountManagementTest` 3/97,
+`AccessibilityTest` 17/1878, `SecurityHeadersTest` 13/487). CI has not yet been run for
+pass 62.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1292,7 +1342,7 @@ has not yet been run for pass 61.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 396 routes: 339 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 403 routes: 346 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
@@ -1323,5 +1373,10 @@ php -l app/Services/AttendanceAlertService.php  # spot check
   historical records only (approximate intervals are ±1.96 × test RMSE, not formal prediction
   intervals) and never independently determine admission, promotion, retention, punishment or
   graduation; comparative analysis reports observed indicators and excludes progression when
-  a term is selected. Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
-  real-volume tuning and restore drills remain outstanding non-code items.
+  a term is selected. Pass 62 M&E indicators are computed from recorded data only:
+  performance thresholds are configuration-driven indicator statuses (not automatic
+  sanctions or decisions), indicator definitions map to fixed computed metrics rather than
+  arbitrary formulas, retention/dropout use academic-year enrolment status (dropout is a
+  transferred + withdrawn proxy), and school performance is an unweighted mean of available
+  observed percentage rates. Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF
+  audits, real-volume tuning and restore drills remain outstanding non-code items.

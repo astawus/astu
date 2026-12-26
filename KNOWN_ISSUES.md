@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (396 routes: 339 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (403 routes: 346 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 31 migrations (28 application + 3 framework), 96 tables
+- `DATABASE_SCHEMA.md` reflects the 33 migrations (30 application + 3 framework), 97 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (371 tests / 11425 assertions / 64 test classes at last local verification).
+  should match it (376 tests / 11740 assertions / 65 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -909,6 +909,58 @@ The High items below are blocked external integrations, not regressions.
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
 
+- Feature pass 62 (2026-12-26) implemented module 47: educational M&E dashboard and
+  configurable indicator definitions. `IndicatorDefinition` holds the built-in 18-metric
+  catalogue (student enrolment, registration trends, student attendance, absenteeism,
+  academic achievement, examination results, pass rates, failure rates, student retention,
+  promotion, graduation, dropout, LMS enrolment, LMS usage, learning progress, course
+  completion, teacher workload and school performance) with school overrides/custom
+  definitions merged by `effectiveForSchool()`; definitions store name, definition,
+  numerator/denominator, calculation method, data source, reporting period, responsible
+  unit, performance threshold/direction and data-quality status, map to fixed computed
+  metrics (arbitrary formulas are not executed) and can be restored to defaults by deleting
+  school rows. `MonitoringEvaluationService` evaluates all 18 indicators honestly from
+  observed records (reusing `ComparativeAnalysisService::analyze()`) by school/academic
+  year/term/grade/section/subject with registration trend (up to recent 12 months when
+  unbounded), threshold statuses (`meets`/`below`/`above`/`no_threshold`/`no_data`),
+  school-defined threshold disclaimer, academic-year-scoped retention/dropout (dropout =
+  transferred + withdrawn proxy), term exclusion of promotion/graduation, subject note for
+  enrolment indicators, teacher workload = active students per active teacher with matching
+  assignments and school performance = unweighted mean of available observed percentage
+  rates; `ComparativeAnalysisService::analyze()`/`emptyAnalysis()` add a backward-compatible
+  `matched` key. `MonitoringEvaluationController` adds `GET /analytics/monitoring`
+  (`analytics.monitoring`, `analytics.view`/`throttle:analytics`) and
+  `GET /platform/reports/monitoring` (`platform.reports.monitoring`,
+  `platform.reports.view`/`throttle:reports`); `IndicatorDefinitionController` adds
+  `GET /indicators/definitions` (`indicators.definitions.index`, `analytics.view`) and
+  `POST`/`PUT`/`DELETE /indicators/definitions*` plus
+  `POST /indicators/definitions/restore-defaults`
+  (`indicators.definitions.store/update/destroy/restore`, `indicators.manage`),
+  tenant-scoped with `indicator_definition.created/updated/deleted/restored` audits. Shared
+  `analytics/partials/monitoring-evaluation.blade.php` plus `analytics/monitoring.blade.php`,
+  `indicators/definitions.blade.php`, `indicators/partials/definition-fields.blade.php` and
+  `platform/reports/monitoring.blade.php` provide accessible Chart.js charts/data tables and
+  management UI; `IndicatorController`/`EducationalIndicator` expose the new indicator
+  fields. Migration
+  `2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extends
+  `educational_indicators` (`calculation_method`, `responsible_unit`,
+  `performance_threshold`, `threshold_direction`) and creates `indicator_definitions`
+  (33 migrations = 30 application + 3 framework, 97 tables; verified SQLite
+  fresh/rollback/re-apply and fresh MariaDB 10.11 temporary database dropped afterward).
+  Covered by `MonitoringEvaluationTest` 5 tests / 260 assertions and expanded
+  `IndicatorsAndAccountManagementTest` 3 tests / 97 assertions; updated `AccessibilityTest`
+  to 17/1878 and `SecurityHeadersTest` to 13/487; `ComparativeAnalysisTest` now 4/189.
+  Suite **376 tests / 11740 assertions** across 65 classes; 403 routes (346 web + 54 API v1
+  + 2 callbacks + 1 CSP report); 33 migrations (30 app + 3 framework), 97 tables, 82 models,
+  37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules
+  unchanged; no permission/role/dependency/config/env or API v1 changes. CI has not yet been
+  run for pass 62; latest CI run `51942463574` on commit `d8da04c` passed all four jobs for
+  pass 61. Limits: indicator definitions select fixed computed metrics (no arbitrary formula
+  execution) and thresholds are school-defined reporting aids, not automatic decisions;
+  dropout is a transferred+withdrawn proxy; manual WCAG/PDF audits (K-61/K-40), live
+  SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
+
 - Feature pass 61 (2026-12-26) implemented modules 45 and 46: historical performance
   regression/prediction (`RegressionService` deterministic leakage-free historical
   student-period model from published marks with prior-only features, temporal/student
@@ -930,13 +982,17 @@ The High items below are blocked external integrations, not regressions.
   attendance, examination performance, progression — excluded when a term is selected — LMS
   engagement and course completion; cross-school query IDs 404; school-scoped admins 403 on
   platform surfaces). Covered by `RegressionServiceTest` 7 tests / 176 assertions and
-  `ComparativeAnalysisTest` 4 tests / 182 assertions; `StudentPerformanceMonitoringTest`
-  stabilized at 4/109 (`middle_name => null`). Suite **371 tests / 11425 assertions** across
-  64 classes; 396 routes (339 web + 54 API v1 + 2 callbacks + 1 CSP report); 31 migrations
-  (28 app + 3 framework), 96 tables, 81 models, 36 factories, 146 Blade views, 78 controllers,
-  89 permissions, 17 roles and 9 schedules unchanged; no permission/role/dependency/config/env
+  `ComparativeAnalysisTest` 4 tests / 182 assertions (now 4/189 after pass 62's
+  backward-compatible `matched` key); `StudentPerformanceMonitoringTest` stabilized at 4/109
+  (`middle_name => null`). Suite **371 tests / 11425 assertions** across 64 classes at pass
+  61; 396 routes (339 web + 54 API v1 + 2 callbacks + 1 CSP report); 31 migrations (28 app +
+  3 framework), 96 tables, 81 models, 36 factories, 146 Blade views, 78 controllers, 89
+  permissions, 17 roles and 9 schedules unchanged; no permission/role/dependency/config/env
   or API v1 changes. Migration verified on SQLite fresh/rollback/re-apply and fresh MariaDB
-  10.11 temporary database (dropped afterward); CI has not yet been run for pass 61. Limits:
+  10.11 temporary database (dropped afterward); a follow-up CI fix migration
+  `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php` widens
+  `predictions.split` for forecast labels (32 migrations = 29 app + 3 framework, 96 tables),
+  and CI run `51942463574` on commit `d8da04c` passed all four jobs. Limits:
   predictions are advisory estimates only (approx. intervals not formal prediction intervals)
   and never independently determine admission, promotion, retention, punishment or
   graduation; manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site credentials

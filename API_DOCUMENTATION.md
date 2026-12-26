@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (339 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (346 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (54 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -32,8 +32,17 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **396 routes** (339 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 61 added 3 web routes (`GET /analytics/comparison`
+Authoritative non-vendor route totals: **403 routes** (346 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 62 added 7 web routes (`GET /analytics/monitoring`
+`analytics.monitoring` under `analytics.view`/`throttle:analytics`; `GET
+/platform/reports/monitoring` `platform.reports.monitoring` under
+`platform.reports.view`/`throttle:reports`; `GET /indicators/definitions`
+`indicators.definitions.index` under `analytics.view`; `POST /indicators/definitions`
+`indicators.definitions.store`, `PUT /indicators/definitions/{definition}`
+`indicators.definitions.update`, `DELETE /indicators/definitions/{definition}`
+`indicators.definitions.destroy` and `POST /indicators/definitions/restore-defaults`
+`indicators.definitions.restore` under `indicators.manage`) with no API v1 route additions.
+Pass 61 added 3 web routes (`GET /analytics/comparison`
 `analytics.comparison` under `analytics.view`/`throttle:analytics`; `GET
 /platform/reports/comparison` `platform.reports.comparison` and `GET
 /platform/reports/predictions` `platform.reports.predictions` under
@@ -228,7 +237,17 @@ role (still 89/17) and no API v1 route or payload. Pass 61 adds 3 web routes
 with historical regression metadata/charts/diagnostics/forecasts and adds comparison views,
 adds migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extending
 `predictive_models`/`predictions` (31 migrations = 28 application + 3 framework, 96 tables),
-and changes no permission, role (still 89/17) or API v1 route/payload.
+and changes no permission, role (still 89/17) or API v1 route/payload; a follow-up CI fix
+migration `2026_12_26_054046_widen_predictions_split_for_forecast_levels.php` widens
+`predictions.split` for forecast labels (32 migrations = 29 application + 3 framework, 96
+tables; CI run `51942463574` on commit `d8da04c` passed all four jobs). Pass 62 adds 7 web
+routes (`analytics.monitoring`, `platform.reports.monitoring`, `indicators.definitions.index`,
+`indicators.definitions.store/update/destroy/restore`; 346 web, 403 non-vendor routes total),
+adds the educational M&E dashboard and configurable indicator definitions, adds migration
+`2026_12_26_114425_extend_indicators_for_monitoring_evaluation_dashboard.php` extending
+`educational_indicators` and creating `indicator_definitions` (33 migrations = 30
+application + 3 framework, 97 tables), and changes no permission, role (still 89/17) or API
+v1 route/payload.
 
 ## 2. Authentication model
 
@@ -375,6 +394,7 @@ All routes are prefixed `/platform` and require platform permissions.
 | GET | `/platform/reports` | `platform.reports.index` | `platform.reports.view` | Cross-school aggregates (throttled `reports`: 30/min) |
 | GET | `/platform/reports/comparison` | `platform.reports.comparison` | `platform.reports.view` | Pass 61: multi-school observed comparison across attendance, examination, progression (excluded when a term is selected), LMS engagement and course completion; matches shared academic year/term names, defaults to all periods, supports school/period filters and returns 403 for school-scoped admins (throttled `reports`: 30/min) |
 | GET | `/platform/reports/predictions` | `platform.reports.predictions` | `platform.reports.view` | Pass 61: each school's latest independently trained model's stored school-level forecast with an estimated-not-observed disclaimer and honest empty states; no cross-school model training; 403 for school-scoped admins (throttled `reports`: 30/min) |
+| GET | `/platform/reports/monitoring` | `platform.reports.monitoring` | `platform.reports.view` | Pass 62: cross-school educational M&E dashboard evaluating the 18 built-in indicators per school for the selected academic year/term (school-defined thresholds shown as reporting aids, honest no-data states); 403 for school-scoped admins (throttled `reports`: 30/min) |
 | GET | `/platform/backups` | `platform.backups.index` | `backups.manage` (also requires platform access) | Lists database dumps and files archives with size, timestamp, encryption flag and SHA-256 sidecar preview; switches and commands hint |
 | GET | `/platform/backups/{filename}` | `platform.backups.download` | `backups.manage` (also requires platform access) | Streams a stored `iems-*` backup (`.sql`, `.sqlite`, `.zip`, `.zip.enc`) after path containment check; writes `system.backup_downloaded` audit; missing/unsafe names return 404 |
 | GET | `/platform/queue` | `platform.queue.index` | `platform.queue.manage` | Platform-only queue health for the configured queue connection/failed driver: database pending/reserved/delayed counts and oldest waiting/oldest reservation times from `jobs`, failed count/latest failure and 50 recent failed jobs from `failed_jobs` with sanitised/truncated first exception lines only (no payloads/traces); non-database/unsupported drivers show honest warnings and `n/a`; shows `queue:health` cadence/options (pass 43; scheduled every 15 minutes, read-only `Log::warning` codes-only output, JSON/text, failure exit only with `--fail-on-warning`) |
@@ -799,6 +819,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET | `/analytics` | `analytics.index` | analytics.view (pass 61 adds model metadata/limitations, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables, student/level forecast tables, model history and advisory disclaimers) |
 | POST | `/analytics/predict` | `analytics.train` | analytics.predict (pass 61 trains the deterministic leakage-free historical student-period model from published marks with prior-only features, temporal/student holdout, OLS multiple regression, held-out logistic support classifier when training classes allow, training-only diagnostics/trends and stored metadata/limitations; refuses insufficient or single-period data; advisory-only) |
 | GET | `/analytics/comparison` | `analytics.comparison` | analytics.view (pass 61: school observed indicators/comparisons across grades, sections, subjects, courses, years and terms for attendance, examination performance, progression — excluded when a term is selected — LMS engagement and course completion, with interactive filters, accessible visualizations/data tables and honest no-data states; defaults to current academic year when available; cross-school query IDs return 404; throttled `analytics`: 20/min) |
+| GET | `/analytics/monitoring` | `analytics.monitoring` | analytics.view (pass 62: educational M&E dashboard evaluating the 18 built-in indicators by school/academic year/term/grade/section/subject with configurable school definitions, registration trend, threshold statuses and honest no-data states; accessible Chart.js charts/data tables; throttled `analytics`: 20/min) |
 | GET | `/reports` | `reports.index` | reports.view |
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
@@ -807,7 +828,9 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | POST | `/users/{user}/reset-two-factor` | `users.reset-two-factor` | users.manage (tenant-scoped; refuses self-reset; only platform admins may reset platform-admin targets; clears 2FA so the user must re-enrol; revokes target sessions/remember token/API tokens; audits `user.two_factor_reset` with revoked counts) |
 | POST | `/roles`, `/roles/{role}/permissions` | `roles.store`, `roles.permissions` | roles.manage |
 | DELETE | `/roles/{role}` | `roles.destroy` | roles.manage (blocks system roles, platform roles for non-platform admins, and roles assigned to users) |
-| GET/POST/PUT/DELETE | `/indicators…` | `indicators.index/store/update/destroy` | analytics.view (list) / indicators.manage (mutations; codes unique per school) |
+| GET/POST/PUT/DELETE | `/indicators…` | `indicators.index/store/update/destroy` | analytics.view (list) / indicators.manage (mutations; codes unique per school; pass 62 adds `calculation_method`, `responsible_unit`, `performance_threshold` and `threshold_direction` fields) |
+| GET | `/indicators/definitions` | `indicators.definitions.index` | analytics.view (pass 62: built-in/custom/override/inactive indicator definitions with restore-defaults action) |
+| POST/PUT/DELETE | `/indicators/definitions…`, `/indicators/definitions/restore-defaults` | `indicators.definitions.store/update/destroy/restore` | indicators.manage (pass 62: tenant-scoped definitions CRUD and restore defaults; audits `indicator_definition.created/updated/deleted/restored`) |
 | GET | `/settings` | `settings.index` | settings.view |
 | POST | `/settings/school` | `settings.school.update` | settings.manage |
 | POST | `/settings/sms-template` | `settings.sms.update` | sms.configure |
@@ -831,8 +854,10 @@ re-saving the same value is allowed, changing it returns 422).
 
 Rate limits: several heavy GET/POST endpoints carry named per-user limiters — `exports`
 (10/min, e.g. `/students/export`, `/audit/export`), `analytics` (20/min, `/analytics`,
-`/analytics/predict`, pass 61 `/analytics/comparison`), `reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
-reports incl. pass 61 `/platform/reports/comparison` and `/platform/reports/predictions`). Exceeding a limiter returns 429.
+`/analytics/predict`, pass 61 `/analytics/comparison`, pass 62 `/analytics/monitoring`),
+`reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
+reports incl. pass 61 `/platform/reports/comparison` and `/platform/reports/predictions` and
+pass 62 `/platform/reports/monitoring`). Exceeding a limiter returns 429.
 
 Integration payload: `type` (`sms|payment`), `provider`, `mode` (`test|sandbox|live`),
 `is_enabled?`, plus provider fields (`api_key`, `sender_id`, `endpoint`, `method`,
