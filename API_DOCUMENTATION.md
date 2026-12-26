@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (333 routes). Sections 4-7 of this document are its contract.
+   `routes/web.php` (339 routes). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (54 routes), documented in Section 8. It uses Laravel Sanctum
    personal access tokens (`laravel/sanctum`), API Resources, per-endpoint permission
@@ -32,8 +32,15 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **393 routes** (336 web + 54 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 60 added 3 web routes
+Authoritative non-vendor route totals: **396 routes** (339 web + 54 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 61 added 3 web routes (`GET /analytics/comparison`
+`analytics.comparison` under `analytics.view`/`throttle:analytics`; `GET
+/platform/reports/comparison` `platform.reports.comparison` and `GET
+/platform/reports/predictions` `platform.reports.predictions` under
+`platform.reports.view`/`throttle:reports`) and expanded `/analytics` (`analytics.index`)
+and `POST /analytics/predict` (`analytics.train`) with historical regression metadata,
+charts, diagnostics, forecasts, model history and disclaimers; no API v1 route additions.
+Pass 60 added 3 web routes
 (`analytics.students.index`, `analytics.students.show` under `analytics.view`/`throttle:analytics`
 and `attendance.reports.export` under `attendance.reports`/`throttle:exports` CSV/DomPDF)
 with no API v1 route additions; pass 59 added 4 fee-exemption web routes
@@ -215,7 +222,13 @@ scholarship columns; 30 migrations, 96 tables), adds 4 fee-exemption web routes
 under `analytics.view`/`throttle:analytics`; `attendance.reports.export` under
 `attendance.reports`/`throttle:exports`, `format=csv|pdf`, unknown format 404; 336 web, 393
 non-vendor routes total), changes no schema (still 30 migrations, 96 tables), no permission or
-role (still 89/17) and no API v1 route or payload.
+role (still 89/17) and no API v1 route or payload. Pass 61 adds 3 web routes
+(`analytics.comparison`, `platform.reports.comparison`, `platform.reports.predictions`;
+339 web, 396 non-vendor routes total), expands `/analytics` and `POST /analytics/predict`
+with historical regression metadata/charts/diagnostics/forecasts and adds comparison views,
+adds migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extending
+`predictive_models`/`predictions` (31 migrations = 28 application + 3 framework, 96 tables),
+and changes no permission, role (still 89/17) or API v1 route/payload.
 
 ## 2. Authentication model
 
@@ -360,6 +373,8 @@ All routes are prefixed `/platform` and require platform permissions.
 | PATCH | `/platform/schools/{school}/status` | `platform.schools.status` | `platform.schools.manage` | Activate/suspend school |
 | GET | `/platform/context/{school?}` | `platform.context` | platform admin | Enter a school context (`active_school_id`); omit `{school}` to exit to platform-wide mode |
 | GET | `/platform/reports` | `platform.reports.index` | `platform.reports.view` | Cross-school aggregates (throttled `reports`: 30/min) |
+| GET | `/platform/reports/comparison` | `platform.reports.comparison` | `platform.reports.view` | Pass 61: multi-school observed comparison across attendance, examination, progression (excluded when a term is selected), LMS engagement and course completion; matches shared academic year/term names, defaults to all periods, supports school/period filters and returns 403 for school-scoped admins (throttled `reports`: 30/min) |
+| GET | `/platform/reports/predictions` | `platform.reports.predictions` | `platform.reports.view` | Pass 61: each school's latest independently trained model's stored school-level forecast with an estimated-not-observed disclaimer and honest empty states; no cross-school model training; 403 for school-scoped admins (throttled `reports`: 30/min) |
 | GET | `/platform/backups` | `platform.backups.index` | `backups.manage` (also requires platform access) | Lists database dumps and files archives with size, timestamp, encryption flag and SHA-256 sidecar preview; switches and commands hint |
 | GET | `/platform/backups/{filename}` | `platform.backups.download` | `backups.manage` (also requires platform access) | Streams a stored `iems-*` backup (`.sql`, `.sqlite`, `.zip`, `.zip.enc`) after path containment check; writes `system.backup_downloaded` audit; missing/unsafe names return 404 |
 | GET | `/platform/queue` | `platform.queue.index` | `platform.queue.manage` | Platform-only queue health for the configured queue connection/failed driver: database pending/reserved/delayed counts and oldest waiting/oldest reservation times from `jobs`, failed count/latest failure and 50 recent failed jobs from `failed_jobs` with sanitised/truncated first exception lines only (no payloads/traces); non-database/unsupported drivers show honest warnings and `n/a`; shows `queue:health` cadence/options (pass 43; scheduled every 15 minutes, read-only `Log::warning` codes-only output, JSON/text, failure exit only with `--fail-on-warning`) |
@@ -781,8 +796,9 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
-| GET | `/analytics` | `analytics.index` | analytics.view |
-| POST | `/analytics/predict` | `analytics.train` | analytics.predict |
+| GET | `/analytics` | `analytics.index` | analytics.view (pass 61 adds model metadata/limitations, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables, student/level forecast tables, model history and advisory disclaimers) |
+| POST | `/analytics/predict` | `analytics.train` | analytics.predict (pass 61 trains the deterministic leakage-free historical student-period model from published marks with prior-only features, temporal/student holdout, OLS multiple regression, held-out logistic support classifier when training classes allow, training-only diagnostics/trends and stored metadata/limitations; refuses insufficient or single-period data; advisory-only) |
+| GET | `/analytics/comparison` | `analytics.comparison` | analytics.view (pass 61: school observed indicators/comparisons across grades, sections, subjects, courses, years and terms for attendance, examination performance, progression — excluded when a term is selected — LMS engagement and course completion, with interactive filters, accessible visualizations/data tables and honest no-data states; defaults to current academic year when available; cross-school query IDs return 404; throttled `analytics`: 20/min) |
 | GET | `/reports` | `reports.index` | reports.view |
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
@@ -815,8 +831,8 @@ re-saving the same value is allowed, changing it returns 422).
 
 Rate limits: several heavy GET/POST endpoints carry named per-user limiters — `exports`
 (10/min, e.g. `/students/export`, `/audit/export`), `analytics` (20/min, `/analytics`,
-`/analytics/predict`), `reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
-reports). Exceeding a limiter returns 429.
+`/analytics/predict`, pass 61 `/analytics/comparison`), `reports` (30/min, `/reports`, `/reports/export/{type}`, attendance/finance reports, platform
+reports incl. pass 61 `/platform/reports/comparison` and `/platform/reports/predictions`). Exceeding a limiter returns 429.
 
 Integration payload: `type` (`sms|payment`), `provider`, `mode` (`test|sandbox|live`),
 `is_enabled?`, plus provider fields (`api_key`, `sender_id`, `endpoint`, `method`,

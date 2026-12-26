@@ -4,9 +4,9 @@ Engine: MariaDB 10.11 / MySQL 8 (production), SQLite `:memory:` (tests).
 Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additive
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
-`database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php` and
-`database/migrations/2026_12_25_*.php` (30 migrations on disk: 27 application + 3 framework;
-96 tables).
+`database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php`,
+`database/migrations/2026_12_25_*.php` and `database/migrations/2026_12_26_*.php` (31
+migrations on disk: 28 application + 3 framework; 96 tables).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -118,7 +118,30 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   attendance, exam, LMS, promotion and guardian tables, stores configurable attendance
   follow-up thresholds in the existing `schools.settings` JSON column, and adds no new
   persistence; CI run 51895385805 (MariaDB 10.11, commit `e179dd5`) re-ran fresh
-  migrations/seeders and the full suite against this unchanged schema.
+  migrations/seeders and the full suite against this unchanged schema. Pass 61
+  (historical performance regression/prediction and comparative analysis) adds
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extending existing
+  prediction tables (no new tables; still 96): `predictive_models` gains `level`
+  (string 30 default `student`), `model_type` (string 50 default `multiple_linear_regression`),
+  `target_label` (string 120 nullable), `training_period_start`/`training_period_end` and
+  `testing_period_start`/`testing_period_end` (nullable dates), `validation_method` (string
+  80 nullable), JSON `metrics`/`correlations`/`descriptive_statistics`/`simple_regressions`/
+  `trend`/`metadata`, `outcome_threshold` (decimal 6,2 nullable), `limitations` (text
+  nullable) and `prediction_date` (nullable timestamp); `predictions` gains `entity_type`
+  (string 30 default `student`), `entity_id` (nullable unsigned big integer), `entity_label`
+  (string 150 nullable), nullable unsigned big integers `grade_level_id`/`section_id`/
+  `course_id`/`academic_year_id`/`academic_term_id`, `target_period` (string 80 nullable),
+  `is_estimated` (boolean default true), `confidence_lower`/`confidence_upper`/`residual`
+  (decimal 8,2 nullable), `classification_label` (string 30 nullable),
+  `classification_probability` (decimal 6,4 nullable), `prediction_date` (nullable
+  timestamp), composite indexes `predictions_model_split_idx`
+  `(predictive_model_id, split)` and `predictions_school_entity_idx`
+  `(school_id, entity_type)`, and backfills existing `entity_id` from `student_id`. Rollback restores the missing single-column FK
+  indexes before dropping the new composite indexes (MariaDB otherwise rejects rollback
+  with error 1553). Verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11
+  temporary database (dropped afterward; 31 migrations = 28 application + 3 framework, 96
+  tables, 81 models, 36 factories, 89 permissions / 17 roles); CI has not yet been run for
+  pass 61.
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -648,11 +671,27 @@ payment, receipt, refund, scholarship or invoice row is automatically mutated.
 ### `predictive_models`
 `school_id`, `name`, `version`, `target`, `features` (JSON), `sample_size`, `train_size`,
 `test_size`, `r_squared`, `mae`, `rmse`, `coefficients` (JSON), `intercept`, `notes`,
-`trained_by`, `trained_at`.
+`trained_by`, `trained_at`; pass 61 (migration `2026_12_26_042711`) adds `level`
+(`student|subject|course|section|grade|school|multi_school`, default `student`), `model_type`
+(default `multiple_linear_regression`), `target_label` (nullable), `training_period_start`,
+`training_period_end`, `testing_period_start`, `testing_period_end` (nullable dates),
+`validation_method` (nullable string 80), `metrics`, `correlations`, `descriptive_statistics`,
+`simple_regressions`, `trend` and `metadata` (JSON), `outcome_threshold` (`decimal(6,2)`
+nullable), `limitations` (nullable text) and `prediction_date` (nullable timestamp).
 
 ### `predictions`
 `predictive_model_id`, `school_id`, `student_id`, `subject_id`, `predicted_value`,
-`actual_value`, `split` (`training|testing`), `features` (JSON).
+`actual_value`, `split` (`training|testing`), `features` (JSON); pass 61 adds `entity_type`
+(string 30 default `student`; `student|subject|course|section|grade|school|multi_school`),
+`entity_id` (nullable unsigned big integer, backfilled from `student_id`), `entity_label`
+(string 150 nullable), nullable unsigned big integers `grade_level_id`, `section_id`,
+`course_id`, `academic_year_id`, `academic_term_id`, `target_period` (string 80 nullable),
+`is_estimated` (boolean default true), `confidence_lower`, `confidence_upper`, `residual`
+(`decimal(8,2)` nullable), `classification_label` (string 30 nullable),
+`classification_probability` (`decimal(6,4)` nullable), `prediction_date` (nullable
+timestamp), composite indexes `predictions_model_split_idx`
+`(predictive_model_id, split)` and `predictions_school_entity_idx`
+`(school_id, entity_type)`.
 
 ### `educational_indicators`
 `school_id`, `code`, `name`, `definition`, `numerator_label`, `denominator_label`, `value`,
@@ -717,4 +756,6 @@ records honest delivery state/audits.
 | Parent portal child-scoping (pass 58) | `Portal\ParentPortalController` reads only children linked through the guardian `students` pivot and enforces tenant ownership on every child route (403 for unrelated students, 404 for cross-school/unknown students or invalid report-card periods); `portal.parent.child_accessed` audits capture guardian, child and section; parent and student portal accounts remain separate; `ParentPortalService` scopes assignments, learning, library/e-library resources, announcements, guardian SMS history, payments, timetable and teacher lookups to the selected child's school/records |
 | Billing separation, LMS fee policy and exemptions (pass 59) | `FinanceService::generateInvoices()` skips future-dated fee structures, separates LMS access fees (`category=lms`, `fee_category=lms_access`, `LMS-` numbers) from school fees, applies active same-school `fee_exemptions` (category `lms_access`/`optional_course`/`school_fees`/`all`, optional academic year/validity window), configured discount percentages and active scholarships, marks zero-payable invoices paid and never rewrites existing invoices; `LmsAccessService` gates paid access only on verified payments (pending/sandbox/manual submissions never unlock), enforces billing-period/effective/due/grace/validity/renewal/suspension/refund policy plus active student/school, published same-school grade-eligible course and active enrolment, and always keeps compulsory school-provided materials accessible without LMS payment; only payment-gated denials create invoices (`payment_required=false` decisions never invoice); optional/public paid courses (`courses.optional_pricing_enabled` or `course_type=public` with positive price) create independent `optional_course` invoices; portal/API invoice actions enforce same-school ownership and finance exemption management is tenant-scoped and audited |
 | Messaging recipient rules (pass 57) | `MessageRecipientService` returns only active, same-school, non-self users connected by role/relationship: students -> assigned section/class teachers and enrolled-course instructors; teachers/instructors -> same-school staff plus authorized students/guardians; parents -> children's teachers plus oversight staff; `messages.oversight` roles retain school-wide recipients; `MessageController` rejects disallowed/inactive same-school recipients, ignores cross-school IDs, audits non-participant oversight thread views (`message.thread_oversight_viewed`) and forbids non-participant replies |
+| Performance regression prediction integrity (pass 61) | `RegressionService` trains only from published examination marks with prior-only predictors, refuses insufficient or single-period data, uses temporal holdout when at least two target periods exist (deterministic student holdout otherwise), stores model metadata/training and testing periods/sample size/validation method/metrics/limitations, labels all predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), distinguishes observed from estimated values, skips the support classifier honestly when training classes are insufficient, and platform predictions combine each school's latest independently trained model's stored school-level forecast without cross-school training; predictions never independently determine admission, promotion, retention, punishment or graduation |
+| Comparative analysis integrity (pass 61) | `ComparativeAnalysisService` reports observed school/grade/section/subject/course/period indicators, excludes progression/promotion outcomes when a specific term is selected (views state this), verifies school-scoped academic structure IDs via `findOrFail` so cross-school query IDs return 404, returns 403 to school-scoped admins on platform comparison/predictions, and renders honest no-data states when periods or records are absent |
 | Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |

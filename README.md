@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**362 tests / 11032 assertions**, 63 classes). Real SMS delivery and real online
+> passes (**371 tests / 11425 assertions**, 64 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -147,6 +147,40 @@ absence SMS and email templates, the student number format and an audit row.
   lists with reasons and links to student monitoring, accessible daily and period trend
   charts with data tables, guarded CSV/PDF exports and cross-school attendance comparison on
   platform reports.
+- Historical performance regression and prediction (module 45, pass 61): `RegressionService`
+  builds a deterministic leakage-free historical student-period model from published
+  examination marks with prior-only predictors (prior average, subject performance,
+  attendance/absence, assignment completion/marks, LMS engagement, lesson completion, quiz
+  performance and historical academic progress), temporal holdout when at least two target
+  periods exist (deterministic student holdout fallback), OLS multiple linear regression with
+  feature selection, train/test metrics (R²/MAE/RMSE/max/median absolute error/mean bias), a
+  held-out logistic pass/support classifier (threshold 50, skipped honestly when training
+  classes are insufficient), training-only descriptive statistics, correlations and simple
+  linear regressions, three-period trend/forecast analysis, student/level forecasts with
+  approximate intervals (±1.96 × test RMSE, not formal prediction intervals), stored model
+  metadata/validation method/limitations, refusal on insufficient or single-period data and
+  advisory-only disclaimers. Predictions distinguish observed from estimated values and never
+  independently determine admission, promotion, retention, punishment or graduation. The
+  analytics dashboard shows metadata, evaluation/diagnostic/variable/descriptive/simple-
+  regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval
+  charts with accessible data tables and forecast tables; platform predictions combine each
+  school's latest independently trained model's stored school-level forecast with no
+  cross-school training. Migration
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
+  `predictive_models`/`predictions` (31 migrations = 28 application + 3 framework, 96 tables).
+- School performance and comparative analysis (module 46, pass 61):
+  `ComparativeAnalysisService` computes school-level indicators and comparisons across
+  schools, grades, sections, subjects, courses, academic years and terms covering attendance,
+  examination performance, student progression, LMS engagement and course completion with
+  interactive filters, accessible visualizations/data tables and honest no-data states;
+  progression/promotion outcomes are excluded when a specific term is selected. New routes:
+  `GET /analytics/comparison` (`analytics.comparison`, `analytics.view`/`throttle:analytics`),
+  `GET /platform/reports/comparison` (`platform.reports.comparison`,
+  `platform.reports.view`/`throttle:reports`, matches shared academic year/term names across
+  schools) and `GET /platform/reports/predictions` (`platform.reports.predictions`,
+  `platform.reports.view`/`throttle:reports`). Cross-school query IDs return 404; school-scoped
+  admins receive 403 on platform comparison/predictions; no new permissions, roles,
+  schedules, dependencies, config or env keys.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -249,9 +283,12 @@ absence SMS and email templates, the student number format and an audit row.
   approved published subject/exam results, term and annual averages, attendance/absenteeism
   and streaks, assignment completion, LMS activity and course progress, enrolment history,
   promotion decisions and multi-year/multi-term history with an accessible trend chart and
-  table. Pass 27 adds
+  table. Pass 61 adds the historical regression/prediction model metadata and comparative
+  analysis surfaces described above (migration
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php`), extending
+  `predictive_models`/`predictions` without adding tables. Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters (migrations
-  now 30 after pass 59; 96 tables; pass 60 made no schema change) with schema coverage tests. Pass 28 revokes the target user's
+  now 31 after pass 61; 96 tables) with schema coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
   2FA resets and account suspension; profile password changes regenerate the current session
   and revoke other sessions/tokens, disabling own 2FA revokes API tokens, and forced-password
@@ -396,7 +433,9 @@ absence SMS and email templates, the student number format and an audit row.
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
   verified run `51895385805` passed all four jobs (`tests` 362/11032, `database` 362/11032 on
-  MariaDB 10.11, `lint`, `static`) on commit `e179dd5`, feature pass 60; previous run
+  MariaDB 10.11, `lint`, `static`) on commit `e179dd5`, feature pass 60; pass 61 commits are
+  local/unpushed and CI has not yet been run for pass 61 (local suite 371/11425; migration
+  verified on fresh MariaDB 10.11 temporary database); previous run
   `51838485917` passed all four jobs (`tests` 351/10741, `database` 351/10741 on MariaDB 10.11,
   `lint`, `static`) on commit `641ede4`, passes 56-59; previous pass 54
   run `51546954713` passed all four jobs (`tests` 320/9691, `database` 320/9691 on
@@ -458,7 +497,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **362 tests / 11032 assertions** across 63 classes covering tenancy, RBAC, two-factor
+  **371 tests / 11425 assertions** across 64 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -471,7 +510,11 @@ absence SMS and email templates, the student number format and an audit row.
   separate finance reporting (pass 59), individual student academic performance monitoring
   across results, attendance, assignments, LMS progress, enrolment and promotion history, and
   attendance/absenteeism period reports, configurable follow-up thresholds, trend charts and
-  CSV/PDF exports with cross-school comparison (pass 60),
+  CSV/PDF exports with cross-school comparison (pass 60), leakage-free historical
+  performance regression/prediction with model metadata, evaluation/diagnostic/variable
+  tables, charts, confidence intervals, advisory disclaimers and platform latest-model
+  forecasts (pass 61), school/multi-school comparative analysis across grades/sections/
+  subjects/courses/periods with filters and access boundaries (pass 61),
   file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,

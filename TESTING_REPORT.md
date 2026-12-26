@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44)
+Last run: 2026-12-26 (feature pass 61 - historical performance regression/prediction and comparative analysis, modules 45 and 46)
 Command: `php artisan test --compact`
-Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLite locally; CI run 51895385805 (commit `e179dd5`) passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **371 passed, 11425 assertions, 0 failures** (64 classes, in-memory SQLite locally; CI has not yet been run for pass 61; latest CI-verified run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -48,7 +48,9 @@ Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLi
 | `ParentPortalExperienceTest` | 5 | 179 | Pass 58 linked-child parent portal breadth: child profile, results/report-card PDF period filters, attendance history/status filtering, timetable, assignments, LMS learning engagement, library/e-library resource summaries/loans, payment obligations/history, school announcements, teacher/office contacts, guardian SMS notification history and secure message prefill; accessible server-rendered SVG performance graphs; empty states; unrelated-child 403, cross-school/unknown 404, parent/student credential separation, invoice ownership and `portal.parent.child_accessed` audit rows |
 | `BillingPolicyAndReportingTest` | 8 | 204 | Pass 59 modules 40 and 42: fee-type categories/effective-dated structures, LMS/school-fee invoice separation, discounts/scholarships/active exemptions and zero-payable handling, idempotent generation preserving existing invoices, LMS policy/lifecycle/grace/renewal/suspension/refund settings and period cycle roll-forward, disabled/future-dated fee and institutional exemptions, independent optional/public-course pricing (`course_id` invoices), compulsory school-provided material access, active student/school/published/grade/tenant/enrolment boundaries without invoice creation for ineligible courses, tenant-scoped audited exemption CRUD, exclusive revenue streams/refunds/discounts/scholarships/transactions/receipts/school summary/revenue-share reports, and settings/policy/revenue-share ≤100% validation |
 | `AttendanceAnalysisTest` | 7 | 147 | Pass 60 module 44: attendance report summary/breakdowns/follow-ups/accessible chart markup; daily/weekly/monthly/term/annual/custom period resolution with swapped reversed ranges and cross-school term/year 404s; configurable follow-up thresholds with validation, preservation when omitted, safe fallback/boundary clamping and disabled consecutive rule at zero; CSV/PDF exports, unknown format 404 and role denials; tenant isolation; platform cross-school attendance comparison with date filter and school-admin denial |
-| `StudentPerformanceMonitoringTest` | 4 | 109 | Pass 60 module 43: integrated single-student dashboard combining published-only subject results/examination scores/term and annual averages, attendance/absenteeism/streaks/follow-up alerts, assignment completion, LMS activity/course progress, enrolment history, promotion decisions, multi-year historical comparisons and accessible trend chart/table; list filters/search/status/grade/section and year switching; authorization, tenant/cross-school guards and invalid year 404; empty states |
+| `StudentPerformanceMonitoringTest` | 4 | 109 | Pass 60 module 43: integrated single-student dashboard combining published-only subject results/examination scores/term and annual averages, attendance/absenteeism/streaks/follow-up alerts, assignment completion, LMS activity/course progress, enrolment history, promotion decisions, multi-year historical comparisons and accessible trend chart/table; list filters/search/status/grade/section and year switching; authorization, tenant/cross-school guards and invalid year 404; empty states; pass 61 stabilization sets `middle_name => null` to avoid an occasional Faker-generated full-name mismatch |
+| `RegressionServiceTest` | 7 | 176 | Pass 61 module 45: deterministic leakage-free historical student-period model from published marks only with prior-only predictors (prior average, subject performance, attendance/absence, assignment completion/marks, LMS engagement, lesson completion, quiz performance, historical academic progress), temporal/student holdout split, OLS multiple regression with feature selection and train/test metrics, held-out logistic support classifier (skipped when training classes are insufficient), training-only descriptives/correlations/simple regressions, three-period trend/forecast, student/level forecasts with approximate intervals, model metadata/limitations/advisory disclaimers, insufficient-data and single-period refusal, future-attendance leakage refusal, analytics dashboard metadata/charts/tables, and platform latest-model forecast aggregation/access boundaries |
+| `ComparativeAnalysisTest` | 4 | 182 | Pass 61 module 46: school comparison service and dashboard observed indicators/accessible chart markup, grade/section/subject/period filter narrowing (including term-selected progression exclusion), tenant isolation, insufficient-data/no-data state and permission boundaries (cross-school query IDs 404), and platform multi-school comparison matching shared period names, aggregating school totals and denying school-scoped admins (403) |
 | `ExamResultsTest` | 4 | 44 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates; exam detail approval history renders approver names (pass 52 `ResultApproval::user()` relation fix) |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
@@ -60,7 +62,6 @@ Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLi
 | `AnalyticsAndReportsTest` | 3 | 29 | Analytics dashboard aggregates on SQLite, reports index + CSV exports (students/attendance/finance/results), permissions/404 |
 | `AnalyticsCachingTest` | 11 | 167 | Pass 40-44 analytics dashboard, API overview and reports index cache hit, write-triggered recomputation via model events, `?refresh=1` recomputation (web, API and reports), `ANALYTICS_CACHE_TTL=0` disabling caching (including reports), per-school/per-year cache key isolation, school-scoped invalidation (writes in another school leave its cache intact), `Course` write invalidation, permission denial not populating the cache (including report cache), API `cached`/`generated_at` freshness, shared failing-cache helper forcing cache-store `get`/`put`/`forget`/`forever` exceptions: web live fallback with notice, invalidation write failure ignored with writes succeeding, API overview live fallback, and reports live fallback with "Reports cache unavailable" notice and no Refresh link; pass 52 database-cache regression coverage with `DatabaseStore` and object serialization disabled (analytics and reports cache hits rehydrate collections safely) |
 | `PromotionTest` | 4 | 28 | Applied promotion, same-year refusal, graduation, bulk approval decisions |
-| `RegressionServiceTest` | 2 | 18 | Dataset build, OLS training + persisted predictions, insufficient-data refusal |
 | `PublicSiteTest` | 3 | 15 | Active-only directory, inactive school 404, certificate verification states |
 | `DatabaseBackupTest` | 12 | 133 | Pass 46 makes the in-memory SQLite guard independent of the default connection; encrypted SQLite `db:backup` by default (`IEMSENC2` header, non-plaintext, `.sha256` sidecar, audit `sha256`/`encrypted`), decrypt round-trip with `PRAGMA integrity_check`, `backup:decrypt` overwrite guard/`--force`/same-path refusal, plain `--no-encrypt` and `BACKUP_DB_ENCRYPT=false`, missing-key failure with no artifacts/audit, mixed-format retention pruning with sidecars, tamper/wrong-key/truncation/trailing-data/malformed `backup:verify`/`backup:decrypt` failures with output cleanup, streamed 2 MiB+ encryption, legacy one-shot `IEMSENC1` readability, empty-file authenticated frame, in-memory refusal, `--keep` validation; pass 33 adds `Storage::fake('offsite')` upload of the encrypted dump and `.sha256` sidecar under `BACKUP_OFFSITE_DATABASE_PATH` with matching hash/content and `system.backup_uploaded` audit, `--no-offsite` skipping with no remote files or upload audit, and missing-disk upload failure preserving the local backup and auditing `system.backup_offsite_failed` |
 | `AcademicAndDirectoryTest` | 3 | 179 | Academic years/terms/grades/sections/subjects/classrooms CRUD, validation (including grade level bounds 7-12 on create and update), delete/current guards, audit, cross-school 404; teacher/staff directory CRUD, employee numbers, optional account provisioning; teacher assignment rules |
@@ -99,7 +100,7 @@ Result: **362 passed, 11032 assertions, 0 failures** (63 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **362** | **11032** | 63 classes |
+| **Total** | **371** | **11425** | 64 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -202,6 +203,27 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   streams CSV or DomPDF PDF exports with format/role guards, and powers cross-school platform
   comparisons; render counts and layouts are covered by accessibility, CSP and static view
   scans.
+- **Performance regression and comparative analysis (pass 61, modules 45 and 46)**:
+  `RegressionService` trains only from published historical marks with prior-only predictors
+  (prior average, subject performance, attendance/absence, assignment completion/marks, LMS
+  engagement, lesson completion, quiz performance and historical academic progress), so
+  attendance or records after a target period starts cannot leak into its prediction;
+  temporal holdout is used when at least two target periods exist and a deterministic student
+  holdout otherwise. Training refuses insufficient or single-period data, stores
+  model metadata/training and testing periods/sample size/validation method/metrics/
+  limitations, reports OLS train/test metrics, runs a held-out logistic pass/support
+  classifier at threshold 50 (skipped honestly when training classes are insufficient),
+  computes training-only descriptive statistics/correlations/simple regressions and a
+  three-period trend/forecast, produces student and level forecasts with approximate
+  intervals (±1.96 × test RMSE, explicitly not formal prediction intervals), and labels all
+  predictions advisory-only with observed values distinguished from estimates; platform
+  predictions combine each school's latest independently trained model's stored school-level
+  forecast without cross-school training. `ComparativeAnalysisService` computes observed
+  school indicators and cross-school/grade/section/subject/course/period comparisons for
+  attendance, examination performance, progression (excluded when a term is selected), LMS
+  engagement and course completion with interactive filters and accessible data tables;
+  school comparison routes enforce tenant/cross-school 404s and platform comparison/
+  predictions deny school-scoped admins with 403.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -565,10 +587,20 @@ vendor\bin\phpunit --filter=PromotionTest
   application + 3 framework, 96 tables, 81 models, 36 factories, unchanged 89 permissions /
   17 roles) verified on SQLite fresh/rollback/re-apply and a fresh temp database; pass 60
   (student performance monitoring and attendance analysis) made no schema change (still 30
-  migrations, 96 tables, 89 permissions, 17 roles). MariaDB CI
+  migrations, 96 tables, 89 permissions, 17 roles); pass 61 adds migration
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extending
+  `predictive_models` and `predictions` with model metadata/evaluation/forecast fields and
+  `predictions` entity/target/interval/classification fields, composite indexes
+  `predictions_model_split_idx`/`predictions_school_entity_idx` and a backfill of existing
+  `entity_id` from `student_id` (31 migrations = 28 application + 3 framework, 96 tables, 81
+  models, 36 factories, 146 Blade views, 78 controllers, unchanged 89 permissions / 17 roles),
+  verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database
+  dropped afterward (rollback restores the missing FK indexes before dropping the composite
+  indexes). MariaDB CI
   verification for passes 56-59 was provided by CI run 51838485917 (commit `641ede4`), and for
   pass 60 by CI run 51895385805 (commit `e179dd5`); both passed all four jobs, with pass 60
-  recording `tests` 362/11032 SQLite and `database` 362/11032 MariaDB 10.11.
+  recording `tests` 362/11032 SQLite and `database` 362/11032 MariaDB 10.11. Pass 61 has not
+  yet been run in CI (local SQLite 371/11425 across 64 classes).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -678,7 +710,8 @@ vendor\bin\phpunit --filter=PromotionTest
   local run of **351 passed / 10741 assertions** across 61 classes on SQLite, and feature
   pass 60 commit `e179dd5` by CI run `51895385805` passed all four jobs (`tests` 362 passed /
   11032 assertions on SQLite, `database` MariaDB 10.11 migrations/seeders + 362 passed /
-  11032 assertions, `lint`, `static`) on 2026-12-26;
+  11032 assertions, `lint`, `static`) on 2026-12-26; feature pass 61 was verified locally
+  only so far (**371 passed / 11425 assertions** across 64 classes on SQLite; CI not yet run);
   earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
@@ -787,6 +820,7 @@ vendor\bin\phpunit --filter=PromotionTest
       exclusive revenue streams, refunds, transaction totals, receipts and revenue-share
       section (hidden until enabled, combined ≤100%).
 - [ ] Student performance monitoring and attendance analysis (pass 60): open `/analytics/students`, filter/search and open a student dashboard to confirm results, term/annual averages, examination scores, attendance/streaks, assignments, LMS progress, enrolment/promotion history, historical comparisons and the trend chart data table; switch academic years and confirm cross-school/unknown students/years return 404; open `/attendance/reports` for each period mode (daily/weekly/monthly/term/annual/custom), configure follow-up thresholds in Settings, confirm flagged students appear with reasons under present/late-separate rates and subject/section/grade breakdowns, download CSV and PDF exports, and open `/platform/reports` for cross-school attendance comparison. Manual WCAG/PDF audits of the new views/PDF remain part of K-61/K-40.
+- [ ] Performance regression and comparative analysis (pass 61): open `/analytics`, train a model and confirm model metadata/version/periods/sample size/validation method, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables, forecast tables, history and the advisory/estimated-not-observed disclaimers render; confirm insufficient/single-period data refuses training honestly. Open `/analytics/comparison` and filter grade/section/subject/period across attendance, examination, progression (hidden when a term is selected) and LMS indicators; open `/platform/reports/comparison` to confirm shared period names compare schools and school-scoped admins receive 403; open `/platform/reports/predictions` to confirm each school's latest stored school-level forecast appears with the estimated-not-observed disclaimer and no cross-school training claim. Verify cross-school academic structure IDs return 404. Manual WCAG/PDF audits of the new views remain part of K-61/K-40.
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1

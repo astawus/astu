@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44) - Test suite: `php artisan test --compact` **362 passed, 11032 assertions** across 63 classes on SQLite locally (CI run 51895385805 on commit `e179dd5` passed all four jobs including MariaDB 10.11; CI MariaDB verified through pass 60; CI run 51838485917 on commit `641ede4` covered passes 56-59); 393 routes (336 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 30 migrations (27 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories
+Last verified: 2026-12-26 (feature pass 61 - historical performance regression/prediction and comparative analysis, modules 45 and 46) - Test suite: `php artisan test --compact` **371 passed, 11425 assertions** across 64 classes on SQLite locally (CI has not yet been run for pass 61; latest CI-verified run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032, and run 51838485917 on commit `641ede4` covered passes 56-59); 396 routes (339 web + 54 REST API v1 + 2 provider callbacks + 1 CSP report); 31 migrations (28 application + 3 framework); 96 tables; 89 permissions; 17 roles; 81 models; 36 factories; 146 Blade views; 78 controllers
 
 Status legend:
 
@@ -108,6 +108,8 @@ Status legend:
 | 86 | Separate finance reporting (module 42, pass 59) | **Verified** | `Finance\FeeController@reports()` (`GET /finance/reports`, `finance.reports`) and `finance/reports.blade.php` add mutually exclusive revenue streams (school fees, LMS access, optional course, registration, other, total without double counting), billed/collected/outstanding, discounts/scholarships, active exemptions count, collection rate, category/grade summaries, refunds summary (pending/approved/rejected counts and amounts), verified payment method distribution, verified daily (latest 14)/monthly/annual transactions, latest receipt/payment history rows, payments receipts/history links, school summary and optional admin/instructor revenue shares configured in Finance settings (`revenue_share_enabled` default false, `admin_revenue_percent`, `instructor_revenue_percent`, combined ≤100% validated; displayed only when enabled, report-only with no payout ledger). Covered by `BillingPolicyAndReportingTest` (revenue/refund/transaction/receipt/revenue-share report assertions and settings validation); no new routes beyond the 4 exemption routes, no permission/role/schedule/dependency/config changes |
 | 87 | Student academic performance monitoring (module 43, pass 60) | **Verified** | New `App\Services\StudentPerformanceMonitoringService`, `App\Http\Controllers\StudentMonitoringController` and 2 web routes (`analytics.students.index`, `analytics.students.show` under `can:analytics.view`/`throttle:analytics`) with `analytics/students/{index,show}.blade.php`: filterable/paginated student list with selected-year averages and attendance, and an individual dashboard combining approved/published subject results, examination scores, term/annual averages, attendance/absenteeism summaries and streaks, assignment completion, LMS activity/course progress, enrolment history, promotion decisions, multi-year/multi-term comparisons and an accessible trend chart with data table. Links added from analytics index, sidebar and student results; `PlatformReportController@index` adds cross-school attendance/absence rates and flagged students for a date range. New `StudentPerformanceMonitoringTest` **4 tests / 109 assertions**; no schema/permission/API changes |
 | 88 | Attendance and absenteeism analysis (module 44, pass 60) | **Verified** | New `App\Services\AttendanceAnalysisService` (daily/weekly/monthly/term/annual/custom period resolution, threshold parsing/clamping with safe fallbacks, per-student/subject/section/grade/daily/trend aggregates keeping present and late separate, consecutive-absence streaks, follow-up evaluation, multi-school comparison) and expanded `AttendanceController@reports` + new `GET /attendance/reports/export` (`attendance.reports.export` under `attendance.reports`/`throttle:exports`, CSV stream or DomPDF download, unknown format 404) with period/filter controls, follow-up list, breakdown tables, accessible daily/trend charts and data tables; new `attendance/pdf/reports.blade.php`. School Settings add optional follow-up threshold fields preserving defaults when omitted; platform reports compare attendance across schools. New `AttendanceAnalysisTest` **7 tests / 147 assertions**; no schema/permission/API changes |
+| 89 | Historical performance regression and prediction (module 45, pass 61) | **Verified** | New migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends `predictive_models` (`level`, `model_type`, `target_label`, training/testing period dates, `validation_method`, JSON `metrics`/`correlations`/`descriptive_statistics`/`simple_regressions`/`trend`/`metadata`, `outcome_threshold`, `limitations`, `prediction_date`) and `predictions` (`entity_type`, `entity_id`, `entity_label`, `grade_level_id`, `section_id`, `course_id`, `academic_year_id`, `academic_term_id`, `target_period`, `is_estimated`, `confidence_lower`, `confidence_upper`, `residual`, `classification_label`, `classification_probability`, `prediction_date`, composite indexes `predictions_model_split_idx`/`predictions_school_entity_idx`), backfills existing `entity_id` from `student_id`, and restores missing FK indexes before dropping composite indexes on rollback (31 migrations = 28 app + 3 framework, 96 tables; SQLite fresh/rollback/re-apply and fresh MariaDB 10.11 temp database verified). `RegressionService` builds a deterministic leakage-free historical student-period model from published marks only with prior-only predictors (prior average, subject performance, attendance/absence, assignment completion/marks, LMS engagement, lesson completion, quiz performance, historical academic progress), temporal holdout when at least two target periods exist else deterministic student holdout, OLS multiple linear regression with feature selection, train/test metrics, held-out logistic pass/support classifier (threshold 50, skipped when classes are insufficient), training-only descriptive statistics/correlations/simple regressions, three-period trend/forecast analysis, student/level forecasts with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), model metadata/validation/limitations, insufficient/single-period refusal and advisory-only disclaimers; `multiSchoolForecasts()` reports each school's latest independently trained model's stored school-level forecast with no cross-school training. `AnalyticsController@index`/`train` and `analytics/index.blade.php` expose model metadata, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables and forecast tables. `RegressionServiceTest` **7 tests / 176 assertions**; no new permissions/roles/API routes |
+| 90 | School performance and comparative analysis (module 46, pass 61) | **Verified** | New `App\Services\ComparativeAnalysisService` computes school-level indicators and comparisons across schools, grades, sections, subjects, courses, academic years and terms covering attendance, examination performance, student progression, LMS engagement and course completion with interactive filters, accessible visualizations/data tables and honest no-data states; progression/promotion outcomes are excluded when a specific term is selected. New `ComparativeAnalysisController` adds `GET /analytics/comparison` (`analytics.comparison`, `can:analytics.view`/`throttle:analytics`, defaults to current academic year) with `analytics/comparison.blade.php`; `PlatformReportController@comparison` adds `GET /platform/reports/comparison` (`platform.reports.comparison`, `can:platform.reports.view`/`throttle:reports`, matches shared academic year/term names, defaults to all periods) with `platform/reports/comparison.blade.php`; `PlatformReportController@predictions` adds `GET /platform/reports/predictions` (`platform.reports.predictions`, `can:platform.reports.view`/`throttle:reports`) with `platform/reports/predictions.blade.php` showing each school's latest stored school-level forecast and an estimated-not-observed disclaimer. School-scoped admins receive 403 on platform comparison/predictions; cross-school query IDs return 404. `ComparativeAnalysisTest` **4 tests / 182 assertions**; no new permissions/roles/API routes |
 
 ## 2. Detail per module
 
@@ -820,6 +822,56 @@ downloads DomPDF (`format=csv|pdf`, unknown `404`) using
 follow-up threshold fields and preserves previous/default values when absent. No schema or
 permission changes. Covered by `AttendanceAnalysisTest` (7 tests / 147 assertions).
 
+### Historical performance regression and prediction (module 45) — Verified (pass 61)
+`RegressionService::train()` builds a historical student-period dataset from published
+examination marks only and refuses insufficient or single-period data. Predictors are
+prior-only (prior average, subject performance, attendance/absence, assignment completion and
+marks, LMS engagement, lesson completion, quiz performance and historical academic progress),
+so attendance/records after the target period starts never leak into predictions. The split
+is temporal when at least two target periods exist and otherwise a deterministic student
+holdout. The model stores name/version/target/variables/training and testing periods/sample
+size/validation method/metrics/limitations, including OLS multiple linear regression with
+feature selection, train/test R²/MAE/RMSE/max/median absolute error/mean bias, a held-out
+logistic pass/support classifier (threshold 50; skipped honestly when training classes are
+insufficient), training-only descriptive statistics, correlations and simple linear
+regressions, three-period trend/forecast analysis, level forecasts (school/grade/section/
+subject/course), and next-period student forecasts with approximate intervals (±1.96 × test
+RMSE, labelled approximate and not formal prediction intervals). Observed values are
+distinguished from estimated values; predictions are advisory-only and never independently
+determine admission, promotion, retention, punishment or graduation.
+`RegressionService::multiSchoolForecasts()` combines each school's latest independently
+trained model's stored school-level forecast for platform reporting without cross-school
+training. `AnalyticsController@index`/`train` and `resources/views/analytics/index.blade.php`
+render model metadata/limitations, evaluation/diagnostic/variable/descriptive/simple-
+regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval
+charts with accessible data tables, forecast tables, model history and advisory disclaimers.
+Migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
+existing `predictive_models`/`predictions` tables (no new tables; 96 tables) and backfills
+existing prediction `entity_id` from `student_id`. Covered by `RegressionServiceTest`
+(7 tests / 176 assertions).
+
+### School performance and comparative analysis (module 46) — Verified (pass 61)
+`ComparativeAnalysisService::analyze()` and `compareSchools()` compute observed school-level
+indicators and comparisons across schools, grades, sections, subjects, courses, academic
+years and terms: attendance rates/absence, examination performance, student progression,
+LMS engagement, lesson/quiz/assignment activity and course completion, with filter
+narrowing, accessible chart data tables and honest no-data states. Progression/promotion
+decisions are academic-year outcomes and are excluded when a specific term is selected (the
+views state this). `ComparativeAnalysisController@index` serves
+`GET /analytics/comparison` (`analytics.comparison`, `can:analytics.view`,
+`throttle:analytics`, defaults to the current academic year when available) with
+`resources/views/analytics/comparison.blade.php`. `PlatformReportController@comparison`
+serves `GET /platform/reports/comparison` (`platform.reports.comparison`,
+`can:platform.reports.view`, `throttle:reports`, matches shared academic year/term names and
+defaults to all periods) with `resources/views/platform/reports/comparison.blade.php`;
+`PlatformReportController@predictions` serves `GET /platform/reports/predictions`
+(`platform.reports.predictions`, same guard/throttle) with
+`resources/views/platform/reports/predictions.blade.php` showing each school's latest stored
+school-level forecast and an explicit estimated-not-observed disclaimer. Cross-school query
+IDs return 404; school-scoped admins receive 403 on platform comparison/predictions. No
+schema/permission/API changes beyond the module 45 migration. Covered by
+`ComparativeAnalysisTest` (4 tests / 182 assertions).
+
 ### Finance — Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
@@ -1218,7 +1270,13 @@ tables, 89 permissions, 17 roles; migration fresh/rollback/re-apply and fresh te
 feature pass 60 was verified locally and in CI (`tests` 362/11032 across 63 classes on SQLite
 and MariaDB 10.11; 393 routes, 30 migrations, 96 tables, 89 permissions, 17 roles; no schema
 change). CI run 51895385805 (commit `e179dd5`) passed all four jobs including MariaDB 10.11;
-CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
+CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59. Feature pass 61
+was verified locally only so far (`tests` 371/11425 across 64 classes on SQLite; 396 routes,
+31 migrations = 28 application + 3 framework, 96 tables, 89 permissions, 17 roles, 146 Blade
+views, 78 controllers; migration verified on SQLite fresh/rollback/re-apply and a fresh
+MariaDB 10.11 temporary database dropped afterward; `RegressionServiceTest` 7/176,
+`ComparativeAnalysisTest` 4/182, stabilized `StudentPerformanceMonitoringTest` 4/109). CI
+has not yet been run for pass 61.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1234,7 +1292,7 @@ CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 393 routes: 336 web + 54 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 396 routes: 339 web + 54 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
@@ -1261,5 +1319,9 @@ php -l app/Services/AttendanceAlertService.php  # spot check
   (no payout ledger). Pass 60 attendance reports and exports reflect recorded registers only;
   late arrivals remain separate from present counts while counting as attended for the rate;
   thresholds are configuration-driven defaults and follow-up flags are indicators, not
-  disciplinary actions. Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
+  disciplinary actions. Pass 61 regression predictions are advisory estimates from published
+  historical records only (approximate intervals are ±1.96 × test RMSE, not formal prediction
+  intervals) and never independently determine admission, promotion, retention, punishment or
+  graduation; comparative analysis reports observed indicators and excludes progression when
+  a term is selected. Live SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits,
   real-volume tuning and restore drills remain outstanding non-code items.

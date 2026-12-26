@@ -835,6 +835,34 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > offline authenticated data/offline attendance capture with conflict resolution and push
 > notifications; manual WCAG/PDF audits and live provider credentials remain open.
 >
+> Feature pass 61 (2026-12-26) implemented modules 45 and 46: historical performance
+> regression/prediction (`RegressionService` leakage-free published-marks historical
+> student-period model with prior-only predictors, temporal/student holdout, OLS multiple
+> regression, held-out logistic support classifier, training-only diagnostics/trends,
+> student/level forecasts with approximate intervals, stored metadata/limitations,
+> insufficient-data refusal and advisory-only disclaimers; `AnalyticsController@index/train`
+> and `analytics/index.blade.php` expose metadata, evaluation/diagnostic/variable tables,
+> trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with
+> accessible data tables, forecasts and history; migration
+> `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
+> `predictive_models`/`predictions`) and comparative analysis (`ComparativeAnalysisService`
+> observed indicators across schools/grades/sections/subjects/courses/years/terms for
+> attendance, examination performance, progression excluded when a term is selected, LMS
+> engagement and course completion; `GET /analytics/comparison` under `analytics.view`;
+> `GET /platform/reports/comparison` matching shared period names and
+> `GET /platform/reports/predictions` showing each school's latest stored forecast under
+> `platform.reports.view` with 403 for school-scoped admins and 404 for cross-school query
+> IDs). New `ComparativeAnalysisTest` **4 tests / 182 assertions** and
+> `RegressionServiceTest` **7 tests / 176 assertions**; suite **371 tests / 11425
+> assertions** across 64 classes; 396 routes (339 web + 54 API v1 + 2 callbacks + 1 CSP
+> report); 31 migrations (28 app + 3 framework), 96 tables, 81 models, 36 factories, 146
+> Blade views, 78 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+> permission/role/dependency/config/env or API v1 changes; migration verified on SQLite
+> fresh/rollback/re-apply and fresh MariaDB 10.11 temporary database. CI has not yet been
+> run for pass 61. Remaining: manual WCAG/PDF audits and live provider credentials remain
+> open; predictions remain advisory estimates and never independently determine admission,
+> promotion, retention, punishment or graduation.
+>
 > Feature pass 60 (2026-12-26) implemented modules 43 and 44: student academic performance
 > monitoring (`StudentPerformanceMonitoringService`, `StudentMonitoringController`,
 > `/analytics/students` and `/analytics/students/{student}` under `analytics.view` with

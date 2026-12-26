@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (393 routes: 336 web + 54 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (396 routes: 339 web + 54 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 30 migrations (27 application + 3 framework), 96 tables
+- `DATABASE_SCHEMA.md` reflects the 31 migrations (28 application + 3 framework), 96 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (362 tests / 11032 assertions / 63 test classes at last verification).
+  should match it (371 tests / 11425 assertions / 64 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -908,6 +908,39 @@ The High items below are blocked external integrations, not regressions.
   HTTPS/localhost; manual WCAG 2.1 AA/PDF visual+accessibility audits (K-61/K-40), live
   SMS/payment/SMTP/off-site credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore
   drills remain outstanding.
+
+- Feature pass 61 (2026-12-26) implemented modules 45 and 46: historical performance
+  regression/prediction (`RegressionService` deterministic leakage-free historical
+  student-period model from published marks with prior-only features, temporal/student
+  holdout, OLS multiple regression with feature selection, train/test metrics, held-out
+  logistic pass/support classifier skipped honestly when training classes are insufficient,
+  training-only descriptive statistics/correlations/simple regressions, three-period
+  trends, student/level forecasts with approximate intervals (±1.96 × test RMSE, not formal
+  prediction intervals), stored model metadata/training and testing periods/sample size/
+  validation/limitations, insufficient/single-period refusal and advisory-only disclaimers;
+  `multiSchoolForecasts()` combines each school's latest independently trained model's stored
+  school-level forecast with no cross-school training; migration
+  `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
+  `predictive_models`/`predictions` and restores FK indexes on rollback) and comparative
+  analysis (`ComparativeAnalysisService`, `ComparativeAnalysisController`,
+  `GET /analytics/comparison` under `analytics.view`; `GET /platform/reports/comparison` and
+  `GET /platform/reports/predictions` under `platform.reports.view`, with
+  `platform/reports/predictions.blade.php` showing an estimated-not-observed disclaimer;
+  observed indicators across schools/grades/sections/subjects/courses/years/terms for
+  attendance, examination performance, progression — excluded when a term is selected — LMS
+  engagement and course completion; cross-school query IDs 404; school-scoped admins 403 on
+  platform surfaces). Covered by `RegressionServiceTest` 7 tests / 176 assertions and
+  `ComparativeAnalysisTest` 4 tests / 182 assertions; `StudentPerformanceMonitoringTest`
+  stabilized at 4/109 (`middle_name => null`). Suite **371 tests / 11425 assertions** across
+  64 classes; 396 routes (339 web + 54 API v1 + 2 callbacks + 1 CSP report); 31 migrations
+  (28 app + 3 framework), 96 tables, 81 models, 36 factories, 146 Blade views, 78 controllers,
+  89 permissions, 17 roles and 9 schedules unchanged; no permission/role/dependency/config/env
+  or API v1 changes. Migration verified on SQLite fresh/rollback/re-apply and fresh MariaDB
+  10.11 temporary database (dropped afterward); CI has not yet been run for pass 61. Limits:
+  predictions are advisory estimates only (approx. intervals not formal prediction intervals)
+  and never independently determine admission, promotion, retention, punishment or
+  graduation; manual WCAG/PDF audits (K-61/K-40), live SMS/payment/SMTP/off-site credentials
+  (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
 
 - Feature pass 60 (2026-12-26) implemented modules 43 and 44: student academic performance
   monitoring (`StudentPerformanceMonitoringService`, `StudentMonitoringController`,

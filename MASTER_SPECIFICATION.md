@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-26 (feature pass 60 - student academic performance monitoring and attendance/absenteeism analysis, modules 43 and 44)
+Last updated: 2026-12-26 (feature pass 61 - historical performance regression/prediction and comparative analysis, modules 45 and 46)
 
 ## 1. Vision
 
@@ -266,10 +266,29 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   exports and local scheduled CSV snapshots; pass 50 adds opt-in scheduled delivery of those
   snapshots by email CSV attachment and/or off-site disk upload with honest statuses and
   audits (section 3.39).
-- OLS regression: predicts student average from attendance rate, prior average, grade level
-  and LMS enrolments. Requires at least 8 students with published marks and attendance.
-  Persists the model, coefficients, R²/MAE/RMSE and per-student predictions (train/test
-  split). Clearly labelled as a screening signal, not causation.
+- Historical performance regression and prediction (pass 61, module 45, section 3.49):
+  `RegressionService` builds a deterministic leakage-free historical student-period model
+  from published examination marks with prior-only predictors (prior average, subject
+  performance, attendance/absence, assignment completion/marks, LMS engagement, lesson
+  completion, quiz performance and historical academic progress), temporal holdout when at
+  least two target periods exist (deterministic student holdout fallback), OLS multiple
+  linear regression with feature selection, train/test metrics, a held-out logistic
+  pass/support classifier (threshold 50, skipped honestly when training classes are
+  insufficient), training-only descriptive statistics/correlations/simple regressions,
+  three-period trend/forecast analysis, student/level forecasts with approximate intervals
+  (±1.96 × test RMSE, not formal prediction intervals), stored model metadata/validation
+  method/limitations, refusal on insufficient or single-period data and advisory-only
+  disclaimers (never independently determining admission, promotion, retention, punishment
+  or graduation). Clearly labelled as a screening signal, not causation.
+- School performance and comparative analysis (pass 61, module 46, section 3.49):
+  `ComparativeAnalysisService` computes observed school-level indicators and comparisons
+  across schools, grades, sections, subjects, courses, academic years and terms covering
+  attendance, examination performance, student progression (excluded when a specific term is
+  selected), LMS engagement and course completion, with interactive filters, accessible
+  visualizations/data tables and honest no-data states; `GET /analytics/comparison` and
+  `GET /platform/reports/comparison` render school and multi-school views, and
+  `GET /platform/reports/predictions` shows each school's latest independently trained
+  model's stored school-level forecast with an estimated-not-observed disclaimer.
 - Educational indicators table for externally supplied indicators with explicit data
   quality flags.
 - Platform reports aggregate schools for super/multi-school administrators; CSV export for
@@ -1675,6 +1694,77 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   `database` 362/11032 MariaDB, `lint`, `static`).
   Manual WCAG/PDF audits and live provider credentials remain outstanding.
 
+### 3.49 Historical performance regression/prediction and comparative analysis (modules 45 and 46, pass 61)
+
+- Module 45 replaces the small fixed-feature regression with `RegressionService`: it builds
+  a deterministic, leakage-free historical student-period dataset from published examination
+  marks only, refuses insufficient or single-period data, and uses prior-only predictors
+  (prior average, subject performance, attendance/absence, assignment completion and marks,
+  LMS engagement, lesson completion, quiz performance and historical academic progress) so
+  attendance/records after the target period starts cannot leak into its predictions. The
+  split is temporal when at least two target periods exist and otherwise a deterministic
+  student holdout. It fits OLS multiple linear regression with feature selection, records
+  train/test R²/MAE/RMSE/max/median absolute error/mean bias, runs a held-out logistic
+  pass/support classifier at threshold 50 (skipped honestly when training classes are
+  insufficient), computes training-only descriptive statistics/correlations/simple
+  regressions and a three-period trend/forecast, produces school/grade/section/subject/
+  course level forecasts and next-period student forecasts with approximate intervals
+  (±1.96 × test RMSE, labelled approximate and not formal prediction intervals), and stores
+  model name/version/target/variables/training and testing periods/sample size/validation
+  method/metrics/limitations. Observed values are distinguished from estimates; all
+  predictions are advisory-only and never independently determine admission, promotion,
+  retention, punishment or graduation. `AnalyticsController@index`/`train` and
+  `resources/views/analytics/index.blade.php` expose metadata/limitations, evaluation/
+  diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/
+  residual/simple-regression/confidence-interval charts with accessible data tables,
+  forecast tables, model history and disclaimers under `/analytics` and
+  `POST /analytics/predict`. `RegressionService::multiSchoolForecasts()` combines each
+  school's latest independently trained model's stored school-level forecast for platform
+  reporting without cross-school training.
+- Module 46 adds `ComparativeAnalysisService` (`analyze()`, `compareSchools()`) computing
+  observed school-level indicators and comparisons across schools, grades, sections,
+  subjects, courses, academic years and terms for attendance, examination performance,
+  student progression, LMS engagement (lessons/quizzes/assignments/engagement) and course
+  completion, with filter narrowing, accessible visualizations/data tables and honest
+  no-data states; progression/promotion outcomes are excluded when a specific term is
+  selected and the views state this. `ComparativeAnalysisController` serves
+  `GET /analytics/comparison` (`analytics.comparison`, `can:analytics.view`,
+  `throttle:analytics`, defaults to the current academic year when available) with
+  `resources/views/analytics/comparison.blade.php`; `PlatformReportController@comparison`
+  serves `GET /platform/reports/comparison` (`platform.reports.comparison`,
+  `can:platform.reports.view`, `throttle:reports`, matches shared academic year/term names
+  and defaults to all periods) with `resources/views/platform/reports/comparison.blade.php`;
+  `PlatformReportController@predictions` serves `GET /platform/reports/predictions`
+  (`platform.reports.predictions`, same guard/throttle) with
+  `resources/views/platform/reports/predictions.blade.php` showing each school's latest
+  stored school-level forecast and an explicit estimated-not-observed disclaimer.
+  Cross-school query IDs return 404; school-scoped admins receive 403 on platform
+  comparison/predictions; no cross-school model training.
+- Migration `2026_12_26_042711_add_performance_analytics_metadata_tables.php` extends
+  `predictive_models` (`level`, `model_type`, `target_label`, training/testing period dates,
+  `validation_method`, JSON `metrics`/`correlations`/`descriptive_statistics`/
+  `simple_regressions`/`trend`/`metadata`, `outcome_threshold`, `limitations`,
+  `prediction_date`) and `predictions` (`entity_type`, `entity_id`, `entity_label`,
+  `grade_level_id`, `section_id`, `course_id`, `academic_year_id`, `academic_term_id`,
+  `target_period`, `is_estimated`, `confidence_lower`, `confidence_upper`, `residual`,
+  `classification_label`, `classification_probability`, `prediction_date`, composite
+  indexes `predictions_model_split_idx`/`predictions_school_entity_idx`), backfills existing
+  `predictions.entity_id` from `student_id`, and restores missing FK indexes before dropping
+  composite indexes on rollback. Verified on SQLite fresh/rollback/re-apply and a fresh
+  MariaDB 10.11 temporary database dropped afterward (31 migrations = 28 application + 3
+  framework, 96 tables unchanged).
+- `RegressionServiceTest` **7 tests / 176 assertions** and `ComparativeAnalysisTest`
+  **4 tests / 182 assertions**; `StudentPerformanceMonitoringTest` stabilized at 4/109 by
+  setting `middle_name => null`. Full suite **371 tests / 11425 assertions** across 64
+  classes; **396 routes** (339 web + 54 API v1 + 2 callbacks + 1 CSP report); 31 migrations
+  (28 application + 3 framework), 96 tables, 81 models, 36 factories, 146 Blade views, 78
+  controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+  permission/role/dependency/config/env changes and no API v1 changes. `pint` clean,
+  `view:cache` compiled and cleared, strict UTF-8 scan and `git diff --check` clean.
+  Pass 61 has not yet been run in CI; latest CI-verified runs are 51895385805 (commit
+  `e179dd5`, pass 60) and 51838485917 (commit `641ede4`, passes 56-59). Manual WCAG/PDF audits
+  and live provider credentials remain outstanding.
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -1682,12 +1772,12 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 | Security | Hashed passwords, forced first-login change, CSRF, database session/remember-token/API-token revocation on password resets and changes, own 2FA disable, admin 2FA reset and suspension, optional TOTP 2FA (mandatory for privileged roles) with throttled challenge/API verification and password-plus-code throttled recovery-code regeneration, expiring `api`-scoped Sanctum API tokens with scheduled pruning, granular permissions, no universal school-admin bypass of tenant scope, per-request nonce CSP (optional `CSP_REPORT_ONLY` rollout) and baseline browser security headers on every response, plus `TRUSTED_PROXIES`-aware HTTPS/HSTS detection; pass 53 serves package runtime assets only via short-lived HMAC tokens with per-request access revalidation and sandboxed iframes (`sandbox="allow-scripts"`), using the `package_runtime` frame/CSP profile only for successful runtime assets; pass 55 PWA static manifest/service-worker assets use the existing `manifest-src 'self'`/`worker-src 'self'` CSP and the service worker never caches `/api/` responses or authenticated HTML |
 | Isolation | `school_id` on tenant tables, global scope keyed to `TenantContext`, route-model binding 404s across schools, user-owned portal checks |
 | Auditability | `audit_logs` for admissions, attendance submissions/corrections, exam lifecycle, payments, promotions, settings, provisioning; filtered CSV export (`audit.exported`) with `AUDIT_EXPORT_MAX_ROWS` row cap, `limit`/`after_id` cursor paging and truncation headers, and scheduled retention pruning (`system.audit_pruned`) |
-| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only; pass 60 attendance aggregates read recorded registers only, keep present and late separate while counting late as attended in the rate, and derive follow-up flags from configured thresholds without mutating attendance records |
-| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims; pass 60 labels attendance follow-up flags as indicators from recorded registers and configured thresholds rather than disciplinary actions, and renders honest empty states when terms/marks/registers are absent |
-| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
+| Integrity | Unique student numbers, unique enrolment per student/year, idempotent SMS outbox, invoice recalculation from verified payments only; pass 51 explicit finance adjustment entries are explicit ledger records only (unique `ADJ-` reference, unique refund/scholarship source, tenant/cap validation, audit) and never mutate payments, receipts, refunds, scholarships or invoice balances/status; database backups encrypted at rest by default with authenticated AES-256-GCM (`IEMSENC2`) and SHA-256 sidecars; pass 59 keeps school-fee/LMS/optional-course invoices separated, applies exemptions/discounts/scholarships only at invoice generation, gates paid LMS access on verified payments plus active student/school/course/enrolment, preserves compulsory school-provided materials, never invoices ineligible courses, and keeps refunds administrative against verified payments only; pass 60 attendance aggregates read recorded registers only, keep present and late separate while counting late as attended in the rate, and derive follow-up flags from configured thresholds without mutating attendance records; pass 61 regression models use published historical records with prior-only features, refuse insufficient/single-period data, store model metadata/training/testing periods/sample size/validation metrics/limitations, distinguish observed from estimated values, keep predictions advisory-only (never independently determining admission, promotion, retention, punishment or graduation), and comparative analysis reports observed indicators while excluding progression when a term is selected |
+| Honesty | No fake delivery/payment success; blocked integrations surface `pending_configuration`/`pending` with reasons; custom report snapshots stay local unless a definition opts in, pass 50 scheduled delivery records honest `sent`/`queued`/`uploaded`/`accepted`/`partial`/`failed` state (unconfigured mailers and failed disks are reported, never claimed as success) and failures are audited; pass 53 records SCORM/H5P progress only from actual runtime payloads and never fakes completion; pass 59 marks zero-payable discounted/exempt invoices paid only when computed payable is zero, keeps pending/unverified payments from unlocking paid LMS access, and labels refund-policy values and revenue-share figures as configuration/report metadata without payout claims; pass 60 labels attendance follow-up flags as indicators from recorded registers and configured thresholds rather than disciplinary actions, and renders honest empty states when terms/marks/registers are absent; pass 61 labels regression predictions as advisory estimates with approximate intervals (±1.96 × test RMSE, not formal prediction intervals), reports held-out metrics and skips the support classifier honestly when training classes are insufficient, shows each school's latest stored forecast without claiming cross-school training, and renders honest no-data states in comparative analysis |
+| Performance | Indexed foreign keys plus composite query-path indexes for aggregate/report/audit filters; paginated lists; grouped SQL aggregate helpers for result averages and attendance rates; batched analytics/promotion scoring and guardian reuse; streamed 500-row lazy CSV exports; pass 39 adds platform queue health counts and failed-job retry/forget controls for the database queue; pass 40 adds per-school/per-year analytics dashboard aggregate caching with computed-at freshness, `?refresh=1` recompute and `ANALYTICS_CACHE_TTL` (default 300 s; `0` disables); pass 41 adds event-driven invalidation for normal Eloquent writes (17 models, per-school generation key); pass 42 caches the API analytics overview (`data.cached`/`generated_at`, `?refresh=1`), adds `Course` to the invalidator (18 models) and forces cache-store/invalidation failure paths in tests; pass 43 adds the scheduled read-only `queue:health` check (stale pending/reserved and failed-job warnings, `oldest_reserved_at`); pass 44 caches the reports index summary with freshness/refresh while CSV exports remain streaming live, while raw SQL/query-builder bulk writes can still lag; pass 61 regression training batches historical records per student/period with indexed prediction metadata queries (`predictions_model_split_idx`/`predictions_school_entity_idx`) and platform predictions read each school's latest stored forecast instead of retraining; remaining real-volume `EXPLAIN`/workload tuning, worker supervision and horizontal queue scaling F-41/F-44/F-45 |
 | Operability | `.env`-driven configuration, database queue, error pages for 403/404/419/429/500/503, `/up` health endpoint, scheduled encrypted database backups with verify/decrypt helpers and optional off-site copies for both database dumps and files archives, scheduled pruning of expired API tokens, and platform-only Queue health monitoring with failed-job retry/forget (pass 39) and the scheduled read-only `queue:health` warning check every 15 minutes with `--fail-on-warning`/`--json` for external monitors (pass 43; worker supervision/alerting remains K-62) |
 | Portability | MySQL/MariaDB in production; SQLite in-memory for local tests plus a pass 46 MariaDB 10.11 CI `database` job running migrations, seeders and the full suite; analytics uses driver-aware month expressions (`KNOWN_ISSUES.md` K-14 resolved) |
-| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and PDF template static checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers in `AccessibilityTest`; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and manual PDF visual/accessibility audits remain K-61/K-40 |
+| Accessibility | Bootstrap-based responsive layout, labelled landmarks/forms, skip-to-content links with focusable main target, visible focus styles, active nav `aria-current`, live-region flash messages, reduced-motion support, modal mobile sidebar with focus trap, labelled GET filter controls, labelled non-GET form controls, named chart canvases with data-table alternatives; pass 45 darkens low-contrast custom CSS colors (`--iems-accent`, `--iems-muted`, sidebar section label, amber badge, green/amber stat icons, form-control borders) to WCAG AA with automated contrast regression tests in `AccessibilityTest`; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and PDF template static checks for language/title, WCAG AA contrast, `@page` margins, page-break protection, repeating headers and scoped table headers in `AccessibilityTest`; pass 61 regression/comparison views use labelled chart canvases with accessible data tables and detail/summary tables with scoped headers; full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` and manual PDF visual/accessibility audits remain K-61/K-40 |
 
 ## 5. Constraints
 
@@ -1830,3 +1920,21 @@ data storage, offline attendance capture with conflict resolution and push notif
     page-break protection, WCAG AA text/background contrast, repeating table headers and
     scoped column/row headers; manual WCAG/PDF visual and screen-reader audits remain open
     (K-61/K-40).
+26. Historical performance regression (module 45) trains only from published examination
+    marks with prior-only predictors (no leakage from after the target period starts), uses
+    temporal holdout when at least two target periods exist (deterministic student holdout
+    otherwise), refuses insufficient or single-period data, stores model metadata/training
+    and testing periods/sample size/validation method/metrics/limitations, exposes
+    evaluation/diagnostic/variable/descriptive/simple-regression tables plus trend/
+    actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible
+    data tables, labels forecasts as advisory estimates with approximate intervals and never
+    independently determines admission, promotion, retention, punishment or graduation.
+27. School performance and comparative analysis (module 46) reports observed indicators
+    across schools, grades, sections, subjects, courses, academic years and terms for
+    attendance, examination performance, progression (excluded when a term is selected), LMS
+    engagement and course completion with interactive filters, accessible visualizations/data
+    tables and honest no-data states; `GET /analytics/comparison` requires `analytics.view`,
+    platform comparison/predictions require `platform.reports.view`, school-scoped admins
+    receive 403 on platform surfaces, cross-school query IDs return 404, and platform
+    predictions show each school's latest stored school-level forecast with an
+    estimated-not-observed disclaimer and no cross-school training.
