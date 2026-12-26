@@ -883,6 +883,33 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
 > are school-defined reporting aids, not automatic decisions.
 >
+> Feature pass 64 (2026-12-26) delivered F-47 mobile-first table patterns: `public/assets/app.js`
+> adds `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`/`tableHeaderLabels()` and
+> `syncScrollableRegions()`/`scrollRegionLabel()` to `initEnhancements()` on load and debounced
+> resize alongside service-worker registration. `.table-responsive` tables (except
+> `data-no-mobile-table`) with at least two first-row `thead` labels gain `iems-mobile-table`,
+> copy labels to `tbody`/`tfoot` cell `data-label` attributes, skip empty/colspan cells, mark
+> single-cell colspan rows `iems-mobile-empty`, and scope row lookup to the cell's own table so
+> nested tables are labelled independently; overflowing wrappers receive `tabindex="0"`,
+> `role="region"` and a derived `aria-label` (caption, table `aria-label`, nearest card header
+> or `Scrollable content`) removed when overflow ends. `public/assets/app.css` stacks labelled
+> rows as cards under `@media (max-width: 767.98px)`, visually hides `thead` for assistive
+> technology, handles `tfoot`/empty rows/controls and keeps touch scrolling, thin scrollbar and
+> `:focus-visible` outline on `.table-responsive` for non-JS/opted-out fallback. The grading
+> scale (`academic/index`), nested per-exam detail (`results/student`) and weekly timetable
+> grid (`timetable/index`, opted out via `data-no-mobile-table`) were adjusted so all non-PDF
+> web Blade tables are wrapped. New `ResponsiveTablesTest` **4 tests / 302 assertions**; full
+> suite **388 tests / 12192 assertions** across 67 classes; 405 routes (347 web + 55 API v1 + 2
+> callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83
+> models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+> schedules unchanged; no schema/route/permission/role/dependency/config/env changes.
+> `node --check public/assets/app.js`, `vendor/bin/pint --dirty --format agent`, `view:cache`
+> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `eb6ca47` is
+> local/unpushed; CI has not yet been run for pass 64 (latest CI-verified run 51948576654 on
+> commit `6cb7415` passed all four jobs for pass 62). CSS/JS static rules and rendered markup
+> tests only: real-device visual, keyboard and screen-reader verification of stacked tables and
+> scroll regions remains manual.
+>
 > Feature pass 63 (2026-12-26) delivered F-24 offline attendance capture with conflict-safe
 > sync: new migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`
 > adds `attendance_sessions.revision` (optimistic concurrency, incremented by web store,
@@ -1179,7 +1206,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | # | Enhancement | Why |
 | --- | --- | --- |
 | F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; pass 55 labels all 21 modal close buttons and adds PDF template contrast/print/semantic-table static checks; remaining manual WCAG 2.1 AA, screen-reader, PDF visual/accessibility and Bootstrap component-state gaps are tracked as K-61/K-40 |
-| F-47 | Mobile-first table patterns | Wide data tables are hard on small screens |
+| F-47 | Mobile-first table patterns — **implemented in pass 64** | Wide data tables are hard on small screens. Pass 64 progressively enhances `.table-responsive` tables in `public/assets/app.js` (first-row `thead` labels copied to `tbody`/`tfoot` cells, `iems-mobile-table`, `tfoot`/empty-colspan handling, nested-table scoping, overflow-derived focusable `role="region"` scroll wrappers with derived `aria-label` on load/debounced resize, `data-no-mobile-table` opt-out); `public/assets/app.css` stacks labelled rows as cards below 768 px, visually hides `thead` for assistive technology and keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opt-out fallback; `academic/index`, `results/student` and `timetable/index` adjusted so all non-PDF web tables are wrapped. `ResponsiveTablesTest` 4/302 static/rendered-markup checks; no schema/route/permission/dependency/config/env changes; real-device visual/keyboard/screen-reader verification remains manual |
 | F-48 | Empty-state illustrations and onboarding checklist | New school administrators need guidance |
 | F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |
 | F-50 | Dark mode polish | Bootstrap utilities support it; needs testing across views |

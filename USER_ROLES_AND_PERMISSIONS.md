@@ -148,6 +148,10 @@ one school.
   otherwise); section-wide sync marking is inferred for holders of `attendance.approve`,
   `attendance.lock` or `school.settings.manage`; missing tenant context is 403 and
   unauthenticated requests return 401. No seeder re-run is required (catalogue remains 89
+  permissions / 17 roles). Pass 64 (mobile-first table patterns, F-47) changes no
+  permissions, roles, grants or routes: it updates existing front-end
+  `public/assets/app.js`/`app.css`, three Blade views (`academic/index`, `results/student`,
+  `timetable/index`) and tests only, so no seeder re-run is required (catalogue remains 89
   permissions / 17 roles).
 
 ## 2. Role catalogue
@@ -498,7 +502,10 @@ use `attendance.mark`, enforce teacher section/subject assignment unless the use
 `attendance.approve`/`attendance.lock`/`school.settings.manage` (or a wildcard/privileged
 school role), require tenant context (403 unauthorised/tenant-less, 401 unauthenticated), and
 return 409 conflicts (`session_locked`, `session_changed`, `roster_changed`,
-`idempotency_conflict`) or 422 validation errors without changing permissions.
+`idempotency_conflict`) or 422 validation errors without changing permissions. Pass 64
+likewise adds no permission, role, grant or route: mobile-first table stacking/labels and
+scroll regions are front-end progressive enhancement only (existing `app.js`/`app.css` and
+three Blade views), with no access-control or schema change and no seeder re-run required.
 
 ### REST/JSON API v1 (`/api/v1`)
 
@@ -542,8 +549,10 @@ permission. Pass 55 adds no permission or role changes either; the browser SDK a
 static shell are static assets, the service worker never caches API or authenticated HTML,
 and the SDK sends bearer/`X-School-Id` headers under the same API auth rules. Pass 63 adds
 `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`, `attendance.mark`) with no
-permission/role change; the browser SDK now covers 55 operations. See
-`API_DOCUMENTATION.md` §8-9.
+permission/role change; the browser SDK now covers 55 operations. Pass 64 adds no permission,
+role or API/web route change either: it updates existing front-end assets and views only
+(mobile-first table enhancement); the SDK remains at 55 operations and no seeder re-run is
+required. See `API_DOCUMENTATION.md` §8-9.
 
 ## 5. Adding or changing access
 

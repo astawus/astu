@@ -18,7 +18,9 @@ IEMS exposes two HTTP interfaces:
    1.0.0, currently 55 operations after pass 63) and an installable PWA static shell; these
    are static front-end assets with no build step (see §8.7). Pass 63 adds offline
    attendance capture and conflict-safe idempotent sync at `POST /attendance/sync` and
-   `POST /api/v1/attendance/sync` (see §7.4, §8.3 and §8.7).
+   `POST /api/v1/attendance/sync` (see §7.4, §8.3 and §8.7). Pass 64 changes no web or API
+   v1 routes, schema or permissions; it adds progressive mobile-first table enhancement in
+   `public/assets/app.js`/`app.css` (see §8.7).
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -42,7 +44,10 @@ callbacks + 1 CSP report endpoint). Pass 63 added 1 web route `POST /attendance/
 `AttendanceSyncRequest`, plus migration
 `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` adding
 `attendance_sessions.revision` and `attendance_sync_submissions` (34 migrations = 31
-application + 3 framework, 98 tables); no permission or role changes (still 89/17). Pass 62
+application + 3 framework, 98 tables); no permission or role changes (still 89/17). Pass 64
+changes no routes, schema, permissions or roles (still 405 routes, 34 migrations / 98
+tables, 89 permissions / 17 roles) and only updates existing `public/assets/app.js`/`app.css`,
+three Blade views (`academic/index`, `results/student`, `timetable/index`) and tests. Pass 62
 added 7 web routes (`GET /analytics/monitoring`
 `analytics.monitoring` under `analytics.view`/`throttle:analytics`; `GET
 /platform/reports/monitoring` `platform.reports.monitoring` under
@@ -263,7 +268,9 @@ non-vendor routes total), adds migration
 `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` (`attendance_sessions.revision`
 and `attendance_sync_submissions`; 34 migrations = 31 application + 3 framework, 98 tables),
 adds the sync operation and conflict/response schemas to the OpenAPI contract and SDK (55
-operations), and changes no permission or role (still 89/17).
+operations), and changes no permission or role (still 89/17). Pass 64 changes no web or API
+v1 route/payload, permission, role or schema (405 routes, 89/17, 34 migrations / 98 tables)
+and adds only progressive mobile-table enhancement in `public/assets/app.js`/`app.css`.
 
 ## 2. Authentication model
 
@@ -1140,6 +1147,25 @@ content cache, push notification flow or native wrapper, and real browser PWA/of
 service-worker behavior requires manual verification. `ClientSdkTest` (3/66) and
 `PwaBaselineTest` (5/94, now syntax-checking `attendance-offline.js`) cover the SDK and
 static PWA baseline.
+
+Pass 64 adds no API or route changes. Existing `public/assets/app.js` now progressively
+enhances `.table-responsive` tables on load/debounced resize: first-row `thead` labels are
+copied to `tbody`/`tfoot` cell `data-label` attributes, tables without
+`data-no-mobile-table` and with at least two labels gain `iems-mobile-table`, empty/colspan
+cells are skipped, single-cell colspan rows are marked `iems-mobile-empty`, nested tables are
+labelled independently per table, and horizontally overflowing wrappers get
+`tabindex="0"`/`role="region"` plus a derived `aria-label` (removed when overflow ends).
+`public/assets/app.css` stacks labelled rows as cards below 768 px, visually hides `thead`
+for assistive technology, handles `tfoot`/empty rows/controls and keeps touch scrolling, thin
+scrollbar and `:focus-visible` outline for non-JS/opted-out fallback. All non-PDF web Blade
+tables are wrapped (`academic/index`, `results/student` updated; `timetable/index` opts out
+with `data-no-mobile-table`). `ResponsiveTablesTest` **4 tests / 302 assertions**; full local
+suite **388 tests / 12192 assertions** across 67 classes; no OpenAPI/SDK operation changes
+(still 55 operations), no schema/route/permission/dependency/config/env changes. Code commit
+`eb6ca47` is local/unpushed and CI has not yet been run for passes 63-64 (latest CI-verified
+run `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static CSS/JS and
+rendered-markup tests only: real-device visual, keyboard and screen-reader verification
+remains manual.
 
 ## 9. Webhooks and callbacks
 

@@ -115,7 +115,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (384 tests / 11890 assertions / 66 test classes at last local verification).
+  should match it (388 tests / 12192 assertions / 67 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1153,6 +1153,36 @@ The High items below are blocked external integrations, not regressions.
   verification; general offline authenticated data storage, push notifications and a native
   wrapper remain outstanding; manual WCAG/PDF audits (K-61/K-40), live provider credentials
   (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
+
+- Feature pass 64 (2026-12-26) delivered F-47 mobile-first table patterns: `public/assets/app.js`
+  adds `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`/`tableHeaderLabels()` and
+  `syncScrollableRegions()`/`scrollRegionLabel()` called from `initEnhancements()` on load
+  and debounced resize alongside service-worker registration. `.table-responsive` tables
+  without `data-no-mobile-table` and with at least two non-empty first-row `thead` labels
+  gain `iems-mobile-table`, copy labels to `tbody`/`tfoot` cell `data-label` attributes, skip
+  empty/colspan cells, mark single-cell colspan rows `iems-mobile-empty`, and scope row
+  lookup to the cell's own table so nested tables are labelled independently; only
+  horizontally overflowing wrappers get `tabindex="0"`/`role="region"` with a derived
+  `aria-label` (caption, table `aria-label`, nearest card header or `Scrollable content`),
+  removed when overflow ends. `public/assets/app.css` stacks labelled rows as cards at
+  `@media (max-width: 767.98px)`, visually hides `thead` for assistive technology, handles
+  `tfoot`/empty rows/controls and keeps touch scrolling, thin scrollbar and `:focus-visible`
+  outline on `.table-responsive` for non-JS/opted-out fallback. `academic/index` wraps the
+  grading-scale table, `results/student` wraps the nested per-exam detail table and
+  `timetable/index` opts the weekly grid out with `data-no-mobile-table`; all non-PDF web
+  Blade tables are wrapped. New `ResponsiveTablesTest` **4 tests / 302 assertions**; full
+  suite **388 tests / 12192 assertions** across 67 classes; 405 routes (347 web + 55 API v1 +
+  2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83
+  models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+  schedules unchanged; no schema/route/permission/role/schedule/dependency/config/env
+  changes. `node --check public/assets/app.js`, `vendor/bin/pint --dirty --format agent`,
+  `view:cache` compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit
+  `eb6ca47` is local/unpushed and CI has not yet been run for pass 64 (latest CI-verified run
+  `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Limits: CSS/JS static
+  rules and rendered-markup tests only — real-device visual, keyboard and screen-reader
+  verification of stacked tables and scroll regions remains manual; manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

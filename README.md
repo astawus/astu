@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**384 tests / 11890 assertions**, 66 classes). Real SMS delivery and real online
+> passes (**388 tests / 12192 assertions**, 67 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js`, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`); no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -231,6 +231,17 @@ absence SMS and email templates, the student number format and an audit row.
   dependencies, config or env keys. OpenAPI/SDK cover 55 operations. The service worker still
   never caches API responses or authenticated HTML, so the mark page must already be open on
   the device; real browser offline/PWA/service-worker behavior requires manual verification.
+- Mobile-first table patterns (F-47, pass 64): `public/assets/app.js` progressively enhances
+  server-rendered data tables in `.table-responsive` with `data-label` header attributes
+  (`iems-mobile-table`, empty/colspan handling, per-table row scoping) and makes horizontally
+  overflowing `.table-responsive` wrappers keyboard-focusable labelled regions with a debounced
+  resize sync. `public/assets/app.css` stacks labelled rows as cards below 768 px, visually
+  hides `thead` while keeping it for assistive technology, handles `tfoot`/empty rows and
+  controls, and keeps a touch-scrollable focused horizontal fallback for non-JS/opted-out
+  tables. The grading-scale table and nested exam-detail table gained `.table-responsive`
+  wrappers; the weekly timetable grid opts out with `data-no-mobile-table`. No schema, route,
+  permission, role, schedule, dependency, config or env change; tests cover CSS/JS logic and
+  rendered markup, while real-device visual/keyboard/screen-reader verification remains manual.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -341,7 +352,7 @@ absence SMS and email templates, the student number format and an audit row.
   `indicator_definitions` and extends `educational_indicators` with calculation method,
   responsible unit, performance threshold and threshold direction. Pass 63 adds
   `attendance_sessions.revision` and the `attendance_sync_submissions` table (migrations now
-  34 after pass 63; 98 tables). Pass 27 adds
+  34 after pass 63; 98 tables); pass 64 makes no schema change. Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters with schema
   coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
@@ -453,6 +464,11 @@ absence SMS and email templates, the student number format and an audit row.
   service worker still never caches API or authenticated HTML. General offline authenticated
   data storage, push notifications and native apps remain future work, and real browser
   offline/PWA/service-worker behavior requires manual verification.
+- Responsive table fallback and enhancement (pass 64, F-47): all non-PDF web tables are
+  wrapped in `.table-responsive`; `public/assets/app.js`/`app.css` add the stacked-card labels
+  and keyboard-focusable overflowing scroll regions described above. Progressive enhancement
+  only: non-JS and `data-no-mobile-table` tables still scroll horizontally. Real-device visual,
+  keyboard and screen-reader checks remain manual.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -494,9 +510,10 @@ absence SMS and email templates, the student number format and an audit row.
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
   verified run `51948576654` passed all four jobs on commit `6cb7415` (pass 62; local suite
-  376/11740 across 65 classes); pass 63 commits are local/unpushed and CI has not yet been
-  run for pass 63 (local suite 384/11890 across 66 classes; 34 migrations, 98 tables;
-  migration verified on fresh MariaDB 10.11 temporary database); previous verified runs
+  376/11740 across 65 classes); pass 63 and pass 64 code/docs commits are local/unpushed and
+  CI has not yet been run for either pass (local suite 388/12192 across 67 classes; 34
+  migrations, 98 tables; pass 63 migration verified on fresh MariaDB 10.11 temporary
+  database; pass 64 changed no schema); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
   classes) and `51895385805` on commit `e179dd5` (feature pass 60;
   `tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) passed all
@@ -562,7 +579,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **384 tests / 11890 assertions** across 66 classes covering tenancy, RBAC, two-factor
+  **388 tests / 12192 assertions** across 67 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -584,7 +601,8 @@ absence SMS and email templates, the student number format and an audit row.
   registration trends, filters and platform overview (pass 62), idempotent conflict-safe
   offline attendance sync with replay, 409 conflict payloads, retained conflict submissions,
   post-commit absence alerts/audits and permission/assignment boundaries (pass 63),
-  file upload safety and
+  mobile-first table label/stack/scroll-region enhancement, wrapped non-PDF tables and
+  timetable opt-out (pass 64), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -650,13 +668,16 @@ absence SMS and email templates, the student number format and an audit row.
   `attendance_sessions.revision`, `attendance_sync_submissions`, mark-page `localStorage`
   queue). The service worker still never caches API or authenticated HTML, so offline capture
   requires the mark page to already be open on the device and real browser offline/PWA/
-  service-worker behavior must be verified manually. Only the local-only
+  service-worker behavior must be verified manually. Pass 64 adds mobile-first stacked tables
+  and keyboard-focusable horizontal scroll regions via `public/assets/app.js`/`app.css`; real
+  device visual, keyboard and screen-reader verification of those table patterns also remains
+  manual. Only the local-only
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (latest verified pass 62 run `51948576654`
-  on commit `6cb7415`, tests 376/11740 on SQLite and MariaDB 10.11, `lint`, `static`; pass 63
-  is local/unpushed with suite 384/11890 across 66 classes and CI not yet run; feature pass 55
+  on commit `6cb7415`, tests 376/11740 on SQLite and MariaDB 10.11, `lint`, `static`; passes
+  63-64 are local/unpushed with suite 388/12192 across 67 classes and CI not yet run; feature pass 55
   run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
   `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run
   `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,

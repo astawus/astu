@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-26 (feature pass 63 - offline attendance capture with conflict-safe sync, F-24)
+Last run: 2026-12-26 (feature pass 64 - mobile-first table patterns, F-47)
 Command: `php artisan test --compact`
-Result: **384 passed, 11890 assertions, 0 failures** (66 classes, in-memory SQLite locally; CI has not yet been run for pass 63; latest CI-verified run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **388 passed, 12192 assertions, 0 failures** (67 classes, in-memory SQLite locally; CI has not yet been run for passes 63-64; latest CI-verified run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -42,6 +42,7 @@ Result: **384 passed, 11890 assertions, 0 failures** (66 classes, in-memory SQLi
 | `StudentAdmissionTest` | 6 | 31 | Admission + enrolment + guardian, required phone, duplicate confirmation, verification, portal accounts |
 | `AttendanceAbsenceAlertTest` | 4 | 28 | Verified-only alert, idempotency, correction cancellation, school toggle, honest `pending_configuration` |
 | `AttendanceOfflineSyncTest` | 8 | 107 | Pass 63 F-24 offline attendance sync: idempotent create and replay without mutation or duplicate audits/submissions, idempotency conflict on changed payload, stale-revision `session_changed` conflict preserving the server register and resolution after resync, locked-register `session_locked` 409, roster-change/foreign-school rejection, absence alert queued after sync and cancelled when corrected to present, permission/teacher-assignment/401 boundaries, payload validation and current-academic-year requirement (422 not persisted), and mark-page offline cues/live regions plus the web sync route |
+| `ResponsiveTablesTest` | 4 | 302 | Pass 64 F-47 mobile-first tables: mobile breakpoint stack/scroll/focus CSS rules, `app.js` label copying/empty-row/nested-table scoping and overflow-derived focusable scroll-region sync, all non-PDF Blade tables wrapped in `.table-responsive` with timetable opt-out, and rendered index-page wrappers/scoped headers |
 | `AcademicOperationsTest` | 2 | 25 | Attendance register lock (423/422), attendance reports; timetable overlap rejection for section/teacher/classroom, valid slot, removal |
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
 | `ItemAnalysisTest` | 5 | 137 | Pass 56 response entry/objective auto-scoring/written marks, descriptive stats (count/mean/median/population SD/min/max), difficulty, 27% upper/lower discrimination, point-biserial correlation, distractor counts/percentages, unanswered counts, `<4` marked-student warning, absent-student zero totals, unmarked-student response exclusion, written mark bounds, enrollment validation, teacher section authorization, cross-school 404 isolation and rendered response/analysis views |
@@ -102,7 +103,7 @@ Result: **384 passed, 11890 assertions, 0 failures** (66 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **384** | **11890** | 66 classes |
+| **Total** | **388** | **12192** | 67 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -267,6 +268,19 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   `iems.attendance.queue.v1.<school>-<user>`); feature tests assert server contracts, rendered
   hooks and JS syntax only — real browser offline/queue/service-worker behavior remains a
   manual verification item (the service worker still never caches API or authenticated HTML).
+- **Mobile-first table patterns (pass 64, F-47)**: `public/assets/app.js` progressively
+  enhances `.table-responsive` data tables (except `data-no-mobile-table`) by copying first-row
+  `thead` labels to `tbody`/`tfoot` cells, marking single-cell colspan rows and adding
+  `iems-mobile-table`; nested tables are labelled independently and rows are scoped to their
+  own table. `syncScrollableRegions()` makes only horizontally overflowing wrappers focusable
+  labelled regions and removes those attributes when overflow ends, running on load and
+  debounced resize with the service worker hook. `public/assets/app.css` stacks labelled rows
+  as cards below 768 px, visually hides `thead` for assistive technology, handles `tfoot`/empty
+  rows and controls, and provides a touch-scrollable focused horizontal fallback for non-JS and
+  opted-out tables. `academic/index`, `results/student` and `timetable/index` Blade views were
+  adjusted so all non-PDF tables are wrapped and the weekly timetable grid opts out. Feature
+  tests check CSS/JS rules and rendered markup only — real-device visual, keyboard and
+  screen-reader behavior remains manual.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -664,8 +678,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `641ede4`), for pass 60 by CI run 51895385805 (commit `e179dd5`), for the pass 61 CI fix
   by run 51942463574 (commit `d8da04c`), and for pass 62 by run 51948576654 (commit
   `6cb7415`); all passed all four jobs, with pass 60 recording `tests` 362/11032 SQLite and
-  `database` 362/11032 MariaDB 10.11. Pass 63 has not yet been run in CI (local SQLite
-  384/11890 across 66 classes).
+  `database` 362/11032 MariaDB 10.11. Pass 64 makes no schema change (still 34 migrations,
+  98 tables). Passes 63-64 have not yet been run in CI (local SQLite 388/12192 across 67
+  classes).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -779,9 +794,9 @@ vendor\bin\phpunit --filter=PromotionTest
   (**371 passed / 11425 assertions** across 64 classes on SQLite), and its CI fix commit
   `d8da04c` run `51942463574` passed all four jobs; feature pass 62 was verified locally
   (**376 passed / 11740 assertions** across 65 classes on SQLite) and CI run `51948576654`
-  (commit `6cb7415`) passed all four jobs; feature pass 63 was verified locally only so far
-  (**384 passed / 11890 assertions** across 66 classes on SQLite; CI not yet run);
-  earlier runs retained their three-job
+  (commit `6cb7415`) passed all four jobs; feature passes 63-64 were verified locally only
+  so far (**388 passed / 12192 assertions** across 67 classes on SQLite; CI not yet run for
+  either pass); earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty
@@ -892,6 +907,7 @@ vendor\bin\phpunit --filter=PromotionTest
 - [ ] Performance regression and comparative analysis (pass 61): open `/analytics`, train a model and confirm model metadata/version/periods/sample size/validation method, evaluation/diagnostic/variable/descriptive/simple-regression tables, trend/actual-vs-predicted/residual/simple-regression/confidence-interval charts with accessible data tables, forecast tables, history and the advisory/estimated-not-observed disclaimers render; confirm insufficient/single-period data refuses training honestly. Open `/analytics/comparison` and filter grade/section/subject/period across attendance, examination, progression (hidden when a term is selected) and LMS indicators; open `/platform/reports/comparison` to confirm shared period names compare schools and school-scoped admins receive 403; open `/platform/reports/predictions` to confirm each school's latest stored school-level forecast appears with the estimated-not-observed disclaimer and no cross-school training claim. Verify cross-school academic structure IDs return 404. Manual WCAG/PDF audits of the new views remain part of K-61/K-40.
 - [ ] Educational M&E dashboard and indicator definitions (pass 62): open `/analytics/monitoring` and confirm all 18 indicators render with school/year/term/grade/section/subject filters, honest unavailable reasons (including term-selected promotion/graduation and the subject-does-not-narrow-enrolment note), registration trend, threshold statuses, school-defined threshold disclaimer, accessible charts with data tables and no inline styles. Open `/indicators/definitions` and confirm built-in/override/custom/inactive listings, create/update a definition, disable/reactivate it, verify cross-school IDs return 404, confirm restore-defaults removes only school rows and audit rows `indicator_definition.*` are written, and that a role without `indicators.manage` cannot mutate definitions. Open `/platform/reports/monitoring` as a platform admin to confirm single-school evaluation, and confirm a school-scoped admin receives 403. Manual WCAG/PDF audits of the new views remain part of K-61/K-40.
 - [ ] Offline attendance capture and conflict-safe sync (pass 63): open `/attendance/mark` for an assigned section on HTTPS/localhost with the page already open, go offline (browser devtools or network toggle) and save the register; confirm the entry appears in the offline queue card with saved-at/device notice and survives a page reload, then restore the connection and confirm automatic flush to the server, queue removal, updated revision/session fields and an `attendance.synced` audit. On a second client (or after a web save/lock/correction), sync a stale offline capture and confirm HTTP 409 with the conflict notice and a retained "Conflict" entry plus explicit "Discard offline entry" action rather than silent overwrite; confirm a locked register hides the offline UI and the service worker still caches no API/authenticated HTML. Feature tests cover server contracts and rendered hooks only; real browser offline/PWA/service-worker behavior remains a manual verification item.
+- [ ] Mobile-first table patterns (pass 64, F-47): on a narrow viewport (<768 px) open representative list/detail pages (students, exams, results, attendance, finance, timetable) and confirm labelled rows stack as readable cards with visible field names, `tfoot`/empty rows and controls remain usable, and the weekly timetable grid keeps horizontal scrolling via its `data-no-mobile-table` opt-out. Confirm wide tables on desktop/tablet and non-JS/opted-out tables scroll horizontally inside `.table-responsive`, overflowing wrappers receive a keyboard focus ring/accessible region label, and that screen-reader table semantics (visually hidden `thead`) and focus order remain usable. Feature tests cover CSS/JS rules and rendered markup only; real-device visual, keyboard and assistive-technology verification remains a manual item.
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1

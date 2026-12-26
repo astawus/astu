@@ -231,7 +231,13 @@ migrations = 30 application + 3 framework, 97 tables). Pass 63 adds
 `attendance_sessions.revision` and creates `attendance_sync_submissions` (34 migrations =
 31 application + 3 framework, 98 tables, 89 permissions, 17 roles); no new
 permission/role/dependency/config/env key, but re-run `php artisan migrate --force` and
-deploy `public/assets/attendance-offline.js`.
+deploy `public/assets/attendance-offline.js`. Pass 64 (mobile-first table patterns, F-47)
+makes no migration, schema, permission/role, dependency or config/env change (still 34
+migrations = 31 application + 3 framework, 98 tables, 89 permissions, 17 roles); it updates
+existing `public/assets/app.js`, `public/assets/app.css`, three Blade views
+(`academic/index`, `results/student`, `timetable/index`) and tests, so existing databases
+need no migration and no seeder re-run — deploy the updated assets and views. Passes 63-64
+are local/unpushed and CI has not yet been run for them.
 
 ### 2.6 Serve the application
 
@@ -262,7 +268,12 @@ Pass 63's offline attendance queue loads external `public/assets/attendance-offl
 `/attendance/mark` and keeps pending captures in browser `localStorage`
 (`iems.attendance.queue.v1.<school>-<user>`); because the service worker never caches
 authenticated HTML, the mark page must already be open on the device before going offline.
-Real browser offline/PWA/service-worker behavior must be verified manually (see §6).
+Real browser offline/PWA/service-worker behavior must be verified manually (see §6). Pass 64
+adds no new front-end file or build step: the responsive-table enhancement is part of
+existing `public/assets/app.js`/`app.css` (served directly from `public/`), with wrapped
+non-PDF Blade tables and the weekly timetable grid opted out via `data-no-mobile-table`.
+Narrow-viewport stacking and focusable scroll-region behaviour must be verified manually on
+a real device/browser and with assistive technology (see §6).
 
 ### 2.7 Run the queue worker
 
@@ -448,7 +459,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 384 passed / 11890 assertions (66 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 388 passed / 12192 assertions (67 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -474,7 +485,17 @@ client or after a web save/lock/correction sync a stale capture and confirm HTTP
 notice with a retained conflict entry and explicit discard action instead of overwrite; a
 locked register hides the offline UI. Feature tests cover server contracts and rendered hooks
 only, so real-browser offline/PWA/service-worker behavior remains a manual verification item.
-Manual WCAG/PDF audits (K-61/K-40) and live provider credentials remain outstanding.
+Manual pass 64 mobile-table check: on a narrow viewport (<768 px) open representative
+list/detail pages (students, exams, results, attendance, finance, timetable) and confirm
+labelled rows stack as readable cards with visible field names, `tfoot`/empty rows and
+controls remain usable, and the weekly timetable grid keeps horizontal scrolling via its
+`data-no-mobile-table` opt-out; confirm wide tables on desktop/tablet and non-JS/opted-out
+tables scroll horizontally inside `.table-responsive`, overflowing wrappers receive a
+keyboard focus ring/accessible region label, and screen-reader table semantics (visually
+hidden `thead`) and focus order remain usable. `ResponsiveTablesTest` covers CSS/JS rules and
+rendered markup only, so real-device visual/keyboard/assistive-technology verification
+remains a manual item. Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
+remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
@@ -487,9 +508,10 @@ agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
 `51948576654` (commit `6cb7415`, feature pass 62 docs) passed all four jobs for pass 62
 (`tests` 376/11740 on SQLite, `database` MariaDB 10.11 migrations/seeders + 376/11740, `lint`,
-`static`); pass 63 commits are local/unpushed and CI has not yet been run for pass 63 (local
-suite 384/11890 across 66 classes; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary
-database verified locally); previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
+`static`); pass 63 and pass 64 commits are local/unpushed and CI has not yet been run for
+passes 63-64 (local suite 388/12192 across 67 classes; pass 64 changed no schema; 34
+migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally for pass 63);
+previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
 jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
 `static`); previous feature pass 54 run `51546954713` (commit `dc6f0ca`) passed all four
 jobs (`tests` 320/9691 on SQLite, `database` MariaDB 10.11 migrations/seeders + 320/9691,

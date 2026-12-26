@@ -26,10 +26,12 @@ Laravel 13 ── routes/web.php (347) ── routes/api.php (55) ── callbac
 
 The REST API v1 is stateless bearer-token JSON; the primary UI remains server-rendered
 Blade forms. There is no SPA or native mobile app; pass 55 adds a zero-dependency browser
-SDK and an installable PWA static shell with an offline fallback, and pass 63 adds
+SDK and an installable PWA static shell with an offline fallback, pass 63 adds
 attendance-only offline capture on the mark page with conflict-safe idempotent sync
-(`POST /attendance/sync`, `POST /api/v1/attendance/sync`); the service worker still never
-caches API responses or authenticated HTML.
+(`POST /attendance/sync`, `POST /api/v1/attendance/sync`), and pass 64 adds progressive
+mobile-first stacked tables and overflow-derived focusable scroll regions in
+`public/assets/app.js`/`app.css`; the service worker still never caches API responses or
+authenticated HTML.
 
 ## 2. Directory map
 
@@ -71,16 +73,17 @@ caches API responses or authenticated HTML.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 37 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, and pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation; 151 Blade views) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations |
-| `tests/Feature` | 66 test classes (384 tests / 11890 assertions; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, and pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped; 151 Blade views) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback) with no build step |
+| `tests/Feature` | 67 test classes (388 tests / 12192 assertions; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest verified run `51948576654`, pass 62, commit `6cb7415`, all four jobs
-  passed including MariaDB 10.11); pass 63 commits are local/unpushed and CI has not yet been
-  run for pass 63 (local SQLite suite 384/11890 across 66 classes; 34 migrations, 98 tables;
-  fresh MariaDB 10.11 temporary database verified locally); previous verified runs
+  passed including MariaDB 10.11); pass 63 and pass 64 code/docs commits are local/unpushed
+  and CI has not yet been run for passes 63-64 (local SQLite suite 388/12192 across 67
+  classes; 34 migrations, 98 tables; pass 64 changed no schema; fresh MariaDB 10.11 temporary
+  database verified locally for pass 63); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix) and `51895385805` on commit `e179dd5`
   (feature pass 60, tests 362/11032 on SQLite and 362/11032 on MariaDB 10.11) passed all four
   jobs including MariaDB 10.11; previous
@@ -551,9 +554,20 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   network/5xx/auth failure, flushes on `online`/page load to `/attendance/sync`, updates
   hidden `base_revision`/`base_session_id` after sync, redirects to the session page after an
   immediate online save, retains conflict/failed entries with explicit discard, and is
-  disabled on locked registers. There is still no general offline authenticated data store,
-  push notification flow or native wrapper, and real browser offline/PWA/service-worker
-  behavior requires manual verification.
+  disabled on locked registers. Pass 64 enhances tables in existing `public/assets/app.js`
+  and `app.css`: `.table-responsive` tables without `data-no-mobile-table` and with at least
+  two first-row `thead` labels get `iems-mobile-table` and cell `data-label` attributes
+  (`tfoot`/empty-colspan handling, single-cell `colspan` rows marked `iems-mobile-empty`, row
+  lookup scoped to each table for nested tables); `syncScrollableRegions()` adds
+  `tabindex="0"`/`role="region"`/derived `aria-label` only to horizontally overflowing
+  wrappers and removes them when overflow ends. CSS stacks rows as cards below 768 px,
+  visually hides `thead` for assistive technology, handles `tfoot`/empty rows/controls and
+  keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opted-out
+  tables; `academic/index` and `results/student` tables were wrapped and `timetable/index`
+  opts out with `data-no-mobile-table`. There is still no general offline authenticated data
+  store, push notification flow or native wrapper, and real browser offline/PWA/
+  service-worker behavior plus real-device mobile-table visual/keyboard/screen-reader
+  verification require manual checks.
 - No Vite/npm pipeline is required at runtime; `public/build` is absent by design.
 - Flash partial renders success/warning/error messages with `role="status"`/`role="alert"` and
   `aria-atomic="true"`; pagination uses Bootstrap 5.
@@ -574,7 +588,12 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   in `app.css`. Pass 45 darkens low-contrast custom CSS colors (`--iems-accent` `#2563d9`,
   `--iems-muted` `#566375`, `.nav-section` `#8fa5ba`, `.stat-icon.green` `#117a46`,
   `.stat-icon.amber`/`.badge-soft.amber` `#8a5708`, `.form-control`/`.form-select` border
-  `#7f8da0`) to WCAG AA thresholds with automated contrast regression tests. Remaining
+  `#7f8da0`) to WCAG AA thresholds with automated contrast regression tests. Pass 64 mobile
+  tables copy header labels to cells, stack rows as cards under 768 px, visually hide
+  `thead` while keeping assistive-technology semantics, handle `tfoot`/empty rows/controls,
+  and expose overflowing `.table-responsive` wrappers as focusable labelled scroll regions
+  with `:focus-visible` outlines; real-device visual/keyboard/screen-reader verification of
+  those table patterns remains manual. Remaining
   manual WCAG/contrast/colour-blind/screen-reader audit, Bootstrap component states outside
   `app.css` and PDF visual/accessibility limits are recorded as K-61/K-40.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
@@ -1358,6 +1377,35 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   `git diff --check` clean. CI has not yet been run for pass 63. Real browser PWA/offline/
   service-worker behavior remains a manual verification item; manual WCAG/PDF audits and live
   provider credentials remain outstanding.
+
+  Pass 64 implements F-47 mobile-first table patterns in existing `public/assets/app.js` and
+  `public/assets/app.css`. `enhanceResponsiveTables()`, `applyResponsiveTableLabels()`,
+  `tableHeaderLabels()`, `scrollRegionLabel()` and `syncScrollableRegions()` run from
+  `initEnhancements()` on load and debounced resize alongside service-worker registration.
+  Each `.table-responsive` table without `data-no-mobile-table` and with at least two
+  non-empty first-row `thead` labels gains `iems-mobile-table`; labels are copied to
+  `tbody`/`tfoot` cell `data-label` attributes, empty/colspan cells are skipped, single-cell
+  colspan rows are marked `iems-mobile-empty`, and row lookup is scoped to the cell's own
+  table so nested tables are labelled independently. Only horizontally overflowing wrappers
+  get `tabindex="0"`, `role="region"` and a derived `aria-label` (caption, table
+  `aria-label`, nearest card header or `Scrollable content`), removed when overflow ends.
+  CSS stacks labelled rows as cards at `@media (max-width: 767.98px)`, visually hides `thead`
+  for assistive technology, handles `tfoot`/empty rows/controls and adds touch scrolling,
+  thin scrollbar and `:focus-visible` outline for non-JS/opted-out fallback.
+  `academic/index` wraps the grading-scale table, `results/student` wraps the nested per-exam
+  detail table and `timetable/index` opts the weekly grid out with `data-no-mobile-table`;
+  all non-PDF web Blade tables are wrapped. New `ResponsiveTablesTest` 4/302 checks mobile
+  CSS stack/scroll/focus rules, app-script label/empty/nested/scroll-region logic, wrapped
+  non-PDF Blade tables with timetable opt-out, and rendered index-page wrappers/scoped
+  headers. Full suite **388 tests / 12192 assertions** across 67 classes; 405 routes (347 web
+  + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations, 98 tables, 83 models, 37
+  factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules
+  unchanged; no schema/route/permission/role/schedule/dependency/config/env changes.
+  `node --check public/assets/app.js`, `pint`, `view:cache` compiled/cleared, strict UTF-8
+  scan and `git diff --check` clean. Code commit `eb6ca47` is local/unpushed and CI has
+  not yet been run for pass 64 (latest CI-verified run `51948576654` on commit `6cb7415`
+  passed all four jobs for pass 62). CSS/JS static and rendered-markup tests only: real-device
+  visual, keyboard and screen-reader verification remains manual.
 
 ## 12. Extension points
 

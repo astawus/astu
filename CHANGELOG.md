@@ -3,6 +3,20 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 64 (2026-12-26)
+
+### Added
+
+- **Mobile-first table patterns (F-47, pass 64)**:
+  - `public/assets/app.js` adds progressive responsive-table enhancement in `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`: for each `.table-responsive` data table (except tables opted out with `data-no-mobile-table`), header labels are read from the first `thead tr`, the table gains `iems-mobile-table`, and `tbody`/`tfoot` cells receive `data-label` attributes (empty headers and `colspan` cells are skipped; single-cell `colspan` rows are marked `iems-mobile-empty`; rows are scoped to their own table so nested detail tables are labelled independently). `syncScrollableRegions()` makes horizontally overflowing `.table-responsive` wrappers keyboard-focusable (`tabindex="0"`, `role="region"`, `aria-label` derived from the table caption, table `aria-label`, nearest card header or `Scrollable content`) and removes those attributes when overflow ends; it runs on load and debounced `resize` alongside service-worker registration in `initEnhancements()`.
+  - `public/assets/app.css` adds mobile breakpoint rules (`@media (max-width: 767.98px)`) that turn labelled `.iems-mobile-table` rows into cards with visible `attr(data-label)` field names, visually hide `thead` while keeping the header markup for assistive technology, handle `tfoot`/empty rows, wrap `.btn-group` controls and constrain form controls; `.table-responsive` gets touch scrolling, a thin scrollbar and a visible `:focus-visible` outline for the horizontal-scroll fallback (no JavaScript required for scrolling; labels/regions are progressive enhancement).
+  - `resources/views/academic/index.blade.php` wraps the previously unwrapped grading-scale table, `resources/views/results/student.blade.php` wraps the nested per-exam detail table in `.table-responsive`, and `resources/views/timetable/index.blade.php` opts the weekly timetable grid out with `data-no-mobile-table` so it keeps horizontal scrolling rather than stacking day columns. All non-PDF web Blade tables are now inside `.table-responsive` wrappers; no new document, route, permission, role, schedule, migration, model, factory, controller, dependency, config or env key changed.
+
+### Tests
+
+- New `tests/Feature/ResponsiveTablesTest.php` (**4 tests / 302 assertions**) covers mobile table CSS stacks/scroll-focus rules, app-script label and scroll-region logic, all non-PDF Blade tables wrapped with timetable opt-out, and rendered index pages wrapping data tables with scoped headers.
+- Full suite **388 tests / 12192 assertions** across 67 classes; 405 non-vendor routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 151 Blade views, 80 controllers; 89 permissions, 17 roles and 9 schedules unchanged; `vendor/bin/pint --dirty --format agent` clean, `view:cache` compiled and cleared, strict UTF-8 scan and `git diff --check` clean; no dependency, config or env changes. CSS/JS static and rendered-markup checks only; real device/browser visual and assistive-technology verification remains a manual item. CI has not yet been run for pass 64; latest CI run `51948576654` on commit `6cb7415` passed all four jobs for pass 62.
+
 ## [Unreleased] - feature pass 63 (2026-12-26)
 
 ### Added

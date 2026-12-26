@@ -163,7 +163,13 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `(school_id, idempotency_key)`, index `(school_id, created_at)`; 34 migrations = 31
   application + 3 framework, 98 tables, 83 models, 37 factories, unchanged 89 permissions /
   17 roles); verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary
-  database dropped afterward; CI has not yet been run for pass 63.
+  database dropped afterward. Pass 64 (mobile-first table patterns, F-47) makes no schema,
+  migration, table, model, factory or permission/role change: it updates existing
+  `public/assets/app.js`/`app.css`, three Blade views (`academic/index`, `results/student`,
+  `timetable/index`) and tests only (still 34 migrations = 31 application + 3 framework, 98
+  tables, 83 models, 37 factories, 89 permissions / 17 roles). CI has not yet been run for
+  passes 63-64 (latest CI-verified run 51948576654 on commit `6cb7415` passed all four jobs
+  for pass 62).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

@@ -1403,4 +1403,63 @@ for pass 62). Limits: the queue uses `localStorage` only, is per-device/per-acco
 requires the mark page to already be open on the device because the service worker still
 never caches API responses or authenticated HTML; real browser offline/PWA/service-worker
 behavior requires manual verification; general offline authenticated data storage, push
-notifications and a native wrapper remain outstanding.
+notifications and a native wrapper remain outstanding. Pass 64 adds mobile-first table
+patterns and overflow-derived scroll regions in §42.
+
+## 42. Mobile-first table enhancement flow (F-47, pass 64)
+
+```mermaid
+flowchart TD
+    A[Page load or debounced resize calls initEnhancements: registerServiceWorker + enhanceResponsiveTables + syncScrollableRegions] --> B[For each .table-responsive wrapper]
+    B --> C{Table exists and lacks data-no-mobile-table?}
+    C -- no --> S[Keep plain horizontal-scroll fallback in wrapper]
+    C -- yes --> D[tableHeaderLabels: first thead tr th/td labels]
+    D --> E{At least two non-empty labels?}
+    E -- no --> S
+    E -- yes --> F[applyResponsiveTableLabels: add iems-mobile-table; copy labels to tbody/tfoot cell data-label]
+    F --> G{Cell is th? / header or colspan cell?}
+    G -- header/colspan or no matching label --> H[Skip cell]
+    G -- label match --> I[Set data-label on cell within its own table]
+    I --> J{Row has one cell spanning colspan?}
+    J -- yes --> K[Add iems-mobile-empty for card-style empty row]
+    J -- no --> L[Continue rows; nested tables labelled independently via closest table]
+    K --> L
+    H --> L
+    L --> M[syncScrollableRegions: for each wrapper and its nearest table]
+    M --> N{scrollWidth > clientWidth + 1?}
+    N -- no --> O[Remove tabindex/role/aria-label if previously added]
+    N -- yes --> P[Set tabindex=0, role=region and derive aria-label from caption, table aria-label, nearest card header or Scrollable content]
+    O --> Q[CSS @media max-width 767.98px: iems-mobile-table rows stack as cards; thead visually hidden for AT; attr data-label shown; tfoot/empty rows/controls handled]
+    P --> Q
+    Q --> R[Non-JS/opted-out wrappers use touch scrolling, thin scrollbar and :focus-visible outline; real-device visual/keyboard/screen-reader verification manual]
+```
+
+Pass 64 implements F-47 in existing `public/assets/app.js` and `public/assets/app.css`:
+`enhanceResponsiveTables()`, `applyResponsiveTableLabels()`, `tableHeaderLabels()`,
+`scrollRegionLabel()` and `syncScrollableRegions()` run from `initEnhancements()` on load and
+debounced resize alongside service-worker registration. The first `thead tr` labels are
+copied to `tbody`/`tfoot` cell `data-label` attributes for `.table-responsive` tables without
+`data-no-mobile-table` and with at least two non-empty labels; empty/`colspan` cells are
+skipped, single-cell `colspan` rows are marked `iems-mobile-empty`, row lookup is scoped to
+the cell's own table so nested tables are labelled independently, and only horizontally
+overflowing wrappers get `tabindex="0"`/`role="region"` with a derived `aria-label`
+(caption, table `aria-label`, nearest card header or `Scrollable content`), removed when
+overflow ends. CSS stacks labelled rows as cards at `@media (max-width: 767.98px)`, visually
+hides `thead` while keeping assistive-technology semantics, handles `tfoot`/empty rows and
+controls, and adds touch scrolling, thin scrollbar and `:focus-visible` outline for
+non-JS/opted-out horizontal fallback. `resources/views/academic/index.blade.php` wraps the
+grading-scale table, `resources/views/results/student.blade.php` wraps the nested per-exam
+detail table and `resources/views/timetable/index.blade.php` opts the weekly grid out with
+`data-no-mobile-table`; all non-PDF web Blade tables are wrapped. New `ResponsiveTablesTest`
+**4 tests / 302 assertions** checks mobile CSS stack/scroll/focus rules, app-script
+label/empty/nested/scroll-region logic, wrapped non-PDF Blade tables with timetable opt-out,
+and rendered index-page wrappers/scoped headers. Full suite **388 tests / 12192 assertions**
+across 67 classes; 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report); 34
+migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 151 Blade
+views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
+schema/route/permission/role/schedule/dependency/config/env changes. `node --check
+public/assets/app.js`, `pint`, `view:cache`/`view:clear`, strict UTF-8 scan and
+`git diff --check` clean. Code commit `eb6ca47` is local/unpushed; CI has not yet been run for
+pass 64 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
+pass 62). CSS/JS static and rendered-markup tests only: real-device visual, keyboard and
+screen-reader verification of stacked tables and scroll regions remains manual.
