@@ -53,7 +53,7 @@
                         <td class="small">{{ $message->provider ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-chat-left-text" aria-hidden="true"></i>No SMS messages have been recorded for this child or your guardian phone yet.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="chat-left-text">No SMS messages have been recorded for this child or your guardian phone yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -192,7 +192,7 @@
             </div>
         @empty
             @if ($lessonsWithoutModule->isEmpty())
-                <div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No lessons have been added to this course yet.</div>
+                <x-empty-state icon="collection-play">No lessons have been added to this course yet.</x-empty-state>
             @endif
         @endforelse
 
@@ -239,7 +239,7 @@
                                 @endif
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-journal-check" aria-hidden="true"></i>No published assignments.</div></div>
+                            <div class="list-group-item"><x-empty-state icon="journal-check">No published assignments.</x-empty-state></div>
                         @endforelse
                     </div>
                 </div>
@@ -257,7 +257,7 @@
                                 <a href="{{ route('lms.quizzes.show', $quiz) }}" class="btn btn-sm btn-outline-primary">Open</a>
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-patch-question" aria-hidden="true"></i>No published quizzes.</div></div>
+                            <div class="list-group-item"><x-empty-state icon="patch-question">No published quizzes.</x-empty-state></div>
                         @endforelse
                     </div>
                 </div>

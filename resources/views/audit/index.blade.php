@@ -98,7 +98,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isPlatform ? 6 : 5 }}"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No audit entries match this filter.</div></td></tr>
+                    <tr><td colspan="{{ $isPlatform ? 6 : 5 }}"><x-empty-state icon="shield-check">No audit entries match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -151,7 +151,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-sliders" aria-hidden="true"></i>No indicator definitions are available.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="sliders">No indicator definitions are available.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

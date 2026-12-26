@@ -105,7 +105,7 @@
                                 <td>{{ $row['grade']['grade'] ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="clipboard-x">No published results yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -148,7 +148,7 @@
                                 <td><span class="badge-soft {{ ['paid' => 'green', 'partial' => 'amber', 'unpaid' => 'red'][$invoice->status] ?? 'gray' }}">{{ ucfirst($invoice->status) }}</span></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices recorded.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="receipt">No invoices recorded.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

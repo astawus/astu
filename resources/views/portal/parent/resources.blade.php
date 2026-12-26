@@ -55,7 +55,7 @@
                         <td class="text-end small">{{ number_format((int) $material->download_count) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No active e-library materials match this child's courses, subjects or grade yet.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="collection">No active e-library materials match this child's courses, subjects or grade yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -101,7 +101,7 @@
                         <td class="text-end small">{{ $loan->status === \App\Models\LibraryLoan::STATUS_BORROWED && $loan->isOverdue() ? number_format($loan->estimatedFine(), 2) : '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-book" aria-hidden="true"></i>No library loans recorded for this child.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="book">No library loans recorded for this child.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -136,7 +136,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-data" aria-hidden="true"></i>No indicators recorded for this school yet.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="clipboard-data">No indicators recorded for this school yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

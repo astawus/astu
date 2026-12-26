@@ -92,7 +92,7 @@
                 </div>
             </div>
         @empty
-            <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No announcements yet.</div></div>
+            <div class="list-group-item"><x-empty-state icon="megaphone">No announcements yet.</x-empty-state></div>
         @endforelse
     </div>
     @if ($announcements->hasPages())

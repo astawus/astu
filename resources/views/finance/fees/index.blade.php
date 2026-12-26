@@ -83,7 +83,7 @@
                                 </details>
                             </div>
                         @empty
-                            <div class="empty-state"><i class="bi bi-tags" aria-hidden="true"></i>No fee types yet.</div>
+                            <x-empty-state icon="tags">No fee types yet.</x-empty-state>
                         @endforelse
                     </div>
                 </div>
@@ -218,7 +218,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-list-check" aria-hidden="true"></i>No fee structures for this academic year.</div></td></tr>
+                            <tr><td colspan="6"><x-empty-state icon="list-check">No fee structures for this academic year.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

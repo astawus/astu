@@ -54,7 +54,7 @@
                 </div>
             </a>
         @empty
-            <div class="list-group-item"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No conversations yet. Start one with the New message button.</div></div>
+            <div class="list-group-item"><x-empty-state icon="chat-dots">No conversations yet. Start one with the New message button.</x-empty-state></div>
         @endforelse
     </div>
     @if ($threads->hasPages())

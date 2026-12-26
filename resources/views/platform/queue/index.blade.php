@@ -95,7 +95,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-check2-circle" aria-hidden="true"></i>No failed jobs are recorded in the failed-job table.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="check2-circle">No failed jobs are recorded in the failed-job table.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

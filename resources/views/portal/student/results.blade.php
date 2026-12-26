@@ -50,7 +50,7 @@
                         <td class="small text-muted">{{ $row['grade']['remark'] ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results yet. Results appear after your teachers' marks are approved and published.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="clipboard-x">No published results yet. Results appear after your teachers' marks are approved and published.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
             @if ($annual['rows'] !== [])

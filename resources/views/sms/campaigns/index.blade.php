@@ -93,7 +93,7 @@
                         <td class="text-end"><a href="{{ route('sms.campaigns.show', $campaign) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No SMS campaigns yet. Use “New campaign” to compose a bulk SMS by audience and review the recipient preview before sending.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="megaphone">No SMS campaigns yet. Use “New campaign” to compose a bulk SMS by audience and review the recipient preview before sending.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

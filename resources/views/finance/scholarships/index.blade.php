@@ -137,7 +137,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-award" aria-hidden="true"></i>No scholarships recorded yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="award">No scholarships recorded yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

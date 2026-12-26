@@ -94,7 +94,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No active library loans.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="journal">No active library loans.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

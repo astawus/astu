@@ -81,7 +81,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-person-plus" aria-hidden="true"></i>No invigilators assigned to this examination yet.</div></td></tr>
+                            <tr><td colspan="6"><x-empty-state icon="person-plus">No invigilators assigned to this examination yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

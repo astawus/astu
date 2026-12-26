@@ -122,7 +122,7 @@
                                 <td class="text-end">{{ count($row['exams']) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results for this academic year.</div></td></tr>
+                            <tr><td colspan="6"><x-empty-state icon="clipboard-x">No published results for this academic year.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

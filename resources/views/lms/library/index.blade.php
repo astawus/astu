@@ -109,7 +109,7 @@
                         <td class="text-end"><a href="{{ route('lms.library.download', $material) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1" aria-hidden="true"></i>Download</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-book" aria-hidden="true"></i>No library materials match this filter.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="book">No library materials match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

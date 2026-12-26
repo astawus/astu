@@ -56,7 +56,7 @@
                         <td class="text-end"><a href="{{ route('teachers.show', $teacher) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-video3" aria-hidden="true"></i>No teachers recorded yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="person-video3">No teachers recorded yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

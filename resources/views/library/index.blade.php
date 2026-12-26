@@ -96,7 +96,7 @@
         </div>
     @empty
         <div class="col-12">
-            <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>No physical library titles match this filter.</div></div></div>
+            <div class="card"><div class="card-body"><x-empty-state icon="journal-bookmark">No physical library titles match this filter.</x-empty-state></div></div>
         </div>
     @endforelse
 </div>

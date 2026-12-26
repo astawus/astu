@@ -86,7 +86,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-pencil-square" aria-hidden="true"></i>No staff attendance correction requests for this status.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="pencil-square">No staff attendance correction requests for this status.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

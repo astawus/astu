@@ -62,7 +62,7 @@
                         <td class="small text-muted">{{ $submission?->feedback ? \Illuminate\Support\Str::limit($submission->feedback, 80) : '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No published assignments for the child's enrolled courses yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="journal-x">No published assignments for the child's enrolled courses yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

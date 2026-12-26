@@ -36,7 +36,7 @@
             </article>
         @empty
             <div class="list-group-item">
-                <div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No current announcements for parents from this school.</div>
+                <x-empty-state icon="megaphone">No current announcements for parents from this school.</x-empty-state>
             </div>
         @endforelse
     </div>

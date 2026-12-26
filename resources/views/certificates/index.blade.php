@@ -111,7 +111,7 @@
                                 <td class="text-end"><a href="{{ route('certificates.show', $certificate) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-patch-check" aria-hidden="true"></i>No certificates issued yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="patch-check">No certificates issued yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

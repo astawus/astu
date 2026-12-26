@@ -113,7 +113,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No attendance records in this register.</div></td></tr>
+                    <tr><td colspan="5"><x-empty-state icon="people">No attendance records in this register.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

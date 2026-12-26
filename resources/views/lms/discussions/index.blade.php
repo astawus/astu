@@ -102,7 +102,7 @@
 @empty
     <div class="card">
         <div class="card-body">
-            <div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No discussions yet. Start the first thread above.</div>
+            <x-empty-state icon="chat-dots">No discussions yet. Start the first thread above.</x-empty-state>
         </div>
     </div>
 @endforelse

@@ -92,7 +92,7 @@
                         <td class="text-end"><a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No examinations match this filter.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="journal-x">No examinations match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

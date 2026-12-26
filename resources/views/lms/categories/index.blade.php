@@ -73,7 +73,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-tags" aria-hidden="true"></i>No categories yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="tags">No categories yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

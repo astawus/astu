@@ -14,6 +14,40 @@
 @endsection
 
 @section('content')
+@if ($onboardingChecklist['visible'])
+    <div class="card onboarding-card mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-rocket-takeoff me-1" aria-hidden="true"></i> School setup checklist</span>
+            <span class="badge-soft blue">{{ $onboardingChecklist['completed'] }} of {{ $onboardingChecklist['total'] }} complete</span>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted">Finish these steps to get your school ready for daily operations.</p>
+            <div class="progress mb-3" role="progressbar" aria-label="School setup progress" aria-valuenow="{{ $onboardingChecklist['percent'] }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar bg-success iems-w-pct-{{ $onboardingChecklist['width'] }}"></div>
+            </div>
+            <div class="onboarding-steps">
+                @foreach ($onboardingChecklist['steps'] as $step)
+                    <div class="onboarding-step {{ $step['complete'] ? 'is-complete' : '' }}">
+                        <span class="onboarding-step-icon"><i class="bi {{ $step['complete'] ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i></span>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">
+                                {{ $step['label'] }}
+                                @if ($step['complete'])
+                                    <span class="visually-hidden">(complete)</span>
+                                @endif
+                            </div>
+                            <div class="small text-muted">{{ $step['description'] }}</div>
+                        </div>
+                        @unless ($step['complete'])
+                            <a href="{{ $step['url'] }}" class="btn btn-sm btn-outline-primary">Open<span class="visually-hidden"> {{ $step['label'] }}</span></a>
+                        @endunless
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+@endif
+
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
@@ -118,7 +152,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No attendance registers yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="journal-x">No attendance registers yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -135,7 +169,7 @@
                         <small class="text-muted">{{ $announcement->publish_at?->format('d M Y H:i') }} · {{ ucfirst($announcement->audience) }}</small>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-megaphone" aria-hidden="true"></i>No announcements published.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="megaphone">No announcements published.</x-empty-state></div>
                 @endforelse
             </div>
         </div>
@@ -154,7 +188,7 @@
                         <span class="badge-soft blue align-self-start">{{ $exam->exam_date?->format('d M') ?? 'TBA' }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No upcoming examinations.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="calendar-x">No upcoming examinations.</x-empty-state></div>
                 @endforelse
             </div>
         </div>

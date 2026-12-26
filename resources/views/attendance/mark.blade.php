@@ -139,10 +139,7 @@
 @elseif (! $section)
     <div class="card">
         <div class="card-body">
-            <div class="empty-state">
-                <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                Select a section (and optional subject and date) to load the student roster.
-            </div>
+            <x-empty-state icon="calendar-check">Select a section (and optional subject and date) to load the student roster.</x-empty-state>
         </div>
     </div>
 @endif

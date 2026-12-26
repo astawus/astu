@@ -73,7 +73,7 @@
                         <td class="small text-nowrap">{{ $row['last_activity_at']?->format('d M Y H:i') ?? 'No activity recorded' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>The child is not enrolled in any LMS course yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="collection-play">The child is not enrolled in any LMS course yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

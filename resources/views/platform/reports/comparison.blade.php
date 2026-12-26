@@ -230,7 +230,7 @@
                         <td><span class="badge-soft {{ $row['has_data'] ? 'green' : 'gray' }}">{{ $row['has_data'] ? 'Recorded' : 'No data' }}</span></td>
                     </tr>
                 @empty
-                    <tr><td colspan="12"><div class="empty-state"><i class="bi bi-buildings" aria-hidden="true"></i>No schools match the selected filters.</div></td></tr>
+                    <tr><td colspan="12"><x-empty-state icon="buildings">No schools match the selected filters.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

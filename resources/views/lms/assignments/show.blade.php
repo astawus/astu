@@ -104,7 +104,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>No submissions yet.</div></td></tr>
+                        <tr><td colspan="5"><x-empty-state icon="inbox">No submissions yet.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>

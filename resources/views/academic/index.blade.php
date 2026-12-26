@@ -88,7 +88,7 @@
                                 @endif
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No academic years yet.</div></div>
+                            <div class="list-group-item"><x-empty-state icon="calendar-x">No academic years yet.</x-empty-state></div>
                         @endforelse
                     </div>
                 </div>
@@ -207,7 +207,7 @@
                     </div>
                 </div>
             @empty
-                <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No grades configured yet. Use “Quick-create Grades 7–12” or add grades individually below.</div></div></div>
+                <div class="col-12"><div class="card"><x-empty-state icon="diagram-3">No grades configured yet. Use “Quick-create Grades 7–12” or add grades individually below.</x-empty-state></div></div>
             @endforelse
         </div>
 
@@ -289,7 +289,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7"><div class="empty-state"><i class="bi bi-journal" aria-hidden="true"></i>No subjects registered yet.</div></td></tr>
+                                <tr><td colspan="7"><x-empty-state icon="journal">No subjects registered yet.</x-empty-state></td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -337,7 +337,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4"><div class="empty-state"><i class="bi bi-door-closed" aria-hidden="true"></i>No classrooms registered.</div></td></tr>
+                                <tr><td colspan="4"><x-empty-state icon="door-closed">No classrooms registered.</x-empty-state></td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -387,7 +387,7 @@
                         </div>
                     @endif
                 @else
-                    <div class="empty-state"><i class="bi bi-award" aria-hidden="true"></i>No grading scale configured for this school.</div>
+                    <x-empty-state icon="award">No grading scale configured for this school.</x-empty-state>
                 @endif
             </div>
         </div>

@@ -134,7 +134,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments recorded for this invoice.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="credit-card">No payments recorded for this invoice.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

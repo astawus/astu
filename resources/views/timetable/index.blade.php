@@ -86,7 +86,7 @@
                                     @endforeach
                                 </tr>
                             @empty
-                                <tr><td colspan="8"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods for this section yet.</div></td></tr>
+                                <tr><td colspan="8"><x-empty-state icon="calendar-x">No timetable periods for this section yet.</x-empty-state></td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -147,6 +147,6 @@
         </div>
     </div>
 @else
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ $sections->isEmpty() ? 'No sections exist yet. Create grades and sections in academic setup.' : 'Select a section with a current academic year to view its timetable.' }}</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="calendar3">{{ $sections->isEmpty() ? 'No sections exist yet. Create grades and sections in academic setup.' : 'Select a section with a current academic year to view its timetable.' }}</x-empty-state></div></div>
 @endif
 @endsection

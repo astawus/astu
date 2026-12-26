@@ -91,7 +91,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No leave records found.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="calendar-x">No leave records found.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

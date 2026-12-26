@@ -115,7 +115,7 @@
                 @empty
                     <tr>
                         <td colspan="4">
-                            <div class="empty-state"><i class="bi bi-sliders" aria-hidden="true"></i>No active indicator definitions are configured for this school.</div>
+                            <x-empty-state icon="sliders">No active indicator definitions are configured for this school.</x-empty-state>
                         </td>
                     </tr>
                 @endforelse

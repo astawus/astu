@@ -155,7 +155,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-table" aria-hidden="true"></i>No data rows found in this CSV.</div></td></tr>
+                        <tr><td colspan="5"><x-empty-state icon="table">No data rows found in this CSV.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>

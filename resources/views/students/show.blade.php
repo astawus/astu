@@ -113,7 +113,7 @@
                                 </div>
                             </div>
                         @empty
-                            <div class="list-group-item"><div class="empty-state"><i class="bi bi-telephone-x" aria-hidden="true"></i>No guardian linked. Automatic absence SMS cannot be sent.</div></div>
+                            <div class="list-group-item"><x-empty-state icon="telephone-x">No guardian linked. Automatic absence SMS cannot be sent.</x-empty-state></div>
                         @endforelse
                     </div>
                 </div>
@@ -164,7 +164,7 @@
                                         <td><span class="badge-soft {{ $enrollment->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($enrollment->status) }}</span></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No enrolments recorded.</div></td></tr>
+                                    <tr><td colspan="5"><x-empty-state icon="diagram-3">No enrolments recorded.</x-empty-state></td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -245,7 +245,7 @@
                                 <td>@if ($mark->is_absent)<span class="badge-soft red">Absent</span>@else<span class="badge-soft green">Recorded</span>@endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published marks yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="clipboard-x">No published marks yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -274,7 +274,7 @@
                                 <td class="text-end">@can('finance.view')<a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a>@endcan</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices issued.</div></td></tr>
+                            <tr><td colspan="7"><x-empty-state icon="receipt">No invoices issued.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -295,7 +295,7 @@
                         <span class="badge-soft {{ $enrollment->status === 'completed' ? 'green' : 'blue' }}">{{ ucfirst($enrollment->status) }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>Not enrolled in any course.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="collection">Not enrolled in any course.</x-empty-state></div>
                 @endforelse
             </div>
         </div>

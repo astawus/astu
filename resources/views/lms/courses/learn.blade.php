@@ -46,7 +46,7 @@
                     @forelse ($course->lessons->whereNull('course_module_id') as $lesson)
                         @include('lms.courses._lesson', ['lesson' => $lesson, 'progress' => $progress, 'packageAttempts' => $packageAttempts, 'isStudent' => $isStudent])
                     @empty
-                        <div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No lessons have been published for this course yet.</div>
+                        <x-empty-state icon="collection-play">No lessons have been published for this course yet.</x-empty-state>
                     @endforelse
                 </div>
             </div>

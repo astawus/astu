@@ -52,7 +52,7 @@
                         <small class="text-muted">{{ $assignment->gradeLevel?->name }} · Section {{ $assignment->section?->name }}</small>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>No teaching assignments yet.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="inbox">No teaching assignments yet.</x-empty-state></div>
                 @endforelse
             </div>
         </div>
@@ -66,7 +66,7 @@
                         <span class="badge-soft blue">{{ $course->enrollments_count }} enrolled</span>
                     </a>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No courses yet.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="collection">No courses yet.</x-empty-state></div>
                 @endforelse
             </div>
         </div>
@@ -96,7 +96,7 @@
                                 <td class="text-end"><a href="{{ route('exams.show', $exam) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No examinations created yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="journal-x">No examinations created yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -130,10 +130,7 @@
                 @empty
                     <tr>
                         <td colspan="{{ max(1, count($preview['columns'])) }}">
-                            <div class="empty-state">
-                                <i class="bi bi-inbox" aria-hidden="true"></i>
-                                No records match this report definition.
-                            </div>
+                            <x-empty-state icon="inbox">No records match this report definition.</x-empty-state>
                         </td>
                     </tr>
                 @endforelse

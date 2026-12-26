@@ -56,7 +56,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices have been issued for this child.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="receipt">No invoices have been issued for this child.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -94,7 +94,7 @@
                         <td class="small text-nowrap">{{ $payment->verified_at?->format('d M Y') ?? 'Pending' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-wallet2" aria-hidden="true"></i>No payments have been submitted for this child yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="wallet2">No payments have been submitted for this child yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

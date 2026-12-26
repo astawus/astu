@@ -80,7 +80,7 @@
                         <td class="small text-muted">{{ $record->remarks ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>{{ (($filters['status'] ?? null) || ($filters['from'] ?? null) || ($filters['to'] ?? null)) ? 'No attendance records match the selected filters.' : 'No attendance has been recorded yet.' }}</div></td></tr>
+                    <tr><td colspan="5"><x-empty-state icon="calendar-x">{{ (($filters['status'] ?? null) || ($filters['from'] ?? null) || ($filters['to'] ?? null)) ? 'No attendance records match the selected filters.' : 'No attendance has been recorded yet.' }}</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

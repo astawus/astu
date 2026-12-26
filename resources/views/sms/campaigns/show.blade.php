@@ -169,14 +169,13 @@
                     </tr>
                 @empty
                     <tr><td colspan="7">
-                        <div class="empty-state">
-                            <i class="bi bi-envelope" aria-hidden="true"></i>
+                        <x-empty-state icon="envelope">
                             @if ($campaign->isDraft() || $campaign->isScheduled())
                                 This campaign has not been dispatched yet. Dispatch it to create recipient messages.
                             @else
                                 No recipient messages match this status filter.
                             @endif
-                        </div>
+                        </x-empty-state>
                     </td></tr>
                 @endforelse
             </tbody>

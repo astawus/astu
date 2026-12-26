@@ -53,7 +53,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>You have not enrolled in any course yet. Browse the catalogue to get started.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="collection-play">You have not enrolled in any course yet. Browse the catalogue to get started.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

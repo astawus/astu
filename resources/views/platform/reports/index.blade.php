@@ -102,7 +102,7 @@
                         <td class="text-end {{ $row['sms_failed'] > 0 ? 'text-danger' : '' }}">{{ number_format($row['sms_failed']) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="13"><div class="empty-state"><i class="bi bi-buildings" aria-hidden="true"></i>No schools registered yet.</div></td></tr>
+                    <tr><td colspan="13"><x-empty-state icon="buildings">No schools registered yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

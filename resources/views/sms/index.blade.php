@@ -92,7 +92,7 @@
                         <td class="text-end"><a href="{{ route('sms.show', $message) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No SMS messages recorded yet. Absence alerts appear here when attendance is submitted.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="chat-dots">No SMS messages recorded yet. Absence alerts appear here when attendance is submitted.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

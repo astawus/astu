@@ -61,7 +61,7 @@
                         <small class="text-muted">{{ $enrollment->course?->code }} · {{ ucfirst($enrollment->course?->course_type ?? '') }}</small>
                     </a>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>You are not enrolled in any course yet.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="collection">You are not enrolled in any course yet.</x-empty-state></div>
                 @endforelse
             </div>
         </div>
@@ -81,7 +81,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices issued.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="receipt">No invoices issued.</x-empty-state></div>
                 @endforelse
             </div>
         </div>
@@ -111,7 +111,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="3"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No published results yet.</div></td></tr>
+                            <tr><td colspan="3"><x-empty-state icon="clipboard-x">No published results yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

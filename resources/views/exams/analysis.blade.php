@@ -94,7 +94,7 @@
                         </tr>
                     @endif
                 @empty
-                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No questions in this examination. Add questions and record student responses to compute item statistics.</div></td></tr>
+                    <tr><td colspan="9"><x-empty-state icon="collection">No questions in this examination. Add questions and record student responses to compute item statistics.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

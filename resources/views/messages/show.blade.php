@@ -30,7 +30,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="empty-state"><i class="bi bi-chat" aria-hidden="true"></i>No messages in this conversation yet.</div>
+                    <x-empty-state icon="chat">No messages in this conversation yet.</x-empty-state>
                 @endforelse
             </div>
         </div>

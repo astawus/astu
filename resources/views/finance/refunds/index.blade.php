@@ -130,7 +130,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>No refund requests recorded.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="arrow-counterclockwise">No refund requests recorded.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

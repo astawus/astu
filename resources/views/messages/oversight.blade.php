@@ -60,7 +60,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-chat-dots" aria-hidden="true"></i>No conversations match this search.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="chat-dots">No conversations match this search.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

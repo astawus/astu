@@ -159,7 +159,7 @@
                             @endif
                         </div>
                     @empty
-                        <div class="list-group-item"><div class="empty-state"><i class="bi bi-list-ol" aria-hidden="true"></i>No questions yet. Add the first question below.</div></div>
+                        <div class="list-group-item"><x-empty-state icon="list-ol">No questions yet. Add the first question below.</x-empty-state></div>
                     @endforelse
                 </div>
                 <div class="card-body border-top">

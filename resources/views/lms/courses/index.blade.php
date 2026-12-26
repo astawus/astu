@@ -91,7 +91,7 @@
             </div>
         </div>
     @empty
-        <div class="col-12"><div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection-play" aria-hidden="true"></i>No courses match this filter.@if ($canCreate) Create the first course to get started.@endif</div></div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body"><x-empty-state icon="collection-play">No courses match this filter.@if ($canCreate) Create the first course to get started.@endif</x-empty-state></div></div></div>
     @endforelse
 </div>
 

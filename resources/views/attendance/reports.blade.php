@@ -152,7 +152,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No students meet the configured attendance follow-up thresholds for this period.</div></td></tr>
+                    <tr><td colspan="5"><x-empty-state icon="shield-check">No students meet the configured attendance follow-up thresholds for this period.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -194,7 +194,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-bar-chart" aria-hidden="true"></i>No attendance records in this period.</div></td></tr>
+                            <tr><td colspan="7"><x-empty-state icon="bar-chart">No attendance records in this period.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

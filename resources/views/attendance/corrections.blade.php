@@ -77,7 +77,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-pencil-square" aria-hidden="true"></i>No correction requests for this status.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="pencil-square">No correction requests for this status.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

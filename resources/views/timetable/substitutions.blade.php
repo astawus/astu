@@ -43,7 +43,7 @@
 </div>
 
 @if (! $year)
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No academic year is set. Create a current academic year in academic setup first.</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="calendar-x">No academic year is set. Create a current academic year in academic setup first.</x-empty-state></div></div>
 @else
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
@@ -105,7 +105,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>No substitutions recorded for this date.</div></td></tr>
+                        <tr><td colspan="7"><x-empty-state icon="arrow-left-right">No substitutions recorded for this date.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -197,7 +197,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods are scheduled for {{ $date->format('l') }}.</div></td></tr>
+                        <tr><td colspan="6"><x-empty-state icon="calendar-x">No timetable periods are scheduled for {{ $date->format('l') }}.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>

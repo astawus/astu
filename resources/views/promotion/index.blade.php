@@ -155,7 +155,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-mortarboard" aria-hidden="true"></i>No active enrollments for this academic year.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="mortarboard">No active enrollments for this academic year.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

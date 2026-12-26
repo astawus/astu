@@ -107,7 +107,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments match this filter.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="credit-card">No payments match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

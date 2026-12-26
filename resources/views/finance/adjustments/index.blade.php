@@ -195,7 +195,7 @@
                         <td class="small iems-maxw-280">{{ $adjustment->reason }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-journal-text" aria-hidden="true"></i>No finance adjustment records yet.</div></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="journal-text">No finance adjustment records yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

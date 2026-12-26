@@ -42,7 +42,7 @@
                     </div>
                 @empty
                     <div class="list-group-item">
-                        <div class="empty-state"><i class="bi bi-person-workspace" aria-hidden="true"></i>No teachers are linked to this child yet. Contact the school office if this is unexpected.</div>
+                        <x-empty-state icon="person-workspace">No teachers are linked to this child yet. Contact the school office if this is unexpected.</x-empty-state>
                     </div>
                 @endforelse
             </div>

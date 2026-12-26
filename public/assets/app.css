@@ -276,6 +276,27 @@ main:focus, main:focus-visible { outline: none; }
 
 .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--iems-muted); }
 .empty-state i { font-size: 2rem; opacity: .4; display: block; margin-bottom: .5rem; }
+.empty-state-illustration { width: 112px; max-width: 60%; margin: 0 auto .75rem; color: var(--iems-accent); }
+.empty-state-illustration svg { display: block; width: 100%; height: auto; }
+.empty-illustration-bg { fill: #eef4ff; }
+.empty-illustration-accent { fill: #dbe7fb; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.empty-illustration-line { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.empty-state-title { font-weight: 600; color: var(--iems-navy); margin-bottom: .25rem; }
+.empty-state-message { max-width: 46ch; margin: 0 auto; }
+.empty-state-action { margin-top: .85rem; }
+.empty-state-compact { padding: 1.25rem .75rem; }
+.empty-state-compact .empty-state-illustration { width: 76px; }
+.table .empty-state,
+.list-group-item .empty-state { padding: 1.5rem .75rem; }
+.table .empty-state .empty-state-illustration,
+.list-group-item .empty-state .empty-state-illustration { width: 84px; }
+
+.onboarding-card .onboarding-steps { display: grid; gap: .65rem; }
+.onboarding-step { display: flex; align-items: flex-start; gap: .75rem; padding: .65rem .75rem; border: 1px solid var(--iems-border); border-radius: 10px; background: #fff; }
+.onboarding-step.is-complete { background: #f8fafc; }
+.onboarding-step-icon { color: var(--iems-accent); font-size: 1.1rem; line-height: 1.2; flex-shrink: 0; }
+.onboarding-step.is-complete .onboarding-step-icon { color: #147a49; }
+.onboarding-card[hidden] { display: none; }
 
 .progress { height: 6px; border-radius: 999px; }
 .progress-bar { border-radius: 999px; }

@@ -139,7 +139,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
+                        <tr><td colspan="7"><x-empty-state icon="person-badge">No active staff records yet.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -169,7 +169,7 @@
                                     <td><input name="remarks[{{ $member->id }}]" value="{{ old('remarks.'.$member->id, $record?->remarks) }}" class="form-control form-control-sm" maxlength="255" placeholder="Optional" aria-label="Remarks for {{ $member->fullName() }}"></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
+                                <tr><td colspan="5"><x-empty-state icon="person-badge">No active staff records yet.</x-empty-state></td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -202,7 +202,7 @@
                                 <td class="small text-muted">{{ $record?->remarks ?? '-' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-person-badge" aria-hidden="true"></i>No active staff records yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="person-badge">No active staff records yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

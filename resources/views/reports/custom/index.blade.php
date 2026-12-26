@@ -120,10 +120,7 @@
                         @empty
                             <tr>
                                 <td colspan="5">
-                                    <div class="empty-state">
-                                        <i class="bi bi-sliders" aria-hidden="true"></i>
-                                        No custom reports saved for this school yet.
-                                    </div>
+                                    <x-empty-state icon="sliders">No custom reports saved for this school yet.</x-empty-state>
                                 </td>
                             </tr>
                         @endforelse

@@ -91,7 +91,7 @@
                         <td class="text-end"><a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-receipt" aria-hidden="true"></i>No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</div></td></tr>
+                    <tr><td colspan="9"><x-empty-state icon="receipt">No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -119,7 +119,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No staff records yet.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="people">No staff records yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

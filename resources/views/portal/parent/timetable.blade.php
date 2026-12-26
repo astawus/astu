@@ -15,13 +15,13 @@
 @if (! $section)
     <div class="card">
         <div class="card-body">
-            <div class="empty-state"><i class="bi bi-calendar-week" aria-hidden="true"></i>The child has no active class enrolment, so no timetable can be shown. Contact the school registrar.</div>
+            <x-empty-state icon="calendar-week">The child has no active class enrolment, so no timetable can be shown. Contact the school registrar.</x-empty-state>
         </div>
     </div>
 @elseif ($sessions->isEmpty())
     <div class="card">
         <div class="card-body">
-            <div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods have been published for {{ $section->gradeLevel?->name }} {{ $section->name }} in {{ $year?->name ?? 'this academic year' }}.</div>
+            <x-empty-state icon="calendar-x">No timetable periods have been published for {{ $section->gradeLevel?->name }} {{ $section->name }} in {{ $year?->name ?? 'this academic year' }}.</x-empty-state>
         </div>
     </div>
 @else

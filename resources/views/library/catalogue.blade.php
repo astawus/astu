@@ -171,6 +171,6 @@
         </div>
     </div>
 @empty
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-journal-plus" aria-hidden="true"></i>No library titles yet. Add the first title above.</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="journal-plus">No library titles yet. Add the first title above.</x-empty-state></div></div>
 @endforelse
 @endsection

@@ -147,7 +147,7 @@
                         <td><span class="badge-soft {{ ['verified' => 'green', 'pending' => 'amber', 'rejected' => 'red'][$payment->status] ?? 'gray' }}">{{ ucfirst($payment->status) }}</span></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-credit-card" aria-hidden="true"></i>No payments submitted for this invoice yet.</div></td></tr>
+                    <tr><td colspan="5"><x-empty-state icon="credit-card">No payments submitted for this invoice yet.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

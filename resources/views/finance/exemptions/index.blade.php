@@ -125,7 +125,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-shield-slash" aria-hidden="true"></i>No fee exemptions have been recorded for this school.</div></td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="shield-slash">No fee exemptions have been recorded for this school.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

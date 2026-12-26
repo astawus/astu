@@ -91,7 +91,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-clipboard-x" aria-hidden="true"></i>No students match this filter.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="clipboard-x">No students match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

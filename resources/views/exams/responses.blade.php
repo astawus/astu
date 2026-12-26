@@ -27,9 +27,9 @@
 </div>
 
 @if ($exam->questions->isEmpty())
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>This examination has no questions in the item bank. Add questions on the exam page first.</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="collection">This examination has no questions in the item bank. Add questions on the exam page first.</x-empty-state></div></div>
 @elseif (! $student)
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-person-check" aria-hidden="true"></i>Select a student to record their responses.</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="person-check">Select a student to record their responses.</x-empty-state></div></div>
 @else
     <form method="POST" action="{{ route('exams.responses.store', $exam) }}">
         @csrf

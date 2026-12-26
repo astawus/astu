@@ -208,7 +208,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No students currently meet the risk criteria (average &lt; 50% or attendance &lt; 75%).</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="shield-check">No students currently meet the risk criteria (average &lt; 50% or attendance &lt; 75%).</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>

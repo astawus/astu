@@ -20,6 +20,7 @@ use App\Models\StudentEnrollment;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Services\SchoolOnboardingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,12 +68,13 @@ class DashboardController extends Controller
         return view('dashboard.platform', compact('stats', 'perSchool', 'finance', 'recentAudit'));
     }
 
-    public function school(Request $request): View
+    public function school(Request $request, SchoolOnboardingService $onboarding): View
     {
         $school = $this->currentSchool();
         abort_unless($school, 403, 'Select a school first.');
 
         $year = AcademicYear::query()->where('is_current', true)->first();
+        $onboardingChecklist = $onboarding->checklist($school, $request->user());
 
         $students = Student::query()->where('status', 'active')->count();
         $teachers = Teacher::query()->where('status', 'active')->count();
@@ -127,7 +129,7 @@ class DashboardController extends Controller
             ->get();
 
         return view('dashboard.school', compact(
-            'school', 'year', 'stats', 'recentSessions', 'upcomingExams', 'announcements', 'feeByGrade'
+            'school', 'year', 'stats', 'recentSessions', 'upcomingExams', 'announcements', 'feeByGrade', 'onboardingChecklist'
         ));
     }
 

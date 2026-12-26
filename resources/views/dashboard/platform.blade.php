@@ -72,7 +72,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-buildings" aria-hidden="true"></i>No schools registered yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="buildings">No schools registered yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -94,7 +94,7 @@
                         <code class="small text-muted">{{ $log->action }}</code>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-shield-check" aria-hidden="true"></i>No activity recorded yet.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="shield-check">No activity recorded yet.</x-empty-state></div>
                 @endforelse
             </div>
         </div>

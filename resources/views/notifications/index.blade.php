@@ -73,10 +73,7 @@
             </div>
         @empty
             <div class="list-group-item">
-                <div class="empty-state">
-                    <i class="bi bi-bell-slash" aria-hidden="true"></i>
-                    {{ $filter === 'unread' ? 'You have no unread notifications.' : 'No notifications yet.' }}
-                </div>
+                <x-empty-state icon="bell-slash">{{ $filter === 'unread' ? 'You have no unread notifications.' : 'No notifications yet.' }}</x-empty-state>
             </div>
         @endforelse
     </div>

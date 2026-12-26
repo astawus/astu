@@ -85,7 +85,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-journal-x" aria-hidden="true"></i>No attendance registers found for this filter.</div></td></tr>
+                    <tr><td colspan="8"><x-empty-state icon="journal-x">No attendance registers found for this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

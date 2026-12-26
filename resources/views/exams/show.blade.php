@@ -192,7 +192,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No active students in this section.</div></td></tr>
+                        <tr><td colspan="5"><x-empty-state icon="people">No active students in this section.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -241,7 +241,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-collection" aria-hidden="true"></i>No questions added. Add questions to enable item analysis and response recording.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="collection">No questions added. Add questions to enable item analysis and response recording.</x-empty-state></div>
                 @endforelse
             </div>
             @can('question_bank.manage')
@@ -343,7 +343,7 @@
                         <span class="badge-soft {{ $approval->action === 'submitted' ? 'amber' : ($approval->action === 'approved' ? 'blue' : 'green') }}">{{ ucfirst($approval->action) }}</span>
                     </div>
                 @empty
-                    <div class="list-group-item"><div class="empty-state"><i class="bi bi-clock-history" aria-hidden="true"></i>No workflow actions yet.</div></div>
+                    <div class="list-group-item"><x-empty-state icon="clock-history">No workflow actions yet.</x-empty-state></div>
                 @endforelse
             </div>
         </div>

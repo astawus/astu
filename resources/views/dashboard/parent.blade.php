@@ -66,6 +66,6 @@
         </div>
     </div>
 @empty
-    <div class="card"><div class="card-body"><div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i>No children are linked to your guardian account yet. Contact the school registrar.</div></div></div>
+    <div class="card"><div class="card-body"><x-empty-state icon="people">No children are linked to your guardian account yet. Contact the school registrar.</x-empty-state></div></div>
 @endforelse
 @endsection

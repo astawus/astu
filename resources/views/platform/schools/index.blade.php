@@ -75,10 +75,7 @@
                 @empty
                     <tr>
                         <td colspan="7">
-                            <div class="empty-state">
-                                <i class="bi bi-buildings" aria-hidden="true"></i>
-                                No schools found. @can('platform.schools.manage') <a href="{{ route('platform.schools.create') }}">Register the first school</a>. @endcan
-                            </div>
+                            <x-empty-state icon="buildings">No schools found. @can('platform.schools.manage') <a href="{{ route('platform.schools.create') }}">Register the first school</a>. @endcan</x-empty-state>
                         </td>
                     </tr>
                 @endforelse

@@ -101,7 +101,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-diagram-3" aria-hidden="true"></i>No assignments yet.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="diagram-3">No assignments yet.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -155,7 +155,7 @@
                                 <td>{{ $slot->classroom?->name ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty-state"><i class="bi bi-calendar-x" aria-hidden="true"></i>No timetable periods assigned.</div></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="calendar-x">No timetable periods assigned.</x-empty-state></td></tr>
                         @endforelse
                     </tbody>
                 </table>
