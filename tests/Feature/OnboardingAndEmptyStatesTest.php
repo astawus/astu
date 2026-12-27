@@ -72,6 +72,9 @@ class OnboardingAndEmptyStatesTest extends TestCase
 
         AcademicYear::factory()->create([
             'school_id' => $school->id,
+            'name' => '2019/2020',
+            'start_date' => '2019-09-01',
+            'end_date' => '2020-06-30',
             'is_current' => false,
             'status' => 'active',
         ]);
