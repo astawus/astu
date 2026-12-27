@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-27 (feature pass 67 - dark mode polish, F-50) - Test suite: `php artisan test --compact` **402 passed, 12922 assertions** across 70 classes on SQLite locally (pass 67 code commit `bacddfa` and docs update `ffb8cb8` are pushed to `origin/main`; latest CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 155 Blade views; 80 controllers
+Last verified: 2026-12-27 (feature pass 68 - queue PDF generation, F-42) - Test suite: `php artisan test --compact` **409 passed, 13033 assertions** across 71 classes on SQLite locally (pass 68 working tree is uncommitted/unpushed with CI pending; latest verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67, after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 409 routes (351 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 35 migrations (32 application + 3 framework); 99 tables; 89 permissions; 17 roles; 84 models; 38 factories; 156 Blade views; 81 controllers
 
 Status legend:
 
@@ -116,6 +116,7 @@ Status legend:
 | 94 | Empty-state illustrations and onboarding checklist (F-48, pass 65) | **Verified** | New anonymous Blade component `resources/views/components/empty-state.blade.php` (`icon`, `title`, `message`, `variant`, `compact` props) with shared inline SVG partial `resources/views/partials/empty-illustration.blade.php` providing 10 decorative variants (`students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`, `library`, `generic`) and mapping common Bootstrap icon names to variants. Illustration wrapper `aria-hidden="true"`, SVG `role="presentation"`/`focusable="false"`/`aria-hidden="true"`, no inline styles; all 122 legacy `<div class="empty-state">` blocks across 90 Blade views migrated to `<x-empty-state>` with no raw legacy markup remaining. `public/assets/app.css` adds empty-state illustration/title/message/action/compact, compact table/list-group sizing and onboarding checklist card/step/progress styles (CSP unchanged). New `SchoolOnboardingService::checklist(School $school, User $user)` returns a school-scoped, permission-filtered 7-step setup checklist (`academic_year` current year, `academic_structure` grades/sections, `subjects`, active `teachers`, active `students`, active `fees` structure, `timetable` session) using `academic.manage`/`teachers.manage`/`students.create`/`finance.manage`/`timetable.manage`, with `visible` (`total > 0 && completed < total`), `completed`, `total`, rounded `percent`, 5%-stepped `width` and safe step data. `DashboardController::school()` passes `$onboardingChecklist` to `dashboard/school.blade.php`, which renders the checklist card at the top only when visible with an accessible progress bar (`role="progressbar"`, `aria-label="School setup progress"`, `aria-valuenow`/min/max), completion icons, visually hidden complete/action labels and `Open` action links only for incomplete steps; `principal` sees no checklist and `finance_officer` sees only the fee step. New `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**; full suite 392/12467 across 68 classes; 153 Blade views (was 151); no schema/route/permission/role/schedule/dependency/config/env changes; static/rendered-markup tests only, real browser/device visual, keyboard and assistive-technology verification remains manual |
 | 96 | Dark mode polish (F-50, pass 67) | **Verified** | New `public/assets/theme.js` (external, CSP-safe) bootstraps `html[data-bs-theme]` synchronously before paint from stored `localStorage` key `iems.theme` or system `prefers-color-scheme`, handles system-change and cross-tab `storage` events, updates accessible `data-theme-toggle` buttons' `aria-label`/`title`/decorative sun-moon icon (`data-theme-icon`) and `meta[name="theme-color"]`, dispatches `iems:themechange` and exposes `window.IemsTheme` (`storageKey`, `get`, `set`, `toggle`, `chartPalette`, `chartColor`, `configureCharts`, `refreshCharts`). New `resources/views/partials/theme-init.blade.php` (external script before `app.css`) and `resources/views/partials/theme-toggle.blade.php` are wired into all 7 HTML layouts (`layouts/app`, `auth/login`, `auth/two-factor`, `public/home`, `public/school`, `public/verify`, `errors/layout`); the public/error layouts now load the existing local `bootstrap-icons.min.css` so toggle icons render. `public/assets/app.css` provides light/dark custom properties, dark Bootstrap palette variables, legacy utility/white-panel/button/alert/input overrides, `@media (prefers-color-scheme: dark)` fallback matching explicit dark tokens, offline dark fallback and print light overrides; the parent results SVG performance chart uses `iems-svg-chart-*` classes. Chart.js defaults and existing instances refresh from CSS chart tokens with `CHART_COLOR_TOKENS` mapping dataset literal colours across all 8 chart views. `public/sw.js` bumps cache to `v2` and precaches `assets/theme.js`; `public/offline.html` adds `color-scheme: light dark` while remaining script-free/style-attribute-free. New `DarkModeTest` **5 tests / 229 assertions**; `AccessibilityTest` **18 tests / 2023 assertions** (dark WCAG AA contrast checks); `PwaBaselineTest` **5 tests / 99 assertions** (cache v2/precache/theme syntax). Full suite 402/12922 across 70 classes; 155 Blade views (was 153); no schema/route/permission/role/schedule/dependency/config/env/API change; automated local Chrome (CDP) verified light/dark tokens, toggle persistence/system fallback, offline dark CSS, public/auth/error/parent-portal dark rendering, parent SVG chart, synthetic Chart.js refresh, keyboard activation and 375 px overflow with demo DB restored afterward; physical-device and actual screen-reader verification remain manual |
 | 95 | Bulk actions for marks, attendance and invoices (F-49, pass 66) | **Verified** | Marks (`exams/show.blade.php`) and attendance (`attendance/mark.blade.php`) get `data-bulk-form`/`data-bulk-kind` toolbars with live count/status regions, labelled checkboxes and staging controls only on editable/unlocked registers (published/locked registers hide bulk controls): marks Set score (`step="any"`, `data-bulk-max` range validation, clears Absent) and Mark absent (stages absent with blank marks; no misleading Clear action, and existing `exams.marks.store` persists); attendance status select (`$statusOptions`), Apply status, Clear remarks (`data-mark-all` scoped to the closest form and dispatches `change` events so offline capture tracks edits; existing save/offline sync persists). Invoice register (`finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date form (`data-confirm`, select-all + `invoice_ids[]`, required today-or-later date, disabled-until-selected submit; paid/cancelled checkboxes disabled) posting to new web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`) -> `Finance\InvoiceController@bulkUpdate`, which validates 1-200 distinct tenant-scoped IDs and today-or-later `due_date`, atomically rejects non-`unpaid`/`partial` selections, updates only `due_date` transactionally, audits `finance.invoices_bulk_due_date_updated` and redirects back; balances/statuses are never changed. `public/assets/app.js` adds `bulkSelection()` (excludes disabled checkboxes), `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`, `handleBulkAction()` and change/input/click/init wiring; `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP unchanged). New `BulkActionsTest` **4 tests / 73 assertions**; full suite 396/12550 across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema/permission/role/schedule/dependency/config/env/API changes; automated local Chrome (CDP) verified marks staging + save persistence, attendance staging controls and invoice bulk due-date update + persistence (attendance save persistence test-covered because local demo DB had pending pass 63 migrations); physical-device/touch and screen-reader checks remain manual |
+| 97 | Queue PDF generation (F-42, pass 68) | **Verified** | New migration `2026_12_27_102855_create_pdf_exports_table.php` creates `pdf_exports` (school_id FK cascade, nullable user_id/student_id FKs null on delete, type `report_card|transcript`, nullable JSON params, status `queued|processing|completed|failed` default `queued`, filename, nullable path/error/expires_at/completed_at, timestamps, indexes `(school_id, user_id, student_id)` and `(status, expires_at)`; 35 migrations = 32 application + 3 framework, 99 tables). New `PdfExport` model (`BelongsToSchool`/`HasFactory`, status/type constants, relations, `typeLabel()`, `statusBadgeClass()`, `isDownloadable()`), `PdfExportFactory`, `PdfExportService`, `GeneratePdfExportJob` (`$tries=1`, `$timeout=300`), `PdfExportController@download`, `PdfExportPruneCommand` and `partials/pdf-exports` panel. `queue()` stores a tracked row with safe filename (`report-card-{student_number}.pdf`/`transcript-{student_number}.pdf`), audits `pdf_export.queued` and dispatches the job; generation renders report cards/transcripts via shared `reportCardData()`/`transcriptData()` builders with DomPDF to private `local` disk `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, sets `completed_at` plus 24-hour `expires_at` and audits `pdf_export.completed`; failures delete partial files, store the error (500-char cap), mark `failed`, set a 24-hour expiry and audit `pdf_export.failed` (job `failed()` handles timeouts). `resolveReportParameters()` validates school-scoped year/term (404 invalid) and `recentFor()` lists the latest 10 exports per user/student. New staff route `POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`, `can:results.view`) and parent route `POST /portal/parent/children/{student}/pdf-exports` (`portal.parent.pdf-exports.store`, report card only, posted `type` ignored) plus owner/tenant/completed/unexpired download route `GET /pdf-exports/{pdfExport}/download` (`pdf-exports.download`); legacy synchronous `results.report-card`/`results.transcript`/`portal.parent.report-card` routes remain. PDF downloads panel renders recent exports/status/error/download/expiry/refresh-worker note on staff results, parent results and analytics student dashboard; finance receipts, library labels and attendance report PDFs remain synchronous. `pdf-exports:prune {--dry-run}` scheduled daily 02:40 (`withoutOverlapping`, 10 schedules) deletes expired and stale (>24h unfinished) records/files and audits `system.pdf_exports_pruned`. New `PdfExportTest` **7 tests / 106 assertions**; full suite 409/13033 across 71 classes; 409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report), 156 Blade views, 81 controllers; no new permissions/roles/dependencies/config/env keys and no API v1/OpenAPI/SDK change (still 55 operations). Queued PDFs require a running queue worker (`php artisan queue:work`); tests use `sync`; no manual real-browser click-through or real database-queue worker run was performed for pass 68; CI pending (working tree uncommitted/unpushed). |
 
 ## 2. Detail per module
 
@@ -1093,6 +1094,59 @@ database, restoring the pre-verification DB baseline. Pass 67 code commit `bacdd
 pushed to `origin/main` and CI run `52085426243` on commit `ffb8cb8` passed all four jobs
 including MariaDB 10.11; physical-device and actual screen-reader verification remain manual.
 
+### Queue PDF generation (F-42) - Verified (pass 68)
+New migration `2026_12_27_102855_create_pdf_exports_table.php` adds `pdf_exports` (school_id
+FK cascade, nullable user_id/student_id FKs null on delete, type `report_card|transcript`,
+nullable JSON params, status `queued|processing|completed|failed` default `queued`,
+filename, nullable path/error/expires_at/completed_at, timestamps, indexes
+`(school_id, user_id, student_id)` and `(status, expires_at)`; 35 migrations = 32 application
++ 3 framework, 99 tables). New `App\Models\PdfExport` (`BelongsToSchool`, `HasFactory`,
+status/type constants, casts, school/user/student relations, `typeLabel()`,
+`statusBadgeClass()`, `isDownloadable()`) and `Database\Factories\PdfExportFactory`. New
+`App\Services\PdfExportService` (`EXPIRY_HOURS = 24`, `STALE_HOURS = 24`) and
+`App\Jobs\GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`): `queue()` creates a tracked
+row with safe filename (`report-card-{student_number}.pdf`/`transcript-{student_number}.pdf`),
+audits `pdf_export.queued` and dispatches the job; `generate()` renders report cards or
+transcripts through shared `reportCardData()`/`transcriptData()` builders with DomPDF to the
+private `local` disk at `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, marks `completed` with
+`completed_at` and 24-hour `expires_at` and audits `pdf_export.completed`; failures delete
+partial files, store the error (500-char cap), mark `failed`, set a 24-hour expiry and audit
+`pdf_export.failed`; `markFailed()` and the job's `failed()` handler cover unexpected job
+failures/timeouts. `resolveReportParameters()` validates school-scoped year/term filters
+(404 invalid) and `recentFor()` returns the latest 10 exports for the current user/student/
+school. New `PdfExportController@download` (`GET /pdf-exports/{pdfExport}/download`,
+`pdf-exports.download`) serves only the requesting user's tenant-scoped completed unexpired
+file. Staff `POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`,
+`can:results.view`) validates `type` in `PdfExport::TYPES` plus optional year/term and
+queues; parent `POST /portal/parent/children/{student}/pdf-exports`
+(`portal.parent.pdf-exports.store`) authorizes the linked child and always queues
+`report_card` (posted `type` ignored so parents cannot request transcripts). Both redirect
+with status-specific success messages. Legacy synchronous `results.report-card`,
+`results.transcript` and `portal.parent.report-card` routes remain. New
+`resources/views/partials/pdf-exports.blade.php` PDF downloads panel shows recent exports
+(type, requested time, status badge, error, download button, expiry, refresh/worker note) on
+staff results, parent results and analytics student dashboard; existing report-card/
+transcript actions become POST forms/buttons preserving their labels. Finance receipts,
+library labels and attendance report PDFs remain synchronous (small/quick, unchanged).
+`pdf-exports:prune {--dry-run}` (`App\Console\Commands\PdfExportPruneCommand`) scheduled
+daily at 02:40 with `withoutOverlapping()` deletes expired records/files and stale
+never-finished records (>24 h), audits `system.pdf_exports_pruned` when records are removed,
+reports exact dry-run/real counts and makes 10 schedules. New `PdfExportTest` (**7 tests /
+106 assertions**) covers queueing/generation/download, permission/type/year boundaries,
+parent linked-child report-card-only rules, owner/tenant/completed/unexpired/file-exists
+download guards, failure cleanup/audits and job `failed()`, prune dry-run/removal/audit/
+schedule and rendered panel/forms. Full suite **409 tests / 13033 assertions** across 71
+classes; 409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report), 99 tables, 84
+models, 38 factories, 156 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+schedules; no new permissions/roles/dependencies/config/env keys and no API v1/OpenAPI/SDK
+change (still 55 operations). Migration applied on local MariaDB, `pdf-exports:prune
+--dry-run` ran (0 expired records/files), `vendor/bin/pint --dirty --format agent` and
+`view:cache`/`view:clear` clean; no JS/assets changed. Queued PDFs require a running queue
+worker (`php artisan queue:work`) with the configured queue connection (tests use `sync`);
+no manual real-browser click-through or real database-queue worker end-to-end generation was
+performed for pass 68, and CI is pending (working tree uncommitted/unpushed; latest verified
+CI run `52085426243` on `ffb8cb8` passed all four jobs for pass 67).
+
 ### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
@@ -1542,11 +1596,20 @@ schedule/dependency/config/env changes; automated local Chrome verification of l
 tokens, toggle persistence/system fallback, offline dark CSS, public/auth/error/parent-portal
 pages, SVG/Chart.js refresh, keyboard activation and 375 px overflow with demo DB restored
 afterward; code commit `bacddfa` pushed to `origin/main` and CI run 52085426243 on commit
-`ffb8cb8` passed all four jobs including MariaDB 10.11).
+`ffb8cb8` passed all four jobs including MariaDB 10.11). Feature pass 68 was verified
+locally (`tests` 409/13033 across 71 classes on SQLite; 409 routes = 351 web + 55 API v1 + 2
+callbacks + 1 CSP report, 35 migrations = 32 application + 3 framework, 99 tables, 89
+permissions, 17 roles, 84 models, 38 factories, 156 Blade views, 81 controllers;
+`PdfExportTest` 7/106; migration applied on local MariaDB; `php artisan pdf-exports:prune
+--dry-run` reported 0 expired records/files; `pint`, `view:cache`/`view:clear` and
+`git diff --check` clean; no JS/assets changed; no new permissions/roles/dependencies/config/
+env keys and no API v1/OpenAPI/SDK change; CI pending because the working tree is
+uncommitted/unpushed, with latest verified CI run 52085426243 on `ffb8cb8` for pass 67).
 Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
 checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
-physical-device/touch/screen-reader checks, physical-device/screen-reader dark-mode checks
-and manual WCAG/PDF audits still require manual verification.
+physical-device/touch/screen-reader checks, physical-device/screen-reader dark-mode checks,
+manual real-browser click-through and real database-queue worker end-to-end PDF generation
+checks and manual WCAG/PDF audits still require manual verification.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1562,9 +1625,10 @@ and manual WCAG/PDF audits still require manual verification.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 406 routes: 348 web + 55 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 409 routes: 351 web + 55 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
-php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
+php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, pdf-exports:prune 02:40, reports:run-scheduled 02:45
+php artisan pdf-exports:prune --dry-run
 php artisan sandbox:configure --help
 php artisan sms:simulate-delivery --help
 php artisan sms:dispatch-scheduled --help

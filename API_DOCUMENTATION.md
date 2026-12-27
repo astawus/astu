@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (348 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (351 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -34,6 +34,22 @@ permissions / 17 roles); it adds the CSP-safe dark-mode theme script `public/ass
 shared theme partials across the 7 HTML layouts (155 Blade views), dark CSS tokens and
 theme-aware Chart.js/SVG charts, and bumps the service-worker cache to `v2`.
 
+Pass 68 adds 3 web routes (`POST /results/students/{student}/pdf-exports`
+`results.pdf-exports.store` under `can:results.view`; `POST
+/portal/parent/children/{student}/pdf-exports` `portal.parent.pdf-exports.store` linked-child
+report-card only; `GET /pdf-exports/{pdfExport}/download` `pdf-exports.download` owner-only
+tenant-scoped download) and migration `2026_12_27_102855_create_pdf_exports_table.php`
+creating `pdf_exports` (409 routes = 351 web + 55 API v1 + 2 callbacks + 1 CSP report; 35
+migrations = 32 application + 3 framework, 99 tables, 89 permissions / 17 roles, 55
+OpenAPI/SDK operations unchanged; 156 Blade views); it makes no API v1 route, payload,
+OpenAPI/SDK operation, permission, role or dependency/config/env change. Queued PDF exports
+(report cards and transcripts) require a running queue worker (`php artisan queue:work`);
+finance receipts, library labels and attendance report PDFs remain synchronous. Pass 68 is
+locally verified (`PdfExportTest` 7/106; full suite 409 tests / 13033 assertions across 71
+classes; migration applied on local MariaDB; `pdf-exports:prune --dry-run` 0/0) with CI
+pending (working tree uncommitted/unpushed; latest verified CI run `52085426243` on
+`ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67).
+
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
 `POST /payments/callback/{provider}`) and the CSP violation report collector
@@ -49,8 +65,16 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **406 routes** (348 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 63 added 1 web route `POST /attendance/sync`
+Authoritative non-vendor route totals: **409 routes** (351 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 68 adds 3 web routes (`POST
+/results/students/{student}/pdf-exports` `results.pdf-exports.store`; `POST
+/portal/parent/children/{student}/pdf-exports` `portal.parent.pdf-exports.store`; `GET
+/pdf-exports/{pdfExport}/download` `pdf-exports.download`) and migration
+`2026_12_27_102855_create_pdf_exports_table.php` creating `pdf_exports` (35 migrations = 32
+application + 3 framework, 99 tables, 89 permissions / 17 roles; 156 Blade views; 55
+OpenAPI/SDK operations unchanged; no new dependencies or config/env keys). Queued
+report-card/transcript PDF exports require a running queue worker; finance receipts, library
+labels and attendance report PDFs remain synchronous. Pass 63 added 1 web route `POST /attendance/sync`
 (`attendance.sync`, `can:attendance.mark`) and 1 API v1 route `POST /api/v1/attendance/sync`
 (`api.v1.attendance.sync`, `can:attendance.mark`) backed by shared `AttendanceSyncService` and
 `AttendanceSyncRequest`, plus migration
@@ -297,6 +321,13 @@ illustrations and school onboarding checklist described in §8.7.
 Pass 66 adds 1 web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
 `can:finance.manage`) for bulk invoice due-date updates (406 routes, 89/17, 34 migrations / 98
 tables) and changes no API v1 route or payload (still 55 operations).
+
+Pass 68 adds 3 web routes for queued report-card/transcript PDF exports (409 routes = 351 web
++ 55 API v1 + 2 callbacks + 1 CSP report) and migration
+`2026_12_27_102855_create_pdf_exports_table.php` creating `pdf_exports` (35 migrations = 32
+application + 3 framework, 99 tables, 156 Blade views), while changing no API v1 route,
+payload or OpenAPI/SDK operation (still 55 operations), permission/role (still 89/17),
+dependency or config/env key.
 
 ## 2. Authentication model
 
@@ -1254,6 +1285,30 @@ commit `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI fix com
 (explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`) and CI run `52077830154`
 on `58be45a` passed all four jobs including MariaDB 10.11, covering pass 66 (prior verified
 pass 62 run `51948576654` on commit `6cb7415`).
+
+Pass 68 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role or config/env
+change (still 55 operations, 89 permissions / 17 roles, 89/17 unchanged; no dependency
+changes). It adds 3 web routes for queued report-card/transcript PDF exports (`POST
+/results/students/{student}/pdf-exports` `results.pdf-exports.store` under `can:results.view`;
+`POST /portal/parent/children/{student}/pdf-exports` `portal.parent.pdf-exports.store`
+linked-child report-card only; `GET /pdf-exports/{pdfExport}/download` `pdf-exports.download`
+owner-only tenant-scoped download), migration
+`2026_12_27_102855_create_pdf_exports_table.php` creating `pdf_exports`, `PdfExport` model
+and factory, `PdfExportService`/`GeneratePdfExportJob`, `PdfExportPruneCommand`
+(`pdf-exports:prune {--dry-run}` daily 02:40, 10 schedules), and the server-rendered
+`partials/pdf-exports` PDF downloads panel included in `results/student`, `portal/parent/results`
+and `analytics/students/show`. Counts: 409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP
+report), 35 migrations (32 application + 3 framework), 99 tables, 84 models, 38 factories,
+156 Blade views (was 155), 81 controllers and 10 schedules; legacy synchronous receipt/label/
+attendance PDFs remain. New `PdfExportTest` **7 tests / 106 assertions**; full local suite
+**409 tests / 13033 assertions** across 71 classes on SQLite; migration applied on local
+MariaDB and `pdf-exports:prune --dry-run` reported 0/0. Queued PDFs require a running queue
+worker (`php artisan queue:work`); tests use `QUEUE_CONNECTION=sync`/`Queue::fake()` and
+`Storage::fake`; no manual real-browser click-through or real database-queue worker
+end-to-end run was performed. `vendor/bin/pint --dirty --format agent`, `view:cache`/
+`view:clear` and `git diff --check` clean; no JS/assets changed. Pass 68 is uncommitted/
+unpushed with CI pending (latest verified CI run `52085426243` on commit `ffb8cb8` passed all
+four jobs including MariaDB 10.11 for pass 67).
 
 ## 9. Webhooks and callbacks
 

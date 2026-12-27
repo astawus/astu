@@ -968,6 +968,52 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 (prior verified CI run
 > `52077830154` on commit `58be45a` passed all four jobs for pass 66).
 >
+> Feature pass 68 (2026-12-27) delivered F-42 queued PDF generation: new migration
+> `2026_12_27_102855_create_pdf_exports_table.php` creates `pdf_exports` (school_id FK cascade,
+> nullable user_id/student_id FKs null on delete, type `report_card|transcript`, nullable JSON
+> params, status `queued|processing|completed|failed` default `queued`, filename, nullable
+> path/error/expires_at/completed_at, timestamps, indexes `(school_id, user_id, student_id)`
+> and `(status, expires_at)`; 35 migrations = 32 application + 3 framework, 99 tables). New
+> `App\Models\PdfExport` (`BelongsToSchool`, `HasFactory`, status/type constants, casts,
+> relations, `typeLabel()`, `statusBadgeClass()`, `isDownloadable()`) and
+> `Database\Factories\PdfExportFactory` (84 models, 38 factories). New
+> `App\Services\PdfExportService` (`EXPIRY_HOURS = 24`, `STALE_HOURS = 24`) and
+> `App\Jobs\GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`, `failed()` handler):
+> `queue()` creates a tracked row with safe filename
+> (`report-card-{student_number}.pdf`/`transcript-{student_number}.pdf`), audits
+> `pdf_export.queued` and dispatches the job; `generate()` renders report cards/transcripts
+> through shared `reportCardData()`/`transcriptData()` builders with DomPDF to the private
+> `local` disk under `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, marks `completed` with
+> `completed_at` and 24-hour `expires_at` and audits `pdf_export.completed`; failures delete
+> partial files, store the error (500-char cap), mark `failed`, set a 24-hour expiry and
+> audit `pdf_export.failed`, with job `failed()` handling unexpected failures/timeouts.
+> `resolveReportParameters()` validates school-scoped year/term filters (404) and
+> `recentFor()` lists the latest 10 exports per user/student. New `PdfExportController@download`
+> (`GET /pdf-exports/{pdfExport}/download`, `pdf-exports.download`) serves owner-only,
+> tenant-scoped completed unexpired existing files; new staff
+> `POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`,
+> `can:results.view`) and parent `POST /portal/parent/children/{student}/pdf-exports`
+> (`portal.parent.pdf-exports.store`, linked child only, always report card with posted
+> `type` ignored) queue exports while legacy synchronous `results.report-card`,
+> `results.transcript` and `portal.parent.report-card` routes remain. New
+> `resources/views/partials/pdf-exports.blade.php` panel (type, requested time, status badge,
+> error, download button, expiry note, queued/processing refresh/worker note) renders on
+> staff results, parent results and analytics student dashboard; finance receipts, library
+> labels and attendance report PDFs remain synchronous. New `PdfExportPruneCommand`
+> (`pdf-exports:prune {--dry-run}`, daily 02:40 `withoutOverlapping`, 10 schedules) deletes
+> expired rows/files and stale >24 h unfinished records, audits
+> `system.pdf_exports_pruned` and reports dry-run/real counts. New `PdfExportTest` **7 tests
+> / 106 assertions**; full suite **409 tests / 13033 assertions** across 71 classes; **409
+> routes** (351 web + 55 API v1 + 2 callbacks + 1 CSP report), 156 Blade views, 81
+> controllers, 89 permissions, 17 roles unchanged; no new permissions/roles/dependencies/
+> config/env keys and no API v1/OpenAPI/SDK change (still 55 operations). Migration applied
+> on local MariaDB, `pdf-exports:prune --dry-run` reported 0 expired records/files, `pint`,
+> `view:cache`/`view:clear` clean, no JS/assets changed. Queued PDFs require a running queue
+> worker (`php artisan queue:work`); tests use `sync`/`Queue::fake()`; CI is pending for pass
+> 68 (working tree uncommitted/unpushed; latest verified CI run `52085426243` on commit
+> `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67), and no manual real-
+> browser click-through or real database-queue worker end-to-end run was performed.
+>
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`
 > renders the shared inline SVG partial `resources/views/partials/empty-illustration.blade.php`
@@ -1307,7 +1353,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | # | Enhancement | Why |
 | --- | --- | --- |
 | F-41 | Cache analytics aggregates (pass 40 delivered web dashboard summary caching per school/academic year via `AnalyticsSummaryService`, `ANALYTICS_CACHE_TTL` default 300 s/`0` disables, computed-at freshness, `?refresh=1` manual recompute, live fallback on cache-store failure; pass 41 added event-driven invalidation via `AnalyticsCacheInvalidator` on 17 models with per-school generation key; pass 42 cached `/api/v1/analytics/overview` with `data.cached`/`generated_at` and `?refresh=1`, added `Course` to the invalidator (18 models) and forced cache-store/invalidation failure paths in tests; pass 43 added scheduled `queue:health` warnings for stale pending/reserved and failed jobs; pass 44 cached the reports index summary with freshness/refresh while CSV exports remain live; K-63 narrowed) | Large schools make dashboard queries heavy | Remaining: raw SQL/query-builder bulk-write lag handling, real-volume tuning (CSV exports live by design) |
-| F-42 | Queue PDF generation | Large transcripts can be slow/memory-heavy |
+| F-42 | Queue PDF generation - **implemented in pass 68** | Large transcripts can be slow/memory-heavy. Pass 68 adds tracked `pdf_exports` rows (`report_card`/`transcript`, `queued|processing|completed|failed`, nullable JSON params, 24-hour expiry) and `PdfExportService`/`GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`) rendering report cards and transcripts with DomPDF into private `local` storage under `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf` with `pdf_export.queued/completed/failed` audits, partial-file cleanup and error capture; owner-only tenant-scoped `GET /pdf-exports/{pdfExport}/download`, staff `POST /results/students/{student}/pdf-exports` and parent `POST /portal/parent/children/{student}/pdf-exports` (linked child, report card only) queue exports while legacy synchronous PDF routes remain; PDF downloads panel on staff/parent results and analytics student dashboard; `pdf-exports:prune` daily 02:40 (with `--dry-run`, audit `system.pdf_exports_pruned`); `PdfExportTest` 7/106; full suite 409/13033 across 71 classes; 35 migrations/99 tables; no new permissions/roles/dependencies/config/env keys or API changes (still 55 operations). Queued PDFs require a running `php artisan queue:work` worker (tests use `sync`); finance receipts, library labels and attendance report PDFs remain synchronous; manual real-browser/queue-worker verification remains open |
 | F-43 | Read replicas or report tables | Separate reporting load from transactional writes |
 | F-44 | Index review and query optimisation (pass 26 delivered grouped result/attendance aggregates, batched analytics/promotion queries and streamed report CSV exports; pass 27 added nine composite query-path indexes with schema coverage tests; pass 39 adds platform queue health monitoring and failed-job retry/forget controls for the database queue; pass 40 adds analytics dashboard aggregate caching, pass 41 adds event-driven invalidation for normal Eloquent writes, pass 42 adds cached API overview and failure-path tests, pass 43 adds scheduled read-only `queue:health` warnings, pass 44 adds cached reports index summary while CSV exports remain live, and pass 46 adds a MariaDB 10.11 CI `database` job running migrations, seeders and the full suite) | Remaining work is real-volume `EXPLAIN`/plan validation, workload tuning, worker supervision and horizontal queue scaling |
 | F-45 | Horizontally scalable queue workers (pass 39 adds database queue health monitoring and failed-job controls, pass 43 adds scheduled read-only `queue:health` stale/failed warnings with `--fail-on-warning`; a worker is still required, retries do not guarantee completion, and there is no built-in paging/worker supervision) | Database queue is fine for one school; Redis/SQS/Horizon and worker supervision later |
@@ -1339,7 +1385,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    session revisions and retained sync submissions). Remaining: native mobile wrapper,
    general offline authenticated data storage, push notifications and manual real-browser
    PWA/offline verification. Live campaign delivery still waits on K-01 credentials.
-3. Everything else as school demand dictates.
+3. Everything else as school demand dictates. Queued report-card/transcript PDF exports
+   (F-42) were implemented in pass 68 with tracked `pdf_exports` rows, owner-only downloads
+   and daily pruning; finance receipts, library labels and attendance report PDFs remain
+   synchronous (small/quick), and real queue-worker/browser verification remains manual.
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

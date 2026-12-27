@@ -1660,3 +1660,71 @@ pre-verification baseline; physical-device and actual screen-reader verification
 manual. Pass 67 code commit `bacddfa` is pushed to `origin/main` and CI run `52085426243` on
 commit `ffb8cb8` passed all four jobs including MariaDB 10.11 (prior verified CI run
 `52077830154` on `58be45a` passed all four jobs for pass 66).
+
+## 46. Queue PDF export generation, download and pruning flow (F-42, pass 68)
+
+```mermaid
+flowchart TD
+    A[Staff results page or analytics student dashboard] --> B[POST /results/students/{student}/pdf-exports - can:results.view]
+    C[Parent results page] --> D[POST /portal/parent/children/{student}/pdf-exports - authorizeChild]
+    B --> E{Validate type report_card|transcript and optional school-scoped year/term}
+    E -- invalid/mismatched filter --> F[404 / validation failure]
+    E -- valid --> G[PdfExportService::queue]
+    D --> H[Force type report_card - posted type ignored]
+    H --> G
+    G --> I[Create pdf_exports row: status=queued, safe filename report-card|transcript-{student_number}.pdf, params JSON]
+    I --> J[Audit pdf_export.queued; dispatch GeneratePdfExportJob - tries=1, timeout=300]
+    J --> K{Queue worker running}
+    K -- no worker --> L[Row remains queued; panel shows refresh/worker note]
+    K -- php artisan queue:work or sync in tests --> M[Job handle -> PdfExportService::generate]
+    M --> N[Mark processing; build shared reportCardData/transcriptData; DomPDF render A4]
+    N --> O{Generation successful}
+    O -- yes --> P[Store private local disk pdf-exports/{school_id}/{Ymd}/{uuid}.pdf; status=completed; completed_at; expires_at=+24h; audit pdf_export.completed]
+    O -- no or timeout --> Q[Delete partial file; status=failed; path=null; error capped 500 chars; expires_at=+24h; audit pdf_export.failed]
+    P --> R[Owner opens GET /pdf-exports/{pdfExport}/download - pdf-exports.download]
+    R --> S{Same user + tenant + completed + unexpired + file exists}
+    S -- yes --> T[Stream file as application/pdf with stored filename]
+    S -- no --> U[404 not downloadable]
+    Q --> V[Panel shows failed status and error; no Download link]
+    P --> W[Panel lists latest 10 recentFor exports for user/student with status/expiry]
+    X[Daily 02:40 pdf-exports:prune --dry-run optional] --> Y[Delete rows where expires_at <= now or stale >24h unfinished; delete stored files; audit system.pdf_exports_pruned]
+    Y --> Z[Legacy synchronous results.report-card / results.transcript / portal.parent.report-card and small receipt/label/attendance PDFs remain unchanged]
+```
+
+Pass 68 implements F-42 for report cards and transcripts only. Staff route
+`POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`,
+`can:results.view`) validates `type` in `PdfExport::TYPES` plus optional year/term filters
+(404 on invalid/mismatched school-scoped periods); parent route
+`POST /portal/parent/children/{student}/pdf-exports` (`portal.parent.pdf-exports.store`)
+authorizes the linked child and always queues `report_card`, ignoring any posted `type` so
+parents cannot request transcripts. `PdfExportService::queue()` stores a `pdf_exports` row
+with a safe filename (`report-card-{student_number}.pdf` /
+`transcript-{student_number}.pdf`, fallback `student-{id}`), audits `pdf_export.queued` and
+dispatches `GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`). `generate()` renders
+through the shared `reportCardData()`/`transcriptData()` builders with DomPDF to the private
+`local` disk at `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, marks `completed` with
+`completed_at` and a 24-hour `expires_at` and audits `pdf_export.completed`; failures delete
+partial files, store the error (500-char cap), mark `failed`, set a 24-hour expiry and audit
+`pdf_export.failed`, while the job's `failed()` handler marks unexpected failures/timeouts
+failed. `PdfExportController@download` (`GET /pdf-exports/{pdfExport}/download`,
+`pdf-exports.download`) serves only the owning user's same-school completed, unexpired,
+existing files; queued/failed/expired records or other users/schools get 404. The PDF
+downloads panel (`resources/views/partials/pdf-exports.blade.php`) shows type, requested
+time, status badge, error, Download button, 24-hour expiry note and a queued/processing
+refresh/worker note on staff results, parent results and the analytics student dashboard;
+legacy synchronous `results.report-card`, `results.transcript` and
+`portal.parent.report-card` routes remain, as do synchronous finance receipts, library label
+sheets and attendance report PDFs. `pdf-exports:prune {--dry-run}` runs daily at 02:40 with
+`withoutOverlapping()` (10 schedules), removes expired records/files and stale never-finished
+records older than 24 hours, audits `system.pdf_exports_pruned` when records are removed and
+reports exact dry-run/real counts (local `--dry-run` reported 0/0). New `PdfExportTest` **7
+tests / 106 assertions**; full suite **409 tests / 13033 assertions** across 71 classes;
+409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report); 35 migrations (32 application
++ 3 framework), 99 tables, 84 models, 38 factories, 156 Blade views, 81 controllers, 89
+permissions, 17 roles and 10 schedules; no new permissions/roles/dependencies/config/env keys
+and no API v1/OpenAPI/SDK change (still 55 operations). Queued PDFs require a running queue
+worker (`php artisan queue:work`); tests use `QUEUE_CONNECTION=sync`/`Queue::fake()` and
+`Storage::fake`; no manual real-browser click-through or real database-queue worker
+end-to-end generation was performed for pass 68, and CI is pending (working tree
+uncommitted/unpushed; latest verified CI run `52085426243` on `ffb8cb8` passed all four jobs
+including MariaDB 10.11 for pass 67).
