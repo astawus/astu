@@ -5,6 +5,17 @@
 @section('subtitle', 'Published examination results by academic year and term.')
 
 @section('actions')
+    @php
+        $exportQuery = array_filter([
+            'academic_year_id' => $yearId,
+            'academic_term_id' => $termId,
+            'grade_level_id' => request('grade_level_id'),
+            'section_id' => request('section_id'),
+            'q' => request('q'),
+        ], fn ($value) => filled($value));
+    @endphp
+    <a href="{{ route('results.roster.export', array_merge($exportQuery, ['format' => 'xlsx'])) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Export Excel</a>
+    <a href="{{ route('results.roster.export', array_merge($exportQuery, ['format' => 'pdf'])) }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Export PDF</a>
     <a href="{{ route('attendance.reports') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Attendance</a>
 @endsection
 

@@ -49,6 +49,7 @@ use App\Services\LibraryService;
 use App\Services\LmsAccessService;
 use App\Services\SchoolProvisioner;
 use App\Services\StudentAdmissionService;
+use Database\Seeders\Concerns\SeedsAnalyticsDemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -63,6 +64,8 @@ use Illuminate\Support\Facades\Hash;
  */
 class AbadirSecondarySchoolSeeder extends Seeder
 {
+    use SeedsAnalyticsDemoData;
+
     public const SCHOOL_CODE = 'ABADIR';
 
     public const DEMO_PASSWORD = 'Abadir@Demo2026';
@@ -94,6 +97,7 @@ class AbadirSecondarySchoolSeeder extends Seeder
             $this->seedTimetable($school, $academic, $teacherData);
             $this->seedLibrary($school, $studentData, $staff['librarian']);
             $this->seedAnnouncements($school, $admin);
+            $this->seedAnalyticsDemoData($school, $academic, $teacherData, $studentData, $admin);
         });
 
         $this->command?->info('Abadir Secondary School sample data is ready.');

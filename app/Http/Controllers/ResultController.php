@@ -10,10 +10,13 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Services\PdfExportService;
 use App\Services\ResultService;
+use App\Services\XlsxWriterService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -28,6 +31,137 @@ class ResultController extends Controller
         $terms = $yearId ? AcademicTerm::query()->where('academic_year_id', $yearId)->orderBy('sequence')->get() : collect();
         $termId = $request->integer('academic_term_id') ?: null;
 
+        $students = $this->filteredStudentsQuery($request)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->paginate(25)
+            ->withQueryString();
+
+        $summaries = $students->getCollection()->mapWithKeys(fn (Student $student) => [
+            $student->id => $results->summary($student, $yearId, $termId),
+        ]);
+
+        return view('results.index', compact(
+            'students', 'summaries', 'years', 'terms', 'yearId', 'termId',
+        ) + [
+            'grades' => GradeLevel::query()->orderBy('level')->get(),
+            'sections' => Section::query()->with('gradeLevel')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function exportRoster(Request $request, ResultService $results, XlsxWriterService $xlsx): Response
+    {
+        $this->schoolId();
+        $school = $this->currentSchool();
+
+        $years = AcademicYear::query()->orderByDesc('start_date')->orderByDesc('id')->get();
+        $requestedYearId = $request->filled('academic_year_id') ? $request->integer('academic_year_id') : null;
+
+        if ($requestedYearId !== null) {
+            abort_unless($years->contains('id', $requestedYearId), 404);
+        }
+
+        $yearId = $requestedYearId ?? ($years->firstWhere('is_current', true)?->id ?? $years->first()?->id);
+        $year = $yearId ? $years->firstWhere('id', $yearId) : null;
+        $terms = $year
+            ? AcademicTerm::query()->where('academic_year_id', $year->id)->orderBy('sequence')->get()
+            : collect();
+        $requestedTermId = $request->filled('academic_term_id') ? $request->integer('academic_term_id') : null;
+
+        if ($requestedTermId !== null) {
+            abort_unless($terms->contains('id', $requestedTermId), 404);
+        }
+
+        $term = $requestedTermId !== null ? $terms->firstWhere('id', $requestedTermId) : null;
+
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        abort_unless(in_array($format, ['xlsx', 'pdf'], true), 404);
+
+        $students = $this->filteredStudentsQuery($request)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
+        $rows = $results->rosterRows($students, $year, $term, $year?->id, $term?->id);
+
+        $baseName = 'transcript-roster-'.Str::slug($year?->name ?? 'all-years').'-'.Str::slug($term?->name ?? 'full-year');
+        $headers = [
+            'Student number',
+            'Student name',
+            'Gender',
+            'Grade',
+            'Section',
+            'Roll number',
+            'Academic year',
+            'Term',
+            'Published assessments',
+            'Subjects',
+            'Obtained',
+            'Maximum',
+            'Average (%)',
+            'Grade',
+            'Attendance rate (%)',
+            'Transcript readiness',
+        ];
+        $exportRows = array_map(fn (array $row): array => [
+            $row['student_number'],
+            $row['student_name'],
+            $row['gender'],
+            $row['grade'],
+            $row['section'],
+            $row['roll_number'],
+            $row['academic_year'],
+            $row['academic_term'],
+            $row['assessments'],
+            $row['subjects'],
+            $row['obtained'],
+            $row['maximum'],
+            $row['average'],
+            $row['grade_label'],
+            $row['attendance_rate'],
+            $row['transcript_status'],
+        ], $rows);
+
+        $filters = array_filter([
+            'Academic year' => $year?->name ?? 'All academic years',
+            'Term' => $term?->name ?? 'Full academic year',
+            'Grade' => $request->filled('grade_level_id')
+                ? GradeLevel::query()->find($request->integer('grade_level_id'))?->name
+                : null,
+            'Section' => $request->filled('section_id')
+                ? Section::query()->with('gradeLevel')->find($request->integer('section_id'))
+                : null,
+            'Search' => trim((string) $request->string('q')) ?: null,
+        ], fn ($value) => filled($value));
+
+        if (($filters['Section'] ?? null) instanceof Section) {
+            $section = $filters['Section'];
+            $filters['Section'] = trim(($section->gradeLevel?->name ?? '').' '.$section->name);
+        }
+
+        if ($format === 'pdf') {
+            $pdf = Pdf::loadView('results.pdf.roster', [
+                'school' => $school,
+                'year' => $year,
+                'term' => $term,
+                'rows' => $rows,
+                'filters' => $filters,
+                'generatedAt' => now(),
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->download($baseName.'.pdf');
+        }
+
+        $contents = $xlsx->build($headers, $exportRows, 'Transcript roster');
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$baseName.'.xlsx"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    protected function filteredStudentsQuery(Request $request): Builder
+    {
         $query = Student::query()
             ->where('status', 'active')
             ->with(['activeEnrollment.gradeLevel', 'activeEnrollment.section']);
@@ -48,18 +182,7 @@ class ResultController extends Controller
             });
         }
 
-        $students = $query->orderBy('last_name')->orderBy('first_name')->paginate(25)->withQueryString();
-
-        $summaries = $students->getCollection()->mapWithKeys(fn (Student $student) => [
-            $student->id => $results->summary($student, $yearId, $termId),
-        ]);
-
-        return view('results.index', compact(
-            'students', 'summaries', 'years', 'terms', 'yearId', 'termId',
-        ) + [
-            'grades' => GradeLevel::query()->orderBy('level')->get(),
-            'sections' => Section::query()->with('gradeLevel')->orderBy('name')->get(),
-        ]);
+        return $query;
     }
 
     public function student(Request $request, Student $student, ResultService $results, PdfExportService $exports): View

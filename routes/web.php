@@ -312,6 +312,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/exams/{exam}/analysis', [ExamController::class, 'analysis'])->middleware('can:exams.item_analysis')->name('exams.analysis');
 
     Route::get('/results', [ResultController::class, 'index'])->middleware('can:results.view')->name('results.index');
+    Route::get('/results/roster/export', [ResultController::class, 'exportRoster'])->middleware(['can:results.view', 'throttle:exports'])->name('results.roster.export');
     Route::get('/results/students/{student}', [ResultController::class, 'student'])->middleware('can:results.view')->name('results.student');
     Route::get('/results/students/{student}/report-card', [ResultController::class, 'reportCard'])->middleware('can:results.view')->name('results.report-card');
     Route::get('/results/students/{student}/transcript', [ResultController::class, 'transcript'])->middleware('can:results.view')->name('results.transcript');

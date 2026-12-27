@@ -506,6 +506,62 @@ class AttendanceAnalysisTest extends TestCase
         $this->assertFalse($disabled['requires_followup']);
     }
 
+    public function test_attendance_report_pdf_export_supports_daily_weekly_monthly_and_custom_periods(): void
+    {
+        $this->seedAccessControl();
+        $fixture = $this->buildAttendanceFixture();
+        $admin = $this->userWithRole($fixture['school'], 'school_admin');
+
+        $cases = [
+            'daily' => [
+                'query' => ['period' => 'daily', 'date' => '2026-03-09'],
+                'from' => '2026-03-09',
+                'to' => '2026-03-09',
+                'total' => 2,
+            ],
+            'weekly' => [
+                'query' => ['period' => 'weekly', 'date' => '2026-03-11'],
+                'from' => '2026-03-09',
+                'to' => '2026-03-15',
+                'total' => 10,
+            ],
+            'monthly' => [
+                'query' => ['period' => 'monthly', 'month' => '2026-03'],
+                'from' => '2026-03-01',
+                'to' => '2026-03-31',
+                'total' => 10,
+            ],
+            'custom' => [
+                'query' => ['period' => 'custom', 'from' => '2026-03-11', 'to' => '2026-03-12'],
+                'from' => '2026-03-11',
+                'to' => '2026-03-12',
+                'total' => 4,
+            ],
+        ];
+
+        foreach ($cases as $period => $case) {
+            $report = $this->actingAs($admin)->get(route('attendance.reports', $case['query']));
+            $report->assertOk();
+            $report->assertViewHas('period', $period);
+            $report->assertViewHas('from', $case['from']);
+            $report->assertViewHas('to', $case['to']);
+            $report->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === $case['total']);
+
+            $pdf = $this->actingAs($admin)->get(route('attendance.reports.export', array_merge(
+                $case['query'],
+                ['format' => 'pdf'],
+            )));
+
+            $pdf->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('content-type'));
+            $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+            $this->assertStringContainsString(
+                'attendance-report-'.$case['from'].'-to-'.$case['to'].'.pdf',
+                (string) $pdf->headers->get('content-disposition'),
+            );
+        }
+    }
+
     public function test_attendance_report_exports_csv_and_pdf_and_rejects_unknown_formats(): void
     {
         $this->seedAccessControl();

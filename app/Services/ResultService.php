@@ -187,6 +187,65 @@ class ResultService
             ->all();
     }
 
+    /**
+     * Transcript-preparation roster rows for filtered active students.
+     *
+     * @param  iterable<int, Student>  $students
+     * @return array<int, array<string, mixed>>
+     */
+    public function rosterRows(
+        iterable $students,
+        ?AcademicYear $year,
+        ?AcademicTerm $term,
+        ?int $academicYearId = null,
+        ?int $academicTermId = null,
+    ): array {
+        $list = collect($students)
+            ->filter(fn ($student) => $student instanceof Student)
+            ->values();
+
+        if ($list->isEmpty()) {
+            return [];
+        }
+
+        $attendanceRates = $this->attendanceRatesForStudents(
+            $list->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            $year,
+        );
+
+        return $list->map(function (Student $student) use ($year, $term, $academicYearId, $academicTermId, $attendanceRates): array {
+            $summary = $this->summary($student, $academicYearId, $academicTermId);
+            $assessments = array_sum(array_map(
+                fn (array $row): int => count($row['exams']),
+                $summary['rows'],
+            ));
+            $ready = $summary['rows'] !== [] && $summary['average'] !== null;
+            $enrollment = $student->activeEnrollment;
+
+            return [
+                'student_id' => (int) $student->id,
+                'student_number' => $student->student_number,
+                'student_name' => $student->fullName(),
+                'gender' => $student->gender ? ucfirst((string) $student->gender) : null,
+                'grade' => $enrollment?->gradeLevel?->name,
+                'section' => $enrollment?->section?->name,
+                'roll_number' => $enrollment?->roll_number,
+                'academic_year' => $year?->name,
+                'academic_term' => $term?->name ?? 'Full academic year',
+                'subjects' => count($summary['rows']),
+                'assessments' => $assessments,
+                'obtained' => $summary['total_obtained'],
+                'maximum' => $summary['total_maximum'],
+                'average' => $summary['average'],
+                'grade_label' => $summary['grade']['grade'] ?? null,
+                'grade_remark' => $summary['grade']['remark'] ?? null,
+                'attendance_rate' => $attendanceRates[(int) $student->id] ?? null,
+                'transcript_ready' => $ready,
+                'transcript_status' => $ready ? 'Ready' : 'No published results',
+            ];
+        })->all();
+    }
+
     public function gradingScale(int $schoolId): ?GradingScale
     {
         return GradingScale::query()
