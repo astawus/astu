@@ -267,7 +267,8 @@ layouts, the parent results SVG chart, `public/assets/app.css`, `public/sw.js` (
 and `public/offline.html`, so existing databases need no migration and no seeder re-run -
 deploy the updated assets, views and code (and clear the old service-worker cache/update
 clients so `v2` precaches `assets/theme.js`). Pass 67 code commit `bacddfa` is pushed to
-`origin/main`; CI run pending.
+`origin/main`; CI run `52085426243` on commit `ffb8cb8` passed all four jobs including
+MariaDB 10.11.
 
 ### 2.6 Serve the application
 
@@ -574,13 +575,13 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`52077830154` on follow-up commit `58be45a` passed all four jobs including MariaDB 10.11,
-covering passes 63-66 after fixing a random academic-year collision in
-`OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69 classes; passes 64-66 changed
-no schema; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally
-for pass 63); feature pass 67 (code commit `bacddfa`, pushed to `origin/main`) has local
-suite **402 passed / 12922 assertions** across 70 classes with CI run pending and no schema
-change; prior verified run `51948576654` (commit `6cb7415`, feature pass 62 docs) passed
+`52085426243` on commit `ffb8cb8` (pass 67 code commit `bacddfa`) passed all four jobs
+including MariaDB 10.11 (local suite **402 passed / 12922 assertions** across 70 classes;
+passes 64-67 changed no schema; 34 migrations, 98 tables). Prior verified run `52077830154`
+on follow-up commit `58be45a` passed all four jobs covering passes 63-66 after fixing a
+random academic-year collision in `OnboardingAndEmptyStatesTest` (local suite 396/12550
+across 69 classes; fresh MariaDB 10.11 temporary database verified locally for pass 63);
+prior verified run `51948576654` (commit `6cb7415`, feature pass 62 docs) passed
 all four jobs for pass 62 (`tests` 376/11740 on SQLite, `database` MariaDB 10.11
 migrations/seeders + 376/11740, `lint`, `static`);
 previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four

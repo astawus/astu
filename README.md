@@ -615,13 +615,13 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `52077830154` on follow-up commit `58be45a` passed all four jobs including
-  MariaDB 10.11, covering passes 63-66 after fixing a random academic-year collision in
-  `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69 classes; 34 migrations, 98
-  tables; pass 63 migration verified on fresh MariaDB 10.11 temporary database; passes 64-66
-  changed no schema); feature pass 67 code commit `bacddfa` is pushed to `origin/main` with
-  local suite 402/12922 across 70 classes and no schema change (CI run pending); prior verified
-  run `51948576654` on commit `6cb7415` covered pass
+  verified run `52085426243` on commit `ffb8cb8` (pass 67 code commit `bacddfa`) passed all
+  four jobs including MariaDB 10.11 (local suite 402/12922 across 70 classes; 34 migrations,
+  98 tables; passes 64-67 changed no schema; pass 63 migration verified on fresh MariaDB 10.11
+  temporary database). Prior verified run `52077830154` on follow-up commit `58be45a` passed
+  all four jobs including MariaDB 10.11 covering passes 63-66 after fixing a random
+  academic-year collision in `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69
+  classes); prior verified run `51948576654` on commit `6cb7415` covered pass
   62 (376/11740 across 65 classes); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
   classes) and `51895385805` on commit `e179dd5` (feature pass 60;
@@ -794,10 +794,10 @@ absence SMS and email templates, the student number format and an audit row.
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (latest verified pass 66 run `52077830154`
-  on commit `58be45a`, all four jobs including MariaDB 10.11, local suite 396/12550 across
-  69 classes; pass 67 code commit `bacddfa` is pushed to `origin/main` with local suite
-  402/12922 across 70 classes and CI run pending; prior pass 62 run `51948576654` on
+  GitHub in `astawus/astu` and passes all jobs (latest verified pass 67 run `52085426243`
+  on commit `ffb8cb8`, code commit `bacddfa`, all four jobs including MariaDB 10.11, local
+  suite 402/12922 across 70 classes; prior pass 66 run `52077830154` on commit `58be45a`,
+  local suite 396/12550 across 69 classes; prior pass 62 run `51948576654` on
   commit `6cb7415`, tests 376/11740 on SQLite
   and MariaDB 10.11, `lint`, `static`; feature pass 55
   run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run

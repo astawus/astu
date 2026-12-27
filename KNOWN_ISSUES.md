@@ -1284,7 +1284,8 @@ The High items below are blocked external integrations, not regressions.
   CSS, public/auth/error/parent-portal dark pages, parent SVG chart, synthetic Chart.js
   defaults/instance refresh round-trip, keyboard activation, contrast and 375 px overflow,
   restoring the demo database baseline afterward. Pass 67 code commit `bacddfa` is pushed to
-  `origin/main` with CI run pending.
+  `origin/main` and CI run `52085426243` on commit `ffb8cb8` passed all four jobs including
+  MariaDB 10.11.
   Limits: physical-device and actual screen-reader verification of dark mode remains manual;
   manual WCAG/PDF audits (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52),
   real-volume tuning and restore drills remain outstanding.

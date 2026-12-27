@@ -85,11 +85,12 @@ authenticated HTML (cache `v2` precaches `assets/theme.js`).
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `52077830154`, pass 66 CI follow-up, commit `58be45a`,
-  all four jobs passed including MariaDB 10.11 after fixing a random academic-year collision
-  in `OnboardingAndEmptyStatesTest`; local SQLite suite 396/12550 across 69 classes at pass
-  66 and 402/12922 across 70 classes at pass 67 (code commit `bacddfa` pushed to
-  `origin/main`, CI run pending); 34 migrations, 98
+  (`astawus/astu`; latest verified run `52085426243`, pass 67, commit `ffb8cb8` (code commit
+  `bacddfa`), all four jobs passed including MariaDB 10.11; local SQLite suite 402/12922
+  across 70 classes at pass 67; prior verified run `52077830154`, pass 66 CI follow-up,
+  commit `58be45a`, all four jobs passed including MariaDB 10.11 after fixing a random
+  academic-year collision in `OnboardingAndEmptyStatesTest`, local SQLite suite 396/12550
+  across 69 classes at pass 66; 34 migrations, 98
   tables; passes 64-67 changed no schema; fresh MariaDB 10.11 temporary database verified
   locally for pass 63); prior verified run `51948576654`, pass 62, commit `6cb7415`,
   all four jobs passed; previous verified runs
@@ -1531,8 +1532,9 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   stored/system persistence, offline dark CSS, public/auth/error/parent-portal dark pages,
   parent SVG chart, synthetic Chart.js refresh, keyboard activation, contrast and 375 px
   overflow with the demo database baseline restored afterward. Code commit `bacddfa` is
-  pushed to `origin/main` with CI run pending; physical-device and actual screen-reader
-  verification remain manual.
+  pushed to `origin/main` and CI run `52085426243` on commit `ffb8cb8` passed all four jobs
+  including MariaDB 10.11; physical-device and actual screen-reader verification remain
+  manual.
 
 ## 12. Extension points
 

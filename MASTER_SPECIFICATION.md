@@ -2134,8 +2134,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   persistence/system fallback, offline dark CSS, public/auth/error/parent-portal dark pages,
   parent SVG chart, synthetic Chart.js defaults/instance refresh round-trip, keyboard
   activation, contrast and 375 px overflow with the demo DB baseline restored afterward.
-  Pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending;
-  physical-device and actual screen-reader verification remain manual.
+  Pass 67 code commit `bacddfa` is pushed to `origin/main` and CI run `52085426243` on
+  commit `ffb8cb8` passed all four jobs including MariaDB 10.11; physical-device and actual
+  screen-reader verification remain manual.
 
 ## 4. Non-functional requirements
 

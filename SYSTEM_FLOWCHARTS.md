@@ -1657,6 +1657,6 @@ system-theme persistence, offline dark CSS, public/auth/error/parent-portal dark
 parent SVG chart, synthetic Chart.js defaults/instance refresh round-trip, keyboard
 activation, contrast and 375 px overflow against the local demo database, restoring the
 pre-verification baseline; physical-device and actual screen-reader verification remain
-manual. Pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending (latest
-verified CI run `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11 for
-pass 66).
+manual. Pass 67 code commit `bacddfa` is pushed to `origin/main` and CI run `52085426243` on
+commit `ffb8cb8` passed all four jobs including MariaDB 10.11 (prior verified CI run
+`52077830154` on `58be45a` passed all four jobs for pass 66).

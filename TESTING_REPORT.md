@@ -2,7 +2,7 @@
 
 Last run: 2026-12-27 (feature pass 67 - dark mode polish, F-50)
 Command: `php artisan test --compact`
-Result: **402 passed, 12922 assertions, 0 failures** (70 classes, in-memory SQLite locally; pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending; latest CI run 52077830154 on commit `58be45a` passed all four jobs including MariaDB 10.11, covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **402 passed, 12922 assertions, 0 failures** (70 classes, in-memory SQLite locally; pass 67 code commit `bacddfa` and docs update `ffb8cb8` are pushed to `origin/main`; latest CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -750,7 +750,8 @@ vendor\bin\phpunit --filter=PromotionTest
   across 69 classes); the follow-up commit made the inactive academic year in
   `OnboardingAndEmptyStatesTest` explicit (`2019/2020`) so the random factory default cannot
   collide with `academicSetup()`. Pass 67 is locally verified at 402/12922 across 70 classes;
-  code commit `bacddfa` is pushed to `origin/main` with CI run pending.
+  code commit `bacddfa` is pushed to `origin/main` and CI run `52085426243` on commit
+  `ffb8cb8` passed all four jobs including MariaDB 10.11.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -868,7 +869,8 @@ vendor\bin\phpunit --filter=PromotionTest
   (**396 passed / 12550 assertions** across 69 classes on SQLite) and CI run `52077830154` on
   follow-up commit `58be45a` passed all four jobs including MariaDB 10.11; feature pass 67
   was verified locally at **402 passed / 12922 assertions** across 70 classes on SQLite
-  (code commit `bacddfa` pushed to `origin/main`; CI run pending); earlier runs retained their three-job
+  and CI run `52085426243` on commit `ffb8cb8` (code commit `bacddfa`) passed all four jobs
+  including MariaDB 10.11; earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty

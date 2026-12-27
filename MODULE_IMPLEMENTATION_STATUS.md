@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-27 (feature pass 67 - dark mode polish, F-50) - Test suite: `php artisan test --compact` **402 passed, 12922 assertions** across 70 classes on SQLite locally (pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending; latest CI run 52077830154 on commit `58be45a` passed all four jobs including MariaDB 10.11 covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 155 Blade views; 80 controllers
+Last verified: 2026-12-27 (feature pass 67 - dark mode polish, F-50) - Test suite: `php artisan test --compact` **402 passed, 12922 assertions** across 70 classes on SQLite locally (pass 67 code commit `bacddfa` and docs update `ffb8cb8` are pushed to `origin/main`; latest CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 155 Blade views; 80 controllers
 
 Status legend:
 
@@ -1090,8 +1090,8 @@ icon/meta updates, stored/system persistence, offline dark fallback, public/auth
 parent-portal dark rendering, parent SVG chart, synthetic Chart.js defaults/instance refresh
 round-trip, keyboard activation, contrast and 375 px overflow against the local demo
 database, restoring the pre-verification DB baseline. Pass 67 code commit `bacddfa` is
-pushed to `origin/main` with CI run pending; physical-device and actual screen-reader
-verification remain manual.
+pushed to `origin/main` and CI run `52085426243` on commit `ffb8cb8` passed all four jobs
+including MariaDB 10.11; physical-device and actual screen-reader verification remain manual.
 
 ### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -1541,7 +1541,8 @@ controllers; `DarkModeTest` 5/229, `AccessibilityTest` 18/2023, `PwaBaselineTest
 schedule/dependency/config/env changes; automated local Chrome verification of light/dark
 tokens, toggle persistence/system fallback, offline dark CSS, public/auth/error/parent-portal
 pages, SVG/Chart.js refresh, keyboard activation and 375 px overflow with demo DB restored
-afterward; code commit `bacddfa` pushed to `origin/main` with CI run pending).
+afterward; code commit `bacddfa` pushed to `origin/main` and CI run 52085426243 on commit
+`ffb8cb8` passed all four jobs including MariaDB 10.11).
 Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
 checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
 physical-device/touch/screen-reader checks, physical-device/screen-reader dark-mode checks

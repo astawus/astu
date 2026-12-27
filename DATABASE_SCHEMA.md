@@ -185,7 +185,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   HTML layouts, `public/assets/app.css`, `public/sw.js` (cache `v2`) and `public/offline.html`,
   and adds `DarkModeTest` only (still 34 migrations = 31 application + 3 framework, 98
   tables, 83 models, 37 factories, 89 permissions / 17 roles). Pass 67 code commit `bacddfa`
-  is pushed to `origin/main` with CI run pending. CI run
+  is pushed to `origin/main` and CI run 52085426243 on commit `ffb8cb8` passed all four jobs
+  including MariaDB 10.11. Prior CI run
   52077830154 on follow-up commit `58be45a` passed all four jobs including MariaDB 10.11
   covering passes 63-66 (the follow-up made `OnboardingAndEmptyStatesTest` use an explicit
   `2019/2020` inactive academic year to avoid a random factory collision; prior verified pass
