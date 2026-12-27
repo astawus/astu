@@ -77,6 +77,8 @@
 
     <form method="POST" action="{{ route('attendance.store') }}"
         data-attendance-form
+        data-bulk-form
+        data-bulk-kind="attendance"
         data-sync-url="{{ route('attendance.sync') }}"
         data-session-show-url="{{ route('attendance.sessions.show', ['session' => '__SESSION__']) }}"
         data-queue-scope="{{ $schoolId }}-{{ auth()->id() }}"
@@ -96,16 +98,47 @@
                     <button type="button" class="btn btn-sm btn-outline-danger" data-mark-all="absent">All absent</button>
                 </div>
             </div>
+            @unless ($session?->isLocked())
+                <div class="card-body iems-bulk-toolbar d-flex flex-wrap align-items-end gap-2">
+                    <div class="me-auto">
+                        <span class="fw-semibold small" data-bulk-count aria-live="polite">0 selected</span>
+                        <div class="small text-muted">Set a status or clear remarks for checked students, then save attendance.</div>
+                    </div>
+                    <div>
+                        <label class="form-label small mb-1" for="bulkAttendanceStatus">Status for selected</label>
+                        <select id="bulkAttendanceStatus" class="form-select form-select-sm" data-bulk-status-select aria-label="Status for selected students">
+                            @foreach ($statusOptions as $status)
+                                <option value="{{ $status }}">{{ ucfirst($status) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bulk-action="set-attendance-status" disabled>
+                        <i class="bi bi-check2-square me-1" aria-hidden="true"></i>Apply status
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk-action="clear-attendance-remarks" disabled>
+                        <i class="bi bi-eraser me-1" aria-hidden="true"></i>Clear remarks
+                    </button>
+                    <div class="small text-muted w-100" data-bulk-status role="status" aria-live="polite"></div>
+                </div>
+            @endunless
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
-                        <tr><th scope="col" class="iems-w-34pct">Student</th><th scope="col">Status</th><th scope="col" class="iems-w-28pct">Remarks</th></tr>
+                        <tr>
+                            @unless ($session?->isLocked())
+                                <th scope="col"><span class="visually-hidden">Select</span><input type="checkbox" class="form-check-input" data-bulk-select-all aria-label="Select all students"></th>
+                            @endunless
+                            <th scope="col" class="iems-w-34pct">Student</th><th scope="col">Status</th><th scope="col" class="iems-w-28pct">Remarks</th>
+                        </tr>
                     </thead>
                     <tbody>
                         @foreach ($roster as $enrollment)
                             @php($student = $enrollment->student)
                             @php($current = old('statuses.'.$student->id, $statuses[$student->id] ?? 'present'))
                             <tr>
+                                @unless ($session?->isLocked())
+                                    <td><input type="checkbox" class="form-check-input" data-bulk-select value="{{ $student->id }}" aria-label="Select {{ $student->fullName() }}"></td>
+                                @endunless
                                 <td>
                                     <div class="fw-semibold">{{ $student->fullName() }}</div>
                                     <small class="text-muted">{{ $student->student_number }}</small>

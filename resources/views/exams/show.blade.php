@@ -144,6 +144,8 @@
     </div>
 </div>
 
+@php($bulkEnabled = $canEditMarks && auth()->user()->hasPermission('exams.marks'))
+
 <div class="card mb-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Marks entry</span>
@@ -156,15 +158,44 @@
             @endif
         </div>
     </div>
-    <form method="POST" action="{{ route('exams.marks.store', $exam) }}">
+    <form method="POST" action="{{ route('exams.marks.store', $exam) }}" data-bulk-form data-bulk-kind="marks">
         @csrf
+        @if ($bulkEnabled && $roster->isNotEmpty())
+            <div class="card-body iems-bulk-toolbar d-flex flex-wrap align-items-end gap-2">
+                <div class="me-auto">
+                    <span class="fw-semibold small" data-bulk-count aria-live="polite">0 selected</span>
+                    <div class="small text-muted">Apply a value to the checked students, then save marks.</div>
+                </div>
+                <div>
+                    <label class="form-label small mb-1" for="bulkMarksValue">Score for selected</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" id="bulkMarksValue" class="form-control" step="any" inputmode="decimal" data-bulk-marks-input aria-label="Score for selected students">
+                        <button type="button" class="btn btn-outline-primary" data-bulk-action="set-marks" data-bulk-max="{{ (float) $exam->max_marks }}" disabled>Set score</button>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-bulk-action="mark-absent" disabled>
+                    <i class="bi bi-person-x me-1" aria-hidden="true"></i>Mark absent
+                </button>
+                <div class="small text-muted w-100" data-bulk-status role="status" aria-live="polite"></div>
+            </div>
+        @endif
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th scope="col">#</th><th scope="col">Student</th><th scope="col" class="iems-w-180">Marks (max {{ (float) $exam->max_marks }})</th><th scope="col" class="iems-w-120">Absent</th><th scope="col">Status</th></tr></thead>
+                <thead>
+                    <tr>
+                        @if ($bulkEnabled)
+                            <th scope="col"><span class="visually-hidden">Select</span><input type="checkbox" class="form-check-input" data-bulk-select-all aria-label="Select all students"></th>
+                        @endif
+                        <th scope="col">#</th><th scope="col">Student</th><th scope="col" class="iems-w-180">Marks (max {{ (float) $exam->max_marks }})</th><th scope="col" class="iems-w-120">Absent</th><th scope="col">Status</th>
+                    </tr>
+                </thead>
                 <tbody>
                     @forelse ($roster as $index => $student)
                         @php($mark = $marks[$student->id] ?? null)
                         <tr>
+                            @if ($bulkEnabled)
+                                <td><input type="checkbox" class="form-check-input" data-bulk-select value="{{ $student->id }}" aria-label="Select {{ $student->fullName() }}"></td>
+                            @endif
                             <td class="text-muted">{{ $index + 1 }}</td>
                             <td>
                                 <div class="fw-semibold">{{ $student->fullName() }}</div>
@@ -174,11 +205,11 @@
                                 <input type="number" step="0.01" min="0" max="{{ (float) $exam->max_marks }}"
                                        name="marks[{{ $student->id }}][marks]"
                                        value="{{ old('marks.'.$student->id.'.marks', $mark && ! $mark->is_absent ? (float) $mark->marks_obtained : '') }}"
-                                       class="form-control form-control-sm" aria-label="Marks for {{ $student->fullName() }}" @disabled(! $canEditMarks)>
+                                       class="form-control form-control-sm" aria-label="Marks for {{ $student->fullName() }}" data-bulk-marks-field @disabled(! $canEditMarks)>
                             </td>
                             <td>
                                 <div class="form-check">
-                                    <input type="checkbox" class="form-check-input" id="absent-{{ $student->id }}" name="marks[{{ $student->id }}][absent]" value="1" @checked(old('marks.'.$student->id.'.absent', $mark?->is_absent)) @disabled(! $canEditMarks)>
+                                    <input type="checkbox" class="form-check-input" id="absent-{{ $student->id }}" name="marks[{{ $student->id }}][absent]" value="1" data-bulk-absent-field @checked(old('marks.'.$student->id.'.absent', $mark?->is_absent)) @disabled(! $canEditMarks)>
                                     <label class="form-check-label small" for="absent-{{ $student->id }}">Absent</label>
                                 </div>
                             </td>
@@ -192,7 +223,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><x-empty-state icon="people">No active students in this section.</x-empty-state></td></tr>
+                        <tr><td colspan="{{ $bulkEnabled ? 6 : 5 }}"><x-empty-state icon="people">No active students in this section.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>

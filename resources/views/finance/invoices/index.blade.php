@@ -57,18 +57,47 @@
 </div>
 
 <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    @if ($canManage)
+        <form method="POST" action="{{ route('finance.invoices.bulk') }}" data-bulk-form data-bulk-kind="invoices" data-confirm="Update the due date for the selected invoices?">
+            @csrf
+    @endif
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Invoice register</span>
-        <span class="badge-soft blue">{{ $invoices->total() }}</span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if ($canManage)
+                <span class="small text-muted" data-bulk-count aria-live="polite">0 selected</span>
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div>
+                        <label class="form-label small mb-1" for="bulkInvoiceDueDate">Due date for selected</label>
+                        <input type="date" id="bulkInvoiceDueDate" name="due_date" value="{{ old('due_date') }}" min="{{ today()->toDateString() }}" class="form-control form-control-sm" required aria-label="Due date for selected invoices">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary" data-bulk-submit disabled>
+                        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Update due date
+                    </button>
+                </div>
+            @endif
+            <span class="badge-soft blue">{{ $invoices->total() }}</span>
+        </div>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th scope="col">Invoice</th><th scope="col">Student</th><th scope="col">Category</th><th scope="col" class="text-end">Amount</th><th scope="col" class="text-end">Paid</th><th scope="col" class="text-end">Balance</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-end"></th></tr>
+                <tr>
+                    @if ($canManage)
+                        <th scope="col"><span class="visually-hidden">Select</span><input type="checkbox" class="form-check-input" data-bulk-select-all aria-label="Select all invoices"></th>
+                    @endif
+                    <th scope="col">Invoice</th><th scope="col">Student</th><th scope="col">Category</th><th scope="col" class="text-end">Amount</th><th scope="col" class="text-end">Paid</th><th scope="col" class="text-end">Balance</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-end"></th>
+                </tr>
             </thead>
             <tbody>
                 @forelse ($invoices as $invoice)
+                    @php($eligibleForBulkDueDate = in_array($invoice->status, ['unpaid', 'partial'], true))
                     <tr>
+                        @if ($canManage)
+                            <td>
+                                <input type="checkbox" class="form-check-input" name="invoice_ids[]" value="{{ $invoice->id }}" data-bulk-select aria-label="Select invoice {{ $invoice->invoice_number }}" @disabled(! $eligibleForBulkDueDate) @if (! $eligibleForBulkDueDate) title="Only unpaid or partially paid invoices can have their due date updated" @endif>
+                            </td>
+                        @endif
                         <td>
                             <code>{{ $invoice->invoice_number }}</code>
                             <div class="small text-muted">{{ $invoice->description }}</div>
@@ -91,11 +120,14 @@
                         <td class="text-end"><a href="{{ route('finance.invoices.show', $invoice) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="9"><x-empty-state icon="receipt">No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</x-empty-state></td></tr>
+                    <tr><td colspan="{{ $canManage ? 10 : 9 }}"><x-empty-state icon="receipt">No invoices match this filter. Generate invoices from the fee structure screen or create one manually.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+    @if ($canManage)
+        </form>
+    @endif
     @if ($invoices->hasPages())
         <div class="card-body py-2">{{ $invoices->links() }}</div>
     @endif

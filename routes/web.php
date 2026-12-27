@@ -422,6 +422,7 @@ Route::middleware('auth')->group(function () {
     });
     Route::post('/finance/invoices', [InvoiceController::class, 'store'])->middleware('can:finance.manage')->name('finance.invoices.store');
     Route::post('/finance/invoices/generate', [InvoiceController::class, 'generate'])->middleware('can:finance.manage')->name('finance.invoices.generate');
+    Route::post('/finance/invoices/bulk', [InvoiceController::class, 'bulkUpdate'])->middleware('can:finance.manage')->name('finance.invoices.bulk');
     Route::post('/finance/invoices/{invoice}/payments', [PaymentController::class, 'store'])->middleware('can:finance.manage')->name('finance.payments.store');
     Route::post('/finance/payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware('can:finance.verify')->name('finance.payments.verify');
     Route::post('/finance/payments/{payment}/reject', [PaymentController::class, 'reject'])->middleware('can:finance.verify')->name('finance.payments.reject');

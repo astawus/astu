@@ -13,7 +13,10 @@ use App\Models\Student;
 use App\Services\FinanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class InvoiceController extends Controller
@@ -67,6 +70,7 @@ class InvoiceController extends Controller
             'grades' => GradeLevel::query()->orderBy('level')->get(),
             'categories' => self::CATEGORIES,
             'collectionRate' => $stats['billed'] > 0 ? round($stats['collected'] / $stats['billed'] * 100, 1) : null,
+            'canManage' => auth()->user()->hasPermission('finance.manage'),
         ]);
     }
 
@@ -169,5 +173,63 @@ class InvoiceController extends Controller
         }
 
         return back()->with('success', "{$result['created']} invoice(s) generated. {$result['skipped']} skipped because they already existed or the student was inactive.");
+    }
+
+    public function bulkUpdate(Request $request): RedirectResponse
+    {
+        $schoolId = $this->schoolId();
+
+        $data = $request->validate([
+            'invoice_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'invoice_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('invoices', 'id')->where('school_id', $schoolId),
+            ],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
+        ], [
+            'invoice_ids.required' => 'Select at least one invoice.',
+            'invoice_ids.min' => 'Select at least one invoice.',
+            'invoice_ids.max' => 'Select no more than 200 invoices at a time.',
+            'due_date.after_or_equal' => 'The due date cannot be earlier than today.',
+        ]);
+
+        $invoices = Invoice::query()
+            ->whereIn('id', $data['invoice_ids'])
+            ->orderBy('id')
+            ->get();
+
+        $blocked = $invoices->reject(fn (Invoice $invoice): bool => in_array($invoice->status, ['unpaid', 'partial'], true));
+
+        if ($blocked->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'invoice_ids' => 'Only unpaid or partially paid invoices can have their due date updated. Remove '.$blocked->count().' paid or cancelled invoice(s) from the selection.',
+            ]);
+        }
+
+        $dueDate = Carbon::parse($data['due_date'])->toDateString();
+
+        DB::transaction(function () use ($invoices, $dueDate): void {
+            foreach ($invoices as $invoice) {
+                $invoice->update(['due_date' => $dueDate]);
+            }
+        });
+
+        $this->audit(
+            'finance.invoices_bulk_due_date_updated',
+            null,
+            'Bulk invoice due date updated for '.$invoices->count().' invoice(s)',
+            new: [
+                'invoice_ids' => $invoices->pluck('id')->all(),
+                'invoice_numbers' => $invoices->pluck('invoice_number')->all(),
+                'due_date' => $dueDate,
+            ],
+        );
+
+        return back()->with(
+            'success',
+            $invoices->count().' invoice(s) due date updated to '.Carbon::parse($dueDate)->format('d M Y').'.',
+        );
     }
 }

@@ -301,6 +301,15 @@ main:focus, main:focus-visible { outline: none; }
 .progress { height: 6px; border-radius: 999px; }
 .progress-bar { border-radius: 999px; }
 
+.iems-bulk-toolbar {
+    border-bottom: 1px solid var(--iems-border);
+    background: #f8fafc;
+}
+
+.iems-bulk-toolbar .form-label {
+    margin-bottom: .2rem;
+}
+
 .table-responsive {
     border-radius: 10px;
     -webkit-overflow-scrolling: touch;

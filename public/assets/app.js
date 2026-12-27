@@ -55,6 +55,192 @@
         return message ? window.confirm(message) : true;
     }
 
+    function bulkSelection(form) {
+        return Array.from(form.querySelectorAll('[data-bulk-select]')).filter(function (input) {
+            return input instanceof HTMLInputElement && input.type === 'checkbox' && !input.disabled;
+        });
+    }
+
+    function selectedBulkInputs(form) {
+        return bulkSelection(form).filter(function (input) {
+            return input.checked;
+        });
+    }
+
+    function selectedBulkRows(form) {
+        return selectedBulkInputs(form).map(function (input) {
+            return input.closest('tr');
+        }).filter(function (row) {
+            return row !== null;
+        });
+    }
+
+    function announceBulkStatus(form, message) {
+        const status = form.querySelector('[data-bulk-status]');
+
+        if (status) {
+            status.textContent = message;
+        }
+    }
+
+    function updateBulkFormState(form) {
+        if (!form) {
+            return;
+        }
+
+        const all = bulkSelection(form);
+        const selected = selectedBulkInputs(form);
+        const master = form.querySelector('[data-bulk-select-all]');
+
+        if (master) {
+            master.disabled = all.length === 0;
+            master.checked = all.length > 0 && selected.length === all.length;
+            master.indeterminate = selected.length > 0 && selected.length < all.length;
+        }
+
+        const count = form.querySelector('[data-bulk-count]');
+
+        if (count) {
+            count.textContent = selected.length + ' selected';
+        }
+
+        form.querySelectorAll('[data-bulk-action], [data-bulk-submit]').forEach(function (button) {
+            button.disabled = selected.length === 0;
+        });
+    }
+
+    function handleBulkAction(button) {
+        const form = button.closest('[data-bulk-form]');
+
+        if (!form) {
+            return;
+        }
+
+        const kind = form.getAttribute('data-bulk-kind') || '';
+        const action = button.getAttribute('data-bulk-action') || '';
+        const rows = selectedBulkRows(form);
+
+        if (rows.length === 0) {
+            return;
+        }
+
+        if (kind === 'marks') {
+            if (action === 'set-marks') {
+                const input = form.querySelector('[data-bulk-marks-input]');
+                const raw = input ? input.value.trim() : '';
+                const value = Number(raw);
+                const max = Number(button.getAttribute('data-bulk-max') || (input ? input.max : ''));
+                const message = 'Enter a score between 0 and ' + max + '.';
+
+                if (raw === '' || !Number.isFinite(value) || value < 0 || (Number.isFinite(max) && value > max)) {
+                    if (input) {
+                        input.setCustomValidity(message);
+                        input.reportValidity();
+                    }
+                    announceBulkStatus(form, message);
+
+                    return;
+                }
+
+                if (input) {
+                    input.setCustomValidity('');
+                }
+
+                let applied = 0;
+
+                rows.forEach(function (row) {
+                    const marks = row.querySelector('[data-bulk-marks-field]');
+                    const absent = row.querySelector('[data-bulk-absent-field]');
+
+                    if (absent && !absent.disabled) {
+                        absent.checked = false;
+                    }
+                    if (marks && !marks.disabled) {
+                        marks.value = raw;
+                        marks.dispatchEvent(new Event('input', { bubbles: true }));
+                        marks.dispatchEvent(new Event('change', { bubbles: true }));
+                        applied++;
+                    }
+                });
+
+                announceBulkStatus(form, 'Score ' + raw + ' applied to ' + applied + ' selected student(s). Save marks to keep the changes.');
+
+                return;
+            }
+
+            if (action === 'mark-absent') {
+                let applied = 0;
+
+                rows.forEach(function (row) {
+                    const marks = row.querySelector('[data-bulk-marks-field]');
+                    const absentField = row.querySelector('[data-bulk-absent-field]');
+
+                    if (absentField && !absentField.disabled) {
+                        absentField.checked = true;
+                        absentField.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (marks && !marks.disabled) {
+                        marks.value = '';
+                        marks.dispatchEvent(new Event('input', { bubbles: true }));
+                        marks.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    applied++;
+                });
+
+                announceBulkStatus(
+                    form,
+                    'Marked ' + applied + ' selected student(s) absent. Save marks to keep the changes.',
+                );
+
+                return;
+            }
+        }
+
+        if (kind === 'attendance') {
+            if (action === 'set-attendance-status') {
+                const select = form.querySelector('[data-bulk-status-select]');
+                const status = select ? select.value : '';
+                let applied = 0;
+
+                rows.forEach(function (row) {
+                    const radio = Array.from(row.querySelectorAll('input[type="radio"][name^="statuses["]')).find(function (input) {
+                        return input.value === status && !input.disabled;
+                    });
+
+                    if (radio) {
+                        radio.checked = true;
+                        radio.dispatchEvent(new Event('change', { bubbles: true }));
+                        applied++;
+                    }
+                });
+
+                announceBulkStatus(
+                    form,
+                    'Status set to ' + status.charAt(0).toUpperCase() + status.slice(1) + ' for ' + applied + ' selected student(s). Save attendance to keep the changes.',
+                );
+
+                return;
+            }
+
+            if (action === 'clear-attendance-remarks') {
+                let applied = 0;
+
+                rows.forEach(function (row) {
+                    const remarks = row.querySelector('input[name^="remarks["]');
+
+                    if (remarks && !remarks.disabled) {
+                        remarks.value = '';
+                        remarks.dispatchEvent(new Event('input', { bubbles: true }));
+                        remarks.dispatchEvent(new Event('change', { bubbles: true }));
+                        applied++;
+                    }
+                });
+
+                announceBulkStatus(form, 'Remarks cleared for ' + applied + ' selected student(s). Save attendance to keep the changes.');
+            }
+        }
+    }
+
     document.addEventListener('click', function (event) {
         const target = event.target instanceof Element ? event.target : null;
 
@@ -89,12 +275,22 @@
 
         if (markAll) {
             const status = markAll.getAttribute('data-mark-all');
+            const scope = markAll.closest('form') || document;
 
-            document.querySelectorAll('input[type="radio"][value="' + status + '"]').forEach(function (input) {
-                if (!input.disabled) {
+            scope.querySelectorAll('input[type="radio"][name^="statuses["]').forEach(function (input) {
+                if (!input.disabled && input.value === status) {
                     input.checked = true;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             });
+
+            return;
+        }
+
+        const bulkAction = target.closest('[data-bulk-action]');
+
+        if (bulkAction) {
+            handleBulkAction(bulkAction);
 
             return;
         }
@@ -130,6 +326,27 @@
     document.addEventListener('change', function (event) {
         const control = event.target;
 
+        if (control instanceof HTMLInputElement && control.matches('[data-bulk-select-all]')) {
+            const form = control.closest('[data-bulk-form]');
+
+            if (form) {
+                bulkSelection(form).forEach(function (input) {
+                    if (!input.disabled) {
+                        input.checked = control.checked;
+                    }
+                });
+                updateBulkFormState(form);
+            }
+
+            return;
+        }
+
+        if (control instanceof HTMLInputElement && control.matches('[data-bulk-select]')) {
+            updateBulkFormState(control.closest('[data-bulk-form]'));
+
+            return;
+        }
+
         if (!(control instanceof HTMLSelectElement)) {
             return;
         }
@@ -145,6 +362,14 @@
             if (form && base !== '' && control.value !== '') {
                 form.action = base + '/' + encodeURIComponent(control.value) + '/refunds';
             }
+        }
+    });
+
+    document.addEventListener('input', function (event) {
+        const control = event.target;
+
+        if (control instanceof HTMLInputElement && control.matches('[data-bulk-marks-input]')) {
+            control.setCustomValidity('');
         }
     });
 
@@ -318,6 +543,7 @@
     function initEnhancements() {
         registerServiceWorker();
         enhanceResponsiveTables();
+        document.querySelectorAll('[data-bulk-form]').forEach(updateBulkFormState);
     }
 
     if (document.readyState === 'loading') {
