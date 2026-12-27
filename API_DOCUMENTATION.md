@@ -1229,9 +1229,10 @@ exercised marks staging + save persistence, attendance staging controls and invo
 due-date update + persistence with the demo database restored afterward; attendance save
 persistence is test-covered because the local demo DB had pending pass 63 attendance-sync
 migrations; physical-device/touch and actual screen-reader verification remain manual. Code
-commit `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not yet been run for
-pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
-pass 62).
+commit `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI fix commit `58be45a`
+(explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`) and CI run `52077830154`
+on `58be45a` passed all four jobs including MariaDB 10.11, covering pass 66 (prior verified
+pass 62 run `51948576654` on commit `6cb7415`).
 
 ## 9. Webhooks and callbacks
 

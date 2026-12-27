@@ -178,9 +178,11 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   /finance/invoices/bulk` (`Finance\InvoiceController@bulkUpdate`, `finance.manage`), updates
   `exams/show`, `attendance/mark` and `finance/invoices/index` plus `public/assets/app.js`/
   `app.css`, and adds `BulkActionsTest` only (still 34 migrations = 31 application + 3
-  framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). CI has not yet
-  been run for passes 63-66 (latest CI-verified run 51948576654 on commit `6cb7415` passed
-  all four jobs for pass 62).
+  framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). CI run
+  52077830154 on follow-up commit `58be45a` passed all four jobs including MariaDB 10.11
+  covering passes 63-66 (the follow-up made `OnboardingAndEmptyStatesTest` use an explicit
+  `2019/2020` inactive academic year to avoid a random factory collision; prior verified pass
+  62 run 51948576654 on commit `6cb7415`).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

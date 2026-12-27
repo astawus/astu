@@ -917,8 +917,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > attendance save persistence was covered by automated tests only because the local demo
 > database had pending pass 63 attendance-sync migrations, and physical-device/touch/actual
 > screen-reader verification remains manual. Code commit `0238a40`; passes 63-66 are pushed to
-> `origin/main`, CI has not yet been run for pass 66 (latest CI-verified run `51948576654` on
-> commit `6cb7415` passed all four jobs for pass 62).
+> `origin/main`; follow-up CI fix commit `58be45a` (`fix: make onboarding test academic year
+> unique`) and CI run `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11,
+> covering pass 66 (prior verified pass 62 run `51948576654` on commit `6cb7415`).
 >
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`

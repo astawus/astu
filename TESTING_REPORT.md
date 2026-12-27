@@ -2,7 +2,7 @@
 
 Last run: 2026-12-27 (feature pass 66 - bulk actions for marks, attendance and invoices, F-49)
 Command: `php artisan test --compact`
-Result: **396 passed, 12550 assertions, 0 failures** (69 classes, in-memory SQLite locally; CI has not yet been run for passes 63-66; latest CI-verified run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **396 passed, 12550 assertions, 0 failures** (69 classes, in-memory SQLite locally; CI run 52077830154 on commit `58be45a` passed all four jobs including MariaDB 10.11, covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -724,8 +724,11 @@ vendor\bin\phpunit --filter=PromotionTest
   by run 51942463574 (commit `d8da04c`), and for pass 62 by run 51948576654 (commit
   `6cb7415`); all passed all four jobs, with pass 60 recording `tests` 362/11032 SQLite and
   `database` 362/11032 MariaDB 10.11. Pass 64, pass 65 and pass 66 make no schema change
-  (still 34 migrations, 98 tables). Passes 63-66 have not yet been run in CI (local SQLite
-  396/12550 across 69 classes).
+  (still 34 migrations, 98 tables). CI run `52077830154` on commit `58be45a` passed all four
+  jobs including MariaDB 10.11, covering passes 63-66 (local SQLite 396/12550 across 69
+  classes); the follow-up commit made the inactive academic year in
+  `OnboardingAndEmptyStatesTest` explicit (`2019/2020`) so the random factory default cannot
+  collide with `academicSetup()`.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -839,9 +842,10 @@ vendor\bin\phpunit --filter=PromotionTest
   (**371 passed / 11425 assertions** across 64 classes on SQLite), and its CI fix commit
   `d8da04c` run `51942463574` passed all four jobs; feature pass 62 was verified locally
   (**376 passed / 11740 assertions** across 65 classes on SQLite) and CI run `51948576654`
-  (commit `6cb7415`) passed all four jobs; feature passes 63-66 were verified locally only
-  so far (**396 passed / 12550 assertions** across 69 classes on SQLite; CI not yet run for
-  these passes); earlier runs retained their three-job
+  (commit `6cb7415`) passed all four jobs; feature passes 63-66 were verified locally
+  (**396 passed / 12550 assertions** across 69 classes on SQLite) and CI run `52077830154` on
+  follow-up commit `58be45a` passed all four jobs including MariaDB 10.11; earlier runs
+  retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
   the repository's SHA-256 object format / Node 24, and `tests/Unit/.gitkeep` keeps the empty

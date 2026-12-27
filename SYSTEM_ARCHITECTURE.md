@@ -82,11 +82,12 @@ worker still never caches API responses or authenticated HTML.
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified run `51948576654`, pass 62, commit `6cb7415`, all four jobs
-  passed including MariaDB 10.11); pass 63, pass 64, pass 65 and pass 66 code/docs commits are
-  pushed to `origin/main` and CI has not yet been run for passes 63-66 (local SQLite suite
-  396/12550 across 69 classes; 34 migrations, 98 tables; passes 64-66 changed no schema; fresh MariaDB
-  10.11 temporary database verified locally for pass 63); previous verified runs
+  (`astawus/astu`; latest verified run `52077830154`, pass 66 CI follow-up, commit `58be45a`,
+  all four jobs passed including MariaDB 10.11 after fixing a random academic-year collision
+  in `OnboardingAndEmptyStatesTest`; local SQLite suite 396/12550 across 69 classes; 34
+  migrations, 98 tables; passes 64-66 changed no schema; fresh MariaDB 10.11 temporary database
+  verified locally for pass 63); prior verified run `51948576654`, pass 62, commit `6cb7415`,
+  all four jobs passed; previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix) and `51895385805` on commit `e179dd5`
   (feature pass 60, tests 362/11032 on SQLite and 362/11032 on MariaDB 10.11) passed all four
   jobs including MariaDB 10.11; previous
@@ -1497,9 +1498,10 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   seeded demo database, restoring the baseline afterward; attendance save persistence was
   covered by automated tests because the local demo database had pending pass 63
   attendance-sync migrations; physical-device/touch and actual screen-reader verification
-  remain manual. Code commit `0238a40`; passes 63-66 are pushed to `origin/main`, CI has not
-  yet been run for pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed
-  all four jobs for pass 62).
+  remain manual. Code commit `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI
+  fix commit `58be45a` (explicit `2019/2020` inactive academic year in
+  `OnboardingAndEmptyStatesTest`) and CI run `52077830154` on `58be45a` passed all four jobs
+  including MariaDB 10.11, covering pass 66.
 
 ## 12. Extension points
 

@@ -2072,9 +2072,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   seeded demo database, then restored the pre-verification baseline; attendance save
   persistence was covered by automated tests because the local demo database had pending pass
   63 attendance-sync migrations; physical-device/touch and actual screen-reader verification
-  remain manual. Code commit `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not
-  yet been run for pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed all
-  four jobs for pass 62).
+  remain manual. Code commit `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI
+  fix commit `58be45a` (explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`)
+  and CI run `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11, covering
+  pass 66 (prior verified pass 62 run `51948576654` on commit `6cb7415`).
 
 ## 4. Non-functional requirements
 

@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-27 (feature pass 66 - bulk actions for marks, attendance and invoices, F-49) - Test suite: `php artisan test --compact` **396 passed, 12550 assertions** across 69 classes on SQLite locally (CI has not yet been run for passes 63-66; latest CI-verified run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 153 Blade views; 80 controllers
+Last verified: 2026-12-27 (feature pass 66 - bulk actions for marks, attendance and invoices, F-49) - Test suite: `php artisan test --compact` **396 passed, 12550 assertions** across 69 classes on SQLite locally (CI run 52077830154 on commit `58be45a` passed all four jobs including MariaDB 10.11 covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 153 Blade views; 80 controllers
 
 Status legend:
 
@@ -1044,8 +1044,9 @@ controls and invoice bulk due-date update + persistence with the local demo data
 afterward; attendance save persistence is covered by automated tests because the local demo
 database had pending pass 63 attendance-sync migrations; physical-device/touch and actual
 screen-reader verification remain manual. Code commit `0238a40`; passes 63-66 are pushed to
-`origin/main`, CI has not yet been run for pass 66 (latest CI-verified run `51948576654` on
-commit `6cb7415` passed all four jobs for pass 62).
+`origin/main`; follow-up CI fix commit `58be45a` (`fix: make onboarding test academic year
+unique`, explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`) and CI run
+`52077830154` on `58be45a` passed all four jobs including MariaDB 10.11, covering pass 66.
 
 ### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -1483,7 +1484,9 @@ permissions, 17 roles, 83 models, 37 factories, 153 Blade views, 80 controllers;
 public/assets/app.js`, `view:cache`/`view:clear` and `git diff --check` clean; no schema/
 permission/role/schedule/dependency/config/env changes; automated local Chrome verification of
 marks staging + save, attendance staging controls and invoice bulk due-date update +
-persistence with demo database restored afterward). CI has not yet been run for passes 63-66.
+persistence with demo database restored afterward). CI run 52077830154 on follow-up commit
+`58be45a` passed all four jobs including MariaDB 10.11 covering passes 63-66 (the follow-up
+fixed a random factory academic-year collision in `OnboardingAndEmptyStatesTest`).
 Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
 checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
 physical-device/touch/screen-reader checks and manual WCAG/PDF audits still require manual

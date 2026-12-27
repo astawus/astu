@@ -573,11 +573,12 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `51948576654` passed all four jobs on commit `6cb7415` (pass 62; local suite
-  376/11740 across 65 classes); pass 63, pass 64, pass 65 and pass 66 code/docs commits are
-  pushed to `origin/main` and CI has not yet been run for these passes (local suite 396/12550 across
-  69 classes; 34 migrations, 98 tables; pass 63 migration verified on fresh MariaDB 10.11
-  temporary database; passes 64, 65 and 66 changed no schema); previous verified runs
+  verified run `52077830154` on follow-up commit `58be45a` passed all four jobs including
+  MariaDB 10.11, covering passes 63-66 after fixing a random academic-year collision in
+  `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69 classes; 34 migrations, 98
+  tables; pass 63 migration verified on fresh MariaDB 10.11 temporary database; passes 64, 65
+  and 66 changed no schema); prior verified run `51948576654` on commit `6cb7415` covered pass
+  62 (376/11740 across 65 classes); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
   classes) and `51895385805` on commit `e179dd5` (feature pass 60;
   `tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) passed all
@@ -746,9 +747,10 @@ absence SMS and email templates, the student number format and an audit row.
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (latest verified pass 62 run `51948576654`
-  on commit `6cb7415`, tests 376/11740 on SQLite and MariaDB 10.11, `lint`, `static`; passes
-  63-66 are pushed to `origin/main` with local suite 396/12550 across 69 classes and CI not yet run; feature pass 55
+  GitHub in `astawus/astu` and passes all jobs (latest verified pass 66 run `52077830154`
+  on commit `58be45a`, all four jobs including MariaDB 10.11, local suite 396/12550 across
+  69 classes; prior pass 62 run `51948576654` on commit `6cb7415`, tests 376/11740 on SQLite
+  and MariaDB 10.11, `lint`, `static`; feature pass 55
   run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
   `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run
   `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,

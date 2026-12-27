@@ -1246,8 +1246,10 @@ The High items below are blocked external integrations, not regressions.
   attendance staging controls and invoice bulk due-date update + persistence, then restored
   the local demo database baseline; attendance save persistence is covered by automated tests
   because the local demo DB had pending pass 63 attendance-sync migrations. Code commit
-  `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not yet been run for pass 66
-  (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
+  `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI fix commit `58be45a`
+  (explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`) and CI run
+  `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11, covering pass 66
+  (prior verified pass 62 run `51948576654` on commit `6cb7415`).
   Limits: attendance save persistence was not browser-verified locally due pending migrations,
   and physical-device/touch and actual screen-reader verification of bulk controls remains
   manual; manual WCAG/PDF audits (K-61/K-40), live provider credentials
