@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.theme-init')
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php($platformSettings = \App\Models\SystemSetting::values(['platform_name', 'maintenance_notice']))
     <title>@yield('title', 'Dashboard') · {{ ($platformSettings['platform_name'] ?? '') ?: config('app.name') }}</title>
@@ -33,6 +34,8 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
+                @include('partials.theme-toggle')
+
                 @php($unreadNotificationCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0)
                 <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-light position-relative" title="Notifications" aria-label="Notifications{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' unread' : '' }}">
                     <i class="bi bi-bell" aria-hidden="true"></i>

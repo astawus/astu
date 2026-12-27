@@ -5,12 +5,13 @@
     'use strict';
 
     const CACHE_PREFIX = 'iems-static-';
-    const CACHE_NAME = CACHE_PREFIX + 'v1';
+    const CACHE_NAME = CACHE_PREFIX + 'v2';
     const PRECACHE_PATHS = [
         'offline.html',
         'manifest.webmanifest',
         'assets/app.css',
         'assets/app.js',
+        'assets/theme.js',
         'assets/pwa/icon-192.png',
         'assets/pwa/icon-512.png',
         'assets/pwa/icon-maskable-512.png',

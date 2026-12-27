@@ -84,14 +84,14 @@
                             $percentage = $row['percentage'] !== null ? max(0, min(100, (float) $row['percentage'])) : 0;
                             $barWidth = round($percentage / 100 * $chartBarMax, 1);
                             $barY = 8 + ($index * $chartRowHeight);
-                            $barColor = $percentage >= 50 ? '#1f6f5c' : '#b42318';
+                            $barClass = $percentage >= 50 ? 'iems-svg-chart-good' : 'iems-svg-chart-bad';
                         @endphp
-                        <text x="0" y="{{ $barY + 13 }}" font-size="12" fill="#1f2d3d">{{ \Illuminate\Support\Str::limit($row['subject_name'], 22) }}</text>
-                        <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $chartBarMax }}" height="18" rx="3" fill="#e9eef5"></rect>
+                        <text x="0" y="{{ $barY + 13 }}" font-size="12" class="iems-svg-chart-label">{{ \Illuminate\Support\Str::limit($row['subject_name'], 22) }}</text>
+                        <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $chartBarMax }}" height="18" rx="3" class="iems-svg-chart-track"></rect>
                         @if ($row['percentage'] !== null)
-                            <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $barWidth }}" height="18" rx="3" fill="{{ $barColor }}"></rect>
+                            <rect x="{{ $chartLabelWidth }}" y="{{ $barY }}" width="{{ $barWidth }}" height="18" rx="3" class="{{ $barClass }}"></rect>
                         @endif
-                        <text x="632" y="{{ $barY + 13 }}" font-size="12" text-anchor="end" fill="#1f2d3d">{{ $row['percentage'] !== null ? number_format($row['percentage'], 1).'%' : '—' }}</text>
+                        <text x="632" y="{{ $barY + 13 }}" font-size="12" text-anchor="end" class="iems-svg-chart-label">{{ $row['percentage'] !== null ? number_format($row['percentage'], 1).'%' : '—' }}</text>
                     @endforeach
                 </svg>
             </div>

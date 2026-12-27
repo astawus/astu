@@ -68,6 +68,7 @@ class PwaBaselineTest extends TestCase
         $worker = File::get(public_path('sw.js'));
 
         $this->assertStringContainsString('CACHE_PREFIX', $worker);
+        $this->assertStringContainsString("const CACHE_NAME = CACHE_PREFIX + 'v2';", $worker);
         $this->assertStringContainsString('self.skipWaiting()', $worker);
         $this->assertStringContainsString('self.clients.claim()', $worker);
         $this->assertStringContainsString("request.method !== 'GET'", $worker);
@@ -86,6 +87,8 @@ class PwaBaselineTest extends TestCase
         $this->assertContains('offline.html', $precache);
         $this->assertContains('manifest.webmanifest', $precache);
         $this->assertContains('assets/app.css', $precache);
+        $this->assertContains('assets/app.js', $precache);
+        $this->assertContains('assets/theme.js', $precache);
         $this->assertContains('vendor/bootstrap/bootstrap.min.css', $precache);
 
         foreach ($precache as $path) {
@@ -196,6 +199,7 @@ class PwaBaselineTest extends TestCase
         foreach ([
             public_path('sw.js'),
             public_path('assets/app.js'),
+            public_path('assets/theme.js'),
             public_path('assets/iems-api-client.js'),
             public_path('assets/attendance-offline.js'),
         ] as $script) {

@@ -3,9 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.theme-init')
     <title>IEMS · Integrated Education Management System</title>
     <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/app.css') }}" rel="stylesheet">
     @include('partials.pwa')
 </head>
@@ -17,7 +18,8 @@
             <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white iems-mark-36"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
             <span class="iems-text-navy">IEMS</span>
         </a>
-        <div class="d-flex gap-2">
+        <div class="d-flex align-items-center gap-2">
+            @include('partials.theme-toggle')
             <a href="#schools" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex">Schools</a>
             <a href="{{ route('login') }}" class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in</a>
         </div>

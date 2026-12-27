@@ -669,6 +669,89 @@ class AccessibilityTest extends TestCase
         $this->assertContrastAtLeast($formBorder, $background, 3.0, 'Form control border on page background');
     }
 
+    public function test_dark_theme_palette_meets_wcag_aa_contrast_ratios(): void
+    {
+        $css = File::get(public_path('assets/app.css'));
+        $dark = $this->cssBlock($css, '[data-bs-theme="dark"]');
+        $white = '#ffffff';
+
+        $text = $this->cssVariableFromBlock($dark, 'iems-text');
+        $heading = $this->cssVariableFromBlock($dark, 'iems-heading');
+        $muted = $this->cssVariableFromBlock($dark, 'iems-muted');
+        $link = $this->cssVariableFromBlock($dark, 'iems-link');
+        $background = $this->cssVariableFromBlock($dark, 'iems-bg');
+        $surface = $this->cssVariableFromBlock($dark, 'iems-surface');
+        $surfaceAlt = $this->cssVariableFromBlock($dark, 'iems-surface-alt');
+        $tableHead = $this->cssVariableFromBlock($dark, 'iems-table-head-bg');
+        $formLabel = $this->cssVariableFromBlock($dark, 'iems-form-label');
+        $inputBorder = $this->cssVariableFromBlock($dark, 'iems-input-border');
+        $accent = $this->cssVariableFromBlock($dark, 'iems-accent');
+        $accentHover = $this->cssVariableFromBlock($dark, 'iems-accent-hover');
+
+        $this->assertContrastAtLeast($text, $surface, 4.5, 'Dark body text on surface');
+        $this->assertContrastAtLeast($text, $background, 4.5, 'Dark body text on page background');
+        $this->assertContrastAtLeast($heading, $surface, 4.5, 'Dark page title on surface');
+        $this->assertContrastAtLeast($heading, $background, 4.5, 'Dark page title on page background');
+        $this->assertContrastAtLeast($muted, $surface, 4.5, 'Dark muted text on surface');
+        $this->assertContrastAtLeast($muted, $surfaceAlt, 4.5, 'Dark muted text on alt surface');
+        $this->assertContrastAtLeast($muted, $background, 4.5, 'Dark muted text on page background');
+        $this->assertContrastAtLeast($muted, $tableHead, 4.5, 'Dark table header text');
+        $this->assertContrastAtLeast($link, $surface, 4.5, 'Dark link text on surface');
+        $this->assertContrastAtLeast($link, $surfaceAlt, 4.5, 'Dark link text on alt surface');
+        $this->assertContrastAtLeast($link, $background, 4.5, 'Dark link text on page background');
+        $this->assertContrastAtLeast($white, $accent, 4.5, 'Dark primary button text');
+        $this->assertContrastAtLeast($white, $accentHover, 4.5, 'Dark primary button hover text');
+        $this->assertContrastAtLeast($formLabel, $surface, 4.5, 'Dark form label on surface');
+        $this->assertContrastAtLeast($formLabel, $background, 4.5, 'Dark form label on page background');
+        $this->assertContrastAtLeast($inputBorder, $surface, 3.0, 'Dark form control border on surface');
+        $this->assertContrastAtLeast($inputBorder, $background, 3.0, 'Dark form control border on page background');
+        $this->assertContrastAtLeast(
+            $this->cssVariableFromBlock($dark, 'iems-avatar-color'),
+            $this->cssVariableFromBlock($dark, 'iems-avatar-bg'),
+            4.5,
+            'Dark avatar text'
+        );
+        $this->assertContrastAtLeast(
+            $this->cssVariableFromBlock($dark, 'iems-school-pill-color'),
+            $this->cssVariableFromBlock($dark, 'iems-school-pill-bg'),
+            4.5,
+            'Dark school pill text'
+        );
+        $this->assertContrastAtLeast(
+            $heading,
+            $this->cssVariableFromBlock($dark, 'iems-skip-bg'),
+            4.5,
+            'Dark skip link text'
+        );
+
+        $badges = [
+            'success' => 'Green badge',
+            'blue' => 'Blue badge',
+            'amber' => 'Amber badge',
+            'red' => 'Red badge',
+            'gray' => 'Gray badge',
+            'purple' => 'Purple badge',
+        ];
+
+        foreach ($badges as $name => $label) {
+            $this->assertContrastAtLeast(
+                $this->cssVariableFromBlock($dark, 'iems-'.$name.'-text'),
+                $this->cssVariableFromBlock($dark, 'iems-'.$name.'-bg'),
+                4.5,
+                'Dark '.$label
+            );
+        }
+
+        foreach (['primary', 'success', 'danger', 'warning', 'purple', 'muted'] as $chartColor) {
+            $this->assertContrastAtLeast(
+                $this->cssVariableFromBlock($dark, 'iems-chart-'.$chartColor),
+                $surface,
+                3.0,
+                'Dark chart '.$chartColor.' series'
+            );
+        }
+    }
+
     public function test_blade_views_label_modal_close_controls(): void
     {
         $closeButtons = 0;
@@ -765,6 +848,22 @@ class AccessibilityTest extends TestCase
     {
         $pattern = '/--'.preg_quote($name, '/').'\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/';
         $this->assertSame(1, preg_match($pattern, $css, $matches), 'Missing CSS variable --'.$name.'.');
+
+        return $matches[1];
+    }
+
+    private function cssBlock(string $css, string $selector): string
+    {
+        $pattern = '/(?:^|\})\s*'.preg_quote($selector, '/').'\s*\{([^}]*)\}/s';
+        $this->assertSame(1, preg_match($pattern, $css, $matches), 'Missing CSS block '.$selector.'.');
+
+        return $matches[1];
+    }
+
+    private function cssVariableFromBlock(string $block, string $name): string
+    {
+        $pattern = '/--'.preg_quote($name, '/').'\s*:\s*(#[0-9a-fA-F]{3,6})\s*;/';
+        $this->assertSame(1, preg_match($pattern, $block, $matches), 'Missing CSS variable --'.$name.' in block.');
 
         return $matches[1];
     }

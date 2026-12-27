@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.theme-init')
     <title>Sign in · {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
@@ -19,6 +20,7 @@
                 <h1 class="h6 fw-bold iems-text-navy mb-0">Integrated Education Management System</h1>
                 <small class="text-muted">One platform · Multiple schools</small>
             </div>
+            @include('partials.theme-toggle', ['class' => 'btn btn-sm btn-light ms-auto flex-shrink-0'])
         </div>
 
         @if ($errors->any())

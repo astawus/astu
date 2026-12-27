@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.theme-init')
     <title>Certificate verification - IEMS</title>
     <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
@@ -14,7 +15,10 @@
 <nav class="navbar navbar-expand-lg bg-white border-bottom" aria-label="Primary navigation">
     <div class="container py-2">
         <a class="navbar-brand fw-bold iems-text-navy" href="{{ route('public.home') }}"><i class="bi bi-mortarboard-fill me-1" aria-hidden="true"></i>IEMS</a>
-        <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Sign in</a>
+        <div class="d-flex align-items-center gap-2">
+            @include('partials.theme-toggle')
+            <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Sign in</a>
+        </div>
     </div>
 </nav>
 
