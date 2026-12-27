@@ -159,7 +159,12 @@ one school.
   grades/sections and subjects; `teachers.manage`; `students.create`; `finance.manage`;
   `timetable.manage`) and hides the dashboard card when no permitted step applies or all
   visible steps are complete. No seeder re-run is required (catalogue remains 89 permissions
-  / 17 roles).
+  / 17 roles). Pass 66 (bulk actions for marks, attendance and invoices, F-49) likewise adds
+  no permission, role, grant or route-catalogue change: the new web route `POST
+  /finance/invoices/bulk` (`finance.invoices.bulk`) reuses existing `finance.manage`, marks
+  bulk controls reuse `exams.marks`/editable-mark gating, and attendance bulk controls reuse
+  `attendance.mark`/unlocked-register gating; no seeder re-run is required (catalogue remains
+  89 permissions / 17 roles).
 
 ## 2. Role catalogue
 
@@ -420,7 +425,7 @@ only IDs present in the allowed-recipient list.
 | Browse/search physical library catalogue | `library.catalogue.index` | `lms.view` |
 | Manage physical library titles/copies, labels and copy status | `library.catalogue.manage`, `library.titles.store/destroy`, `library.copies.store/destroy/label/status`, `library.labels.pdf` | `library.catalogue.manage` |
 | Physical library circulation and renewals | `library.circulation.index/issue`, `library.loans.return`, `library.loans.renew` | `library.loans.manage` |
-| Create/generate invoices | `finance.invoices.*` | `finance.manage` |
+| Create/generate invoices | `finance.invoices.*`, `POST /finance/invoices/bulk` (`finance.invoices.bulk`, pass 66 bulk due-date update for 1-200 distinct same-school `unpaid`/`partial` invoices; atomic rejection of paid/cancelled rows, audit `finance.invoices_bulk_due_date_updated`, balances/statuses untouched) | `finance.manage` |
 | Manage fee types / fee structures | `finance.fee-types.*`, `finance.fee-structures.*` (`index/store/update/destroy`) | finance.manage (delete blocked by structures/invoices; pass 59 adds extended categories and effective dates) |
 | Manage fee exemptions | `finance.exemptions.index/store/toggle/destroy` (`GET/POST /finance/fee-exemptions`, toggle, delete) | finance.manage (pass 59; tenant-scoped, audited, never rewrites existing invoices) |
 | View finance reports | `finance.reports` (`GET /finance/reports`) | finance.reports (pass 59 exclusive revenue streams, refunds, discounts/scholarships, transactions, receipts, opt-in revenue shares; revenue-share configuration via `finance.configure` on `/finance/settings`) |
@@ -518,7 +523,12 @@ permission, role, grant or route: `<x-empty-state>` is presentation-only and
 `SchoolOnboardingService::checklist()` filters its seven setup steps using the existing
 `academic.manage`, `teachers.manage`, `students.create`, `finance.manage` and
 `timetable.manage` permissions (hiding the card when no permitted step remains), with no
-schema change and no seeder re-run required.
+schema change and no seeder re-run required. Pass 66 (bulk actions for marks, attendance and
+invoices, F-49) likewise adds no permission, role, grant or route-catalogue change: `POST
+/finance/invoices/bulk` (`finance.invoices.bulk`) reuses `finance.manage`, exam mark bulk
+controls are exposed only on editable marks for users with `exams.marks`, and attendance bulk
+controls only on unlocked registers under `attendance.mark`; no schema change and no seeder
+re-run required.
 
 ### REST/JSON API v1 (`/api/v1`)
 
@@ -569,6 +579,10 @@ required. Pass 65 also adds no permission, role, grant or route change: empty-st
 illustrations are presentation-only and the onboarding checklist is filtered by existing
 school permissions with no API effect; the SDK remains at 55 operations and no seeder re-run
 is required. See `API_DOCUMENTATION.md` §8-9.
+
+Pass 66 adds no permission, role or API change and one web route `POST /finance/invoices/bulk`
+under existing `finance.manage`; the browser SDK remains at 55 operations and no seeder re-run
+is required.
 
 ## 5. Adding or changing access
 

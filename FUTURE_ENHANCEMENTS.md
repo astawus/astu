@@ -883,6 +883,43 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
 > are school-defined reporting aids, not automatic decisions.
 >
+> Feature pass 66 (2026-12-27) delivered F-49 bulk actions for marks, attendance and
+> invoices: `resources/views/exams/show.blade.php` adds a `data-bulk-form`/`data-bulk-kind="marks"`
+> toolbar (selection count/status live regions, score input with `step="any"`, Set score using
+> `data-bulk-max`, Mark absent) and labelled per-student checkboxes only when `$canEditMarks`
+> and the user has `exams.marks` (published exams hide them); score staging clears Absent and
+> Mark absent stages absent with blank marks; existing `exams.marks.store` persists.
+> `resources/views/attendance/mark.blade.php` adds `data-bulk-form`/`data-bulk-kind="attendance"`
+> with status select, Apply status, Clear remarks and labelled checkboxes only on unlocked
+> registers; `data-mark-all` is scoped to the closest form and dispatches `change` events so
+> offline capture still tracks edits, and existing save/offline-sync persistence is unchanged.
+> `resources/views/finance/invoices/index.blade.php` adds a finance-manage bulk due-date form
+> (`data-confirm`, select-all + `invoice_ids[]` checkboxes, today-or-later due date, submit
+> disabled until selection; paid/cancelled rows disabled). New web route `POST
+> /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`) validates 1-200
+> distinct tenant-scoped IDs and a today-or-later date, rejects any selection containing
+> paid/cancelled invoices atomically, updates only `due_date` transactionally, audits
+> `finance.invoices_bulk_due_date_updated` and redirects back; balances/statuses are untouched.
+> `public/assets/app.js` adds `bulkSelection()` (excludes disabled), `selectedBulkInputs()`,
+> `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`,
+> `handleBulkAction()` with marks numeric range validation/`setCustomValidity` and attendance
+> radio/remark `input`/`change` dispatch, plus change/input/click/init wiring;
+> `public/assets/app.css` adds `.iems-bulk-toolbar` styles. New `BulkActionsTest` **4 tests /
+> 73 assertions**; full suite **396 tests / 12550 assertions** across 69 classes; **406 routes**
+> (348 web + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3
+> framework), 98 tables, 83 models, 37 factories, 153 Blade views, 80 controllers, 89
+> permissions, 17 roles and 9 schedules unchanged; no schema/permission/role/schedule/
+> dependency/config/env changes and no API v1/OpenAPI/SDK change (still 55 operations).
+> `vendor/bin/pint --dirty --format agent`, `node --check public/assets/app.js`,
+> `view:cache`/`view:clear` and `git diff --check` clean. Automated local Chrome (CDP)
+> verification covered marks staging + save persistence, attendance staging controls and
+> invoice bulk due-date update + persistence, with the local demo database restored afterward;
+> attendance save persistence was covered by automated tests only because the local demo
+> database had pending pass 63 attendance-sync migrations, and physical-device/touch/actual
+> screen-reader verification remains manual. Code commit `0238a40`; passes 63-66 are pushed to
+> `origin/main`, CI has not yet been run for pass 66 (latest CI-verified run `51948576654` on
+> commit `6cb7415` passed all four jobs for pass 62).
+>
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`
 > renders the shared inline SVG partial `resources/views/partials/empty-illustration.blade.php`
@@ -1234,7 +1271,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-46 | Accessibility baseline complete (passes 23-25) and custom CSS palette contrast hardened with regression tests (pass 45); full WCAG 2.1 AA manual audit and PDF/Bootstrap-state checks remain | Keyboard skip links/landmarks/focus/ARIA/labels/live regions; AA custom color palette delivered across layouts and Blade views; pass 24 added GET filter control labels, chart data-table alternatives and modal sidebar focus trapping; pass 25 labelled all 439 non-GET form controls including inline row/modal actions; pass 55 labels all 21 modal close buttons and adds PDF template contrast/print/semantic-table static checks; remaining manual WCAG 2.1 AA, screen-reader, PDF visual/accessibility and Bootstrap component-state gaps are tracked as K-61/K-40 |
 | F-47 | Mobile-first table patterns — **implemented in pass 64** | Wide data tables are hard on small screens. Pass 64 progressively enhances `.table-responsive` tables in `public/assets/app.js` (first-row `thead` labels copied to `tbody`/`tfoot` cells, `iems-mobile-table`, `tfoot`/empty-colspan handling, nested-table scoping, overflow-derived focusable `role="region"` scroll wrappers with derived `aria-label` on load/debounced resize, `data-no-mobile-table` opt-out); `public/assets/app.css` stacks labelled rows as cards below 768 px, visually hides `thead` for assistive technology and keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opt-out fallback; `academic/index`, `results/student` and `timetable/index` adjusted so all non-PDF web tables are wrapped. `ResponsiveTablesTest` 4/302 static/rendered-markup checks; no schema/route/permission/dependency/config/env changes; real-device visual/keyboard/screen-reader verification remains manual |
 | F-48 | Empty-state illustrations and onboarding checklist — **implemented in pass 65** | New school administrators need guidance. Pass 65 adds the anonymous `<x-empty-state>` Blade component with an inline SVG partial (10 decorative `aria-hidden` variants, no inline styles) and migrates all 122 legacy empty-state blocks across 90 Blade views to it; `public/assets/app.css` adds illustration/compact and onboarding checklist styles. `SchoolOnboardingService::checklist()` returns a school-scoped, permission-filtered 7-step setup checklist (current academic year, grades+sections, subjects, active teacher, active student, active fee structure, timetable session) rendered on the school dashboard only when accessible incomplete steps exist, with an accessible progress bar, completion markers and safe action links. `OnboardingAndEmptyStatesTest` 4/267 static/rendered-markup checks; 392/12467 full suite across 68 classes; no schema/route/permission/role/dependency/config/env changes; real browser/device visual/keyboard/assistive-technology verification remains manual |
-| F-49 | Bulk actions (marks, attendance, invoices) | Reduces repetitive work for large sections |
+| F-49 | Bulk actions (marks, attendance, invoices) — **implemented in pass 66** | Reduces repetitive work for large sections. Pass 66 adds client-side staged bulk actions inside the existing save forms: exam marks (select roster, set score or mark absent, existing save persists; hidden on published/locked exams) and attendance (select roster, apply status or clear remarks, existing save/offline sync persists; hidden on locked registers, `data-mark-all` scoped per form with change events), plus a server-side tenant-safe invoice register bulk due-date update (`POST /finance/invoices/bulk` under `finance.manage`, 1-200 distinct tenant IDs, today-or-later date, atomic rejection of paid/cancelled rows, transactional due-date-only update, audit `finance.invoices_bulk_due_date_updated`, disabled ineligible row checkboxes, confirmation prompt). `public/assets/app.js`/`app.css` add shared selection/count/indeterminate/toolbar helpers and `.iems-bulk-toolbar` styles. `BulkActionsTest` 4/73; full suite 396/12550 across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema/permission/role/dependency/config/env changes; automated local Chrome verified marks staging + save, attendance staging controls and invoice bulk due-date update + persistence; attendance save persistence covered by tests (local demo DB had pending pass 63 migrations), physical-device/touch and screen-reader checks remain manual |
 | F-50 | Dark mode polish | Bootstrap utilities support it; needs testing across views |
 
 ## 7. Suggested sequencing

@@ -172,8 +172,14 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   model, factory or permission/role change: it adds `SchoolOnboardingService`, the
   `components/empty-state`/`partials/empty-illustration` Blade views (153 Blade views),
   `public/assets/app.css` rules and tests only (still 34 migrations = 31 application + 3
+  framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). Pass 66 (bulk
+  actions for marks, attendance and invoices, F-49) likewise makes no schema, migration,
+  table, model, factory or permission/role change: it adds web route `POST
+  /finance/invoices/bulk` (`Finance\InvoiceController@bulkUpdate`, `finance.manage`), updates
+  `exams/show`, `attendance/mark` and `finance/invoices/index` plus `public/assets/app.js`/
+  `app.css`, and adds `BulkActionsTest` only (still 34 migrations = 31 application + 3
   framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). CI has not yet
-  been run for passes 63-65 (latest CI-verified run 51948576654 on commit `6cb7415` passed
+  been run for passes 63-66 (latest CI-verified run 51948576654 on commit `6cb7415` passed
   all four jobs for pass 62).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).

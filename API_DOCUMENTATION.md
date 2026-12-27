@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (347 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (348 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -25,6 +25,11 @@ IEMS exposes two HTTP interfaces:
    SVG illustrations and a permission-filtered school onboarding checklist on the school
    dashboard via `SchoolOnboardingService` (see §8.7).
 
+Pass 66 adds one web route, `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+`can:finance.manage`), for tenant-safe bulk invoice due-date updates and adds client-side
+staged bulk actions to exam marks, attendance and the invoice register; it changes no API v1
+route, schema, permission or role.
+
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
 `POST /payments/callback/{provider}`) and the CSP violation report collector
@@ -40,7 +45,7 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **405 routes** (347 web + 55 API v1 + 2 provider
+Authoritative non-vendor route totals: **406 routes** (348 web + 55 API v1 + 2 provider
 callbacks + 1 CSP report endpoint). Pass 63 added 1 web route `POST /attendance/sync`
 (`attendance.sync`, `can:attendance.mark`) and 1 API v1 route `POST /api/v1/attendance/sync`
 (`api.v1.attendance.sync`, `can:attendance.mark`) backed by shared `AttendanceSyncService` and
@@ -54,7 +59,10 @@ three Blade views (`academic/index`, `results/student`, `timetable/index`) and t
 changes no routes, schema, permissions or roles (still 405 routes, 34 migrations / 98
 tables, 89 permissions / 17 roles) and adds `SchoolOnboardingService`, the
 `components/empty-state` and `partials/empty-illustration` Blade views (153 Blade views),
-CSS and tests. Pass 62
+CSS and tests. Pass 66 adds 1 web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+`can:finance.manage`) and updates existing views/assets for bulk marks/attendance/invoice
+actions without changing API v1 routes, schema, permissions or roles (still 406 routes, 34
+migrations / 98 tables, 89 permissions / 17 roles, 55 OpenAPI/SDK operations). Pass 62
 added 7 web routes (`GET /analytics/monitoring`
 `analytics.monitoring` under `analytics.view`/`throttle:analytics`; `GET
 /platform/reports/monitoring` `platform.reports.monitoring` under
@@ -281,6 +289,10 @@ and adds only progressive mobile-table enhancement in `public/assets/app.js`/`ap
 65 likewise changes no web or API v1 route/payload, permission, role or schema (405 routes,
 89/17, 34 migrations / 98 tables) and adds only the server-rendered empty-state
 illustrations and school onboarding checklist described in §8.7.
+
+Pass 66 adds 1 web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+`can:finance.manage`) for bulk invoice due-date updates (406 routes, 89/17, 34 migrations / 98
+tables) and changes no API v1 route or payload (still 55 operations).
 
 ## 2. Authentication model
 
@@ -779,6 +791,7 @@ mutation records are audited (`library.loan_renewed`, `library.copy_status_chang
 | GET/POST | `/finance/invoices/create`, `/finance/invoices` | `finance.invoices.create/store` | finance.manage |
 | GET | `/finance/invoices/{invoice}` | `finance.invoices.show` | finance.view |
 | POST | `/finance/invoices/generate` | `finance.invoices.generate` | finance.manage |
+| POST | `/finance/invoices/bulk` | `finance.invoices.bulk` (pass 66; validates 1-200 distinct tenant-scoped `invoice_ids` and today-or-later `due_date`, atomically rejects paid/cancelled selections, updates only `due_date`, audits `finance.invoices_bulk_due_date_updated`) | finance.manage |
 | GET | `/finance/payments` | `finance.payments.index` | finance.view |
 | POST | `/finance/invoices/{invoice}/payments` | `finance.payments.store` | finance.manage |
 | POST | `/finance/payments/{payment}/verify` | `finance.payments.verify` | finance.verify |
@@ -1193,6 +1206,32 @@ Code commit `65ce53e` is local/unpushed and CI has not yet been run for pass 65 
 CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
 Rendered-markup/static tests only: real browser/device visual, keyboard and
 assistive-technology verification remains manual.
+
+Pass 66 adds no API v1 changes and one web route: `POST /finance/invoices/bulk`
+(`finance.invoices.bulk`, `can:finance.manage`) handled by `Finance\InvoiceController@bulkUpdate`
+for the invoice register bulk due-date form. Validation requires 1-200 distinct tenant-scoped
+`invoice_ids` and a today-or-later `due_date`; any selection containing a non-`unpaid`/`partial`
+invoice is rejected atomically with a validation error, only `due_date` is updated inside a
+transaction, and the action audits `finance.invoices_bulk_due_date_updated` before redirecting
+back. Exam marks and attendance bulk controls stage changes client-side inside their existing
+save forms (with live selection/status regions, labelled checkboxes, marks range validation and
+attendance `data-mark-all` scoped per form with change events; published/locked registers hide
+the bulk controls); existing save/offline-sync persistence is unchanged. `public/assets/app.js`
+adds `bulkSelection()`, `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`,
+`updateBulkFormState()`, `handleBulkAction()` and wiring; `public/assets/app.css` adds
+`.iems-bulk-toolbar` styles (no inline styles). `BulkActionsTest` **4 tests / 73 assertions**;
+full local suite **396 tests / 12550 assertions** across 69 classes; 406 routes (348 web + 55
+API v1 + 2 callbacks + 1 CSP report); 34 migrations / 98 tables; no OpenAPI/SDK operation
+changes (still 55 operations), no schema/permission/role/dependency/config/env changes.
+`vendor/bin/pint --dirty --format agent`, `node --check public/assets/app.js`, `view:cache`
+compiled/cleared and `git diff --check` clean. Automated local Chrome (CDP) verification
+exercised marks staging + save persistence, attendance staging controls and invoice bulk
+due-date update + persistence with the demo database restored afterward; attendance save
+persistence is test-covered because the local demo DB had pending pass 63 attendance-sync
+migrations; physical-device/touch and actual screen-reader verification remain manual. Code
+commit `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not yet been run for
+pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
+pass 62).
 
 ## 9. Webhooks and callbacks
 

@@ -110,12 +110,12 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (405 routes: 347 web + 55 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (406 routes: 348 web + 55 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
 - `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (392 tests / 12467 assertions / 68 test classes at last local verification).
+  should match it (396 tests / 12550 assertions / 69 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1212,6 +1212,46 @@ The High items below are blocked external integrations, not regressions.
   illustrations and onboarding checklist remains manual; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
   restore drills remain outstanding.
+
+- Feature pass 66 (2026-12-27) delivered F-49 bulk actions for marks, attendance and invoices:
+  marks (`resources/views/exams/show.blade.php`) and attendance
+  (`resources/views/attendance/mark.blade.php`) add `data-bulk-form`/`data-bulk-kind` toolbars
+  with live selection count/status regions, selection-aware Set score (`step="any"`,
+  `data-bulk-max` range validation via `setCustomValidity`) or Mark absent staging (no
+  misleading Clear action because blank marks are absent on save) and Apply status/Clear
+  remarks staging, plus labelled per-student checkboxes only on editable marks/unlocked
+  registers (published/locked states hide the bulk controls); existing save/offline-sync
+  persistence is unchanged, and `data-mark-all` is scoped to the closest form and dispatches
+  `change` events so offline capture tracks edits. The invoice register
+  (`resources/views/finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date
+  form (`data-confirm`, select-all and `invoice_ids[]` checkboxes, required today-or-later
+  due-date input, disabled-until-selected submit; paid/cancelled row checkboxes disabled)
+  posting to new web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+  `can:finance.manage`, `Finance\InvoiceController@bulkUpdate`), which validates 1-200 distinct
+  tenant-scoped IDs and a today-or-later `due_date`, atomically rejects selections containing
+  any non-`unpaid`/`partial` invoice, updates only `due_date` in a transaction, audits
+  `finance.invoices_bulk_due_date_updated` and redirects back with success; balances/statuses
+  are never recalculated or altered. `public/assets/app.js` adds `bulkSelection()` (excludes
+  disabled checkboxes), `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`,
+  `updateBulkFormState()`, `handleBulkAction()` and change/input/click/init wiring;
+  `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP unchanged).
+  New `BulkActionsTest` **4 tests / 73 assertions**; full suite **396 tests / 12550 assertions**
+  across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); 34
+  migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 153 Blade
+  views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no schema/
+  permission/role/schedule/dependency/config/env change and no API v1/OpenAPI/SDK change
+  (still 55 operations). `vendor/bin/pint --dirty --format agent`, `node --check
+  public/assets/app.js`, `view:cache` compiled/cleared, strict UTF-8 scan and `git diff --check`
+  clean. Automated local Chrome (CDP) verification exercised marks staging + save persistence,
+  attendance staging controls and invoice bulk due-date update + persistence, then restored
+  the local demo database baseline; attendance save persistence is covered by automated tests
+  because the local demo DB had pending pass 63 attendance-sync migrations. Code commit
+  `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not yet been run for pass 66
+  (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
+  Limits: attendance save persistence was not browser-verified locally due pending migrations,
+  and physical-device/touch and actual screen-reader verification of bulk controls remains
+  manual; manual WCAG/PDF audits (K-61/K-40), live provider credentials
+  (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

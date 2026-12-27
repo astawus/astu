@@ -11,7 +11,7 @@ discriminator; there is no per-tenant database or subdomain routing in this rele
 Browser (Blade + Bootstrap + Chart.js, PWA)  API client (Bearer token/SDK)    Provider callbacks (HMAC)
         │  HTTP (session auth, CSRF)                 │  /api/v1 JSON                   │  /sms/callback, /payments/callback
         ▼                                            ▼                                 ▼
-Laravel 13 ── routes/web.php (347) ── routes/api.php (55) ── callbacks (2) + CSP report (1) = 405 routes
+Laravel 13 ── routes/web.php (348) ── routes/api.php (55) ── callbacks (2) + CSP report (1) = 406 routes
         │
         ├── Global middleware: SecurityHeaders (per-request nonce CSP + browser hardening headers on every response, incl. API/callbacks/errors)
         ├── Web middleware: ResolveTenant → EnsurePasswordIsCurrent → EnsureTwoFactorEnrollment → auth/can gates → named throttles
@@ -30,9 +30,11 @@ SDK and an installable PWA static shell with an offline fallback, pass 63 adds
 attendance-only offline capture on the mark page with conflict-safe idempotent sync
 (`POST /attendance/sync`, `POST /api/v1/attendance/sync`), pass 64 adds progressive
 mobile-first stacked tables and overflow-derived focusable scroll regions in
-`public/assets/app.js`/`app.css`, and pass 65 adds the reusable server-rendered `<x-empty-state>`
-illustration component and permission-filtered school onboarding checklist; the service worker
-still never caches API responses or authenticated HTML.
+`public/assets/app.js`/`app.css`, pass 65 adds the reusable server-rendered `<x-empty-state>`
+illustration component and permission-filtered school onboarding checklist, and pass 66 adds
+client-side staged bulk-action toolbars for marks/attendance plus a server-side
+`Finance\InvoiceController@bulkUpdate` due-date endpoint for the invoice register; the service
+worker still never caches API responses or authenticated HTML.
 
 ## 2. Directory map
 
@@ -74,16 +76,16 @@ still never caches API responses or authenticated HTML.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 37 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`; 153 Blade views) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step |
-| `tests/Feature` | 68 test classes (392 tests / 12467 assertions; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`, and pass 66 adds bulk-action toolbars/checkboxes to `exams/show`, `attendance/mark` and `finance/invoices/index`; 153 Blade views) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step; pass 66 enhances `public/assets/app.js` (`bulkSelection`, `selectedBulkInputs`, `selectedBulkRows`, `announceBulkStatus`, `updateBulkFormState`, `handleBulkAction`, scoped `data-mark-all` with change events, bulk change/input/click/init wiring) and `public/assets/app.css` (`.iems-bulk-toolbar` styles, no inline styles) |
+| `tests/Feature` | 69 test classes (396 tests / 12550 assertions; pass 66 adds `BulkActionsTest` 4/73; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest verified run `51948576654`, pass 62, commit `6cb7415`, all four jobs
-  passed including MariaDB 10.11); pass 63, pass 64 and pass 65 code/docs commits are
-  local/unpushed and CI has not yet been run for passes 63-65 (local SQLite suite 392/12467
-  across 68 classes; 34 migrations, 98 tables; passes 64-65 changed no schema; fresh MariaDB
+  passed including MariaDB 10.11); pass 63, pass 64, pass 65 and pass 66 code/docs commits are
+  pushed to `origin/main` and CI has not yet been run for passes 63-66 (local SQLite suite
+  396/12550 across 69 classes; 34 migrations, 98 tables; passes 64-66 changed no schema; fresh MariaDB
   10.11 temporary database verified locally for pass 63); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix) and `51895385805` on commit `e179dd5`
   (feature pass 60, tests 362/11032 on SQLite and 362/11032 on MariaDB 10.11) passed all four
@@ -607,8 +609,11 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   inline styles); the onboarding checklist uses an accessible labelled progress bar
   (`role="progressbar"`, `aria-label="School setup progress"`, `aria-valuenow`/min/max),
   hidden decorative icons, visually hidden complete labels and action links with visually
-  hidden step names. Real-device visual/keyboard/assistive-technology verification of those
-  empty-state and checklist surfaces remains manual. Remaining
+  hidden step names. Pass 66 bulk-action toolbars expose labelled selection checkboxes
+  (including disabled paid/cancelled invoice rows), live selection/status regions and
+  keyboard-operable action/submit controls, hiding bulk controls on published/locked registers.
+  Real-device visual/keyboard/assistive-technology verification of those empty-state,
+  checklist and bulk-action surfaces remains manual. Remaining
   manual WCAG/contrast/colour-blind/screen-reader audit, Bootstrap component states outside
   `app.css` and PDF visual/accessibility limits are recorded as K-61/K-40.
 - PDFs are rendered with dompdf from Blade templates (report cards, transcripts,
@@ -1457,6 +1462,44 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   Static/rendered-markup tests only: real browser/device visual, keyboard and
   assistive-technology verification of empty-state illustrations and onboarding checklist
   remains manual.
+
+  Pass 66 implements F-49 bulk actions for marks, attendance and invoices. Exam marks
+  (`resources/views/exams/show.blade.php`) and attendance
+  (`resources/views/attendance/mark.blade.php`) wrap their existing save forms with
+  `data-bulk-form`/`data-bulk-kind`, live selection count/status regions, selection-aware
+  toolbars and labelled per-student checkboxes only on editable marks/unlocked registers;
+  published or locked registers hide the bulk controls. Marks stage Set score (helper input
+  with `step="any"`, `data-bulk-max` range validation; clears Absent) or Mark absent (stages
+  absent with blank marks; no misleading Clear action because blank marks are absent on save)
+  and existing `exams.marks.store` persists. Attendance stages Apply status (`$statusOptions`)
+  or Clear remarks; `data-mark-all` is scoped to the closest form and dispatches `change`
+  events on matched status radios so offline capture still tracks edits, and existing
+  save/offline-sync persistence is unchanged. The invoice register
+  (`resources/views/finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date
+  form (`data-confirm`, select-all and `invoice_ids[]`, required today-or-later date,
+  disabled-until-selected submit; paid/cancelled checkboxes disabled) posting to new web route
+  `POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`) handled by
+  `Finance\InvoiceController@bulkUpdate`, which validates 1-200 distinct tenant-scoped IDs and
+  a today-or-later `due_date`, atomically rejects selections containing non-`unpaid`/`partial`
+  invoices, updates only `due_date` transactionally, audits
+  `finance.invoices_bulk_due_date_updated` and redirects back; balances/statuses never change.
+  `public/assets/app.js` adds `bulkSelection()` (excludes disabled checkboxes),
+  `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`,
+  `handleBulkAction()` and wiring; `public/assets/app.css` adds `.iems-bulk-toolbar` styles
+  (no inline styles; CSP unchanged). New `BulkActionsTest` 4/73; full suite **396 tests / 12550
+  assertions** across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP
+  report); 34 migrations, 98 tables, 83 models, 37 factories, 153 Blade views, 80 controllers,
+  89 permissions, 17 roles and 9 schedules unchanged; no schema/permission/role/schedule/
+  dependency/config/env change and no API v1/OpenAPI/SDK change (still 55 operations). `pint`,
+  `node --check public/assets/app.js`, `view:cache`/`view:clear` and `git diff --check` clean.
+  Automated local Chrome (CDP) verification exercised marks staging + save persistence,
+  attendance staging controls and invoice bulk due-date update + persistence against the local
+  seeded demo database, restoring the baseline afterward; attendance save persistence was
+  covered by automated tests because the local demo database had pending pass 63
+  attendance-sync migrations; physical-device/touch and actual screen-reader verification
+  remain manual. Code commit `0238a40`; passes 63-66 are pushed to `origin/main`, CI has not
+  yet been run for pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed
+  all four jobs for pass 62).
 
 ## 12. Extension points
 

@@ -1523,3 +1523,71 @@ commit `65ce53e` is local/unpushed; CI has not yet been run for pass 65 (latest 
 `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static/rendered-markup
 tests only: real browser/device visual, keyboard and assistive-technology verification of
 empty-state illustrations and the onboarding checklist remains manual.
+
+## 44. Bulk actions for marks, attendance and invoices flow (F-49, pass 66)
+
+```mermaid
+flowchart TD
+    A[Editable exam marks form or unlocked attendance register] --> B[data-bulk-form + data-bulk-kind; live count/status regions; labelled checkboxes; bulkSelection excludes disabled]
+    B --> C{Selected rows?}
+    C -- no --> D[Master unchecked; count 0; action/submit disabled]
+    C -- yes --> E[Master indeterminate/checked; count text; action/submit enabled]
+    E --> F{Bulk kind}
+    F -- marks --> G[Set score: validate numeric range with data-bulk-max/setCustomValidity; stage value in checked rows and clear Absent]
+    F -- marks --> H[Mark absent: stage absent with blank marks; no separate Clear action]
+    G --> I[Existing Save marks POST exams.marks.store persists staged values]
+    H --> I
+    F -- attendance --> J[Apply status from statusOptions or Clear remarks; stage radios/remarks and dispatch input/change so offline capture tracks edits]
+    J --> K[Existing attendance save or attendance.sync/offline queue persists values; data-mark-all scoped to closest form]
+    F -- invoices --> L[finance.manage bulk due-date form with confirm; select unpaid/partial invoice_ids[] and today-or-later due_date]
+    L --> M[POST /finance/invoices/bulk finance.invoices.bulk can:finance.manage]
+    M --> N{Validate 1-200 distinct same-school ids + due_date >= today?}
+    N -- no --> O[Validation error; no changes]
+    N -- yes --> P{All selected invoices unpaid/partial?}
+    P -- no --> O
+    P -- yes --> Q[Transactional update of due_date only for selected invoices; balances/statuses untouched]
+    Q --> R[Audit finance.invoices_bulk_due_date_updated; redirect back with success]
+    S[Published/locked exam or locked attendance register] --> T[Bulk controls hidden; save/persistence remains gated as before]
+```
+
+Pass 66 implements F-49 without schema, migration, model, factory, permission, role, schedule,
+dependency, config or env changes. Exam marks (`resources/views/exams/show.blade.php`) and
+attendance (`resources/views/attendance/mark.blade.php`) wrap their existing save forms with
+`data-bulk-form`/`data-bulk-kind`, live selection count/status regions, selection-aware
+toolbars and labelled per-student checkboxes only when `$canEditMarks`/`exams.marks` or the
+attendance register is unlocked; published/locked registers hide the bulk controls. Marks
+stage Set score (helper score input with `step="any"`, range validation via `data-bulk-max` and
+`setCustomValidity`; clears Absent) or Mark absent (stages absent with blank marks; blank
+marks are already absent on save, so there is no misleading Clear action), and existing
+`exams.marks.store` persists. Attendance stages Apply status (`$statusOptions`) or Clear
+remarks; `data-mark-all` is scoped to the closest form and dispatches `change` events on
+matched status radios so offline capture still tracks edits, and existing save/offline-sync
+persistence is unchanged. The invoice register (`resources/views/finance/invoices/index.blade.php`)
+adds a `finance.manage` bulk due-date form (`data-confirm`, select-all + `invoice_ids[]`,
+required today-or-later date, submit disabled until selection; paid/cancelled checkboxes
+disabled) posting to new web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+`can:finance.manage`) handled by `Finance\InvoiceController@bulkUpdate`, which validates 1-200
+distinct tenant-scoped IDs and a today-or-later `due_date`, rejects any selection containing
+a non-`unpaid`/`partial` invoice atomically with a validation error, updates only `due_date`
+inside a transaction, audits `finance.invoices_bulk_due_date_updated` with IDs/numbers/new date
+and redirects back with success; balances/statuses never change. `public/assets/app.js` adds
+`bulkSelection()` (excludes disabled checkboxes), `selectedBulkInputs()`, `selectedBulkRows()`,
+`announceBulkStatus()`, `updateBulkFormState()`, `handleBulkAction()` and change/input/click/
+init wiring; `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP
+unchanged). New `BulkActionsTest` **4 tests / 73 assertions** covers invoice bulk due-date
+updates/permissions/tenant isolation/validation/audit, rendered controls on editable
+marks/unlocked attendance/finance-manage invoice registers, locked/published hiding, disabled
+paid-invoice checkbox and static JS/CSS hooks. Full suite **396 tests / 12550 assertions**
+across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); 34
+migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 153 Blade
+views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no API v1/OpenAPI/
+SDK change (still 55 operations). `vendor/bin/pint --dirty --format agent`, `node --check
+public/assets/app.js`, `view:cache`/`view:clear`, strict UTF-8 scan and `git diff --check`
+clean. Automated local Chrome (CDP) verification exercised marks staging + save persistence,
+attendance staging controls and invoice bulk due-date update + persistence against the local
+seeded demo database, restoring the baseline afterward; attendance save persistence was
+covered by automated tests because the local demo database had pending pass 63 attendance-sync
+migrations; physical-device/touch and actual screen-reader verification remain manual. Code
+commit `0238a40`; passes 63-66 are pushed to `origin/main` and CI has not yet been run for
+pass 66 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
+pass 62).

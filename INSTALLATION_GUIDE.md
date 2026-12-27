@@ -244,7 +244,14 @@ framework, 98 tables, 89 permissions, 17 roles); it adds
 and `resources/views/partials/empty-illustration.blade.php` (153 Blade views), updates
 `DashboardController`, `dashboard/school`, 90 Blade views and `public/assets/app.css`, so
 existing databases need no migration and no seeder re-run — deploy the updated assets,
-views and code. Passes 63-65 are local/unpushed and CI has not yet been run for them.
+views and code. Pass 66 (bulk actions for marks, attendance and invoices, F-49) makes no
+migration, schema, permission/role, dependency or config/env change (still 34 migrations = 31
+application + 3 framework, 98 tables, 89 permissions, 17 roles); it adds web route `POST
+/finance/invoices/bulk` (`Finance\InvoiceController@bulkUpdate`, `finance.manage`) and updates
+`exams/show`, `attendance/mark`, `finance/invoices/index` and existing `public/assets/app.js`/
+`app.css`, so existing databases need no migration and no seeder re-run - deploy the updated
+assets, views and code. Passes 63-66 are pushed to `origin/main` and CI has not yet been run
+for them.
 
 ### 2.6 Serve the application
 
@@ -285,6 +292,11 @@ file or build step either: empty-state illustrations (inline SVG in Blade) and t
 school onboarding checklist are server-rendered and styled by existing
 `public/assets/app.css`; real browser/device visual, keyboard and assistive-technology
 verification of the illustrations and checklist remains manual (see §6).
+
+Pass 66 adds no new front-end file or build step either: bulk-action toolbars/checkboxes are
+server-rendered in existing Blade views and enhanced by existing `public/assets/app.js`/
+`app.css`, while the invoice bulk due-date form posts to the new web route; physical-device/
+touch and actual screen-reader verification of bulk controls remains manual (see section 6).
 
 ### 2.7 Run the queue worker
 
@@ -470,8 +482,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 392 passed / 12467 assertions (68 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 405 routes (347 web + 55 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 396 passed / 12550 assertions (69 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
 C:\xampp\php\php.exe artisan view:cache
@@ -515,8 +527,17 @@ confirm the card disappears when all steps are complete. Open representative emp
 illustrations render with `aria-hidden` semantics, no inline styles and no layout breakage.
 `OnboardingAndEmptyStatesTest` covers service/dashboard behaviour and static/rendered markup
 only, so real browser/device visual, keyboard and assistive-technology verification remains
-a manual item. Manual WCAG/PDF audits (K-61/K-40) and live provider credentials
-remain outstanding.
+a manual item. Manual pass 66 bulk-action check: open an editable exam marks page and an
+unlocked attendance register, select students and confirm live selection count/status,
+Set score/Mark absent and Apply status/Clear remarks staging, locked/published hiding and
+save persistence (including offline queue tracking where applicable); open `/finance/invoices`
+as a `finance.manage` user, confirm paid/cancelled checkboxes are disabled, select open
+invoices, set a today-or-later due date with confirmation and confirm persisted due dates,
+unchanged balances/statuses and the `finance.invoices_bulk_due_date_updated` audit row;
+confirm non-finance roles see no bulk form and receive 403 on `POST /finance/invoices/bulk`.
+Automated tests and local Chrome cover core staging/persistence; physical-device/touch and
+actual screen-reader verification remain manual. Manual WCAG/PDF audits (K-61/K-40) and live
+provider credentials remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
@@ -529,10 +550,10 @@ agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
 `51948576654` (commit `6cb7415`, feature pass 62 docs) passed all four jobs for pass 62
 (`tests` 376/11740 on SQLite, `database` MariaDB 10.11 migrations/seeders + 376/11740, `lint`,
-`static`); pass 63, pass 64 and pass 65 commits are local/unpushed and CI has not yet been
-run for passes 63-65 (local suite 392/12467 across 68 classes; passes 64-65 changed no
-schema; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally
-for pass 63);
+`static`); pass 63, pass 64, pass 65 and pass 66 commits are pushed to `origin/main` and CI
+has not yet been run for passes 63-66 (local suite 396/12550 across 69 classes; passes 64-66
+changed no schema; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary database verified
+locally for pass 63);
 previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
 jobs (`tests` 331/9994 on SQLite, `database` MariaDB 10.11 migrations/seeders + 331/9994, `lint`,
 `static`); previous feature pass 54 run `51546954713` (commit `dc6f0ca`) passed all four

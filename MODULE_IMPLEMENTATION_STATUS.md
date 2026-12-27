@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-26 (feature pass 65 - empty-state illustrations and onboarding checklist, F-48) - Test suite: `php artisan test --compact` **392 passed, 12467 assertions** across 68 classes on SQLite locally (CI has not yet been run for passes 63-65; latest CI-verified run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 405 routes (347 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 153 Blade views; 80 controllers
+Last verified: 2026-12-27 (feature pass 66 - bulk actions for marks, attendance and invoices, F-49) - Test suite: `php artisan test --compact` **396 passed, 12550 assertions** across 69 classes on SQLite locally (CI has not yet been run for passes 63-66; latest CI-verified run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 406 routes (348 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 34 migrations (31 application + 3 framework); 98 tables; 89 permissions; 17 roles; 83 models; 37 factories; 153 Blade views; 80 controllers
 
 Status legend:
 
@@ -114,6 +114,7 @@ Status legend:
 | 92 | Offline attendance capture and conflict-safe sync (F-24, pass 63) | **Verified** | New migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` adds `attendance_sessions.revision` (unsignedInteger default 1 after `status`) and creates `attendance_sync_submissions` (school_id FK cascade, nullable user_id FK null on delete, idempotency_key 100, payload_hash 64, nullable attendance_session_id FK null on delete, http_status, result_status 20, nullable conflict_code 40, nullable JSON response_payload, timestamps, unique `(school_id, idempotency_key)`, index `(school_id, created_at)`; 34 migrations = 31 app + 3 framework, 98 tables). New `AttendanceSyncSubmission` model (`STATUS_APPLIED`, `STATUS_CONFLICT`) and `AttendanceSyncService` shared by `POST /attendance/sync` (`attendance.sync`, `can:attendance.mark`) and `POST /api/v1/attendance/sync` (`api.v1.attendance.sync`, `can:attendance.mark`): normalizes statuses, SHA-256 hashes canonical section/subject/date/label/base_revision/base_session_id + sorted statuses/remarks, serializes per key and per `(school, section, subject, date)` with cache locks, replays matching same-user/same-payload prior results as HTTP 200 `status=replayed`/`replayed=true`, and returns HTTP 409 conflict codes `session_locked`, `session_changed`, `roster_changed` or `idempotency_conflict` with `base_revision`/`server_revision`/`server_session` (conflict submissions retained; 422 validation failures not persisted so keys can be corrected/reused). Applied submissions create/update the session in a transaction with `revision` increment, upsert records, cancel pending absence alerts when absent is corrected, queue alerts after the transaction via `AttendanceAlertService::queueForSession()` and audit `attendance.synced`; conflicts audit `attendance.sync_conflict`. Unprivileged teachers require a matching teacher profile and section/subject assignment (403 otherwise); privileged section-wide marking is inferred from `attendance.approve`, `attendance.lock` or `school.settings.manage`; missing current academic year, ungraded section or foreign-school students return 422. New `AttendanceSyncRequest` validates key regex/length, non-negative base_revision, optional base_session_id, same-school section/subject, date not after today, label ≤40, remarks ≤255, required non-empty valid statuses, and 403 without tenant context. Web store/lock/approved correction review increment session revision; `AttendanceSessionPresenter::detail()` provides the canonical session payload including `revision` for API and sync responses. Mark page adds offline capture card (connection badge/status, queue list/empty state, conflict alert, live regions, hidden base_revision/base_session_id, data hooks) and external `public/assets/attendance-offline.js` (`localStorage` key `iems.attendance.queue.v1.<school>-<user>`; intercepts submit, queues offline or on network/5xx/auth failure, flushes on `online`/load, updates revision/session after sync, redirects to session page after immediate online save, retains conflict/failed entries with explicit discard action; locked registers hide offline UI and disable queue init). Service worker still never caches API/authenticated HTML, and real browser PWA/offline behavior requires manual verification. OpenAPI adds 55th operation + sync/conflict schemas; SDK adds `attendanceSync` (55 operations). New `AttendanceOfflineSyncTest` **8 tests / 107 assertions**; `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66, `PwaBaselineTest` 5/94; no new permissions/roles/schedules/dependencies/config/env keys |
 | 93 | Mobile-first table patterns (F-47, pass 64) | **Verified** | `public/assets/app.js` adds progressive responsive-table enhancement in `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`: `.table-responsive` tables (except `data-no-mobile-table`) read first `thead tr` labels into `tbody`/`tfoot` cell `data-label` attributes, gain `iems-mobile-table`, skip empty/colspan cells, mark single-cell colspan rows `iems-mobile-empty`, and scope rows to their own table for independent nested tables. `syncScrollableRegions()` adds `tabindex="0"`/`role="region"`/derived `aria-label` only to horizontally overflowing wrappers and removes them when overflow ends, running on load and debounced resize with service-worker init. `public/assets/app.css` stacks labelled rows as cards at `@media (max-width: 767.98px)`, visually hides `thead` for assistive technology, handles `tfoot`/empty rows/controls, and keeps touch scrolling, thin scrollbar and focus-visible outline on `.table-responsive` as non-JS/opt-out fallback. `academic/index` wraps the grading-scale table, `results/student` wraps the nested per-exam detail table, and `timetable/index` opts out with `data-no-mobile-table`; all non-PDF web Blade tables are wrapped. New `ResponsiveTablesTest` **4 tests / 302 assertions**; full suite 388/12192 across 67 classes; no route/schema/permission/role/schedule/dependency/config/env changes; CSS/JS static and rendered-markup tests only, real-device visual/keyboard/screen-reader verification remains manual |
 | 94 | Empty-state illustrations and onboarding checklist (F-48, pass 65) | **Verified** | New anonymous Blade component `resources/views/components/empty-state.blade.php` (`icon`, `title`, `message`, `variant`, `compact` props) with shared inline SVG partial `resources/views/partials/empty-illustration.blade.php` providing 10 decorative variants (`students`, `calendar`, `finance`, `exams`, `courses`, `messages`, `platform`, `security`, `library`, `generic`) and mapping common Bootstrap icon names to variants. Illustration wrapper `aria-hidden="true"`, SVG `role="presentation"`/`focusable="false"`/`aria-hidden="true"`, no inline styles; all 122 legacy `<div class="empty-state">` blocks across 90 Blade views migrated to `<x-empty-state>` with no raw legacy markup remaining. `public/assets/app.css` adds empty-state illustration/title/message/action/compact, compact table/list-group sizing and onboarding checklist card/step/progress styles (CSP unchanged). New `SchoolOnboardingService::checklist(School $school, User $user)` returns a school-scoped, permission-filtered 7-step setup checklist (`academic_year` current year, `academic_structure` grades/sections, `subjects`, active `teachers`, active `students`, active `fees` structure, `timetable` session) using `academic.manage`/`teachers.manage`/`students.create`/`finance.manage`/`timetable.manage`, with `visible` (`total > 0 && completed < total`), `completed`, `total`, rounded `percent`, 5%-stepped `width` and safe step data. `DashboardController::school()` passes `$onboardingChecklist` to `dashboard/school.blade.php`, which renders the checklist card at the top only when visible with an accessible progress bar (`role="progressbar"`, `aria-label="School setup progress"`, `aria-valuenow`/min/max), completion icons, visually hidden complete/action labels and `Open` action links only for incomplete steps; `principal` sees no checklist and `finance_officer` sees only the fee step. New `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**; full suite 392/12467 across 68 classes; 153 Blade views (was 151); no schema/route/permission/role/schedule/dependency/config/env changes; static/rendered-markup tests only, real browser/device visual, keyboard and assistive-technology verification remains manual |
+| 95 | Bulk actions for marks, attendance and invoices (F-49, pass 66) | **Verified** | Marks (`exams/show.blade.php`) and attendance (`attendance/mark.blade.php`) get `data-bulk-form`/`data-bulk-kind` toolbars with live count/status regions, labelled checkboxes and staging controls only on editable/unlocked registers (published/locked registers hide bulk controls): marks Set score (`step="any"`, `data-bulk-max` range validation, clears Absent) and Mark absent (stages absent with blank marks; no misleading Clear action, and existing `exams.marks.store` persists); attendance status select (`$statusOptions`), Apply status, Clear remarks (`data-mark-all` scoped to the closest form and dispatches `change` events so offline capture tracks edits; existing save/offline sync persists). Invoice register (`finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date form (`data-confirm`, select-all + `invoice_ids[]`, required today-or-later date, disabled-until-selected submit; paid/cancelled checkboxes disabled) posting to new web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`) -> `Finance\InvoiceController@bulkUpdate`, which validates 1-200 distinct tenant-scoped IDs and today-or-later `due_date`, atomically rejects non-`unpaid`/`partial` selections, updates only `due_date` transactionally, audits `finance.invoices_bulk_due_date_updated` and redirects back; balances/statuses are never changed. `public/assets/app.js` adds `bulkSelection()` (excludes disabled checkboxes), `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`, `handleBulkAction()` and change/input/click/init wiring; `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP unchanged). New `BulkActionsTest` **4 tests / 73 assertions**; full suite 396/12550 across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema/permission/role/schedule/dependency/config/env/API changes; automated local Chrome (CDP) verified marks staging + save persistence, attendance staging controls and invoice bulk due-date update + persistence (attendance save persistence test-covered because local demo DB had pending pass 63 migrations); physical-device/touch and screen-reader checks remain manual |
 
 ## 2. Detail per module
 
@@ -1000,7 +1001,53 @@ schedule/dependency/config/env changes. Covered by `OnboardingAndEmptyStatesTest
 267 assertions); static/rendered-markup tests only — real browser/device visual, keyboard and
 assistive-technology verification remains manual.
 
-### Finance — Verified
+### Bulk actions for marks, attendance and invoices (F-49) - Verified (pass 66)
+Marks (`resources/views/exams/show.blade.php`) and attendance
+(`resources/views/attendance/mark.blade.php`) stage bulk actions inside their existing save
+forms with `data-bulk-form`/`data-bulk-kind`, live selection count/status regions, labelled
+per-student checkboxes and selection-aware toolbars; controls render only on editable marks
+(`$canEditMarks` + `exams.marks`) and unlocked attendance registers, and published/locked
+states hide them. Marks offer Set score (helper score input with `step="any"`, range validation
+via `data-bulk-max`/`setCustomValidity`; clears Absent) and Mark absent (stages absent with
+blank marks; no misleading Clear action because blank marks are absent on save); existing
+`exams.marks.store` persists. Attendance offers status select (`$statusOptions`), Apply status
+and Clear remarks; `data-mark-all` is scoped to the closest form and dispatches `change` events
+on matched status radios so offline capture still tracks edits; existing save/offline-sync
+persistence is unchanged. Invoices (`finance/invoices/index.blade.php`) add a `finance.manage`
+bulk due-date form (`data-bulk-form`/`data-bulk-kind="invoices"`, `data-confirm`) with select-all
+and `invoice_ids[]` checkboxes, a required today-or-later due-date input and a
+disabled-until-selected submit; paid/cancelled row checkboxes are disabled. New web route
+`POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`, implemented by
+`Finance\InvoiceController@bulkUpdate`) validates 1-200 distinct tenant-scoped IDs and a
+today-or-later `due_date`, rejects any selection containing a non-`unpaid`/`partial` invoice
+atomically with a validation error, updates only `due_date` inside a transaction, audits
+`finance.invoices_bulk_due_date_updated` with IDs/numbers/new date and redirects back with a
+success flash; balances/statuses are never recalculated or altered. `public/assets/app.js`
+adds `bulkSelection()` (excludes disabled checkboxes), `selectedBulkInputs()`,
+`selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()` (master
+checked/indeterminate/disabled, count text and action/submit disabled state) and
+`handleBulkAction()` plus change/input/click/init wiring; `public/assets/app.css` adds
+`.iems-bulk-toolbar` styles with no inline styles (CSP unchanged). No schema/migration/model/
+factory/permission/role/schedule/dependency/config/env change and no API v1/OpenAPI/SDK change
+(still 55 operations); web route count is 406 (348 web + 55 API v1 + 2 callbacks + 1 CSP
+report). Covered by `BulkActionsTest` (**4 tests / 73 assertions**) for invoice bulk updates
+(selected open invoices only, paid untouched, cross-tenant/other-school rejection, atomic
+non-open rejection, empty/past-date validation, audit row), `finance.manage` permission
+enforcement with unchanged data for teachers/principals, rendered controls on editable marks/
+unlocked attendance/finance-manage invoice registers, locked/published hiding, disabled
+paid-invoice checkbox and static JS/CSS hooks. Full suite **396 tests / 12550 assertions**
+across 69 classes; 34 migrations, 98 tables, 83 models, 37 factories, 153 Blade views, 80
+controllers, 89 permissions, 17 roles and 9 schedules unchanged; `pint`, `node --check
+public/assets/app.js`, `view:cache`/`view:clear` and `git diff --check` clean. Automated local
+Chrome (CDP) verification exercised marks staging + save persistence, attendance staging
+controls and invoice bulk due-date update + persistence with the local demo database restored
+afterward; attendance save persistence is covered by automated tests because the local demo
+database had pending pass 63 attendance-sync migrations; physical-device/touch and actual
+screen-reader verification remain manual. Code commit `0238a40`; passes 63-66 are pushed to
+`origin/main`, CI has not yet been run for pass 66 (latest CI-verified run `51948576654` on
+commit `6cb7415` passed all four jobs for pass 62).
+
+### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
 `App\Rules\UniquePaymentReference`. Invoice categories are `school_fees`, `lms`,
@@ -1428,10 +1475,19 @@ across 68 classes on SQLite; 405 routes, 34 migrations = 31 application + 3 fram
 tables, 89 permissions, 17 roles, 83 models, 37 factories, 153 Blade views, 80 controllers;
 `OnboardingAndEmptyStatesTest` 4/267; `vendor/bin/pint --dirty --format agent` clean,
 `view:cache`/`view:clear` passed, strict UTF-8 scan and `git diff --check` clean; no schema/
-route/permission/role/schedule/dependency/config/env changes). CI has not yet been run for
-passes 63-65. Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/
-screen-reader checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks
-and manual WCAG/PDF audits still require manual verification.
+route/permission/role/schedule/dependency/config/env changes). Feature pass 66 was verified
+locally (`tests` 396/12550 across 69 classes on SQLite; 406 routes = 348 web + 55 API v1 + 2
+callbacks + 1 CSP report, 34 migrations = 31 application + 3 framework, 98 tables, 89
+permissions, 17 roles, 83 models, 37 factories, 153 Blade views, 80 controllers;
+`BulkActionsTest` 4/73; `vendor/bin/pint --dirty --format agent`, `node --check
+public/assets/app.js`, `view:cache`/`view:clear` and `git diff --check` clean; no schema/
+permission/role/schedule/dependency/config/env changes; automated local Chrome verification of
+marks staging + save, attendance staging controls and invoice bulk due-date update +
+persistence with demo database restored afterward). CI has not yet been run for passes 63-66.
+Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
+checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
+physical-device/touch/screen-reader checks and manual WCAG/PDF audits still require manual
+verification.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1447,7 +1503,7 @@ and manual WCAG/PDF audits still require manual verification.
 
 ```powershell
 php artisan test --compact
-php artisan route:list --except-vendor          # 405 routes: 347 web + 55 API v1 + 2 callbacks + 1 CSP report
+php artisan route:list --except-vendor          # 406 routes: 348 web + 55 API v1 + 2 callbacks + 1 CSP report
 php artisan route:list --path=api --except-vendor
 php artisan schedule:list                        # db:backup (encrypted dumps), backup:files, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile, sms:dispatch-scheduled every minute, sanctum:prune-expired 02:30, reports:run-scheduled 02:45
 php artisan sandbox:configure --help
@@ -1496,6 +1552,13 @@ php -l app/Services/AttendanceAlertService.php  # spot check
   steps the signed-in user can manage, computes completion directly from school-scoped records
   and hides itself when no permitted steps remain or all visible steps are complete. Its
   service/dashboard and static/rendered-markup tests pass, but real browser/device visual,
-  keyboard and assistive-technology verification remains a manual item. Live
+  keyboard and assistive-technology verification remains a manual item. Pass 66 bulk marks/
+  attendance staging is client-side inside the existing save/offline-sync forms (not persisted
+  until saved), while invoice bulk due-date updates are server-side, restricted to
+  `unpaid`/`partial` invoices, reject paid/cancelled selections atomically and never change
+  balances or statuses; automated local Chrome covered marks staging + save, attendance staging
+  and invoice bulk due-date persistence, but attendance save persistence stayed test-covered
+  because the local demo DB had pending pass 63 migrations, and physical-device/touch and
+  screen-reader checks remain manual. Live
   SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits, real-volume tuning and
   restore drills remain outstanding non-code items.

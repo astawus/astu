@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**392 tests / 12467 assertions**, 68 classes). Real SMS delivery and real online
+> passes (**396 tests / 12550 assertions**, 69 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist and pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -226,9 +226,9 @@ absence SMS and email templates, the student number format and an audit row.
   5xx/auth failures, auto-flushes on `online`/page load, retains conflict/failed entries for
   explicit discard and is disabled on locked registers. Migration
   `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` brings totals to 34
-  migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 405 routes
-  (347 web + 55 API v1 + 2 callbacks + 1 CSP report); no new permissions, roles, schedules,
-  dependencies, config or env keys. OpenAPI/SDK cover 55 operations. The service worker still
+  migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 406 routes
+  (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no new permissions, roles, schedules,
+  dependencies, config or env keys. Pass 66 adds one web route (`POST /finance/invoices/bulk`, `finance.invoices.bulk`, `can:finance.manage`) with no schema/permission/role/schedule/dependency/config/env change; OpenAPI/SDK cover 55 operations. The service worker still
   never caches API responses or authenticated HTML, so the mark page must already be open on
   the device; real browser offline/PWA/service-worker behavior requires manual verification.
 - Mobile-first table patterns (F-47, pass 64): `public/assets/app.js` progressively enhances
@@ -258,6 +258,35 @@ absence SMS and email templates, the student number format and an audit row.
   dependency, config or env change; tests cover service/dashboard behavior and static/rendered
   markup, while real browser/device visual/keyboard/assistive-technology verification remains
   manual.
+- Bulk actions for marks, attendance and invoices (F-49, pass 66): `resources/views/exams/show.blade.php`
+  adds a selection-aware `data-bulk-form`/`data-bulk-kind="marks"` toolbar (live count/status
+  regions, score input with `step="any"`, Set score using `data-bulk-max`, Mark absent) and
+  labelled per-student checkboxes only when `$canEditMarks` and the user has `exams.marks`
+  (published/locked exams hide the controls); staging clears Absent for scored rows and clears
+  marks for absent rows, then existing `exams.marks.store` persists (no misleading Clear
+  action). `resources/views/attendance/mark.blade.php` adds `data-bulk-form`/`data-bulk-kind="attendance"`
+  with status select (`$statusOptions`), Apply status, Clear remarks, live count/status
+  regions and labelled checkboxes only on unlocked registers; `data-mark-all` is scoped to the
+  closest form and dispatches `change` events so offline capture still tracks edits, and
+  existing save/offline-sync persistence is unchanged. `resources/views/finance/invoices/index.blade.php`
+  adds a `finance.manage` bulk due-date form (`data-confirm`, select-all and `invoice_ids[]`
+  checkboxes, required today-or-later date, disabled-until-selected submit; paid/cancelled
+  checkboxes disabled). New web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
+  `can:finance.manage`) validates 1-200 distinct tenant-scoped IDs and a today-or-later date,
+  atomically rejects any selection containing a non-`unpaid`/`partial` invoice, updates only
+  `due_date` transactionally, audits `finance.invoices_bulk_due_date_updated` and redirects
+  back. `public/assets/app.js` adds `bulkSelection()` (excluding disabled inputs),
+  `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`,
+  `handleBulkAction()` (marks range validation via `data-bulk-max`/`setCustomValidity`,
+  attendance radio/remark `input`/`change` dispatch) and change/input/click/init wiring;
+  `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP unchanged).
+  No schema, migration, permission, role, schedule, dependency, config or env change; web
+  routes total 406. New `BulkActionsTest` 4/73; full suite 396/12550 across 69 classes;
+  automated local Chrome (CDP) verification exercised marks staging + save persistence,
+  attendance staging controls and invoice bulk due-date update + persistence (local demo
+  database restored afterward); attendance save persistence was covered by automated tests
+  because the local demo database had pending pass 63 attendance-sync migrations, and
+  physical-device/touch and actual screen-reader verification remain manual.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -496,6 +525,14 @@ absence SMS and email templates, the student number format and an audit row.
   action links. No schema, route, permission, role, schedule, dependency, config or env change;
   tests cover service/dashboard behavior and static/rendered markup only, while real
   browser/device visual, keyboard and assistive-technology verification remains manual.
+- Bulk actions for marks, attendance and invoices (pass 66, F-49): exam marks and attendance
+  stage bulk selection changes client-side inside their existing save forms (with live
+  selection/status regions and labelled checkboxes; published/locked states hide the bulk
+  controls), while the invoice register adds a server-side tenant-safe bulk due-date update
+  restricted to `unpaid`/`partial` invoices with atomic validation against paid/cancelled
+  selections and audit logging. `BulkActionsTest` 4/73 covers server behaviour, permissions,
+  tenant isolation, rendered controls and static JS/CSS hooks; no schema, permission, role,
+  schedule, dependency, config or env change; web route count is now 406.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -537,10 +574,10 @@ absence SMS and email templates, the student number format and an audit row.
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
   verified run `51948576654` passed all four jobs on commit `6cb7415` (pass 62; local suite
-  376/11740 across 65 classes); pass 63, pass 64 and pass 65 code/docs commits are
-  local/unpushed and CI has not yet been run for these passes (local suite 392/12467 across
-  68 classes; 34 migrations, 98 tables; pass 63 migration verified on fresh MariaDB 10.11
-  temporary database; passes 64 and 65 changed no schema); previous verified runs
+  376/11740 across 65 classes); pass 63, pass 64, pass 65 and pass 66 code/docs commits are
+  pushed to `origin/main` and CI has not yet been run for these passes (local suite 396/12550 across
+  69 classes; 34 migrations, 98 tables; pass 63 migration verified on fresh MariaDB 10.11
+  temporary database; passes 64, 65 and 66 changed no schema); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
   classes) and `51895385805` on commit `e179dd5` (feature pass 60;
   `tests` 362/11032, `database` 362/11032 on MariaDB 10.11, `lint`, `static`) passed all
@@ -606,7 +643,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **392 tests / 12467 assertions** across 68 classes covering tenancy, RBAC, two-factor
+  **396 tests / 12550 assertions** across 69 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -630,7 +667,9 @@ absence SMS and email templates, the student number format and an audit row.
   post-commit absence alerts/audits and permission/assignment boundaries (pass 63),
   mobile-first table label/stack/scroll-region enhancement, wrapped non-PDF tables and
   timetable opt-out (pass 64), empty-state illustrations with accessible hidden SVG and the
-  permission-filtered school onboarding checklist (pass 65), file upload safety and
+  permission-filtered school onboarding checklist (pass 65), bulk marks/attendance staging and
+  tenant-safe invoice bulk due-date updates with permission/validation/audit coverage (pass 66),
+  file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -699,15 +738,17 @@ absence SMS and email templates, the student number format and an audit row.
   service-worker behavior must be verified manually. Pass 64 adds mobile-first stacked tables
   and keyboard-focusable horizontal scroll regions via `public/assets/app.js`/`app.css`; pass
   65 adds accessible decorative empty-state illustrations across views and a permission-filtered
-  school onboarding checklist on the school dashboard. Real device visual, keyboard and
-  screen-reader verification of the table patterns, empty-state illustrations and onboarding
-  checklist also remains manual. Only the local-only
+  school onboarding checklist on the school dashboard, and pass 66 adds bulk-action toolbars
+  with live count/status regions and labelled checkboxes for marks, attendance and invoices.
+  Real device visual, keyboard and screen-reader verification of the table patterns,
+  empty-state illustrations, onboarding checklist and bulk-action controls also remains
+  manual. Only the local-only
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (latest verified pass 62 run `51948576654`
   on commit `6cb7415`, tests 376/11740 on SQLite and MariaDB 10.11, `lint`, `static`; passes
-  63-65 are local/unpushed with suite 392/12467 across 68 classes and CI not yet run; feature pass 55
+  63-66 are pushed to `origin/main` with local suite 396/12550 across 69 classes and CI not yet run; feature pass 55
   run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
   `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run
   `51539318724`, commit `42e43ee`, tests 315/7901; previous pass 52 run `51397849239`,

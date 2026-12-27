@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-26 (feature pass 65 - empty-state illustrations and onboarding checklist, F-48)
+Last run: 2026-12-27 (feature pass 66 - bulk actions for marks, attendance and invoices, F-49)
 Command: `php artisan test --compact`
-Result: **392 passed, 12467 assertions, 0 failures** (68 classes, in-memory SQLite locally; CI has not yet been run for passes 63-65; latest CI-verified run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **396 passed, 12550 assertions, 0 failures** (69 classes, in-memory SQLite locally; CI has not yet been run for passes 63-66; latest CI-verified run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -43,6 +43,7 @@ Result: **392 passed, 12467 assertions, 0 failures** (68 classes, in-memory SQLi
 | `AttendanceAbsenceAlertTest` | 4 | 28 | Verified-only alert, idempotency, correction cancellation, school toggle, honest `pending_configuration` |
 | `AttendanceOfflineSyncTest` | 8 | 107 | Pass 63 F-24 offline attendance sync: idempotent create and replay without mutation or duplicate audits/submissions, idempotency conflict on changed payload, stale-revision `session_changed` conflict preserving the server register and resolution after resync, locked-register `session_locked` 409, roster-change/foreign-school rejection, absence alert queued after sync and cancelled when corrected to present, permission/teacher-assignment/401 boundaries, payload validation and current-academic-year requirement (422 not persisted), and mark-page offline cues/live regions plus the web sync route |
 | `ResponsiveTablesTest` | 4 | 302 | Pass 64 F-47 mobile-first tables: mobile breakpoint stack/scroll/focus CSS rules, `app.js` label copying/empty-row/nested-table scoping and overflow-derived focusable scroll-region sync, all non-PDF Blade tables wrapped in `.table-responsive` with timetable opt-out, and rendered index-page wrappers/scoped headers |
+| `BulkActionsTest` | 4 | 73 | Pass 66 F-49 bulk actions: invoice bulk due-date update restricted to selected open (`unpaid`/`partial`) invoices in the current school (paid untouched, cross-tenant/other-school rejection, atomic rejection of non-open selections, empty/past-date validation, audit `finance.invoices_bulk_due_date_updated`), `finance.manage` permission enforcement with unchanged data for teachers/principals, rendered bulk controls on editable exam marks/unlocked attendance/finance-manage invoice registers, locked/published hiding, disabled paid-invoice checkbox and static JS/CSS progressive-enhancement hooks |
 | `OnboardingAndEmptyStatesTest` | 4 | 267 | Pass 65 F-48 empty-state illustrations and onboarding checklist: `SchoolOnboardingService` checklist completion/inactive-record exclusion/cross-school isolation/progress/hiding when complete, permission-aware school dashboard rendering and hiding (school_admin 7 steps, finance officer fee step only, principal none), representative illustrated empty states with accessible hidden SVG and no inline styles, static all-view `<x-empty-state>` usage (>100 usages) with no legacy empty-state markup, and accessible rendering of all 10 SVG variants |
 | `AcademicOperationsTest` | 2 | 25 | Attendance register lock (423/422), attendance reports; timetable overlap rejection for section/teacher/classroom, valid slot, removal |
 | `StaffAttendanceAndLeaveTest` | 6 | 138 | Daily staff register mark/update, inactive/future/cross-school rejection; leave request validation, approval/rejection with automatic staff-attendance marking across the leave range (updating existing rows, colleague/school isolation, overlap idempotence, rejected-leave no-op, audit count), re-review 422, tenant scoping, view-only role; register locking (empty/duplicate 422, locked direct save 423, lock audit, permission boundaries), correction requests on locked dates (locked-only, no-op/duplicate 422, tenant-scoped review 404), approval updating the record in a transaction, rejection leaving it unchanged, audit rows; approved leave skipping locked dates with audit/flash note |
@@ -104,7 +105,7 @@ Result: **392 passed, 12467 assertions, 0 failures** (68 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **392** | **12467** | 68 classes |
+| **Total** | **396** | **12550** | 69 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -297,6 +298,34 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   safe action links. `OnboardingAndEmptyStatesTest` checks service/dashboard behavior and
   static/rendered markup only — real browser/device visual, keyboard and assistive-technology
   verification remains manual.
+- **Bulk actions for marks, attendance and invoices (pass 66, F-49)**: marks
+  (`exams/show.blade.php`) and attendance (`attendance/mark.blade.php`) stage bulk changes
+  inside their existing save forms with `data-bulk-form`/`data-bulk-kind`, live selection
+  count/status regions, selection-aware toolbars and labelled per-student checkboxes only when
+  editable/unlocked (published/locked registers hide them). Marks offer Set score (helper
+  input `step="any"`, range validation via `data-bulk-max`/`setCustomValidity`; clears
+  Absent) and Mark absent (stages absent with blank marks; no misleading Clear action because
+  blank marks are absent on save), persisted by existing `exams.marks.store`. Attendance offers
+  Apply status (`$statusOptions`) and Clear remarks; `data-mark-all` is scoped to the closest
+  form and dispatches `change` events on matched status radios so offline capture tracks edits,
+  while existing save/offline sync persists. The invoice register
+  (`finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date form
+  (`data-confirm`, select-all + `invoice_ids[]`, required today-or-later date,
+  disabled-until-selected submit; paid/cancelled rows disabled) posting to new web route
+  `POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`), which
+  validates 1-200 distinct tenant-scoped IDs and a today-or-later date, atomically rejects
+  selections containing non-`unpaid`/`partial` invoices, updates only `due_date`
+  transactionally, audits `finance.invoices_bulk_due_date_updated` and redirects back;
+  balances/statuses never change. `public/assets/app.js` adds `bulkSelection()` (excludes
+  disabled), `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`,
+  `updateBulkFormState()`, `handleBulkAction()` and change/input/click/init wiring;
+  `public/assets/app.css` adds `.iems-bulk-toolbar` styles. `BulkActionsTest` **4 tests / 73
+  assertions** covers server behaviour, permissions, tenant isolation, rendered controls and
+  static JS/CSS hooks; automated local Chrome (CDP) verification exercised marks staging +
+  save persistence, attendance staging controls and invoice bulk due-date update +
+  persistence, restoring the demo database afterward; attendance save persistence is
+  test-covered because the local demo DB had pending pass 63 attendance-sync migrations.
+  Physical-device/touch and actual screen-reader verification remain manual.
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -694,9 +723,9 @@ vendor\bin\phpunit --filter=PromotionTest
   `641ede4`), for pass 60 by CI run 51895385805 (commit `e179dd5`), for the pass 61 CI fix
   by run 51942463574 (commit `d8da04c`), and for pass 62 by run 51948576654 (commit
   `6cb7415`); all passed all four jobs, with pass 60 recording `tests` 362/11032 SQLite and
-  `database` 362/11032 MariaDB 10.11. Pass 64 and pass 65 make no schema change (still 34
-  migrations, 98 tables). Passes 63-65 have not yet been run in CI (local SQLite 392/12467
-  across 68 classes).
+  `database` 362/11032 MariaDB 10.11. Pass 64, pass 65 and pass 66 make no schema change
+  (still 34 migrations, 98 tables). Passes 63-66 have not yet been run in CI (local SQLite
+  396/12550 across 69 classes).
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -810,8 +839,8 @@ vendor\bin\phpunit --filter=PromotionTest
   (**371 passed / 11425 assertions** across 64 classes on SQLite), and its CI fix commit
   `d8da04c` run `51942463574` passed all four jobs; feature pass 62 was verified locally
   (**376 passed / 11740 assertions** across 65 classes on SQLite) and CI run `51948576654`
-  (commit `6cb7415`) passed all four jobs; feature passes 63-65 were verified locally only
-  so far (**392 passed / 12467 assertions** across 68 classes on SQLite; CI not yet run for
+  (commit `6cb7415`) passed all four jobs; feature passes 63-66 were verified locally only
+  so far (**396 passed / 12550 assertions** across 69 classes on SQLite; CI not yet run for
   these passes); earlier runs retained their three-job
   results before the `database` job was added.
   `actions/checkout@v7` and `actions/cache@v5` are required for
@@ -925,6 +954,7 @@ vendor\bin\phpunit --filter=PromotionTest
 - [ ] Offline attendance capture and conflict-safe sync (pass 63): open `/attendance/mark` for an assigned section on HTTPS/localhost with the page already open, go offline (browser devtools or network toggle) and save the register; confirm the entry appears in the offline queue card with saved-at/device notice and survives a page reload, then restore the connection and confirm automatic flush to the server, queue removal, updated revision/session fields and an `attendance.synced` audit. On a second client (or after a web save/lock/correction), sync a stale offline capture and confirm HTTP 409 with the conflict notice and a retained "Conflict" entry plus explicit "Discard offline entry" action rather than silent overwrite; confirm a locked register hides the offline UI and the service worker still caches no API/authenticated HTML. Feature tests cover server contracts and rendered hooks only; real browser offline/PWA/service-worker behavior remains a manual verification item.
 - [ ] Mobile-first table patterns (pass 64, F-47): on a narrow viewport (<768 px) open representative list/detail pages (students, exams, results, attendance, finance, timetable) and confirm labelled rows stack as readable cards with visible field names, `tfoot`/empty rows and controls remain usable, and the weekly timetable grid keeps horizontal scrolling via its `data-no-mobile-table` opt-out. Confirm wide tables on desktop/tablet and non-JS/opted-out tables scroll horizontally inside `.table-responsive`, overflowing wrappers receive a keyboard focus ring/accessible region label, and that screen-reader table semantics (visually hidden `thead`) and focus order remain usable. Feature tests cover CSS/JS rules and rendered markup only; real-device visual, keyboard and assistive-technology verification remains a manual item.
 - [ ] Empty-state illustrations and onboarding checklist (pass 65, F-48): sign in as `school_admin` on a school with incomplete setup and confirm the School setup checklist card appears at the top with 7 steps, 0 of 7 (or the true completion count), a labelled accessible progress bar and safe `Open` action links; complete a current academic year, grades/sections, subjects, active teacher, active student, active fee structure and timetable session and confirm each step completes and the card disappears when all are complete. Confirm a role with only some permissions (for example `finance_officer` for the fee step) sees only its accessible steps and a role with none (`principal`) sees no checklist. Open representative empty lists/states (students filter, invoices, teachers, messages, timetable, etc.) and confirm the decorative inline SVG illustrations render consistently with `aria-hidden`/`focusable="false"` semantics, no inline styles, no layout breakage and that screen-reader users do not hear decorative SVGs. Feature tests cover service/dashboard behavior and static/rendered markup only; real browser/device visual, keyboard and assistive-technology verification remains a manual item.
+- [ ] Bulk actions for marks, attendance and invoices (pass 66, F-49): open an editable exam marks page, select several roster checkboxes, confirm the live selection count/status, Set score (including out-of-range validation against the exam maximum) and Mark absent, save and reload to confirm persisted values; confirm published/locked exams hide the bulk controls. Open an unlocked attendance register, select students, Apply status and Clear remarks, confirm `data-mark-all` affects only its own form and offline capture still queues edits, and save (or sync) to confirm persistence; confirm a locked register hides the bulk controls. Open `/finance/invoices` as a finance-manage user, confirm paid/cancelled row checkboxes are disabled, select open invoices and set a today-or-later due date with confirmation; confirm persisted due dates, unchanged balances/statuses and a `finance.invoices_bulk_due_date_updated` audit row. Confirm a non-finance role has no bulk form and receives 403 on `POST /finance/invoices/bulk`. Feature tests and automated local Chrome cover the server contract and core staging/persistence; physical-device/touch and actual screen-reader verification remain manual.
 - [ ] Accessibility/PDF pass 55: confirm every modal close button announces "Close", and
       inspect report-card/transcript/receipt/label PDFs for readable contrast, page margins,
       page-break behavior, repeating table headers and scoped headers; full manual WCAG 2.1
