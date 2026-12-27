@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\GradeLevel;
+use App\Models\PdfExport;
 use App\Models\Section;
 use App\Models\Student;
+use App\Services\PdfExportService;
 use App\Services\ResultService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ResultController extends Controller
@@ -58,7 +62,7 @@ class ResultController extends Controller
         ]);
     }
 
-    public function student(Request $request, Student $student, ResultService $results): View
+    public function student(Request $request, Student $student, ResultService $results, PdfExportService $exports): View
     {
         $this->ensureTenant($student);
 
@@ -82,57 +86,79 @@ class ResultController extends Controller
             'annual' => $results->summary($student, $yearId),
             'termSummaries' => $termSummaries,
             'attendanceRate' => $results->attendanceRate($student, $year),
+            'pdfExports' => $exports->recentFor($student, $request->user()),
         ]);
     }
 
-    public function reportCard(Request $request, Student $student, ResultService $results): Response
+    public function reportCard(Request $request, Student $student, ResultService $results, PdfExportService $exports): Response
     {
         $this->ensureTenant($student);
 
         $student->load(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'school']);
 
-        $yearId = $request->integer('academic_year_id') ?: $results->currentYear()?->id;
-        $termId = $request->integer('academic_term_id') ?: null;
-        $year = $yearId ? AcademicYear::query()->find($yearId) : null;
-        $term = $termId ? AcademicTerm::query()->find($termId) : null;
+        ['year' => $year, 'term' => $term] = $exports->resolveReportParameters(
+            $student,
+            $request->integer('academic_year_id') ?: null,
+            $request->integer('academic_term_id') ?: null,
+        );
 
-        $summary = $results->summary($student, $yearId, $termId);
+        $pdf = Pdf::loadView('results.pdf.report-card', $exports->reportCardData($student, $year, $term, $results))
+            ->setPaper('a4');
 
-        $pdf = Pdf::loadView('results.pdf.report-card', [
-            'student' => $student,
-            'school' => $student->school,
-            'year' => $year,
-            'term' => $term,
-            'summary' => $summary,
-            'attendanceRate' => $results->attendanceRate($student, $year),
-            'generatedAt' => now(),
-        ])->setPaper('a4');
-
-        $name = 'report-card-'.$student->student_number.'.pdf';
-
-        return $pdf->download($name);
+        return $pdf->download('report-card-'.$student->student_number.'.pdf');
     }
 
-    public function transcript(Request $request, Student $student, ResultService $results): Response
+    public function transcript(Request $request, Student $student, ResultService $results, PdfExportService $exports): Response
     {
         $this->ensureTenant($student);
 
         $student->load(['school', 'enrollments.gradeLevel', 'enrollments.academicYear']);
 
-        $years = AcademicYear::query()->orderBy('start_date')->get();
-
-        $annual = $years->map(fn (AcademicYear $year) => [
-            'year' => $year,
-            'summary' => $results->summary($student, $year->id),
-        ])->filter(fn ($row) => $row['summary']['rows'] !== [])->values();
-
-        $pdf = Pdf::loadView('results.pdf.transcript', [
-            'student' => $student,
-            'school' => $student->school,
-            'annual' => $annual,
-            'generatedAt' => now(),
-        ])->setPaper('a4');
+        $pdf = Pdf::loadView('results.pdf.transcript', $exports->transcriptData($student, $results))
+            ->setPaper('a4');
 
         return $pdf->download('transcript-'.$student->student_number.'.pdf');
+    }
+
+    public function storePdfExport(Request $request, Student $student, PdfExportService $exports): RedirectResponse
+    {
+        $this->ensureTenant($student);
+
+        $data = $request->validate([
+            'type' => ['required', Rule::in(PdfExport::TYPES)],
+            'academic_year_id' => ['nullable', 'integer'],
+            'academic_term_id' => ['nullable', 'integer'],
+        ]);
+
+        $params = [];
+
+        if ($data['type'] === PdfExport::TYPE_REPORT_CARD) {
+            ['year' => $year, 'term' => $term] = $exports->resolveReportParameters(
+                $student,
+                isset($data['academic_year_id']) ? (int) $data['academic_year_id'] : null,
+                isset($data['academic_term_id']) ? (int) $data['academic_term_id'] : null,
+            );
+
+            $params = [
+                'academic_year_id' => $year?->id,
+                'academic_term_id' => $term?->id,
+            ];
+        }
+
+        $export = $exports->queue($student, $data['type'], $request->user(), $params);
+        $export->refresh();
+
+        $message = match ($export->status) {
+            PdfExport::STATUS_COMPLETED => "{$export->typeLabel()} PDF generated. Download it from the PDF downloads panel below.",
+            PdfExport::STATUS_FAILED => "{$export->typeLabel()} PDF generation failed. See the PDF downloads panel below for details.",
+            default => "{$export->typeLabel()} PDF queued. Refresh this page to check status and download when ready.",
+        };
+
+        return redirect()
+            ->route('results.student', array_filter([
+                'student' => $student,
+                'academic_year_id' => $params['academic_year_id'] ?? null,
+            ]))
+            ->with('success', $message);
     }
 }

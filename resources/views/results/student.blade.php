@@ -9,8 +9,17 @@
     @can('analytics.view')
         <a href="{{ route('analytics.students.show', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Monitoring</a>
     @endcan
-    <a href="{{ route('results.report-card', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</a>
-    <a href="{{ route('results.transcript', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Transcript PDF</a>
+    <form method="POST" action="{{ route('results.pdf-exports.store', $student) }}" class="d-inline">
+        @csrf
+        <input type="hidden" name="type" value="{{ \App\Models\PdfExport::TYPE_REPORT_CARD }}">
+        <input type="hidden" name="academic_year_id" value="{{ $year?->id }}">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</button>
+    </form>
+    <form method="POST" action="{{ route('results.pdf-exports.store', $student) }}" class="d-inline">
+        @csrf
+        <input type="hidden" name="type" value="{{ \App\Models\PdfExport::TYPE_TRANSCRIPT }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Transcript PDF</button>
+    </form>
 @endsection
 
 @section('content')
@@ -29,6 +38,8 @@
         </form>
     </div>
 </div>
+
+@include('partials.pdf-exports', ['pdfExports' => $pdfExports])
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></div><div><div class="stat-value">{{ count($annual['rows']) }}</div><div class="stat-label">Subjects with published results</div></div></div></div>

@@ -26,3 +26,5 @@ Schedule::command('queue:health')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('library:accrue-fines')->dailyAt('02:00')->withoutOverlapping();
 // Generate local CSV snapshots for due saved report definitions; snapshots are never emailed or uploaded.
 Schedule::command('reports:run-scheduled')->dailyAt('02:45')->withoutOverlapping();
+// Remove expired queued PDF exports and their stored files.
+Schedule::command('pdf-exports:prune')->dailyAt('02:40')->withoutOverlapping();

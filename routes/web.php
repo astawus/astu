@@ -36,6 +36,7 @@ use App\Http\Controllers\Lms\QuizController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\MonitoringEvaluationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PdfExportController;
 use App\Http\Controllers\Platform\BackupController;
 use App\Http\Controllers\Platform\PlatformReportController;
 use App\Http\Controllers\Platform\QueueController;
@@ -109,6 +110,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::get('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+
+    Route::get('/pdf-exports/{pdfExport}/download', [PdfExportController::class, 'download'])->name('pdf-exports.download');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -312,6 +315,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/results/students/{student}', [ResultController::class, 'student'])->middleware('can:results.view')->name('results.student');
     Route::get('/results/students/{student}/report-card', [ResultController::class, 'reportCard'])->middleware('can:results.view')->name('results.report-card');
     Route::get('/results/students/{student}/transcript', [ResultController::class, 'transcript'])->middleware('can:results.view')->name('results.transcript');
+    Route::post('/results/students/{student}/pdf-exports', [ResultController::class, 'storePdfExport'])->middleware('can:results.view')->name('results.pdf-exports.store');
 
     Route::get('/promotion', [PromotionController::class, 'index'])->middleware('can:promotion.view')->name('promotion.index');
     Route::post('/promotion/{student}/decide', [PromotionController::class, 'decide'])->middleware('can:promotion.approve')->name('promotion.decide');
@@ -527,6 +531,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/children/{student}', [ParentPortalController::class, 'show'])->name('show');
         Route::get('/children/{student}/results', [ParentPortalController::class, 'results'])->name('results');
         Route::get('/children/{student}/results/report-card', [ParentPortalController::class, 'reportCard'])->name('report-card');
+        Route::post('/children/{student}/pdf-exports', [ParentPortalController::class, 'queueReportCard'])->name('pdf-exports.store');
         Route::get('/children/{student}/timetable', [ParentPortalController::class, 'timetable'])->name('timetable');
         Route::get('/children/{student}/assignments', [ParentPortalController::class, 'assignments'])->name('assignments');
         Route::get('/children/{student}/learning', [ParentPortalController::class, 'learning'])->name('learning');

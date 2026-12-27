@@ -8,7 +8,12 @@
     <a href="{{ route('analytics.students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>All students</a>
     @can('results.view')
         <a href="{{ route('results.student', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Results</a>
-        <a href="{{ route('results.report-card', ['student' => $student, 'academic_year_id' => $year?->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</a>
+        <form method="POST" action="{{ route('results.pdf-exports.store', $student) }}" class="d-inline">
+            @csrf
+            <input type="hidden" name="type" value="{{ \App\Models\PdfExport::TYPE_REPORT_CARD }}">
+            <input type="hidden" name="academic_year_id" value="{{ $year?->id }}">
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Report card PDF</button>
+        </form>
     @endcan
 @endsection
 

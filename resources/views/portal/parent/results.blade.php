@@ -7,7 +7,11 @@
 @section('actions')
     <a href="{{ route('portal.parent.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Overview</a>
     <a href="{{ route('portal.parent.attendance', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Attendance</a>
-    <a href="{{ route('portal.parent.report-card', array_filter(['student' => $student, 'academic_year_id' => $year?->id])) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download report card (PDF)</a>
+    <form method="POST" action="{{ route('portal.parent.pdf-exports.store', $student) }}" class="d-inline">
+        @csrf
+        <input type="hidden" name="academic_year_id" value="{{ $year?->id }}">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download report card (PDF)</button>
+    </form>
 @endsection
 
 @section('content')
@@ -30,6 +34,8 @@
         </form>
     </div>
 </div>
+
+@include('partials.pdf-exports', ['pdfExports' => $pdfExports])
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-percent" aria-hidden="true"></i></div><div><div class="stat-value">{{ $annual['average'] !== null ? number_format($annual['average'], 2).'%' : '—' }}</div><div class="stat-label">Annual average</div></div></div></div>
