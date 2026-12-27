@@ -921,6 +921,53 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > unique`) and CI run `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11,
 > covering pass 66 (prior verified pass 62 run `51948576654` on commit `6cb7415`).
 >
+> Feature pass 67 (2026-12-27) delivered F-50 dark mode polish: external CSP-safe
+> `public/assets/theme.js` is loaded synchronously before CSS through
+> `resources/views/partials/theme-init.blade.php` in all 7 HTML layouts (`layouts/app`,
+> `auth/login`, `auth/two-factor`, `public/home`, `public/school`, `public/verify`,
+> `errors/layout`) so stored `localStorage` key `iems.theme` or system
+> `prefers-color-scheme` sets `html[data-bs-theme]` before paint without inline
+> scripts/styles. It follows live system-theme and cross-tab `storage` changes, updates
+> accessible `data-theme-toggle` buttons (`aria-label`/`title` "Switch to dark/light theme"
+> and decorative `data-theme-icon` sun/moon icon) and `meta[name="theme-color"]`
+> (`#0e1621` dark / `#0f2b46` light), dispatches `iems:themechange` and exposes
+> `window.IemsTheme` (`storageKey`, `get`, `set`, `toggle`, `chartPalette`, `chartColor`,
+> `configureCharts`, `refreshCharts`). Shared `resources/views/partials/theme-toggle.blade.php`
+> is wired into all 7 layouts; the three public/error layouts that referenced a missing
+> `bootstrap-icons.css` now load the existing local `bootstrap-icons.min.css`.
+> `public/assets/app.css` is organised around light/dark custom properties with dark
+> Bootstrap palette variables, overrides legacy utility classes (`.bg-white`, `.bg-light`,
+> `.text-bg-light`, `.table-light`, `.btn-light`/`.btn-dark`, outline buttons, alerts,
+> `.input-group-text`, hero/school-hero variants), keeps intentional white-panel exceptions
+> (`.qr-panel.bg-white`, `.library-label .bg-white`, `.school-hero .bg-white`), mirrors
+> explicit dark tokens in an offline/system `@media (prefers-color-scheme: dark)` fallback
+> and restores light print tokens; the parent results SVG performance chart uses
+> `iems-svg-chart-label`/`track`/`good`/`bad` theme classes instead of hard-coded fills.
+> Chart.js defaults and existing instances refresh from CSS chart tokens on theme changes,
+> with `CHART_COLOR_TOKENS` mapping dataset colour literals across all 8 chart views.
+> `public/sw.js` bumps the static cache to `v2` and precaches `assets/theme.js`;
+> `public/offline.html` adds `color-scheme: light dark` while remaining script-free and
+> style-attribute-free. New `DarkModeTest` **5 tests / 229 assertions** covers layout
+> ordering/toggles/local assets, rendered pages/no un-nonced inline scripts, CSS dark
+> variables/overrides/SVG classes, explicit/system/print token parity and chart-literal token
+> coverage; `AccessibilityTest` **18 tests / 2023 assertions** adds dark WCAG AA contrast
+> checks; `PwaBaselineTest` **5 tests / 99 assertions** adds cache v2, `theme.js` precache
+> and syntax checks. Full suite **402 tests / 12922 assertions** across 70 classes; **406
+> routes** (348 web + 55 API v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application
+> + 3 framework), 98 tables, 83 models, 37 factories, 155 Blade views (was 153), 80
+> controllers, 89 permissions, 17 roles and 9 schedules unchanged; no schema/route/
+> permission/role/schedule/dependency/config/env or API v1/OpenAPI/SDK change (still 55
+> operations). `vendor/bin/pint --dirty --format agent`, `node --check public/assets/theme.js`,
+> `public/assets/app.js`, `public/sw.js`, `view:cache`/`view:clear` and `git diff --check`
+> clean. Automated local Chrome (CDP) verification covered light/dark tokens, toggle
+> label/icon/meta updates, stored/system persistence, offline dark CSS, public/auth/error/
+> parent-portal dark rendering, parent SVG chart, synthetic Chart.js defaults/instance
+> refresh round-trip, keyboard activation, contrast and 375 px overflow, restoring the demo
+> database baseline afterward; physical-device and actual screen-reader verification remain
+> manual. Pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending
+> (latest verified CI run `52077830154` on commit `58be45a` passed all four jobs including
+> MariaDB 10.11 for pass 66).
+>
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`
 > renders the shared inline SVG partial `resources/views/partials/empty-illustration.blade.php`
@@ -1273,7 +1320,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-47 | Mobile-first table patterns — **implemented in pass 64** | Wide data tables are hard on small screens. Pass 64 progressively enhances `.table-responsive` tables in `public/assets/app.js` (first-row `thead` labels copied to `tbody`/`tfoot` cells, `iems-mobile-table`, `tfoot`/empty-colspan handling, nested-table scoping, overflow-derived focusable `role="region"` scroll wrappers with derived `aria-label` on load/debounced resize, `data-no-mobile-table` opt-out); `public/assets/app.css` stacks labelled rows as cards below 768 px, visually hides `thead` for assistive technology and keeps touch scrolling, thin scrollbar and `:focus-visible` outline for non-JS/opt-out fallback; `academic/index`, `results/student` and `timetable/index` adjusted so all non-PDF web tables are wrapped. `ResponsiveTablesTest` 4/302 static/rendered-markup checks; no schema/route/permission/dependency/config/env changes; real-device visual/keyboard/screen-reader verification remains manual |
 | F-48 | Empty-state illustrations and onboarding checklist — **implemented in pass 65** | New school administrators need guidance. Pass 65 adds the anonymous `<x-empty-state>` Blade component with an inline SVG partial (10 decorative `aria-hidden` variants, no inline styles) and migrates all 122 legacy empty-state blocks across 90 Blade views to it; `public/assets/app.css` adds illustration/compact and onboarding checklist styles. `SchoolOnboardingService::checklist()` returns a school-scoped, permission-filtered 7-step setup checklist (current academic year, grades+sections, subjects, active teacher, active student, active fee structure, timetable session) rendered on the school dashboard only when accessible incomplete steps exist, with an accessible progress bar, completion markers and safe action links. `OnboardingAndEmptyStatesTest` 4/267 static/rendered-markup checks; 392/12467 full suite across 68 classes; no schema/route/permission/role/dependency/config/env changes; real browser/device visual/keyboard/assistive-technology verification remains manual |
 | F-49 | Bulk actions (marks, attendance, invoices) — **implemented in pass 66** | Reduces repetitive work for large sections. Pass 66 adds client-side staged bulk actions inside the existing save forms: exam marks (select roster, set score or mark absent, existing save persists; hidden on published/locked exams) and attendance (select roster, apply status or clear remarks, existing save/offline sync persists; hidden on locked registers, `data-mark-all` scoped per form with change events), plus a server-side tenant-safe invoice register bulk due-date update (`POST /finance/invoices/bulk` under `finance.manage`, 1-200 distinct tenant IDs, today-or-later date, atomic rejection of paid/cancelled rows, transactional due-date-only update, audit `finance.invoices_bulk_due_date_updated`, disabled ineligible row checkboxes, confirmation prompt). `public/assets/app.js`/`app.css` add shared selection/count/indeterminate/toolbar helpers and `.iems-bulk-toolbar` styles. `BulkActionsTest` 4/73; full suite 396/12550 across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema/permission/role/dependency/config/env changes; automated local Chrome verified marks staging + save, attendance staging controls and invoice bulk due-date update + persistence; attendance save persistence covered by tests (local demo DB had pending pass 63 migrations), physical-device/touch and screen-reader checks remain manual |
-| F-50 | Dark mode polish | Bootstrap utilities support it; needs testing across views |
+| F-50 | Dark mode polish — **implemented in pass 67** | Bootstrap utilities support it; needs testing across views. Pass 67 adds external CSP-safe `public/assets/theme.js` loaded before CSS via `partials/theme-init` in all 7 HTML layouts (stored `iems.theme` localStorage or system `prefers-color-scheme` applied to `html[data-bs-theme]` before paint, live system/cross-tab sync, accessible `data-theme-toggle` labels/tooltips/sun-moon icons, `meta[name="theme-color"]` sync, `iems:themechange` event and `window.IemsTheme` chart palette/refresh API), shared `partials/theme-toggle`, dark CSS custom properties/Bootstrap palette/legacy utility overrides/white-panel exceptions/system-dark offline fallback/print light overrides in `app.css`, theme-class SVG performance chart, Chart.js defaults/instance refresh with `CHART_COLOR_TOKENS` mapping all 8 chart views, service-worker cache `v2` precaching `assets/theme.js` and script-free `offline.html` with `color-scheme: light dark`; `DarkModeTest` 5/229, `AccessibilityTest` 18/2023 (dark WCAG AA contrast), `PwaBaselineTest` 5/99; full suite 402/12922 across 70 classes; 155 Blade views; no schema/route/permission/role/dependency/config/env changes; automated local Chrome verified light/dark rendering, persistence/system fallback, charts, contrast, keyboard and 375 px overflow, while physical-device and actual screen-reader verification remain manual |
 
 ## 7. Suggested sequencing
 

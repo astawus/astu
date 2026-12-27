@@ -33,8 +33,11 @@ mobile-first stacked tables and overflow-derived focusable scroll regions in
 `public/assets/app.js`/`app.css`, pass 65 adds the reusable server-rendered `<x-empty-state>`
 illustration component and permission-filtered school onboarding checklist, and pass 66 adds
 client-side staged bulk-action toolbars for marks/attendance plus a server-side
-`Finance\InvoiceController@bulkUpdate` due-date endpoint for the invoice register; the service
-worker still never caches API responses or authenticated HTML.
+`Finance\InvoiceController@bulkUpdate` due-date endpoint for the invoice register, and pass
+67 adds CSP-safe early dark-mode theming via external `public/assets/theme.js` loaded before
+CSS in all 7 HTML layouts, accessible light/dark toggles, dark CSS/offline/print tokens and
+theme-aware Chart.js/SVG charts; the service worker still never caches API responses or
+authenticated HTML (cache `v2` precaches `assets/theme.js`).
 
 ## 2. Directory map
 
@@ -76,17 +79,19 @@ worker still never caches API responses or authenticated HTML.
 | `database/fixtures` | Local callback fixtures: `sms-delivery-callback.json`, `payment-callback-success.json`, `payment-callback-failed.json` |
 | `database/seeders` | `AccessControlSeeder` (89 permissions, 17 roles, super admin) plus optional local-only `AbadirSecondarySchoolSeeder` (`Abadir Secondary School`, `ABADIR`, production guard, manual invocation) |
 | `database/factories` | 37 factories used by tests |
-| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`, and pass 66 adds bulk-action toolbars/checkboxes to `exams/show`, `attendance/mark` and `finance/invoices/index`; 153 Blade views) |
-| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step; pass 66 enhances `public/assets/app.js` (`bulkSelection`, `selectedBulkInputs`, `selectedBulkRows`, `announceBulkStatus`, `updateBulkFormState`, `handleBulkAction`, scoped `data-mark-all` with change events, bulk change/input/click/init wiring) and `public/assets/app.css` (`.iems-bulk-toolbar` styles, no inline styles) |
-| `tests/Feature` | 69 test classes (396 tests / 12550 assertions; pass 66 adds `BulkActionsTest` 4/73; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189, `AccessibilityTest` 17/1878 and `SecurityHeadersTest` 13/487) |
+| `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`, pass 66 adds bulk-action toolbars/checkboxes to `exams/show`, `attendance/mark` and `finance/invoices/index`, and pass 67 adds `partials/theme-init`/`partials/theme-toggle` to all 7 HTML layouts, theme-aware SVG chart classes in `portal/parent/results`, and fixes three public/error layout icon stylesheets to existing local `bootstrap-icons.min.css`; 155 Blade views) |
+| `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step; pass 66 enhances `public/assets/app.js` (`bulkSelection`, `selectedBulkInputs`, `selectedBulkRows`, `announceBulkStatus`, `updateBulkFormState`, `handleBulkAction`, scoped `data-mark-all` with change events, bulk change/input/click/init wiring) and `public/assets/app.css` (`.iems-bulk-toolbar` styles, no inline styles); pass 67 adds external CSP-safe `public/assets/theme.js` (early `data-bs-theme` bootstrap from `localStorage` key `iems.theme`/system `prefers-color-scheme`, live system/cross-tab sync, accessible toggle/meta sync, `iems:themechange` event, `window.IemsTheme` chart palette/refresh API), refactors `app.css` to light/dark custom properties with dark Bootstrap palette/legacy utility/white-panel exceptions/system-dark offline/print tokens and theme SVG chart classes, updates Chart.js views to `CHART_COLOR_TOKENS`, bumps `public/sw.js` cache to `v2` precaching `assets/theme.js`, and adds `color-scheme: light dark` to script-free `public/offline.html` |
+| `tests/Feature` | 70 test classes (402 tests / 12922 assertions; pass 67 adds `DarkModeTest` 5/229 and updates `AccessibilityTest` 18/2023 and `PwaBaselineTest` 5/99; pass 66 adds `BulkActionsTest` 4/73; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189 and `SecurityHeadersTest` 13/487) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest verified run `52077830154`, pass 66 CI follow-up, commit `58be45a`,
   all four jobs passed including MariaDB 10.11 after fixing a random academic-year collision
-  in `OnboardingAndEmptyStatesTest`; local SQLite suite 396/12550 across 69 classes; 34
-  migrations, 98 tables; passes 64-66 changed no schema; fresh MariaDB 10.11 temporary database
-  verified locally for pass 63); prior verified run `51948576654`, pass 62, commit `6cb7415`,
+  in `OnboardingAndEmptyStatesTest`; local SQLite suite 396/12550 across 69 classes at pass
+  66 and 402/12922 across 70 classes at pass 67 (code commit `bacddfa` pushed to
+  `origin/main`, CI run pending); 34 migrations, 98
+  tables; passes 64-67 changed no schema; fresh MariaDB 10.11 temporary database verified
+  locally for pass 63); prior verified run `51948576654`, pass 62, commit `6cb7415`,
   all four jobs passed; previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix) and `51895385805` on commit `e179dd5`
   (feature pass 60, tests 362/11032 on SQLite and 362/11032 on MariaDB 10.11) passed all four
@@ -1502,6 +1507,32 @@ Topbar bell + unread badge → /notifications (list/unread, mark read, read-all,
   fix commit `58be45a` (explicit `2019/2020` inactive academic year in
   `OnboardingAndEmptyStatesTest`) and CI run `52077830154` on `58be45a` passed all four jobs
   including MariaDB 10.11, covering pass 66.
+
+  Pass 67 implements F-50 dark mode polish. External CSP-safe `public/assets/theme.js` loads
+  synchronously before CSS through `partials/theme-init` in all 7 HTML layouts, resolving
+  stored `localStorage` key `iems.theme` or system `prefers-color-scheme` into
+  `html[data-bs-theme]` before paint, following live system and cross-tab changes, updating
+  accessible `data-theme-toggle` labels/tooltips/sun-moon icons from `partials/theme-toggle`
+  and `meta[name="theme-color"]`, dispatching `iems:themechange` and exposing
+  `window.IemsTheme` chart palette/refresh helpers. `public/assets/app.css` provides light/dark
+  custom properties, dark Bootstrap palette values, legacy utility overrides, intentional
+  white-panel exceptions, system-dark offline fallback and print light overrides; the parent
+  results SVG performance chart uses theme classes and Chart.js views refresh defaults and
+  existing instances through `CHART_COLOR_TOKENS`. `public/sw.js` bumps its static cache to
+  `v2` and precaches `assets/theme.js`; `public/offline.html` adds
+  `color-scheme: light dark` while remaining script-free. New `DarkModeTest` 5/229;
+  `AccessibilityTest` 18/2023 (dark WCAG AA contrast); `PwaBaselineTest` 5/99. Full suite
+  **402 tests / 12922 assertions** across 70 classes; 406 routes; 34 migrations, 98 tables,
+  83 models, 37 factories, 155 Blade views (was 153), 80 controllers, 89 permissions, 17 roles
+  and 9 schedules unchanged; no schema/route/permission/role/dependency/config/env or API
+  change (still 55 operations). `pint`, `node --check public/assets/theme.js`,
+  `public/assets/app.js`, `public/sw.js`, `view:cache`/`view:clear` and `git diff --check`
+  clean. Automated local Chrome (CDP) verification covered light/dark tokens, toggles,
+  stored/system persistence, offline dark CSS, public/auth/error/parent-portal dark pages,
+  parent SVG chart, synthetic Chart.js refresh, keyboard activation, contrast and 375 px
+  overflow with the demo database baseline restored afterward. Code commit `bacddfa` is
+  pushed to `origin/main` with CI run pending; physical-device and actual screen-reader
+  verification remain manual.
 
 ## 12. Extension points
 

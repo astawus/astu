@@ -115,7 +115,7 @@ The High items below are blocked external integrations, not regressions.
 - `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
   and summarises framework tables including Sanctum `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (396 tests / 12550 assertions / 69 test classes at last local verification).
+  should match it (402 tests / 12922 assertions / 70 test classes at last local verification).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1254,6 +1254,40 @@ The High items below are blocked external integrations, not regressions.
   and physical-device/touch and actual screen-reader verification of bulk controls remains
   manual; manual WCAG/PDF audits (K-61/K-40), live provider credentials
   (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
+
+- Feature pass 67 (2026-12-27) delivered F-50 dark mode polish: external CSP-safe
+  `public/assets/theme.js` bootstraps `html[data-bs-theme]` synchronously before paint from
+  `localStorage` key `iems.theme` or system `prefers-color-scheme`, follows system/cross-tab
+  changes, syncs accessible `data-theme-toggle` labels/tooltips/decorative icons and
+  `meta[name="theme-color"]`, dispatches `iems:themechange` and exposes `window.IemsTheme`
+  (`get`/`set`/`toggle`/`chartPalette`/`chartColor`/`configureCharts`/`refreshCharts`).
+  Shared `partials/theme-init` and `partials/theme-toggle` are wired into all 7 HTML layouts
+  (`layouts/app`, `auth/login`, `auth/two-factor`, `public/home`, `public/school`,
+  `public/verify`, `errors/layout`); the public/error layouts now use the existing local
+  `bootstrap-icons.min.css`. `public/assets/app.css` provides light/dark custom properties,
+  dark Bootstrap palette and legacy utility overrides, white-panel exceptions, system-dark
+  offline fallback and print light overrides; the parent results SVG performance chart uses
+  theme classes and Chart.js defaults/instances refresh from CSS tokens with
+  `CHART_COLOR_TOKENS` covering all 8 chart views. `public/sw.js` bumps the static cache to
+  `v2` and precaches `assets/theme.js`; `public/offline.html` adds `color-scheme: light dark`
+  while remaining script-free/style-attribute-free. New `DarkModeTest` **5 tests / 229
+  assertions**; `AccessibilityTest` **18 tests / 2023 assertions** (dark WCAG AA palette
+  checks); `PwaBaselineTest` **5 tests / 99 assertions** (cache v2/precache/theme syntax).
+  Full suite **402 tests / 12922 assertions** across 70 classes; 406 routes (348 web + 55 API
+  v1 + 2 callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables,
+  83 models, 37 factories, 155 Blade views, 80 controllers, 89 permissions, 17 roles and 9
+  schedules unchanged; no schema/route/permission/role/schedule/dependency/config/env or API
+  v1/OpenAPI/SDK change (still 55 operations). `vendor/bin/pint --dirty --format agent`,
+  `node --check public/assets/theme.js`, `public/assets/app.js`, `public/sw.js`,
+  `view:cache`/`view:clear` and `git diff --check` clean. Automated local Chrome (CDP)
+  verification covered light/dark tokens, toggle persistence/system fallback, offline dark
+  CSS, public/auth/error/parent-portal dark pages, parent SVG chart, synthetic Chart.js
+  defaults/instance refresh round-trip, keyboard activation, contrast and 375 px overflow,
+  restoring the demo database baseline afterward. Pass 67 code commit `bacddfa` is pushed to
+  `origin/main` with CI run pending.
+  Limits: physical-device and actual screen-reader verification of dark mode remains manual;
+  manual WCAG/PDF audits (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52),
+  real-volume tuning and restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

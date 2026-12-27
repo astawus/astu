@@ -1592,3 +1592,71 @@ commit `0238a40`; passes 63-66 are pushed to `origin/main`; follow-up CI fix com
 (explicit `2019/2020` inactive year in `OnboardingAndEmptyStatesTest`) and CI run `52077830154`
 on `58be45a` passed all four jobs including MariaDB 10.11, covering pass 66 (prior verified
 pass 62 run `51948576654` on commit `6cb7415`).
+
+## 45. Dark mode theme bootstrap, toggle and chart refresh flow (F-50, pass 67)
+
+```mermaid
+flowchart TD
+    A[Request HTML layout] --> B[Load external assets/theme.js synchronously via partials/theme-init before app.css]
+    B --> C{localStorage iems.theme is light or dark?}
+    C -- yes --> D[Apply stored theme to html data-bs-theme before paint]
+    C -- no --> E[Resolve prefers-color-scheme light/dark]
+    E --> D
+    D --> F[Sync meta theme-color: dark #0e1621 / light #0f2b46; update data-theme-toggle aria-label/title and data-theme-icon sun/moon]
+    F --> G[Load app.css: light/dark custom properties, dark Bootstrap palette, legacy utility overrides, white-panel exceptions]
+    G --> H[User activates data-theme-toggle by click, Enter or Space]
+    H --> I[window.IemsTheme.toggle/set updates localStorage iems.theme and html data-bs-theme]
+    I --> F
+    J[System prefers-color-scheme changes or cross-tab storage event] --> K[No stored override follows system; theme re-resolves and syncs meta/toggles]
+    K --> F
+    F --> L[dispatch iems:themechange]
+    L --> M[configureCharts/refreshCharts: Chart.js defaults and existing instances read CSS chart tokens; CHART_COLOR_TOKENS maps dataset literals in all 8 chart views]
+    N[Parent results SVG performance chart] --> O[iems-svg-chart-label/track/good/bad CSS classes follow theme tokens]
+    P[Offline page public/offline.html script-free] --> Q[color-scheme: light dark + prefers-color-scheme dark fallback variables; stays style-attribute-free]
+    R[Print] --> S[Print light token overrides]
+    T[public/sw.js CACHE_NAME = CACHE_PREFIX + v2] --> U[Precache offline.html, manifest, app.css, app.js, theme.js, PWA icons, Bootstrap CSS]
+```
+
+Pass 67 implements F-50 without schema, migration, model, factory, route, permission, role,
+schedule, dependency, config or env changes. `public/assets/theme.js` is an external
+CSP-safe script loaded synchronously before CSS through
+`resources/views/partials/theme-init.blade.php` in all 7 HTML layouts (`layouts/app`,
+`auth/login`, `auth/two-factor`, `public/home`, `public/school`, `public/verify`,
+`errors/layout`), resolving stored `localStorage` key `iems.theme` (`light`/`dark`) or system
+`prefers-color-scheme` into `html[data-bs-theme]` before paint, following live system-theme
+and cross-tab `storage` events, syncing `meta[name="theme-color"]` and accessible
+`data-theme-toggle` labels/tooltips/decorative sun-moon icons, dispatching
+`iems:themechange` and exposing `window.IemsTheme` (`storageKey`, `get`, `set`, `toggle`,
+`chartPalette`, `chartColor`, `configureCharts`, `refreshCharts`).
+`resources/views/partials/theme-toggle.blade.php` renders the shared button markup with
+no inline handlers/styles; three public/error layouts now load the existing local
+`bootstrap-icons.min.css` so toggle icons render. `public/assets/app.css` is refactored
+around light/dark custom properties with dark Bootstrap palette variables, legacy utility
+overrides (`.bg-white`, `.bg-light`, `.text-bg-light`, `.table-light`, `.btn-light`/
+`.btn-dark`, outline buttons, alerts, `.input-group-text`, hero/school-hero variants),
+white-panel exceptions (`.qr-panel.bg-white`, `.library-label .bg-white`,
+`.school-hero .bg-white`), a system-dark `@media (prefers-color-scheme: dark)` fallback
+matching the explicit dark tokens, offline dark fallback and print light overrides. The
+parent results SVG performance chart (`resources/views/portal/parent/results.blade.php`) uses
+`iems-svg-chart-label`/`track`/`good`/`bad` classes instead of hard-coded fills. Chart.js
+defaults and existing instances refresh on theme changes from CSS chart tokens, with
+`CHART_COLOR_TOKENS` mapping every chart colour literal in all 8 Chart.js views.
+`public/sw.js` bumps the static cache to `CACHE_PREFIX + 'v2'` and precaches
+`assets/theme.js`; `public/offline.html` adds `color-scheme: light dark` while remaining
+script-free and style-attribute-free. New `DarkModeTest` **5 tests / 229 assertions**;
+`AccessibilityTest` **18 tests / 2023 assertions** (dark WCAG AA contrast checks);
+`PwaBaselineTest` **5 tests / 99 assertions** (cache v2/precache/theme syntax). Full suite
+**402 tests / 12922 assertions** across 70 classes; 406 routes (348 web + 55 API v1 + 2
+callbacks + 1 CSP report); 34 migrations (31 application + 3 framework), 98 tables, 83
+models, 37 factories, 155 Blade views (was 153), 80 controllers, 89 permissions, 17 roles and
+9 schedules unchanged; no API v1/OpenAPI/SDK change (still 55 operations). `vendor/bin/pint
+--dirty --format agent`, `node --check public/assets/theme.js`, `public/assets/app.js`,
+`public/sw.js`, `view:cache`/`view:clear` and `git diff --check` clean. Automated local Chrome (CDP)
+verification covered light/dark tokens, toggle label/icon/meta updates, stored and
+system-theme persistence, offline dark CSS, public/auth/error/parent-portal dark pages,
+parent SVG chart, synthetic Chart.js defaults/instance refresh round-trip, keyboard
+activation, contrast and 375 px overflow against the local demo database, restoring the
+pre-verification baseline; physical-device and actual screen-reader verification remain
+manual. Pass 67 code commit `bacddfa` is pushed to `origin/main` with CI run pending (latest
+verified CI run `52077830154` on `58be45a` passed all four jobs including MariaDB 10.11 for
+pass 66).

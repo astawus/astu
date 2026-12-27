@@ -178,7 +178,14 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   /finance/invoices/bulk` (`Finance\InvoiceController@bulkUpdate`, `finance.manage`), updates
   `exams/show`, `attendance/mark` and `finance/invoices/index` plus `public/assets/app.js`/
   `app.css`, and adds `BulkActionsTest` only (still 34 migrations = 31 application + 3
-  framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). CI run
+  framework, 98 tables, 83 models, 37 factories, 89 permissions / 17 roles). Pass 67 (dark
+  mode polish, F-50) likewise makes no schema, migration, table, model, factory or
+  permission/role change: it adds `public/assets/theme.js` and the
+  `partials/theme-init`/`partials/theme-toggle` Blade views (155 Blade views), updates all 7
+  HTML layouts, `public/assets/app.css`, `public/sw.js` (cache `v2`) and `public/offline.html`,
+  and adds `DarkModeTest` only (still 34 migrations = 31 application + 3 framework, 98
+  tables, 83 models, 37 factories, 89 permissions / 17 roles). Pass 67 code commit `bacddfa`
+  is pushed to `origin/main` with CI run pending. CI run
   52077830154 on follow-up commit `58be45a` passed all four jobs including MariaDB 10.11
   covering passes 63-66 (the follow-up made `OnboardingAndEmptyStatesTest` use an explicit
   `2019/2020` inactive academic year to avoid a random factory collision; prior verified pass

@@ -9,7 +9,7 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**396 tests / 12550 assertions**, 69 classes). Real SMS delivery and real online
+> passes (**402 tests / 12922 assertions**, 70 classes). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,7 +25,7 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist and pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices, and pass 67 CSP-safe early theme bootstrap `assets/theme.js` with accessible light/dark toggles and `data-bs-theme` styling; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery) |
@@ -228,7 +228,7 @@ absence SMS and email templates, the student number format and an audit row.
   `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php` brings totals to 34
   migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 406 routes
   (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no new permissions, roles, schedules,
-  dependencies, config or env keys. Pass 66 adds one web route (`POST /finance/invoices/bulk`, `finance.invoices.bulk`, `can:finance.manage`) with no schema/permission/role/schedule/dependency/config/env change; OpenAPI/SDK cover 55 operations. The service worker still
+  dependencies, config or env keys. Pass 66 adds one web route (`POST /finance/invoices/bulk`, `finance.invoices.bulk`, `can:finance.manage`) with no schema/permission/role/schedule/dependency/config/env change; OpenAPI/SDK cover 55 operations. Pass 67 adds the CSP-safe dark-mode theme bootstrap `public/assets/theme.js` (localStorage `iems.theme`, system `prefers-color-scheme` fallback, Chart.js refresh hooks), shared theme partials in all 7 HTML layouts and dark tokens overrides in `app.css` with no schema/route/permission/role/dependency/config/env change. The service worker still
   never caches API responses or authenticated HTML, so the mark page must already be open on
   the device; real browser offline/PWA/service-worker behavior requires manual verification.
 - Mobile-first table patterns (F-47, pass 64): `public/assets/app.js` progressively enhances
@@ -287,6 +287,32 @@ absence SMS and email templates, the student number format and an audit row.
   database restored afterward); attendance save persistence was covered by automated tests
   because the local demo database had pending pass 63 attendance-sync migrations, and
   physical-device/touch and actual screen-reader verification remain manual.
+- Dark mode polish (F-50, pass 67): `public/assets/theme.js` is loaded synchronously before
+  CSS through `resources/views/partials/theme-init.blade.php` in all 7 HTML layouts
+  (`layouts/app`, `auth/login`, `auth/two-factor`, `public/home`, `public/school`,
+  `public/verify`, `errors/layout`) so the stored `iems.theme` choice or system
+  `prefers-color-scheme` applies before paint without inline scripts/styles; a shared
+  `partials/theme-toggle` button (`type="button"`, `data-theme-toggle`, decorative
+  `data-theme-icon`, dynamic `aria-label`/`title` "Switch to dark/light theme") is wired in
+  each layout. The script also syncs `meta[name="theme-color"]`, listens for system-theme
+  and cross-tab `storage` changes, dispatches `iems:themechange` and exposes
+  `window.IemsTheme` (`get`/`set`/`toggle`/`chartPalette`/`chartColor`/`configureCharts`/
+  `refreshCharts`). `public/assets/app.css` uses light/dark custom properties with dark
+  Bootstrap palette values, overrides legacy light utility classes and keeps white-panel
+  exceptions, offline system-dark fallback and print light overrides; the parent results
+  SVG performance chart uses theme classes instead of hard-coded fills. Chart.js defaults
+  and existing instances refresh from CSS tokens with `CHART_COLOR_TOKENS` mapping for
+  dataset literals across all 8 chart views. The three public/error layouts now reference the
+  existing local `bootstrap-icons.min.css` so toggle icons render. `public/sw.js` bumps the
+  static cache to `v2` and precaches `assets/theme.js`; `public/offline.html` adds
+  `color-scheme: light dark` while remaining script-free/style-attribute-free.
+  `DarkModeTest` 5/229, `AccessibilityTest` 18/2023 (dark WCAG AA palette checks) and
+  `PwaBaselineTest` 5/99 cover layouts/markup/CSS/tokens/chart-literal coverage/cache v2;
+  full suite 402/12922 across 70 classes; 155 Blade views; no schema, route, permission,
+  role, schedule, dependency, config or env change. Automated local Chrome (CDP) verified
+  light/dark tokens, toggle persistence/system fallback, offline dark CSS, public/auth/
+  error/parent-portal pages, SVG/Chart.js refresh, keyboard activation and mobile overflow;
+  physical-device and actual screen-reader verification remain manual.
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -533,6 +559,18 @@ absence SMS and email templates, the student number format and an audit row.
   selections and audit logging. `BulkActionsTest` 4/73 covers server behaviour, permissions,
   tenant isolation, rendered controls and static JS/CSS hooks; no schema, permission, role,
   schedule, dependency, config or env change; web route count is now 406.
+- Dark mode polish (pass 67, F-50): `public/assets/theme.js` bootstraps `data-bs-theme`
+  before CSS from stored `iems.theme` or system `prefers-color-scheme`, syncs accessible
+  toggles/meta and refreshes Chart.js defaults/instances from CSS tokens; `app.css` adds
+  dark palette/legacy utility overrides, white-panel exceptions, offline/print fallbacks and
+  theme SVG chart classes; all 7 HTML layouts load the shared external theme partials (with
+  bootstrap-icons path fixes in 3 layouts), `public/sw.js` cache v2 precaches `theme.js`,
+  and `public/offline.html` remains script-free with `color-scheme: light dark`.
+  `DarkModeTest` 5/229, `AccessibilityTest` 18/2023 and `PwaBaselineTest` 5/99 cover
+  layouts/markup/CSS/tokens/chart colours/contrast, cache and syntax; full suite 402/12922
+  across 70 classes; 155 Blade views; no schema/route/permission/role/dependency/config/env
+  change. Automated local Chrome (CDP) verified light/dark behaviour and mobile overflow;
+  physical-device and actual screen-reader verification remain manual.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -567,17 +605,23 @@ absence SMS and email templates, the student number format and an audit row.
   WCAG AA ratios with automated contrast regression tests in `AccessibilityTest`;
   pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons and improves PDF
   templates (WCAG AA contrast, `@page` margins, page-break protection, repeating headers and
-  scoped table headers) with automated static checks in `AccessibilityTest`; remaining manual
-  WCAG 2.1 AA contrast/colour-blind/screen-reader and PDF visual/accessibility audits, and
-  Bootstrap component states outside `app.css`, remain documented as K-61/K-40.
+  scoped table headers) with automated static checks in `AccessibilityTest`; pass 67 adds
+  CSP-safe accessible light/dark theme toggles (`data-theme-toggle` with dynamic
+  `aria-label`/`title` and decorative icon), dark palette/legacy utility overrides, dark
+  WCAG AA contrast regression checks, theme-aware Chart.js/SVG charts and offline/print
+  fallbacks; remaining manual WCAG 2.1 AA contrast/colour-blind/screen-reader and PDF
+  visual/accessibility audits, physical-device verification, and Bootstrap component states
+  outside `app.css` remain documented as K-61/K-40.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
   verified run `52077830154` on follow-up commit `58be45a` passed all four jobs including
   MariaDB 10.11, covering passes 63-66 after fixing a random academic-year collision in
   `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69 classes; 34 migrations, 98
-  tables; pass 63 migration verified on fresh MariaDB 10.11 temporary database; passes 64, 65
-  and 66 changed no schema); prior verified run `51948576654` on commit `6cb7415` covered pass
+  tables; pass 63 migration verified on fresh MariaDB 10.11 temporary database; passes 64-66
+  changed no schema); feature pass 67 code commit `bacddfa` is pushed to `origin/main` with
+  local suite 402/12922 across 70 classes and no schema change (CI run pending); prior verified
+  run `51948576654` on commit `6cb7415` covered pass
   62 (376/11740 across 65 classes); previous verified runs
   `51942463574` on commit `d8da04c` (pass 61 CI fix; local suite 371/11425 across 64
   classes) and `51895385805` on commit `e179dd5` (feature pass 60;
@@ -644,7 +688,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **396 tests / 12550 assertions** across 69 classes covering tenancy, RBAC, two-factor
+  **402 tests / 12922 assertions** across 70 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -670,7 +714,9 @@ absence SMS and email templates, the student number format and an audit row.
   timetable opt-out (pass 64), empty-state illustrations with accessible hidden SVG and the
   permission-filtered school onboarding checklist (pass 65), bulk marks/attendance staging and
   tenant-safe invoice bulk due-date updates with permission/validation/audit coverage (pass 66),
-  file upload safety and
+  CSP-safe dark-mode bootstrap/toggle persistence, dark CSS palette/legacy utility overrides,
+  dark WCAG AA contrast checks, Chart.js/SVG theme mapping and service-worker cache v2
+  precaching (pass 67), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -739,17 +785,20 @@ absence SMS and email templates, the student number format and an audit row.
   service-worker behavior must be verified manually. Pass 64 adds mobile-first stacked tables
   and keyboard-focusable horizontal scroll regions via `public/assets/app.js`/`app.css`; pass
   65 adds accessible decorative empty-state illustrations across views and a permission-filtered
-  school onboarding checklist on the school dashboard, and pass 66 adds bulk-action toolbars
-  with live count/status regions and labelled checkboxes for marks, attendance and invoices.
-  Real device visual, keyboard and screen-reader verification of the table patterns,
-  empty-state illustrations, onboarding checklist and bulk-action controls also remains
-  manual. Only the local-only
+  school onboarding checklist on the school dashboard, pass 66 adds bulk-action toolbars
+  with live count/status regions and labelled checkboxes for marks, attendance and invoices,
+  and pass 67 adds a CSP-safe light/dark theme bootstrap/toggle with system and stored
+  persistence, dark CSS/Chart.js/SVG styling and offline dark fallback. Real device visual,
+  keyboard and screen-reader verification of the table patterns, empty-state illustrations,
+  onboarding checklist, bulk-action controls and dark mode also remains manual. Only the local-only
   `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
   REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
   are implemented for future clients. The CI workflow (K-44 closed) runs on
   GitHub in `astawus/astu` and passes all jobs (latest verified pass 66 run `52077830154`
   on commit `58be45a`, all four jobs including MariaDB 10.11, local suite 396/12550 across
-  69 classes; prior pass 62 run `51948576654` on commit `6cb7415`, tests 376/11740 on SQLite
+  69 classes; pass 67 code commit `bacddfa` is pushed to `origin/main` with local suite
+  402/12922 across 70 classes and CI run pending; prior pass 62 run `51948576654` on
+  commit `6cb7415`, tests 376/11740 on SQLite
   and MariaDB 10.11, `lint`, `static`; feature pass 55
   run `51639304688`, commit `df8ffa4`, tests 331/9994 on SQLite and MariaDB; previous pass 54 run
   `51546954713`, commit `dc6f0ca`, tests 320/9691; previous pass 53 run

@@ -28,7 +28,11 @@ IEMS exposes two HTTP interfaces:
 Pass 66 adds one web route, `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
 `can:finance.manage`), for tenant-safe bulk invoice due-date updates and adds client-side
 staged bulk actions to exam marks, attendance and the invoice register; it changes no API v1
-route, schema, permission or role.
+route, schema, permission or role. Pass 67 adds no web or API v1 route, payload, permission,
+role or schema change (still 406 routes, 55 operations, 34 migrations / 98 tables, 89
+permissions / 17 roles); it adds the CSP-safe dark-mode theme script `public/assets/theme.js`,
+shared theme partials across the 7 HTML layouts (155 Blade views), dark CSS tokens and
+theme-aware Chart.js/SVG charts, and bumps the service-worker cache to `v2`.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -58,7 +62,7 @@ tables, 89 permissions / 17 roles) and only updates existing `public/assets/app.
 three Blade views (`academic/index`, `results/student`, `timetable/index`) and tests. Pass 65
 changes no routes, schema, permissions or roles (still 405 routes, 34 migrations / 98
 tables, 89 permissions / 17 roles) and adds `SchoolOnboardingService`, the
-`components/empty-state` and `partials/empty-illustration` Blade views (153 Blade views),
+`components/empty-state` and `partials/empty-illustration` Blade views (153 Blade views then; 155 after pass 67),
 CSS and tests. Pass 66 adds 1 web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`,
 `can:finance.manage`) and updates existing views/assets for bulk marks/attendance/invoice
 actions without changing API v1 routes, schema, permissions or roles (still 406 routes, 34
@@ -1223,6 +1227,22 @@ adds `bulkSelection()`, `selectedBulkInputs()`, `selectedBulkRows()`, `announceB
 full local suite **396 tests / 12550 assertions** across 69 classes; 406 routes (348 web + 55
 API v1 + 2 callbacks + 1 CSP report); 34 migrations / 98 tables; no OpenAPI/SDK operation
 changes (still 55 operations), no schema/permission/role/dependency/config/env changes.
+
+Pass 67 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role or schema
+change (still 55 operations, 406 routes, 34 migrations / 98 tables, 89 permissions / 17
+roles). It adds external CSP-safe `public/assets/theme.js` loaded synchronously before CSS
+via `partials/theme-init` in all 7 HTML layouts (155 Blade views with `partials/theme-toggle`),
+stored/system `data-bs-theme` persistence, accessible toggles/meta sync, Chart.js refresh
+helpers (`window.IemsTheme`/`CHART_COLOR_TOKENS`) and dark CSS/offline/print tokens; the
+service-worker cache bumps to `v2` and precaches `assets/theme.js`, while `public/offline.html`
+remains script-free with `color-scheme: light dark`. `DarkModeTest` **5 tests / 229
+assertions**, `AccessibilityTest` **18 tests / 2023 assertions** (dark WCAG AA palette
+contrast), `PwaBaselineTest` **5 tests / 99 assertions**; full local suite **402 tests /
+12922 assertions** across 70 classes; automated local Chrome verified light/dark rendering,
+persistence/system fallback, charts, keyboard activation, contrast and 375 px overflow with
+physical-device and actual screen-reader verification remaining manual. Pass 67 code
+commit `bacddfa` is pushed to `origin/main` with CI run pending (latest verified CI run
+`52077830154` on `58be45a` for pass 66).
 `vendor/bin/pint --dirty --format agent`, `node --check public/assets/app.js`, `view:cache`
 compiled/cleared and `git diff --check` clean. Automated local Chrome (CDP) verification
 exercised marks staging + save persistence, attendance staging controls and invoice bulk

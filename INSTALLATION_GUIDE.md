@@ -172,7 +172,13 @@ C:\xampp\php\php.exe artisan storage:link
   `max_archive_uncompressed_kb` (default 102400) with no new env variable. Behind a TLS-terminating proxy set
   trusted proxies / HTTPS scheme forwarding so Laravel sees the request as HTTPS and sends
   HSTS. Keep `public/assets/app.js` deployed — confirmation prompts, print buttons and
-  auto-submit selects depend on it (forms and authorization remain server-side).
+  auto-submit selects depend on it (forms and authorization remain server-side). Pass 67
+  dark mode requires `public/assets/theme.js` deployed and the `partials/theme-init`/
+  `partials/theme-toggle` Blade partials in all 7 HTML layouts; without `theme.js` the server
+  default `data-bs-theme="light"` still renders safely but stored/system theme persistence,
+  toggle labels/icons and Chart.js refresh require the script (loaded externally, CSP-safe,
+  no inline styles/handlers). Pass 67 also extends `AccessibilityTest` with dark WCAG AA
+  palette contrast checks; manual WCAG/PDF/device/screen-reader verification remains open.
 - Accessibility: all HTML layouts include a skip-to-content link and focusable
   `<main id="main-content">`; `public/assets/app.css` holds skip-link, `:focus-visible` and
   `prefers-reduced-motion` rules; `public/assets/app.js` keeps the mobile sidebar toggle's
@@ -252,6 +258,16 @@ application + 3 framework, 98 tables, 89 permissions, 17 roles); it adds web rou
 `app.css`, so existing databases need no migration and no seeder re-run - deploy the updated
 assets, views and code. Passes 63-66 are pushed to `origin/main` and covered by passing CI
 run `52077830154` on follow-up commit `58be45a` (all four jobs including MariaDB 10.11).
+Pass 67 (dark mode polish, F-50) makes no migration, schema, route, permission/role,
+dependency or config/env change (still 34 migrations = 31 application + 3 framework, 98
+tables, 89 permissions, 17 roles, 406 routes); it adds `public/assets/theme.js`,
+`resources/views/partials/theme-init.blade.php` and
+`resources/views/partials/theme-toggle.blade.php` (155 Blade views), updates all 7 HTML
+layouts, the parent results SVG chart, `public/assets/app.css`, `public/sw.js` (cache `v2`)
+and `public/offline.html`, so existing databases need no migration and no seeder re-run -
+deploy the updated assets, views and code (and clear the old service-worker cache/update
+clients so `v2` precaches `assets/theme.js`). Pass 67 code commit `bacddfa` is pushed to
+`origin/main`; CI run pending.
 
 ### 2.6 Serve the application
 
@@ -297,6 +313,15 @@ Pass 66 adds no new front-end file or build step either: bulk-action toolbars/ch
 server-rendered in existing Blade views and enhanced by existing `public/assets/app.js`/
 `app.css`, while the invoice bulk due-date form posts to the new web route; physical-device/
 touch and actual screen-reader verification of bulk controls remains manual (see section 6).
+Pass 67 adds static `public/assets/theme.js` (served directly from `public/`, no build step)
+loaded synchronously before `app.css` via `resources/views/partials/theme-init.blade.php` in
+all 7 HTML layouts, plus `resources/views/partials/theme-toggle.blade.php`; `theme.js` sets
+`html[data-bs-theme]` from `localStorage` key `iems.theme` or system `prefers-color-scheme`,
+syncs toggle labels/icons and `meta[name="theme-color"]`, and refreshes Chart.js defaults/
+instances from CSS tokens. `public/sw.js` bumps the static cache to `v2` and precaches
+`assets/theme.js`; `public/offline.html` remains script-free with `color-scheme: light dark`.
+No npm build is needed; deploy the new/updated assets and Blade views, then verify dark mode
+manually per section 6.
 
 ### 2.7 Run the queue worker
 
@@ -482,7 +507,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 396 passed / 12550 assertions (69 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 402 passed / 12922 assertions (70 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan queue:health --json
@@ -499,8 +524,8 @@ HTTPS or localhost confirm the manifest and PNG icons load, `app.js` registers `
 static assets work offline and an offline navigation shows `offline.html`; confirm `/api/`
 responses and authenticated HTML are never cached. If Node is installed, run `node --check`
 on each of `public/assets/iems-api-client.js`, `public/assets/attendance-offline.js`,
-`public/sw.js` and `public/assets/app.js`. The SDK/PWA tests use Node when present and skip
-otherwise. Manual pass 63 offline attendance check: open `/attendance/mark` for an assigned
+`public/assets/theme.js`, `public/sw.js` and `public/assets/app.js`. The SDK/PWA tests use
+Node when present and skip otherwise. Manual pass 63 offline attendance check: open `/attendance/mark` for an assigned
 section while online, go offline, save the register and confirm the offline queue card keeps
 the entry across a reload; reconnect and confirm automatic flush to `/attendance/sync`, queue
 removal, updated hidden revision/session fields and an `attendance.synced` audit; on a second
@@ -527,7 +552,8 @@ confirm the card disappears when all steps are complete. Open representative emp
 illustrations render with `aria-hidden` semantics, no inline styles and no layout breakage.
 `OnboardingAndEmptyStatesTest` covers service/dashboard behaviour and static/rendered markup
 only, so real browser/device visual, keyboard and assistive-technology verification remains
-a manual item. Manual pass 66 bulk-action check: open an editable exam marks page and an
+a manual item. Manual pass 67 dark-mode check: load the login, public, app-shell and error layouts and confirm the early external `assets/theme.js` applies the stored `iems.theme` choice without a flash of the wrong theme; toggle light/dark from the topbar toggle (click, Enter and Space), confirm `aria-label`/`title` changes between "Switch to dark theme"/"Switch to light theme", the sun/moon icon swaps and `meta[name="theme-color"]` follows (`#0f2b46` light / `#0e1621` dark). Reload and open a second tab to confirm persistence, then clear the stored choice and change the OS `prefers-color-scheme` to confirm live system fallback. Check representative tables, forms, badges, buttons, alerts, modals, the parent results SVG chart and Chart.js pages for readable contrast/no white panels leaking through (intentional QR/label/school-hero white panels stay white), toggle with charts rendered to confirm axes/datasets refresh, and confirm offline.html remains script-free and respects system dark mode. `DarkModeTest`, `AccessibilityTest`, `PwaBaselineTest` and automated local Chrome (CDP) cover tokens, markup, persistence, system fallback, chart mapping, contrast and 375 px overflow; physical-device and actual screen-reader verification remain manual.
+Manual pass 66 bulk-action check: open an editable exam marks page and an
 unlocked attendance register, select students and confirm live selection count/status,
 Set score/Mark absent and Apply status/Clear remarks staging, locked/published hiding and
 save persistence (including offline queue tracking where applicable); open `/finance/invoices`
@@ -552,7 +578,9 @@ runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified r
 covering passes 63-66 after fixing a random academic-year collision in
 `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69 classes; passes 64-66 changed
 no schema; 34 migrations, 98 tables; fresh MariaDB 10.11 temporary database verified locally
-for pass 63); prior verified run `51948576654` (commit `6cb7415`, feature pass 62 docs) passed
+for pass 63); feature pass 67 (code commit `bacddfa`, pushed to `origin/main`) has local
+suite **402 passed / 12922 assertions** across 70 classes with CI run pending and no schema
+change; prior verified run `51948576654` (commit `6cb7415`, feature pass 62 docs) passed
 all four jobs for pass 62 (`tests` 376/11740 on SQLite, `database` MariaDB 10.11
 migrations/seeders + 376/11740, `lint`, `static`);
 previous feature pass 55 run `51639304688` (commit `df8ffa4`) passed all four
