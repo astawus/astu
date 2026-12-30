@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (351 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (352 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -63,6 +63,24 @@ schema; `DemoSchoolSeedersTest` 2/90, `ResultRosterExportTest` 5/69 and expanded
 were locally verified with the full suite at 417 tests / 13231 assertions across 73 classes;
 pass 69 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four
 jobs including MariaDB 10.11.
+
+Pass 70 adds live XLSX/PDF/HTML export formats to the existing custom report export route
+`GET /reports/custom/{definition}/export` (`reports.custom.export`, `reports.export` +
+`throttle:exports`) via `?format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats
+404); it adds no route, API v1 route, payload, OpenAPI/SDK operation, permission, role, schema
+or config/env change (410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report; 35
+migrations / 99 tables / 84 models / 38 factories unchanged, 158 Blade views, 81 controllers,
+89 permissions / 17 roles, 10 schedules, 55 OpenAPI/SDK operations unchanged; no dependency
+change). XLSX reuses `XlsxWriterService` (single-sheet inline strings, bold/frozen header)
+with the same formatted report columns/rows; PDF and standalone HTML share the print-friendly
+`resources/views/reports/custom/pdf/export.blade.php` template (school/report/filter/row-count
+metadata, semantic scoped headers, empty state, `@page` margins, page-break protection,
+repeating `thead`, data-protection footer); HTML is returned as a self-contained
+`text/html; charset=UTF-8` attachment. Snapshots and scheduled delivery remain CSV-only;
+preview/index views keep CSV and add XLSX/PDF/HTML export options.
+`CustomReportBuilderTest` extended to 5 tests / 292 assertions
+(new test 1/64); full local suite 418 tests / 13298
+assertions across 73 classes; pass 70 CI is pending/unverified at documentation time.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -944,6 +962,10 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET | `/analytics/monitoring` | `analytics.monitoring` | analytics.view (pass 62: educational M&E dashboard evaluating the 18 built-in indicators by school/academic year/term/grade/section/subject with configurable school definitions, registration trend, threshold statuses and honest no-data states; accessible Chart.js charts/data tables; throttled `analytics`: 20/min) |
 | GET | `/reports` | `reports.index` | reports.view |
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
+| GET/POST/PUT/DELETE | `/reports/custom…` | `reports.custom.index/store/update/destroy` | reports.view (index/preview) / reports.custom (manage; pass 49 saved school-scoped definitions with type-specific filters and schedule) |
+| GET | `/reports/custom/{definition}/preview` | `reports.custom.preview` | reports.view (dry-run first 25 rows + total, no writes; pass 70 adds XLSX/PDF/HTML export options alongside CSV) |
+| GET | `/reports/custom/{definition}/export` | `reports.custom.export` | reports.export + `throttle:exports`; pass 70 accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats 404): streamed CSV (unchanged), XLSX via `XlsxWriterService`, PDF via DomPDF A4 landscape or standalone HTML attachment from the shared print-friendly template; snapshots and scheduled delivery remain CSV-only |
+| POST/GET | `/reports/custom/{definition}/snapshot`, `/reports/custom/{definition}/snapshot/download` | `reports.custom.snapshot`, `reports.custom.snapshot.download` | reports.export (manual local CSV snapshot generation and download; pass 50 adds opt-in delivery settings) |
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
 | GET/POST/PUT | `/users…` | `users.*` | users.view / users.manage |
 | POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage (password reset and suspension revoke target sessions, remember token and API tokens; self-suspension refused with 422; audits include revoked counts) |
@@ -1359,6 +1381,32 @@ agent`, `view:cache`/`view:clear` and `git diff --check` clean; no JS/assets cha
 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four jobs
 including MariaDB 10.11 and manual Excel/LibreOffice visual review of roster workbooks
 remains outstanding.
+
+Pass 70 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role, schema or
+config/env change (still 55 operations, 89 permissions / 17 roles, 35 migrations / 99 tables,
+no dependency changes). It adds `format=csv|xlsx|pdf|html` (default `csv`, unknown formats
+404) to the existing web custom report export route `GET /reports/custom/{definition}/export`
+(`reports.custom.export`, `reports.export` + `throttle:exports`), with `ReportBuilderService`
+adding `EXPORT_FORMATS`, `XlsxWriterService` injection, format-aware `download()`, an
+`exportRows()` generator and `documentData()` for PDF/HTML. XLSX reuses
+`XlsxWriterService::build()` (single-sheet inline strings, bold/frozen header) with XLSX MIME
+type, slug/date attachment filename and no-store headers; PDF (DomPDF A4 landscape) and
+standalone HTML (`text/html; charset=UTF-8` attachment) share
+`resources/views/reports/custom/pdf/export.blade.php` with school/report/filter/row-count
+metadata, semantic `scope="col"`/`scope="row"` headers, empty state, `@page` margins,
+page-break protection, repeating `thead` and a data-protection footer. Preview/index views
+keep their CSV link and add accessible Excel (XLSX)/PDF/HTML export options; snapshots and
+scheduled delivery remain CSV-only. `SecurityHeadersTest` excludes `reports/custom/pdf/` from
+the CSP inline-style view scan. `CustomReportBuilderTest` extended to **5 tests /
+292 assertions** (new pass 70 test **1 test /
+64 assertions**). Counts: 410 routes (352 web + 55 API v1 + 2
+callbacks + 1 CSP report) unchanged, 35 migrations (32 application + 3 framework), 99 tables,
+84 models, 38 factories, 158 Blade views (was 157), 81 controllers, 89 permissions, 17 roles
+and 10 schedules; full local suite **418 tests / 13298 assertions** across 73
+classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
+`git diff --check` clean; no JS/assets changed; pass 70 CI is pending/unverified at documentation time; manual
+Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
+PDF/HTML visual/accessibility review remain outstanding (K-67).
 
 ## 9. Webhooks and callbacks
 

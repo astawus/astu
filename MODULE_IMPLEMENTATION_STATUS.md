@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-27 (feature pass 69 - second demo school and roster exports) - Test suite: `php artisan test --compact` **417 passed, 13231 assertions** across 73 classes on SQLite locally (pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11, after pass 68 code commit `96adee5`; prior verified run 52085426243 on commit `ffb8cb8` passed all four jobs for pass 67, prior run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`, run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 410 routes (352 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 35 migrations (32 application + 3 framework); 99 tables; 89 permissions; 17 roles; 84 models; 38 factories; 157 Blade views; 81 controllers
+Last verified: 2026-12-30 (feature pass 70 - custom report XLSX/PDF/HTML exports) - Test suite: `php artisan test --compact` **418 passed, 13298 assertions** across 73 classes on SQLite locally (pass 70 CI is pending/unverified at documentation time; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11, after pass 68 code commit `96adee5`; prior verified run 52085426243 on commit `ffb8cb8` passed all four jobs for pass 67, prior run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`, run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 410 routes (352 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 35 migrations (32 application + 3 framework); 99 tables; 89 permissions; 17 roles; 84 models; 38 factories; 158 Blade views; 81 controllers
 
 Status legend:
 
@@ -118,6 +118,7 @@ Status legend:
 | 95 | Bulk actions for marks, attendance and invoices (F-49, pass 66) | **Verified** | Marks (`exams/show.blade.php`) and attendance (`attendance/mark.blade.php`) get `data-bulk-form`/`data-bulk-kind` toolbars with live count/status regions, labelled checkboxes and staging controls only on editable/unlocked registers (published/locked registers hide bulk controls): marks Set score (`step="any"`, `data-bulk-max` range validation, clears Absent) and Mark absent (stages absent with blank marks; no misleading Clear action, and existing `exams.marks.store` persists); attendance status select (`$statusOptions`), Apply status, Clear remarks (`data-mark-all` scoped to the closest form and dispatches `change` events so offline capture tracks edits; existing save/offline sync persists). Invoice register (`finance/invoices/index.blade.php`) adds a `finance.manage` bulk due-date form (`data-confirm`, select-all + `invoice_ids[]`, required today-or-later date, disabled-until-selected submit; paid/cancelled checkboxes disabled) posting to new web route `POST /finance/invoices/bulk` (`finance.invoices.bulk`, `can:finance.manage`) -> `Finance\InvoiceController@bulkUpdate`, which validates 1-200 distinct tenant-scoped IDs and today-or-later `due_date`, atomically rejects non-`unpaid`/`partial` selections, updates only `due_date` transactionally, audits `finance.invoices_bulk_due_date_updated` and redirects back; balances/statuses are never changed. `public/assets/app.js` adds `bulkSelection()` (excludes disabled checkboxes), `selectedBulkInputs()`, `selectedBulkRows()`, `announceBulkStatus()`, `updateBulkFormState()`, `handleBulkAction()` and change/input/click/init wiring; `public/assets/app.css` adds `.iems-bulk-toolbar` styles (no inline styles; CSP unchanged). New `BulkActionsTest` **4 tests / 73 assertions**; full suite 396/12550 across 69 classes; 406 routes (348 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema/permission/role/schedule/dependency/config/env/API changes; automated local Chrome (CDP) verified marks staging + save persistence, attendance staging controls and invoice bulk due-date update + persistence (attendance save persistence test-covered because local demo DB had pending pass 63 migrations); physical-device/touch and screen-reader checks remain manual |
 | 97 | Queue PDF generation (F-42, pass 68) | **Verified** | New migration `2026_12_27_102855_create_pdf_exports_table.php` creates `pdf_exports` (school_id FK cascade, nullable user_id/student_id FKs null on delete, type `report_card|transcript`, nullable JSON params, status `queued|processing|completed|failed` default `queued`, filename, nullable path/error/expires_at/completed_at, timestamps, indexes `(school_id, user_id, student_id)` and `(status, expires_at)`; 35 migrations = 32 application + 3 framework, 99 tables). New `PdfExport` model (`BelongsToSchool`/`HasFactory`, status/type constants, relations, `typeLabel()`, `statusBadgeClass()`, `isDownloadable()`), `PdfExportFactory`, `PdfExportService`, `GeneratePdfExportJob` (`$tries=1`, `$timeout=300`), `PdfExportController@download`, `PdfExportPruneCommand` and `partials/pdf-exports` panel. `queue()` stores a tracked row with safe filename (`report-card-{student_number}.pdf`/`transcript-{student_number}.pdf`), audits `pdf_export.queued` and dispatches the job; generation renders report cards/transcripts via shared `reportCardData()`/`transcriptData()` builders with DomPDF to private `local` disk `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, sets `completed_at` plus 24-hour `expires_at` and audits `pdf_export.completed`; failures delete partial files, store the error (500-char cap), mark `failed`, set a 24-hour expiry and audit `pdf_export.failed` (job `failed()` handles timeouts). `resolveReportParameters()` validates school-scoped year/term (404 invalid) and `recentFor()` lists the latest 10 exports per user/student. New staff route `POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`, `can:results.view`) and parent route `POST /portal/parent/children/{student}/pdf-exports` (`portal.parent.pdf-exports.store`, report card only, posted `type` ignored) plus owner/tenant/completed/unexpired download route `GET /pdf-exports/{pdfExport}/download` (`pdf-exports.download`); legacy synchronous `results.report-card`/`results.transcript`/`portal.parent.report-card` routes remain. PDF downloads panel renders recent exports/status/error/download/expiry/refresh-worker note on staff results, parent results and analytics student dashboard; finance receipts, library labels and attendance report PDFs remain synchronous. `pdf-exports:prune {--dry-run}` scheduled daily 02:40 (`withoutOverlapping`, 10 schedules) deletes expired and stale (>24h unfinished) records/files and audits `system.pdf_exports_pruned`. New `PdfExportTest` **7 tests / 106 assertions**; full suite 409/13033 across 71 classes; 409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report), 156 Blade views, 81 controllers; no new permissions/roles/dependencies/config/env keys and no API v1/OpenAPI/SDK change (still 55 operations). Queued PDFs require a running queue worker (`php artisan queue:work`); tests use `sync`; no manual real-browser click-through or real database-queue worker run was performed for pass 68; CI verified in run 52098582400 on `9e41cd1`. |
 | 98 | Second demo school and transcript-preparation roster exports (pass 69) | **Verified** | New local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder` creates **Aboker Secondary School** (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and both Aboker and `AbadirSecondarySchoolSeeder` share `SeedsAnalyticsDemoData` (matching `2025/2026` Terms 1-3 plus current `2026/2027` Terms 1-3, historical active enrollments, published historical/current exams with deterministic pass/fail balance, attendance registers including `2026-12-21`-`2026-12-23`, historical LMS course/lessons/assignments/quizzes and promotions; seeders remain manual, not in `DatabaseSeeder`, and refuse in production). New dependency-free `XlsxWriterService` (single-sheet inline-string XLSX via PHP `ZipArchive`, bold/frozen header) and `ResultService::rosterRows()`/`ResultController::exportRoster()` add `GET /results/roster/export` (`results.roster.export`, `can:results.view` + `throttle:exports`, `format=xlsx|pdf` default `xlsx`) applying Results-index filters over all active students, with filter-preserving `Export Excel`/`Export PDF` links, landscape `results/pdf/roster.blade.php` (school/filter header, summary cards, readiness badges, empty state), and 404 for foreign/invalid year/term IDs or unknown formats. `AttendanceAnalysisTest` extended to 8/183 for daily/weekly/monthly/custom attendance PDF exports; new `DemoSchoolSeedersTest` **2 tests / 90 assertions** and `ResultRosterExportTest` **5 tests / 69 assertions**; full suite **417 tests / 13231 assertions** across 73 classes; 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 35 migrations/99 tables/84 models/38 factories/157 Blade views/81 controllers, 89 permissions/17 roles/10 schedules unchanged; no dependency/config/env/API v1/OpenAPI/SDK/schema change; local MariaDB seeding ran for both schools; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice visual review of XLSX workbooks remains outstanding |
+| 99 | Custom report-builder XLSX/PDF/HTML exports (pass 70) | **Verified** | `ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects `XlsxWriterService` and makes `download(ReportDefinition, string $format = 'csv')` format-aware: empty/whitespace input defaults to CSV, unknown formats return 404, and the existing streamed CSV path is unchanged. XLSX uses the same formatted report columns/rows through `exportRows()` and `XlsxWriterService::build()` (single-sheet inline strings, bold/frozen header) with XLSX content type, slug/date attachment filename and no-store cache headers. PDF and standalone HTML share `resources/views/reports/custom/pdf/export.blade.php` with `documentData()` (definition, school, columns, rows, filter descriptions, row count, generated time); PDF renders via DomPDF A4 landscape, while HTML is returned as a self-contained `text/html; charset=UTF-8` attachment. The template provides school/report/filter/row-count metadata, semantic table headers (`scope="col"`/`scope="row"`), empty state, `@page` margins, page-break protection, repeating `thead` and a data-protection footer note. `ReportDefinitionController@export()` validates/normalizes `format` under the existing `reports.export` permission and `throttle:exports` with no new route. Preview/index views keep the CSV link and add accessible export button groups with XLSX/PDF/HTML options; snapshots and scheduled delivery remain CSV-only. `SecurityHeadersTest` excludes `reports/custom/pdf/` from the CSP inline-style view scan. `CustomReportBuilderTest` extended to **5 tests / 292 assertions** (new Pass 70 test **1 test / 64 assertions**); full suite **418 tests / 13298 assertions** across 73 classes; 410 routes unchanged, 35 migrations/99 tables/84 models/38 factories/158 Blade views/81 controllers, 89 permissions/17 roles/10 schedules unchanged; no schema/permission/role/dependency/config/env/API v1/OpenAPI/SDK change; manual Excel/LibreOffice/Google Sheets workbook review and manual PDF/HTML visual/accessibility review remain outstanding (K-67) |
 
 ## 2. Detail per module
 
@@ -622,18 +623,27 @@ create/edit builder form and filter descriptions; `POST /reports/custom`
 school-scoped validated filters (`academic_year_id`, `grade_level_id`, `section_id`,
 `student_status`, `attendance_status`, `date_from`/`date_to`, `category`, `invoice_status`,
 `subject_id`, `exam_id`, `published`) and trimmed names unique per school. Previews are
-dry-run (first 25 rows + total, no writes); CSV exports stream in 500-row chunks. Snapshots
+dry-run (first 25 rows + total, no writes); CSV exports stream in 500-row chunks. Pass 70
+adds live XLSX, PDF and standalone HTML exports on the same `reports.custom.export` route
+(`?format=csv|xlsx|pdf|html`, CSV default; unknown formats 404): XLSX reuses
+`XlsxWriterService` (single-sheet inline strings, bold/frozen header), PDF/HTML share
+`resources/views/reports/custom/pdf/export.blade.php` (landscape A4, school/filter/row-count
+metadata, semantic scoped table headers, page-break protection, empty state, data-protection
+footer) with HTML returned as a self-contained attachment; preview/index views keep CSV and
+add XLSX/PDF/HTML export dropdown options. Snapshots and scheduled delivery remain CSV-only. Snapshots
 are local-only files under `reports/{schoolId}/definition-{id}.csv`; `reports:run-scheduled
 {--school=} {--dry-run}` (daily 02:45) generates due `daily|weekly|monthly` snapshots,
 supports ID/code school filtering and dry-run listing, records failures honestly and exits
 failure when any snapshot fails. Updating type/filters clears stale snapshots (recording
 `snapshot_cleared` in the audit), deleting clears them, and audits record
 `report.definition_created`/`updated`/`deleted`, `report.snapshot_generated` and
-`report.snapshot_failed`. Covered by `CustomReportBuilderTest` (4 tests / 228 assertions:
-permission/tenant/validation boundaries, CRUD/filter validation/audits, dry-run preview and
-filtered streamed CSV for all four types, manual snapshot/download/failure, scheduled
-command dry-run/due/school filter/failure exit, snapshot preservation/clearing/delete
-cleanup). `AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`,
+`report.snapshot_failed`. Covered by `CustomReportBuilderTest` (5 tests /
+292 assertions: permission/tenant/validation boundaries,
+CRUD/filter validation/audits, dry-run preview and filtered streamed CSV for all four types,
+manual snapshot/download/failure, scheduled command dry-run/due/school filter/failure exit,
+snapshot preservation/clearing/delete cleanup, plus pass 70 XLSX/PDF/HTML export formats,
+filters, empty states and permission/tenant/unknown-format guards).
+`AccessControlSeeder` adds `reports.custom` granted to `multi_school_admin`,
 `principal`, `academic_director`, `registrar`, `exam_officer` and `finance_officer` (plus
 `school_admin`/`super_admin` wildcards), raising permissions to 88 with roles unchanged at
 17. Pass 50 adds opt-in scheduled snapshot delivery per definition (`delivery_email` and/or
@@ -644,8 +654,9 @@ runs attach the CSV through the existing email pipeline or upload it with a `.sh
 to the configured disk, record honest `sent|queued|uploaded|accepted|partial|failed` state
 and audit `report.delivery_completed`/`partial`/`failed`; unconfigured mailers and failed
 disks are reported honestly and fail the command, while manual snapshots remain local only.
-Covered by `ReportDeliveryTest` (3 tests / 133 assertions) in addition to pass 49
-`CustomReportBuilderTest` (4/228).
+Covered by `ReportDeliveryTest` (3 tests / 133 assertions) in addition to
+`CustomReportBuilderTest` (5/292 after pass 70 adds
+XLSX/PDF/HTML live exports; snapshots and scheduled delivery remain CSV-only).
 
 ### Promotion — Verified
 `PromotionController::index/decide/approveAll`.
@@ -1184,6 +1195,39 @@ MariaDB seeding ran for both schools; `vendor/bin/pint --dirty --format agent`,
 MariaDB 10.11; manual Excel/LibreOffice visual review of XLSX workbooks and manual roster
 PDF visual/accessibility review remain outstanding.
 
+### Custom report-builder XLSX/PDF/HTML exports (pass 70) - Verified
+`ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects
+`XlsxWriterService` and makes `download(ReportDefinition, string $format = 'csv')`
+format-aware (empty/whitespace defaults to CSV, unknown formats return 404, CSV streaming
+remains unchanged). XLSX uses the same formatted report columns/rows through an `exportRows()`
+lazy generator and `XlsxWriterService::build()` (single-sheet inline strings, bold/frozen
+header) with XLSX content type, slug/date attachment filename and no-store cache headers.
+PDF and standalone HTML share `resources/views/reports/custom/pdf/export.blade.php` and
+`documentData()` (definition, school, columns, rows, filter descriptions, row count, generated
+time): PDF renders via DomPDF A4 landscape; HTML returns the same self-contained markup as a
+`text/html; charset=UTF-8` attachment. The template renders school/report/filter/row-count
+metadata, semantic scoped table headers, an empty state, `@page` margins, page-break
+protection, repeating `thead` and a data-protection footer note.
+`ReportDefinitionController@export()` validates/normalizes the `format` query parameter under
+the existing `reports.export` permission and `throttle:exports` (no new route).
+`resources/views/reports/custom/preview.blade.php` and `index.blade.php` keep their CSV export
+link and add accessible export button groups with Excel (XLSX), PDF and HTML options plus
+updated descriptions/footer text. Snapshots and scheduled delivery remain CSV-only.
+`SecurityHeadersTest` excludes `reports/custom/pdf/` from the CSP inline-style view scan.
+Extended `CustomReportBuilderTest` **5 tests / 292 assertions**
+(new Pass 70 test **1 test / 64 assertions**) covers preview export
+links/permissions, all-format permission/cross-school 404s, unknown format 404, XLSX ZIP/XML
+entries/header/filter/school isolation, PDF content type/filename/`%PDF-`, HTML attachment
+markup/filters/tenant isolation and empty PDF/HTML states. Full suite **418 tests /
+13298 assertions** across 73 classes; 410 routes (352 web + 55 API v1 + 2
+callbacks + 1 CSP report) unchanged, 35 migrations (32 application + 3 framework), 99 tables,
+84 models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+schedules unchanged; no schema/permission/role/dependency/config/env/API v1/OpenAPI/SDK change
+(still 55 operations), no JS/assets changed. `vendor/bin/pint --dirty --format agent`,
+`view:cache`/`view:clear` and `git diff --check` clean; manual Excel/LibreOffice/Google Sheets
+review of generated custom-report XLSX workbooks and manual PDF/HTML visual/accessibility
+review remain outstanding (K-67). Pass 70 CI is pending/unverified at documentation time.
+
 ### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
 `ScholarshipController`, `SettingsController`, `FinanceService`, `Invoice::recalculate`,
@@ -1648,12 +1692,19 @@ permission/role/dependency/config/env/API change; `DemoSchoolSeedersTest` 2/90,
 `ResultRosterExportTest` 5/69, `AttendanceAnalysisTest` 8/183; local MariaDB seeded for both
 schools; `pint`, `view:cache`/`view:clear` and `git diff --check` clean), and CI run
 `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four jobs including
-MariaDB 10.11.
+MariaDB 10.11. Feature pass 70 was verified locally (tests 418/13298 across 73
+classes on SQLite; 410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report, 35
+migrations/99 tables/84 models/38 factories/158 Blade views/81 controllers; no schema/
+permission/role/dependency/config/env/API change; `CustomReportBuilderTest` 5/
+292; `pint`, `view:cache`/`view:clear` and `git diff --check`
+clean), pass 70 CI is pending/unverified at documentation time.
 Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
 checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
 physical-device/touch/screen-reader checks, physical-device/screen-reader dark-mode checks,
 manual real-browser click-through and real database-queue worker end-to-end PDF generation
-checks and manual WCAG/PDF audits still require manual verification.
+checks, manual Excel/LibreOffice/Google Sheets review of custom-report XLSX workbooks and
+manual PDF/HTML visual/accessibility review and manual WCAG/PDF audits still require manual
+verification.
 
 ## 3. Blocked items (external dependencies)
 
@@ -1730,6 +1781,10 @@ php -l app/Services/AttendanceAlertService.php  # spot check
   a CSP-safe external early script, stored/system/print/offline tokens and theme-aware
   Chart.js/SVG colours; automated local Chrome checked light/dark rendering, persistence,
   chart refresh and contrast, while physical-device and actual screen-reader verification
-  remain manual. Live
+  remain manual. Pass 68 queued PDF exports require a running queue worker and were not
+  manually verified end-to-end with a real database queue/browser; pass 69 roster XLSX
+  workbooks and pass 70 custom-report XLSX/PDF/HTML exports are structurally tested only
+  (manual Excel/LibreOffice/Google Sheets and PDF/HTML visual/accessibility review remains
+  K-66/K-67). Live
   SMS/payment/SMTP/off-site credentials, manual WCAG/PDF audits, real-volume tuning and
   restore drills remain outstanding non-code items.

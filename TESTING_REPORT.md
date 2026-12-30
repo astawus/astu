@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-27 (feature pass 69 - second demo school and roster exports)
+Last run: 2026-12-30 (feature pass 70 - custom report XLSX/PDF/HTML exports)
 Command: `php artisan test --compact`
-Result: **417 passed, 13231 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **418 passed, 13298 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 70 CI is pending/unverified at documentation time; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -66,7 +66,7 @@ Result: **417 passed, 13231 assertions, 0 failures** (73 classes, in-memory SQLi
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
 | `ReportDeliveryTest` | 3 | 133 | Pass 50 scheduled report delivery: delivery email/offsite configuration requires `reports.export` in addition to route access and is validated/trimmed, `reports.custom`-only updates preserve existing delivery settings and attempts to set delivery are refused (403), cross-school 404 isolation and unique names preserved; scheduled runs email the generated CSV attachment (`Mail::fake()` + sync queue → `sent`) and upload the snapshot plus `.sha256` checksum sidecar to `Storage::fake('offsite')` under `{path}/{school_id}/definition-{id}/{filename}` with `report.delivery_completed` audit and stored `last_delivery_*`; manual snapshots stay local only; honest failure coverage for unconfigured `log` mailer (`unconfigured` `EmailLog`), missing/failed off-site disk with artifact cleanup, partial delivery (`partial` audit), delivery reset when settings change without clearing a valid snapshot, snapshot/type-filter changes clearing delivery state and command failure exit code |
-| `CustomReportBuilderTest` | 4 | 228 | Pass 49 custom report builder: `reports.view` preview/index vs `reports.export` CSV/snapshot download vs `reports.custom` manage gates, cross-school 404 isolation for preview/export/snapshot/update/delete, unique name per school and trimmed duplicate rejection, invalid type/schedule and attendance date range validation, cross-school filter value rejection, stored filters restricted to type-allowed keys and audited creation; CRUD/edit form, active-default and `all` student status filters, attendance status/date range filters, finance category/status filters, results publication/subject filters, dry-run previews (25-row limit, totals, no writes) and streamed filtered CSV content for all four report types; local snapshot generation/download/failure audits, `reports:run-scheduled` dry-run no writes, school-scoped due runs, 1/7/30-day due windows, broken-definition failure exit/status/audit and unknown-school failure, snapshot preservation on name/schedule-only update, snapshot clearing on type/filter change, deletion cleanup and manual snapshot failures |
+| `CustomReportBuilderTest` | 5 | 292 | Pass 49 custom report builder (plus pass 70 live XLSX/PDF/HTML export formats, filters, empty states and permission/tenant/unknown-format guards, preview export format links): `reports.view` preview/index vs `reports.export` CSV/snapshot download vs `reports.custom` manage gates, cross-school 404 isolation for preview/export/snapshot/update/delete, unique name per school and trimmed duplicate rejection, invalid type/schedule and attendance date range validation, cross-school filter value rejection, stored filters restricted to type-allowed keys and audited creation; CRUD/edit form, active-default and `all` student status filters, attendance status/date range filters, finance category/status filters, results publication/subject filters, dry-run previews (25-row limit, totals, no writes) and streamed filtered CSV content for all four report types; local snapshot generation/download/failure audits, `reports:run-scheduled` dry-run no writes, school-scoped due runs, 1/7/30-day due windows, broken-definition failure exit/status/audit and unknown-school failure, snapshot preservation on name/schedule-only update, snapshot clearing on type/filter change, deletion cleanup and manual snapshot failures |
 | `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
@@ -109,7 +109,7 @@ Result: **417 passed, 13231 assertions, 0 failures** (73 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **417** | **13231** | 73 classes |
+| **Total** | **418** | **13298** | 73 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -397,6 +397,33 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   `4f96dac`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice visual
   review of generated XLSX workbooks and manual roster PDF visual/accessibility review
   remain outstanding (K-66/K-40).
+- **Custom report-builder XLSX/PDF/HTML exports (pass 70)**: `ReportBuilderService` adds
+  `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects `XlsxWriterService` and makes
+  `download(ReportDefinition, string $format = 'csv')` format-aware; empty/whitespace `format`
+  defaults to CSV, unknown formats return 404, and the streamed CSV path is unchanged. XLSX
+  reuses the same formatted report columns/rows via a lazy `exportRows()` generator and
+  `XlsxWriterService::build()` (single-sheet inline strings, bold/frozen header) with XLSX
+  content type, slug/date attachment filename and no-store headers. PDF and standalone HTML
+  share `resources/views/reports/custom/pdf/export.blade.php` and `documentData()` (definition,
+  school, columns, rows, filter descriptions, row count, generated time): PDF renders via
+  DomPDF A4 landscape; HTML returns a self-contained `text/html; charset=UTF-8` attachment.
+  The template renders school/report/filter/row-count metadata, semantic scoped table headers
+  (`scope="col"`/`scope="row"`), empty state, `@page` margins, page-break protection, repeating
+  `thead` and a data-protection footer. `ReportDefinitionController@export()` validates/
+  normalizes `format` under the existing `reports.custom.export` route, `reports.export`
+  permission and `throttle:exports` (no new route). Preview/index views keep the CSV link and
+  add accessible export button groups with Excel (XLSX), PDF and HTML options; snapshots and
+  scheduled delivery remain CSV-only. `SecurityHeadersTest` excludes `reports/custom/pdf/`
+  from the CSP inline-style view scan. `CustomReportBuilderTest` extended to **5 tests /
+  292 assertions** (new pass 70 test **1 test /
+  64 assertions**); full suite **418 tests / 13298
+  assertions** across 73 classes; 410 routes unchanged, 35 migrations (32 application + 3
+  framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers, 89
+  permissions, 17 roles and 10 schedules; no schema/permission/role/dependency/config/env or
+  API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed. `pint --dirty`,
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 70 CI is pending/unverified at documentation time. Manual
+  Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
+  PDF/HTML visual/accessibility review remain outstanding (K-67).
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -812,7 +839,11 @@ vendor\bin\phpunit --filter=PromotionTest
   89 permissions / 17 roles / 10 schedules unchanged), is locally verified at **417/13231
   across 73 classes** on SQLite, and ran both demo seeders successfully on local MariaDB;
   pass 69 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four
-  jobs including MariaDB 10.11.
+  jobs including MariaDB 10.11. Pass 70 adds no migration or schema change (still 35
+  migrations = 32 application + 3 framework, 99 tables, 84 models, 38 factories, 81
+  controllers, 158 Blade views, 410 routes; 89 permissions / 17 roles / 10 schedules
+  unchanged), is locally verified at **418/13298 across 73 classes** on
+  SQLite, and pass 70 CI is pending/unverified at documentation time.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -936,6 +967,8 @@ vendor\bin\phpunit --filter=PromotionTest
   passed all four jobs including MariaDB 10.11; feature pass 69 was verified locally at
   **417 passed / 13231 assertions** across 73 classes on SQLite and CI run `52752073745` on
   commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11;
+  feature pass 70 was verified locally at **418 passed / 13298 assertions**
+  across 73 classes on SQLite and pass 70 CI is pending/unverified at documentation time;
   earlier
   runs retained their three-job
   results before the `database` job was added.

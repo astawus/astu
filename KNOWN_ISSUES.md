@@ -63,6 +63,7 @@ The High items below are blocked external integrations, not regressions.
 | K-64 | Medium | Queued PDF exports (pass 68, F-42) require a running queue worker and were not manually verified end-to-end with a real database queue or browser | Report cards and transcripts requested from staff/parent results or the analytics student dashboard are tracked in `pdf_exports` and rendered by `GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`) on the configured queue. With `QUEUE_CONNECTION=database` and no worker, rows stay `queued` and no file exists (the panel shows a refresh/worker note); only `completed`, unexpired `local`-disk files can be downloaded by the owning same-school user. `PdfExportService` renders via DomPDF to `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, audits `pdf_export.queued`/`completed`/`failed`, deletes partial files on failure and caps errors at 500 chars; `pdf-exports:prune` (daily 02:40, requiring the scheduler) removes expired records/files and stale >24 h unfinished rows with `--dry-run`. Automated `PdfExportTest` 7/106 uses `QUEUE_CONNECTION=sync`/`Queue::fake()` and `Storage::fake`; no real database-queue worker end-to-end generation or manual real-browser click-through was performed for pass 68. Finance receipts, library label sheets and attendance report PDFs remain synchronous (small/quick; see K-65) and legacy synchronous report-card/transcript routes remain | Run `php artisan queue:work` under a process supervisor (see K-62), keep the scheduler running, and perform the manual pass 68 check in `INSTALLATION_GUIDE.md` (request report card/transcript as staff and linked parent, wait for completion, download and inspect the PDFs, verify owner/tenant/expired/queued guards and prune dry-run/real run) |
 | K-65 | Low | Finance receipts, library label sheets and attendance report PDFs remain synchronous PDF responses | Pass 68 queues only report cards and transcripts; receipt PDFs, library barcode/QR label sheets and attendance report exports still render and stream in the request (attendance report export also supports CSV and is throttled by `throttle:exports`). They are small/quick and unchanged by pass 68, so a slow PDF engine or large label batch can still lengthen those requests | Keep them synchronous unless measured request times justify queueing; if queued later, reuse the `pdf_exports` ownership/expiry/download pattern |
 | K-66 | Low | Transcript-preparation roster XLSX exports (pass 69) are only structurally tested, not manually opened in spreadsheet applications | `XlsxWriterService` writes a deliberately small single-sheet inline-string XLSX package via PHP `ZipArchive` (bold/frozen header, no formulas or advanced styling) and `ResultRosterExportTest` validates ZIP entries, XML parsing, headers/content, tenant isolation and filters; the generated `.xlsx` workbooks were not opened manually in Microsoft Excel, LibreOffice Calc or Google Sheets, and the roster PDF visual/WCAG layout was not manually audited | Manually open an exported roster workbook in Excel/LibreOffice/Google Sheets and review the roster PDF before relying on it for production transcript preparation; replace the writer with a full library only if formatting/formula needs grow (requires dependency approval) |
+| K-67 | Low | Custom report-builder XLSX/PDF/HTML exports (pass 70) are structurally tested only and were not manually opened/reviewed | `CustomReportBuilderTest` validates XLSX ZIP entries/XML/header/filter/school isolation (reusing the small dependency-free `XlsxWriterService`: single worksheet, inline strings, bold/frozen header, no formulas/advanced styling), PDF content type/filename/`%PDF-` and empty state, and standalone HTML attachment markup/scoped headers/filters/tenant isolation/empty state; generated `.xlsx` workbooks were not opened in Microsoft Excel/LibreOffice Calc/Google Sheets, and PDF/HTML visual layout, print pagination and screen-reader accessibility were not manually reviewed. Snapshots and scheduled delivery remain CSV-only by design | Manually open exported custom-report workbooks in Excel/LibreOffice/Google Sheets and review/print the PDF and HTML exports before relying on them; replace `XlsxWriterService` with a full library only if formatting/formula needs grow (requires dependency approval) |
 | K-63 | Low | Analytics cache freshness depends on Eloquent model events and TTL fallback for raw SQL writes | Pass 40 caches the web `/analytics` dashboard summary per school/academic year via `AnalyticsSummaryService` for `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables caching). Pass 41 adds event-driven invalidation: `AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the analytics-relevant models (pass 42 adds `Course`, now 18 models: academic years, assignment submissions, attendance records/sessions, course enrolments, courses, exams/marks, grade levels, invoices, lesson progress, payments, quiz attempts, sections, students/enrolments, subjects and teachers); a write bumps the per-school generation in `analytics.summary.version.school.{schoolId}` (UUID) so the next request recomputes live, while other schools keep their cache. Dashboard cache keys include the generation: `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); pass 42 caches `GET /api/v1/analytics/overview` with the same TTL/generation and an `analytics.overview.v1` key (`.year.none.version.{generation}` when no year), exposes `data.cached` and `data.generated_at` (= `computed_at`), and accepts `?refresh=1`. Old-generation entries are unreachable and expire by TTL. Cached pages show their computed time, a lag warning and a **Refresh now** link (`?refresh=1`) that forgets the current key and recomputes; cache-store `get`/`put`/`forget`/invalidation exceptions fall back to live computation/TTL expiry, and pass 42 `AnalyticsCachingTest` (8 tests / 106 assertions) forces cache-store `get`/`put`/`forget`/`forever` failures to cover web/API live fallback and ignored invalidation write failure. Pass 44 adds `AnalyticsSummaryService::reportSummary()` caching the reports index summary per school/academic year under key `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`) with the same `ANALYTICS_CACHE_TTL` and per-school generation; `ReportController@index` passes freshness state and the reports view shows computed time, cached/live/disabled/unavailable notices, a TTL lag warning and **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy, falling back live with "Reports cache unavailable" on cache-store failure. `AnalyticsCachingTest` is now 11 tests / 153 assertions (report cache hit/invalidation and finance-write refresh, report failure fallback without Refresh link, report permission denial not populating cache, TTL `0` report assertions). Raw SQL or query-builder bulk writes bypass Eloquent events, so they can lag until TTL expiry or Refresh; CSV exports remain live/uncached by design; real-volume tuning remains F-41/F-44 | Prefer Eloquent writes or use Refresh/`ANALYTICS_CACHE_TTL=0` for immediate freshness after bulk SQL; event invalidation is in place for normal writes, API overview and reports index summary are cached, failure paths are tested, while raw-write lag and real-volume tuning remain F-41/F-44 |
 
 ## 6. Resolved issues (kept for history)
@@ -119,10 +120,10 @@ The High items below are blocked external integrations, not regressions.
   84 models and 38 factories, and summarises framework tables including Sanctum
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (417 tests / 13231 assertions / 73 test classes at last local verification
-  on SQLite; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs including
-  MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`)
-  passed all four jobs including MariaDB 10.11).
+  should match it (418 tests / 13298 assertions / 73 test classes at last local
+  verification on SQLite; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
+  `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI is pending/unverified at documentation time).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1375,6 +1376,38 @@ The High items below are blocked external integrations, not regressions.
   (K-66); demo seeders are local/development-only manual fixtures, not production data
   migration tools; manual WCAG/PDF audits (K-61/K-40), live provider credentials
   (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
+
+- Feature pass 70 (2026-12-30) added custom report-builder XLSX/PDF/HTML export formats
+  (K-67 recorded): `ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf',
+  'html']`, injects `XlsxWriterService` and makes `download(ReportDefinition, string
+  $format = 'csv')` format-aware (empty/whitespace defaults to CSV, unknown formats 404,
+  streamed CSV path unchanged). XLSX reuses the same formatted columns/rows via a lazy
+  `exportRows()` generator and `XlsxWriterService::build()` (single-sheet inline strings,
+  bold/frozen header) with XLSX MIME type, slug/date attachment filename and no-store
+  headers. PDF and standalone HTML share `resources/views/reports/custom/pdf/export.blade.php`
+  and `documentData()` (definition, school, columns, rows, filter descriptions, row count,
+  generated time): PDF renders via DomPDF A4 landscape, HTML is returned as a self-contained
+  `text/html; charset=UTF-8` attachment, with school/report/filter/row-count metadata,
+  semantic `scope="col"`/`scope="row"` headers, empty state, `@page` margins, page-break
+  protection, repeating `thead` and a data-protection footer.
+  `ReportDefinitionController@export()` validates/normalizes `format` under the existing
+  `reports.custom.export` route, `reports.export` permission and `throttle:exports` (no new
+  route). Preview/index views keep the CSV link and add accessible export button groups with
+  Excel (XLSX), PDF and HTML options; snapshots and scheduled delivery remain CSV-only.
+  `SecurityHeadersTest` excludes `reports/custom/pdf/` from the CSP inline-style view scan.
+  `CustomReportBuilderTest` extended to **5 tests / 292
+  assertions** (new pass 70 test **1 test / 64 assertions**); full
+  local suite **418 tests / 13298 assertions** across 73 classes on SQLite;
+  410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 35 migrations (32 application
+  + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers, 89
+  permissions, 17 roles and 10 schedules unchanged; no schema/permission/role/dependency/
+  config/env or API v1/OpenAPI/SDK change (still 55 operations) and no JS/assets changed.
+  `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
+  clean; pass 70 CI is pending/unverified at documentation time. Limits: manual Excel/LibreOffice/Google Sheets review of generated
+  custom-report XLSX workbooks and manual PDF/HTML visual/accessibility review remain
+  outstanding (K-67); snapshots/scheduled delivery remain CSV-only; manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

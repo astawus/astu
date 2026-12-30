@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 70 (2026-12-30)
+
+### Added
+
+- **Custom report-builder XLSX/PDF/HTML exports (pass 70)**:
+  - `App\Services\ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects `XlsxWriterService`, and makes `download()` format-aware (default/empty `format` stays CSV, unknown formats 404). CSV streaming is unchanged; XLSX exports reuse the same formatted report columns/rows through a lazy `exportRows()` generator and `XlsxWriterService::build()` (single-sheet inline strings, bold/frozen header) with attachment filename, XLSX MIME type and no-store cache headers. PDF and standalone HTML share the new print-friendly template `resources/views/reports/custom/pdf/export.blade.php` (`documentData()` supplies definition, school, columns, rows, filter descriptions, row count and generated time): PDF is rendered by DomPDF on A4 landscape, while HTML is returned as a self-contained `text/html; charset=UTF-8` attachment. The template includes semantic school/header metadata, filter and row-count metadata, scoped table headers, row headers, empty state, `@page` margins, page-break protection, repeating table headers and a data-protection footer note.
+  - `App\Http\Controllers\ReportDefinitionController@export()` accepts the `format` query parameter, normalizes empty/whitespace input to `csv`, rejects unknown formats with 404 and passes the format to the service; the existing `reports.custom.export` route, `reports.export` permission and `throttle:exports` remain unchanged (no new route).
+  - `resources/views/reports/custom/preview.blade.php` and `index.blade.php` keep their CSV export link and add accessible export button groups with Excel (XLSX), PDF and HTML dropdown options (with visually hidden labels) plus updated export descriptions/footer text. Snapshots and scheduled delivery remain CSV-only; no schema, model, factory, permission, role, schedule, config/env, dependency or API v1/OpenAPI/SDK change.
+  - `tests/Feature/SecurityHeadersTest.php` excludes the new `reports/custom/pdf/` directory from the CSP inline-style view scan, consistent with other DomPDF templates.
+
+### Tests
+
+- Extended `tests/Feature/CustomReportBuilderTest.php` to **5 tests / 292 assertions** (new Pass 70 test **1 test / 64 assertions**) covering preview export format links and permission visibility, `reports.export`/cross-school 404 guards for every format, unknown format 404, XLSX ZIP/XML structure/header/filter/school isolation, PDF content type/filename/`%PDF-`, standalone HTML attachment markup/filters/tenant isolation, and empty PDF/HTML report states.
+- Full suite **418 tests / 13298 assertions** across 73 classes; 410 non-vendor routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report) unchanged; 35 migrations (32 application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers; 89 permissions, 17 roles and 10 schedules unchanged; no dependency/config/env/API v1/OpenAPI/SDK change (still 55 operations) and no JS/assets changed. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 70 CI is pending/unverified at documentation time.
+
 ## [Unreleased] - feature pass 69 (2026-12-27)
 
 ### Added

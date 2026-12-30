@@ -1769,3 +1769,42 @@ flowchart TD
   `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; manual
   Excel/LibreOffice visual review of XLSX workbooks and manual roster PDF
   visual/accessibility review remain outstanding.
+
+## 48. Custom report export formats flow (pass 70)
+
+```mermaid
+flowchart TD
+    A[Saved custom report preview or /reports/custom index] --> B[Export actions: CSV unchanged + Excel XLSX / PDF / HTML options]
+    B --> C[GET /reports/custom/{definition}/export?format=csv|xlsx|pdf|html - reports.custom.export, reports.export + throttle:exports]
+    C --> D{Definition in current school and reports.export allowed?}
+    D -- no --> E[403 or 404 cross-school]
+    D -- yes --> F[ReportDefinitionController@export validates/normalizes format: empty -> csv]
+    F --> G{Known format?}
+    G -- no --> H[404]
+    G -- csv --> I[ReportBuilderService streamed CSV response unchanged]
+    G -- xlsx --> J[exportRows lazy generator + XlsxWriterService::build single-sheet inline strings, bold/frozen header]
+    G -- pdf --> K[documentData + DomPDF A4 landscape reports/custom/pdf/export.blade.php]
+    G -- html --> L[documentData + standalone self-contained text/html charset UTF-8 attachment from same template]
+    J --> M[Download slug-date.xlsx]
+    K --> N[Download slug-date.pdf]
+    L --> O[Download slug-date.html]
+    P[Snapshots and scheduled delivery] --> Q[Remain CSV-only]
+```
+
+- `ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects
+  `XlsxWriterService`, makes `download()` format-aware and adds `exportRows()` and
+  `documentData()`. Unknown formats, foreign definitions and users without `reports.export`
+  are refused (404/403); the existing route, permission and `throttle:exports` are unchanged.
+- The shared template provides school/report/filter/row-count metadata, semantic
+  `scope="col"`/`scope="row"` headers, an empty state, `@page` margins, page-break
+  protection, repeating `thead` and a data-protection footer. XLSX/PDF/HTML outputs are
+  structurally/markup tested only; manual Excel/LibreOffice/Google Sheets and PDF/HTML
+  visual/accessibility review remains outstanding (K-67).
+- `CustomReportBuilderTest` extended to **5 tests / 292
+  assertions** (new pass 70 test **1 test / 64 assertions**); full
+  suite **418 tests / 13298 assertions** across 73 classes; 410 routes
+  unchanged (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 35 migrations, 99 tables, 84
+  models, 38 factories, 158 Blade views (was 157), 81 controllers, 89 permissions, 17 roles
+  and 10 schedules; no schema/permission/role/dependency/config/env or API v1/OpenAPI/SDK
+  change; no JS/assets changed. `pint --dirty`, `view:cache`/`view:clear` and
+  `git diff --check` clean; pass 70 CI is pending/unverified at documentation time.

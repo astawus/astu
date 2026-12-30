@@ -1015,6 +1015,35 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > `52085426243` on `ffb8cb8` passed all four jobs for pass 67), and no manual real-browser
 > click-through or real database-queue worker end-to-end run was performed.
 >
+> Feature pass 70 (2026-12-30) added custom report-builder XLSX/PDF/HTML export formats:
+> `ReportBuilderService` adds `EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html']`, injects
+> `XlsxWriterService` and makes `download(ReportDefinition, string $format = 'csv')`
+> format-aware (empty/whitespace defaults to CSV, unknown formats 404, streamed CSV path
+> unchanged). XLSX reuses the same formatted columns/rows via a lazy `exportRows()` generator
+> and `XlsxWriterService::build()` (single-sheet inline strings, bold/frozen header) with
+> XLSX MIME type, slug/date attachment filename and no-store headers. PDF and standalone HTML
+> share `resources/views/reports/custom/pdf/export.blade.php` and `documentData()` (definition,
+> school, columns, rows, filter descriptions, row count, generated time): PDF renders via
+> DomPDF A4 landscape, HTML returns a self-contained `text/html; charset=UTF-8` attachment
+> with school/report/filter/row-count metadata, semantic `scope="col"`/`scope="row"` table
+> headers, empty state, `@page` margins, page-break protection, repeating `thead` and a
+> data-protection footer. `ReportDefinitionController@export()` validates/normalizes `format`
+> under the existing `reports.custom.export` route, `reports.export` permission and
+> `throttle:exports` (no new route); preview/index views keep the CSV link and add accessible
+> export button groups with Excel (XLSX), PDF and HTML options; snapshots and scheduled
+> delivery remain CSV-only. `SecurityHeadersTest` excludes `reports/custom/pdf/` from the CSP
+> inline-style view scan. `CustomReportBuilderTest` extended to **5 tests /
+> 292 assertions** (new pass 70 test **1 test /
+> 64 assertions**). Full suite **418 tests / 13298
+> assertions** across 73 classes; **410 non-vendor routes** (352 web + 55 API v1 + 2 callbacks
+> + 1 CSP report), 35 migrations (32 application + 3 framework), 99 tables, 84 models, 38
+> factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules
+> unchanged; no new permissions/roles/dependencies/config/env keys, no schema change and no
+> API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed. `vendor/bin/pint
+> --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean;
+> pass 70 CI is pending/unverified at documentation time. Manual Excel/LibreOffice/Google Sheets review of generated custom-report
+> XLSX workbooks and manual PDF/HTML visual/accessibility review remain outstanding (K-67).
+>
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
 > exports: local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder`
 > (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and
@@ -1421,7 +1450,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    synchronous (small/quick), and real queue-worker/browser verification remains manual.
    Pass 69 adds transcript-preparation student roster exports (Excel/PDF) and shared
    analytics-ready demo seeders for two schools; manual Excel/LibreOffice review of roster
-   workbooks remains outstanding.
+   workbooks remains outstanding. Pass 70 adds live XLSX/PDF/HTML formats to custom report
+   exports on the existing route (reusing `XlsxWriterService` and a shared print-friendly
+   PDF/HTML template); snapshots and scheduled delivery remain CSV-only, and manual
+   Excel/LibreOffice/PDF/HTML review remains outstanding (K-67).
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same
