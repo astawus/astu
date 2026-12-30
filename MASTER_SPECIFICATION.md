@@ -2244,9 +2244,10 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   permissions, 17 roles and 10 schedules unchanged; no new permissions/roles/dependencies/
   config/env keys, no schema change and no API v1/OpenAPI/SDK change (still 55 operations).
   `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff
-  --check` clean; local MariaDB seeding ran for both schools. Pass 69 CI is pending/
-  unverified at documentation time; manual Excel/LibreOffice visual review of generated
-  workbooks and manual roster PDF accessibility/visual review remain outstanding.
+  --check` clean; local MariaDB seeding ran for both schools. Pass 69 CI run `52752073745` on
+  commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11;
+  manual Excel/LibreOffice visual review of generated workbooks and manual roster PDF
+  accessibility/visual review remain outstanding.
 
 ## 4. Non-functional requirements
 
@@ -2460,5 +2461,6 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     `GET /results/roster/export` for filter-preserving synchronous Excel/PDF rosters of all
     filtered active students using a dependency-free `ZipArchive` XLSX writer and a landscape
     roster PDF view; 410 routes, 157 Blade views, no schema/permission/role/dependency/config/
-    env or API v1 change, with manual Excel/LibreOffice workbook review and pass 69 CI
-    pending/unverified at documentation time.
+    env or API v1 change, with manual Excel/LibreOffice workbook review outstanding and pass
+    69 CI verified in run `52752073745` on commit `5df1723` (code commit `4f96dac`, all four
+    jobs including MariaDB 10.11).

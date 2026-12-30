@@ -121,8 +121,8 @@ The High items below are blocked external integrations, not regressions.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
   should match it (417 tests / 13231 assertions / 73 test classes at last local verification
   on SQLite; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs including
-  MariaDB 10.11; pass 69 is locally verified with CI pending/unverified at documentation
-  time).
+  MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`)
+  passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1369,7 +1369,8 @@ The High items below are blocked external integrations, not regressions.
   permissions/roles/dependencies/config/env keys, no schema change and no API v1/OpenAPI/SDK
   change (still 55 operations). `vendor/bin/pint --dirty --format agent`,
   `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB seeding ran for both
-  schools; no JS/assets changed. Pass 69 CI is pending/unverified at documentation time.
+  schools; no JS/assets changed. Pass 69 CI run `52752073745` on commit `5df1723` (code
+  commit `4f96dac`) passed all four jobs including MariaDB 10.11.
   Limits: manual Excel/LibreOffice visual review of XLSX workbooks remains outstanding
   (K-66); demo seeders are local/development-only manual fixtures, not production data
   migration tools; manual WCAG/PDF audits (K-61/K-40), live provider credentials

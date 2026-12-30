@@ -299,7 +299,8 @@ extension for dependency-free XLSX output), `ResultService::rosterRows()`,
 optionally run the two demo seeders manually. Pass 69 is locally verified at **417 tests /
 13231 assertions** across 73 classes on SQLite (`DemoSchoolSeedersTest` 2/90,
 `ResultRosterExportTest` 5/69, expanded `AttendanceAnalysisTest` 8/183; local MariaDB seeded
-for both schools); CI is pending/unverified at documentation time.
+for both schools); CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed
+all four jobs including MariaDB 10.11.
 
 ### 2.6 Serve the application
 
@@ -650,13 +651,13 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`52098582400` on commit `9e41cd1` (pass 68 docs/CI verification; pass 68 code commit
-`96adee5`) passed all four jobs including MariaDB 10.11 (local suite **409 passed / 13033
-assertions** across 71 classes; pass 68 adds migration 35 `pdf_exports` = 35 migrations / 99
-tables; `pdf-exports:prune --dry-run` 0/0; prior pass 67 run `52085426243` on `ffb8cb8`
-passed all four jobs with 402/12922 across 70 classes). Feature pass 69 is verified locally
-at **417 passed / 13231 assertions** across 73 classes on SQLite with no schema change (35
-migrations, 99 tables), and its CI run is pending/unverified at documentation time. Prior
+`52752073745` on commit `5df1723` (pass 69 docs/CI verification; pass 69 code commit
+`4f96dac`) passed all four jobs including MariaDB 10.11 (local suite **417 passed / 13231
+assertions** across 73 classes on SQLite with no schema change: 35 migrations, 99 tables;
+prior pass 68 run `52098582400` on commit `9e41cd1` (code commit `96adee5`) passed all four
+jobs with 409/13033 across 71 classes and migration 35 `pdf_exports` = 35 migrations / 99
+tables, `pdf-exports:prune --dry-run` 0/0; prior pass 67 run `52085426243` on `ffb8cb8`
+passed all four jobs with 402/12922 across 70 classes). Prior
 verified run `52077830154`
 on follow-up commit `58be45a` passed all four jobs covering passes 63-66 after fixing a
 random academic-year collision in `OnboardingAndEmptyStatesTest` (local suite 396/12550

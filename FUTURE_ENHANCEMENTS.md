@@ -1039,8 +1039,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > schedules unchanged; no new permissions/roles/dependencies/config/env keys, no schema
 > change and no API v1/OpenAPI/SDK change (still 55 operations). `vendor/bin/pint --dirty
 > --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB
-> seeding ran for both schools. Pass 69 CI is pending/unverified at documentation time;
-> manual Excel/LibreOffice visual review of XLSX workbooks remains outstanding.
+> seeding ran for both schools. Pass 69 CI run `52752073745` on commit `5df1723` (code
+> commit `4f96dac`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice
+> visual review of XLSX workbooks remains outstanding.
 >
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`

@@ -1765,6 +1765,7 @@ flowchart TD
   84 models, 38 factories, 157 Blade views, 81 controllers, 89 permissions, 17 roles and 10
   schedules; no schema/permission/role/dependency/config/env or API v1/OpenAPI/SDK change.
   Local MariaDB seeding ran for both schools; `pint --dirty`, `view:cache`/`view:clear` and
-  `git diff --check` clean; no JS/assets changed. Pass 69 CI is pending/unverified at
-  documentation time; manual Excel/LibreOffice visual review of XLSX workbooks and manual
-  roster PDF visual/accessibility review remain outstanding.
+  `git diff --check` clean; no JS/assets changed. Pass 69 CI run `52752073745` on commit
+  `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; manual
+  Excel/LibreOffice visual review of XLSX workbooks and manual roster PDF
+  visual/accessibility review remain outstanding.

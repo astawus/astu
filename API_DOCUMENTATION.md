@@ -61,7 +61,8 @@ or config/env change). Roster exports use the existing permission catalogue and 
 schema; `DemoSchoolSeedersTest` 2/90, `ResultRosterExportTest` 5/69 and expanded
 `AttendanceAnalysisTest` (8/183 covering daily/weekly/monthly/custom attendance PDF exports)
 were locally verified with the full suite at 417 tests / 13231 assertions across 73 classes;
-pass 69 CI is pending/unverified at documentation time.
+pass 69 CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four
+jobs including MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -1355,8 +1356,9 @@ models, 38 factories, 157 Blade views (was 156), 81 controllers, 89 permissions,
 10 schedules; full local suite **417 tests / 13231 assertions** across 73 classes on SQLite;
 local MariaDB demo seeding succeeded for both schools. `vendor/bin/pint --dirty --format
 agent`, `view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed; pass 69
-CI is pending/unverified at documentation time and manual Excel/LibreOffice visual review of
-roster workbooks remains outstanding.
+CI run `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four jobs
+including MariaDB 10.11 and manual Excel/LibreOffice visual review of roster workbooks
+remains outstanding.
 
 ## 9. Webhooks and callbacks
 

@@ -206,8 +206,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   application + 3 framework, 99 tables, 84 models, 38 factories); its local-only demo
   seeders add historical/current sample rows (academic years/terms, enrollments, exams/
   marks, attendance, LMS, promotions) without altering schema, and roster exports read
-  existing data only (417 tests / 13231 assertions across 73 classes locally; pass 69 CI
-  pending/unverified at documentation time).
+  existing data only (417 tests / 13231 assertions across 73 classes locally; pass 69 CI run
+  `52752073745` on commit `5df1723` (code commit `4f96dac`) passed all four jobs including
+  MariaDB 10.11).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

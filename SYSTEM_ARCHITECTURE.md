@@ -99,7 +99,8 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
   and 409 routes (migration `pdf_exports` applied on local MariaDB; `pdf-exports:prune
   --dry-run` 0/0); feature pass 69 is locally verified at 417/13231 across 73 classes with no
   schema change (410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report; 157 Blade
-  views; both demo seeders run on local MariaDB), and its CI run is pending/unverified; prior
+  views; both demo seeders run on local MariaDB), and CI run `52752073745` on commit `5df1723`
+  (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; prior
   verified run `52085426243`, pass 67, commit `ffb8cb8` (code commit `bacddfa`), all four jobs
   passed including MariaDB 10.11; prior verified run
   `52077830154`, pass 66 CI follow-up,
@@ -1699,9 +1700,10 @@ GET /results/roster/export?format=xlsx|pdf&...filters (results.roster.export,
   Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules; no schema/
   permission/role/dependency/config/env or API v1/OpenAPI/SDK change (still 55 operations).
   `pint --dirty`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB
-  seeding ran for both schools; no JS/assets changed. Pass 69 CI is pending/unverified at
-  documentation time; manual Excel/LibreOffice visual review of XLSX workbooks and manual
-  roster PDF accessibility/visual review remain outstanding.
+  seeding ran for both schools; no JS/assets changed. Pass 69 CI run `52752073745` on commit
+  `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; manual
+  Excel/LibreOffice visual review of XLSX workbooks and manual roster PDF
+  accessibility/visual review remain outstanding.
 
 ## 12. Extension points
 
