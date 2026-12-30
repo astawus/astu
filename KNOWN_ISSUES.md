@@ -60,6 +60,9 @@ The High items below are blocked external integrations, not regressions.
 | K-60 | Medium | Database restore remains manual, key loss makes backups unrecoverable, and legacy `IEMSENC1` archives are unauthenticated | Pass 21 switched new database/files backups to `IEMSENC2` authenticated AES-256-GCM frames: AES-256-GCM tags and authenticated frame headers (magic, base nonce, index, final flag, length) reject ciphertext modification, reordering, truncation and trailing data, with no output written on failure; key via SHA-256 from `BACKUP_ENCRYPTION_KEY`/`APP_KEY`. Legacy `IEMSENC1` AES-256-CBC archives remain readable for decryption but still have no authenticated MAC and rely on the `.sha256` sidecar. Losing the key makes every `.sql.enc`, `.sqlite.enc` and `.zip.enc` backup unrecoverable. `backup:verify`/`backup:decrypt` authenticate and decrypt dumps, but loading SQL into MariaDB/SQLite remains manual. Pass 33 extends optional off-site upload (`BACKUP_OFFSITE_DISK`) to both `db:backup` dumps + sidecars (`BACKUP_OFFSITE_DATABASE_PATH`, default `backups/database`, `--no-offsite` skips, `system.backup_uploaded`/`system.backup_offsite_failed` audits, local backup kept on failure) and `backup:files` archives, through the shared `BackupOffsiteUploader`; a real remote bucket is still unverified (K-43) | Rewrite/re-encrypt legacy `IEMSENC1` archives as `IEMSENC2` during drills, keep an offline copy of `BACKUP_ENCRYPTION_KEY`/`APP_KEY` and sidecar hashes, run monthly decrypt/import drills, and verify real remote off-site copies for both database dumps and files with K-43 |
 | K-61 | Medium | Accessibility baseline is implemented but not a full WCAG 2.1 AA audit | Pass 23 added skip links and focusable `main#main-content` in all HTML layouts, labelled sidebar/public nav landmarks, `aria-current="page"` on active sidebar links (46), descriptive account/notification/toggle labels, mobile sidebar `aria-controls`/`aria-expanded` with Escape-close/focus return in `app.js`, `aria-hidden="true"` on decorative icons (868 static + dynamic), `scope="col"` on all 524 table headers, accessible name on the icon-only library copy delete button, a label for the public certificate verification input, live-region flash/alert roles, heading-order fixes on public/auth pages, and skip-link/focus-visible/reduced-motion CSS. Pass 24 added explicit `aria-label` names to all 87 controls in GET search/filter forms across 40 Blade views, accessible chart names with data alternatives (`monthChart` `role="img"`/`aria-label`/`aria-describedby` to a `<details>` data table; `attendanceChart` `role="img"`/date-range label/`aria-describedby` to the daily breakdown table), a static canvas name guard, and mobile sidebar dialog semantics (`role="dialog"`/`aria-modal="true"`) with focus moved into the sidebar, Tab/Shift+Tab focus trap and focus restoration on Escape/toggle/overlay close. Pass 25 added explicit `aria-label` names to 439 previously unlabelled non-GET form controls across 45 Blade views (407 derived from nearest visible `<label>` context, 32 inline row/modal/dynamic controls given contextual labels; every non-GET control now has a programmatic label via `aria-label`/`aria-labelledby`, associated `<label for>` or wrapping label, with one pre-existing attendance status radio labelled through `<label for>`). Pass 45 darkens low-contrast custom CSS colors in `public/assets/app.css` to WCAG AA thresholds (`--iems-accent` `#2563d9`, `--iems-muted` `#566375`, `.nav-section` `#8fa5ba`, `.stat-icon.green` `#117a46`, `.stat-icon.amber`/`.badge-soft.amber` `#8a5708`, `.form-control`/`.form-select` border `#7f8da0`) and adds two `AccessibilityTest` contrast regression tests parsing `app.css` variables/rules and computing relative-luminance ratios (text/body/muted/accent/button hover/navy titles/form label/avatar/login brand and sidebar text on both gradient ends, six badges and five stat icons ≥4.5:1; form borders ≥3:1 on white/page background; `AccessibilityTest` 14/1500; pass 51 adds labelled finance adjustment view assertions at 14/1546; pass 55 adds `aria-label="Close"` to all 21 modal `.btn-close` buttons plus PDF template static checks, taking `AccessibilityTest` to 17/1701) | Remaining gaps: automated contrast checks cover the custom `app.css` palette hooks only; no full manual WCAG 2.1 AA contrast/colour-blind/screen-reader audit, Bootstrap component states outside `app.css` are not covered, and PDFs are not screen-reader audited. Run a manual keyboard + screen-reader + contrast audit per screen; treat keyboard and screen-reader checks as release criteria for new screens |
 | K-62 | Low | Platform queue health monitoring is limited to the database queue and is not a full worker supervision or scaling solution | Pass 39 adds Platform → Queue health (`platform.queue.manage`): for the `database` queue it reports pending/reserved/delayed counts and oldest waiting timestamp from `jobs`; for the `database-uuids` failed driver it reports failed count/latest failure and the 50 most recent failed jobs from `failed_jobs` with only sanitised/truncated first exception lines and no payloads/traces; non-database queue connections and unsupported failed-job drivers display honest warnings and `n/a` counts. Retry requeues the stored payload on its own configured connection/queue with `attempts` reset to 0 and expired `retryUntil` cleared (invalid JSON, unknown/`sync` connections and push failures leave the failed row intact); forget deletes the failed record only. Pass 43 adds `oldest_reserved_at` and the read-only scheduled `queue:health` command (`--json`, `--pending-minutes=15`, `--failed-threshold=1`, `--fail-on-warning`) every 15 minutes with `withoutOverlapping()`, warning (`Log::warning` codes only, no payloads) for stale ready pending jobs, reserved jobs older than connection `retry_after`, failed jobs at/above threshold and unmonitorable drivers without changing queue state; it exits failure only with `--fail-on-warning`. A running queue worker is still required for retried jobs to execute and retries do not guarantee delivery/completion; there is no Horizon, Redis/SQS dashboard, worker heartbeat/supervision, built-in failure paging/alerting or real-volume queue tuning | Run `php artisan queue:work` under a process supervisor (or Horizon if adopted later); monitor queue counts on Platform → Queue health and external-monitor `php artisan queue:health --json --fail-on-warning`; use database/queue-provider tooling for non-database connections; real-volume `EXPLAIN`/workload tuning and scaling remain F-41/F-44/F-45 |
+| K-64 | Medium | Queued PDF exports (pass 68, F-42) require a running queue worker and were not manually verified end-to-end with a real database queue or browser | Report cards and transcripts requested from staff/parent results or the analytics student dashboard are tracked in `pdf_exports` and rendered by `GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`) on the configured queue. With `QUEUE_CONNECTION=database` and no worker, rows stay `queued` and no file exists (the panel shows a refresh/worker note); only `completed`, unexpired `local`-disk files can be downloaded by the owning same-school user. `PdfExportService` renders via DomPDF to `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, audits `pdf_export.queued`/`completed`/`failed`, deletes partial files on failure and caps errors at 500 chars; `pdf-exports:prune` (daily 02:40, requiring the scheduler) removes expired records/files and stale >24 h unfinished rows with `--dry-run`. Automated `PdfExportTest` 7/106 uses `QUEUE_CONNECTION=sync`/`Queue::fake()` and `Storage::fake`; no real database-queue worker end-to-end generation or manual real-browser click-through was performed for pass 68. Finance receipts, library label sheets and attendance report PDFs remain synchronous (small/quick; see K-65) and legacy synchronous report-card/transcript routes remain | Run `php artisan queue:work` under a process supervisor (see K-62), keep the scheduler running, and perform the manual pass 68 check in `INSTALLATION_GUIDE.md` (request report card/transcript as staff and linked parent, wait for completion, download and inspect the PDFs, verify owner/tenant/expired/queued guards and prune dry-run/real run) |
+| K-65 | Low | Finance receipts, library label sheets and attendance report PDFs remain synchronous PDF responses | Pass 68 queues only report cards and transcripts; receipt PDFs, library barcode/QR label sheets and attendance report exports still render and stream in the request (attendance report export also supports CSV and is throttled by `throttle:exports`). They are small/quick and unchanged by pass 68, so a slow PDF engine or large label batch can still lengthen those requests | Keep them synchronous unless measured request times justify queueing; if queued later, reuse the `pdf_exports` ownership/expiry/download pattern |
+| K-66 | Low | Transcript-preparation roster XLSX exports (pass 69) are only structurally tested, not manually opened in spreadsheet applications | `XlsxWriterService` writes a deliberately small single-sheet inline-string XLSX package via PHP `ZipArchive` (bold/frozen header, no formulas or advanced styling) and `ResultRosterExportTest` validates ZIP entries, XML parsing, headers/content, tenant isolation and filters; the generated `.xlsx` workbooks were not opened manually in Microsoft Excel, LibreOffice Calc or Google Sheets, and the roster PDF visual/WCAG layout was not manually audited | Manually open an exported roster workbook in Excel/LibreOffice/Google Sheets and review the roster PDF before relying on it for production transcript preparation; replace the writer with a full library only if formatting/formula needs grow (requires dependency approval) |
 | K-63 | Low | Analytics cache freshness depends on Eloquent model events and TTL fallback for raw SQL writes | Pass 40 caches the web `/analytics` dashboard summary per school/academic year via `AnalyticsSummaryService` for `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables caching). Pass 41 adds event-driven invalidation: `AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the analytics-relevant models (pass 42 adds `Course`, now 18 models: academic years, assignment submissions, attendance records/sessions, course enrolments, courses, exams/marks, grade levels, invoices, lesson progress, payments, quiz attempts, sections, students/enrolments, subjects and teachers); a write bumps the per-school generation in `analytics.summary.version.school.{schoolId}` (UUID) so the next request recomputes live, while other schools keep their cache. Dashboard cache keys include the generation: `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); pass 42 caches `GET /api/v1/analytics/overview` with the same TTL/generation and an `analytics.overview.v1` key (`.year.none.version.{generation}` when no year), exposes `data.cached` and `data.generated_at` (= `computed_at`), and accepts `?refresh=1`. Old-generation entries are unreachable and expire by TTL. Cached pages show their computed time, a lag warning and a **Refresh now** link (`?refresh=1`) that forgets the current key and recomputes; cache-store `get`/`put`/`forget`/invalidation exceptions fall back to live computation/TTL expiry, and pass 42 `AnalyticsCachingTest` (8 tests / 106 assertions) forces cache-store `get`/`put`/`forget`/`forever` failures to cover web/API live fallback and ignored invalidation write failure. Pass 44 adds `AnalyticsSummaryService::reportSummary()` caching the reports index summary per school/academic year under key `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`) with the same `ANALYTICS_CACHE_TTL` and per-school generation; `ReportController@index` passes freshness state and the reports view shows computed time, cached/live/disabled/unavailable notices, a TTL lag warning and **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy, falling back live with "Reports cache unavailable" on cache-store failure. `AnalyticsCachingTest` is now 11 tests / 153 assertions (report cache hit/invalidation and finance-write refresh, report failure fallback without Refresh link, report permission denial not populating cache, TTL `0` report assertions). Raw SQL or query-builder bulk writes bypass Eloquent events, so they can lag until TTL expiry or Refresh; CSV exports remain live/uncached by design; real-volume tuning remains F-41/F-44 | Prefer Eloquent writes or use Refresh/`ANALYTICS_CACHE_TTL=0` for immediate freshness after bulk SQL; event invalidation is in place for normal writes, API overview and reports index summary are cached, failure paths are tested, while raw-write lag and real-volume tuning remain F-41/F-44 |
 
 ## 6. Resolved issues (kept for history)
@@ -110,12 +113,16 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (406 routes: 348 web + 55 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (410 routes: 352 web + 55 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 34 migrations (31 application + 3 framework), 98 tables
-  and summarises framework tables including Sanctum `personal_access_tokens`.
+- `DATABASE_SCHEMA.md` reflects the 35 migrations (32 application + 3 framework), 99 tables,
+  84 models and 38 factories, and summarises framework tables including Sanctum
+  `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (402 tests / 12922 assertions / 70 test classes at last local verification).
+  should match it (417 tests / 13231 assertions / 73 test classes at last local verification
+  on SQLite; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs including
+  MariaDB 10.11; pass 69 is locally verified with CI pending/unverified at documentation
+  time).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1145,8 +1152,8 @@ The High items below are blocked external integrations, not regressions.
   verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database
   dropped afterward; `vendor/bin/pint --dirty --format agent` clean, `view:cache`
   compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `27d5988`
-  is local/unpushed and CI has not yet been run for pass 63 (latest CI-verified run
-  `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Limits: the offline
+  was pushed to `origin/main` and passes 63-66 were verified by CI run `52077830154` on
+  follow-up commit `58be45a` (all four jobs including MariaDB 10.11). Limits: the offline
   queue uses `localStorage` only, is per-device/per-account, and requires the mark page to
   already be open on the device because the service worker still never caches API responses
   or authenticated HTML; real browser PWA/offline/service-worker behavior requires manual
@@ -1177,8 +1184,8 @@ The High items below are blocked external integrations, not regressions.
   schedules unchanged; no schema/route/permission/role/schedule/dependency/config/env
   changes. `node --check public/assets/app.js`, `vendor/bin/pint --dirty --format agent`,
   `view:cache` compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit
-  `eb6ca47` is local/unpushed and CI has not yet been run for pass 64 (latest CI-verified run
-  `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Limits: CSS/JS static
+  `eb6ca47` was pushed to `origin/main` and passes 63-66 were verified by CI run `52077830154`
+  on follow-up commit `58be45a` (all four jobs including MariaDB 10.11). Limits: CSS/JS static
   rules and rendered-markup tests only — real-device visual, keyboard and screen-reader
   verification of stacked tables and scroll regions remains manual; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
@@ -1205,9 +1212,9 @@ The High items below are blocked external integrations, not regressions.
   83 models, 37 factories, 153 Blade views, 80 controllers, 89 permissions, 17 roles and 9
   schedules unchanged; no schema/route/permission/role/schedule/dependency/config/env
   changes. `vendor/bin/pint --dirty --format agent`, `view:cache` compiled/cleared, strict
-  UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` is local/unpushed and CI has
-  not yet been run for pass 65 (latest CI-verified run `51948576654` on commit `6cb7415`
-  passed all four jobs for pass 62). Limits: static/rendered-markup tests only — real
+  UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` was pushed to `origin/main`
+  and passes 63-66 were verified by CI run `52077830154` on follow-up commit `58be45a` (all
+  four jobs including MariaDB 10.11). Limits: static/rendered-markup tests only — real
   browser/device visual, keyboard and assistive-technology verification of empty-state
   illustrations and onboarding checklist remains manual; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
@@ -1289,6 +1296,84 @@ The High items below are blocked external integrations, not regressions.
   Limits: physical-device and actual screen-reader verification of dark mode remains manual;
   manual WCAG/PDF audits (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52),
   real-volume tuning and restore drills remain outstanding.
+
+- Feature pass 68 (2026-12-27) delivered F-42 queue PDF generation (K-64/K-65 recorded): new
+  migration `2026_12_27_102855_create_pdf_exports_table.php` creating `pdf_exports` (school
+  cascade FK, nullable user/student nullOnDelete FKs, `report_card|transcript` type, nullable
+  JSON params, `queued|processing|completed|failed` status default `queued`, filename,
+  nullable path/error/expires_at/completed_at, timestamps, `(school_id, user_id, student_id)`
+  and `(status, expires_at)` indexes), `PdfExport` model (`STATUS_*`/`TYPE_*` constants,
+  relations, `typeLabel()`, `statusBadgeClass()`, `isDownloadable()`) and `PdfExportFactory`
+  (`completed($path)`/`failed()` states). `PdfExportService` (`EXPIRY_HOURS = 24`,
+  `STALE_HOURS = 24`) queues tracked report-card/transcript exports with safe filenames
+  (`report-card-{student_number}.pdf`/`transcript-{student_number}.pdf`, fallback
+  `student-{id}`), validates school-scoped year/term filters (404 invalid/mismatched), audits
+  `pdf_export.queued`, dispatches `GeneratePdfExportJob` (`$tries = 1`, `$timeout = 300`,
+  `failed()` marks unexpected failures/timeouts failed), renders via shared
+  `reportCardData()`/`transcriptData()` with DomPDF to private `local` disk
+  `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, sets `completed_at`/24-hour `expires_at` and
+  audits `pdf_export.completed`; failures delete partial files, store the error (500-char cap),
+  mark `failed` and audit `pdf_export.failed`. New staff route
+  `POST /results/students/{student}/pdf-exports` (`results.pdf-exports.store`,
+  `can:results.view`) and parent route `POST /portal/parent/children/{student}/pdf-exports`
+  (`portal.parent.pdf-exports.store`, linked child, always `report_card`, posted type
+  ignored) queue exports; legacy synchronous routes remain. New `PdfExportController@download`
+  (`GET /pdf-exports/{pdfExport}/download`, `pdf-exports.download`) serves only the owning
+  same-school user's completed, unexpired, existing files (otherwise 404). New
+  `partials/pdf-exports` panel shows type, requested time, status badge, error, Download link
+  when downloadable, 24-hour expiry note and a queued/processing refresh/worker note on staff
+  results, parent results and analytics student dashboard. New `PdfExportPruneCommand`
+  (`pdf-exports:prune {--dry-run}`) runs daily at 02:40 with `withoutOverlapping()` (10
+  schedules), deletes expired records/files and stale >24 h unfinished records, audits
+  `system.pdf_exports_pruned` when records are removed and reported 0/0 on local `--dry-run`.
+  New `PdfExportTest` **7 tests / 106 assertions**; full local suite **409 tests / 13033
+  assertions** across 71 classes on SQLite; 409 routes (351 web + 55 API v1 + 2 callbacks + 1
+  CSP report); 35 migrations (32 application + 3 framework), 99 tables, 84 models, 38
+  factories, 156 Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules; no
+  new permissions/roles/dependencies/config/env keys and no API v1/OpenAPI/SDK change (still
+  55 operations). Migration 35 applied on local MariaDB; `vendor/bin/pint --dirty --format
+  agent`, `view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed.
+  Queued PDFs require a running queue worker (`php artisan queue:work`); tests use
+  `QUEUE_CONNECTION=sync`/`Queue::fake()` and `Storage::fake`; no manual real-browser
+  click-through or real database-queue worker end-to-end generation was performed. CI run
+  `52098582400` on commit `9e41cd1` passed all four jobs including MariaDB 10.11 for pass 68
+  (prior verified CI run `52085426243` on `ffb8cb8` passed all four jobs for pass 67).
+  Limits: queued report-card/transcript PDFs need a worker (K-64); finance receipts, library
+  labels and attendance report PDFs remain synchronous (K-65); manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
+
+- Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
+  exports (K-66 recorded): new local-only, production-guarded, idempotent
+  `AbokerSecondarySchoolSeeder` creates **Aboker Secondary School** (`ABOKER`,
+  `Aboker@Demo2026`, distinct Sidama/Hawassa branding, `aboker.*` accounts) and both Aboker
+  and `AbadirSecondarySchoolSeeder` share `SeedsAnalyticsDemoData` (matching `2025/2026`
+  Terms 1-3 plus current `2026/2027` Terms 1-3, historical active enrollments, published
+  historical/current exams with deterministic pass/fail-balanced marks, attendance registers
+  including `2026-12-21`-`2026-12-23`, a historical LMS course with lessons/assignments/quiz
+  attempts and promotion records; seeders remain manual, not in `DatabaseSeeder`). New
+  dependency-free `XlsxWriterService` (single-sheet inline-string XLSX via PHP `ZipArchive`,
+  bold/frozen header) and `ResultService::rosterRows()`/`ResultController::exportRoster()`
+  add `GET /results/roster/export` (`results.roster.export`, `can:results.view` +
+  `throttle:exports`, `format=xlsx|pdf` default `xlsx`) using the Results-index filters over
+  all active students with foreign/invalid year/term IDs and unknown formats returning 404;
+  Results index adds filter-preserving `Export Excel`/`Export PDF` links and
+  `results/pdf/roster.blade.php` renders a landscape roster with school/filter header,
+  summary cards, readiness badges and empty state. `AttendanceAnalysisTest` extended to
+  8/183 with daily/weekly/monthly/custom attendance PDF exports; new
+  `DemoSchoolSeedersTest` **2 tests / 90 assertions** and `ResultRosterExportTest` **5 tests
+  / 69 assertions**; full local suite **417 tests / 13231 assertions** across 73 classes on
+  SQLite; 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 35 migrations (32
+  application + 3 framework), 99 tables, 84 models, 38 factories, 157 Blade views, 81
+  controllers, 89 permissions, 17 roles and 10 schedules unchanged; no new
+  permissions/roles/dependencies/config/env keys, no schema change and no API v1/OpenAPI/SDK
+  change (still 55 operations). `vendor/bin/pint --dirty --format agent`,
+  `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB seeding ran for both
+  schools; no JS/assets changed. Pass 69 CI is pending/unverified at documentation time.
+  Limits: manual Excel/LibreOffice visual review of XLSX workbooks remains outstanding
+  (K-66); demo seeders are local/development-only manual fixtures, not production data
+  migration tools; manual WCAG/PDF audits (K-61/K-40), live provider credentials
+  (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

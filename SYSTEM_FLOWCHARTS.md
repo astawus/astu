@@ -1397,9 +1397,9 @@ models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles 
 schedules unchanged; no new permissions/roles/dependencies/config/env keys. Migration
 verified on SQLite fresh/rollback/re-apply and a fresh MariaDB 10.11 temporary database
 dropped afterward; `pint` clean, `view:cache` compiled/cleared, strict UTF-8 scan and
-`git diff --check` clean. Code commit `27d5988` is local/unpushed and CI has not yet been run
-for pass 63 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs
-for pass 62). Limits: the queue uses `localStorage` only, is per-device/per-account, and
+`git diff --check` clean. Code commit `27d5988` was pushed to `origin/main`; passes 63-66
+were verified by CI run `52077830154` on follow-up commit `58be45a` (all four jobs including
+MariaDB 10.11). Limits: the queue uses `localStorage` only, is per-device/per-account, and
 requires the mark page to already be open on the device because the service worker still
 never caches API responses or authenticated HTML; real browser offline/PWA/service-worker
 behavior requires manual verification; general offline authenticated data storage, push
@@ -1460,9 +1460,9 @@ migrations (31 application + 3 framework), 98 tables, 83 models, 37 factories, 1
 views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
 schema/route/permission/role/schedule/dependency/config/env changes. `node --check
 public/assets/app.js`, `pint`, `view:cache`/`view:clear`, strict UTF-8 scan and
-`git diff --check` clean. Code commit `eb6ca47` is local/unpushed; CI has not yet been run for
-pass 64 (latest CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for
-pass 62). CSS/JS static and rendered-markup tests only: real-device visual, keyboard and
+`git diff --check` clean. Code commit `eb6ca47` was pushed to `origin/main`; passes 63-66
+were verified by CI run `52077830154` on follow-up commit `58be45a` (all four jobs including
+MariaDB 10.11). CSS/JS static and rendered-markup tests only: real-device visual, keyboard and
 screen-reader verification of stacked tables and scroll regions remains manual.
 
 ## 43. Empty-state illustrations and onboarding checklist flow (F-48, pass 65)
@@ -1519,8 +1519,8 @@ report); 34 migrations (31 application + 3 framework), 98 tables, 83 models, 37 
 Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
 schema/route/permission/role/schedule/dependency/config/env changes. `vendor/bin/pint --dirty
 --format agent`, `view:cache`/`view:clear`, strict UTF-8 scan and `git diff --check` clean. Code
-commit `65ce53e` is local/unpushed; CI has not yet been run for pass 65 (latest CI-verified run
-`51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static/rendered-markup
+commit `65ce53e` was pushed to `origin/main`; passes 63-66 were verified by CI run `52077830154`
+on follow-up commit `58be45a` (all four jobs including MariaDB 10.11). Static/rendered-markup
 tests only: real browser/device visual, keyboard and assistive-technology verification of
 empty-state illustrations and the onboarding checklist remains manual.
 
@@ -1725,6 +1725,46 @@ permissions, 17 roles and 10 schedules; no new permissions/roles/dependencies/co
 and no API v1/OpenAPI/SDK change (still 55 operations). Queued PDFs require a running queue
 worker (`php artisan queue:work`); tests use `QUEUE_CONNECTION=sync`/`Queue::fake()` and
 `Storage::fake`; no manual real-browser click-through or real database-queue worker
-end-to-end generation was performed for pass 68, and CI is pending (working tree
-uncommitted/unpushed; latest verified CI run `52085426243` on `ffb8cb8` passed all four jobs
-including MariaDB 10.11 for pass 67).
+end-to-end generation was performed for pass 68; CI run `52098582400` on commit `9e41cd1`
+passed all four jobs including MariaDB 10.11 (latest verified CI run `52085426243` on
+`ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67).
+
+## 47. Second demo school seeding and transcript roster export flow (pass 69)
+
+```mermaid
+flowchart TD
+    A[Local operator: php artisan db:seed --class=AbadirSecondarySchoolSeeder or AbokerSecondarySchoolSeeder] --> B{app()->isProduction?}
+    B -- yes --> C[Refuse: production guard]
+    B -- no --> D[updateOrCreate school, platform admin, school users, students/guardians/staff, courses/exams/finance/attendance/timetable/library/announcements]
+    D --> E[SeedsAnalyticsDemoData: matching 2025/2026 Terms 1-3 + 2026/2027 Terms 1-3, historical active enrollments, published exams/marks, attendance registers incl. 2026-12-21..23, historical LMS course/quizzes and promotions]
+    E --> F[Idempotent local fixture; not in DatabaseSeeder]
+    G[Staff GET /results with year/term/grade/section/search filters] --> H[Export Excel / Export PDF links preserve filters]
+    H --> I[GET /results/roster/export - results.roster.export, can:results.view, throttle:exports, format=xlsx|pdf default xlsx]
+    I --> J{Same-school valid year/term and known format?}
+    J -- no --> K[404]
+    J -- yes --> L[ResultController@exportRoster shares filteredStudentsQuery with index]
+    L --> M[ResultService::rosterRows: all filtered active students, published-result readiness, batched attendance rates]
+    M --> N{format}
+    N -- xlsx --> O[XlsxWriterService: ZipArchive single-sheet inline-string workbook with bold/frozen header]
+    N -- pdf --> P[DomPDF landscape results/pdf/roster: school/filter header, summary cards, readiness badges, empty state]
+    O --> Q[Download roster.xlsx]
+    P --> R[Download roster.pdf]
+```
+
+- Both demo seeders are local-only, production-guarded, idempotent manual fixtures sharing
+  `SeedsAnalyticsDemoData`; they are not wired into `DatabaseSeeder` and refuse in production.
+  Abadir (`ABADIR`/`Abadir@Demo2026`) and Aboker (`ABOKER`/`Aboker@Demo2026`) have matching
+  term names for cross-school comparison, regression and M&E data.
+- Roster export reuses every Results-index filter over all matching active students and is
+  synchronous (no queue worker). Foreign/invalid year/term IDs and unknown formats return 404;
+  users without `results.view` are denied. New `ResultRosterExportTest` **5 tests / 69
+  assertions**, `DemoSchoolSeedersTest` **2 tests / 90 assertions**, expanded
+  `AttendanceAnalysisTest` **8 tests / 183 assertions** (daily/weekly/monthly/custom PDFs);
+  full suite **417 tests / 13231 assertions** across 73 classes; 410 routes (352 web + 55 API
+  v1 + 2 callbacks + 1 CSP report); 35 migrations (32 application + 3 framework), 99 tables,
+  84 models, 38 factories, 157 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+  schedules; no schema/permission/role/dependency/config/env or API v1/OpenAPI/SDK change.
+  Local MariaDB seeding ran for both schools; `pint --dirty`, `view:cache`/`view:clear` and
+  `git diff --check` clean; no JS/assets changed. Pass 69 CI is pending/unverified at
+  documentation time; manual Excel/LibreOffice visual review of XLSX workbooks and manual
+  roster PDF visual/accessibility review remain outstanding.

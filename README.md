@@ -9,7 +9,9 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**402 tests / 12922 assertions**, 70 classes). Real SMS delivery and real online
+> passes (**417 tests / 13231 assertions**, 73 classes locally on SQLite; pass 68 CI run
+> `52098582400` on `9e41cd1` passed all four jobs including MariaDB 10.11; pass 69 is
+> locally verified with CI pending/unverified at documentation time). Real SMS delivery and real online
 > payment capture are **not live** because Ethio telecom/provider credentials do not exist
 > in this environment; drivers, signed callback endpoints (`/sms/callback/{provider}`,
 > `/payments/callback/{provider}`), sandbox mode and local simulation commands are
@@ -25,11 +27,12 @@ analytics.
 | --- | --- |
 | Framework | Laravel 13.46 (PHP 8.3) |
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
-| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices, and pass 67 CSP-safe early theme bootstrap `assets/theme.js` with accessible light/dark toggles and `data-bs-theme` styling; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
+| UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices, pass 67 CSP-safe early theme bootstrap `assets/theme.js` with accessible light/dark toggles and `data-bs-theme` styling, and pass 68 server-rendered PDF downloads panel (`partials/pdf-exports` on staff/parent results and analytics student dashboard), and pass 69 Results-index `Export Excel`/`Export PDF` transcript-preparation roster links preserving filters; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
+| XLSX | Dependency-free `App\Services\XlsxWriterService` using PHP `ZipArchive` (single-sheet inline-string workbooks with bold/frozen header; pass 69 roster export; no Composer package) |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
-| Queue | Database queue (required for SMS delivery) |
-| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30, `reports:run-scheduled` daily 02:45 (scheduled snapshots with opt-in delivery) |
+| Queue | Database queue (required for SMS delivery, campaigns, email notifications and pass 68 queued report-card/transcript PDF exports) |
+| Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30, `pdf-exports:prune` daily 02:40 (pass 68 expired/stale PDF export cleanup with `--dry-run`), `reports:run-scheduled` daily 02:45 (scheduled snapshots with opt-in delivery) |
 
 ## Quick start (XAMPP on Windows)
 
@@ -57,8 +60,9 @@ C:\xampp\php\php.exe artisan db:seed --force
 # 6. Serve the application (or use Apache with the vhost pointing at public/)
 C:\xampp\php\php.exe artisan serve
 
-# 7. In a second terminal, run the queue worker (SMS + email jobs)
+# 7. In a second terminal, run the queue worker (SMS, email and queued PDF export jobs)
 C:\xampp\php\php.exe artisan queue:work
+#    Pass 68 report-card/transcript PDF exports stay queued until this worker runs.
 #    Platform admins can monitor pending/failed jobs at Platform > Queue health
 #    (`platform.queue.manage`; retries require this worker to be running).
 ```
@@ -66,12 +70,14 @@ C:\xampp\php\php.exe artisan queue:work
 Full instructions (including Apache, production hardening and troubleshooting) are in
 `INSTALLATION_GUIDE.md`.
 
-For local UI exploration only, an optional idempotent sample school can be seeded with
-`C:\xampp\php\php.exe artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`
-(local/development environments only; it is not part of `DatabaseSeeder` and refuses to run
-in production). It creates **Abadir Secondary School** (`ABADIR`) with demo accounts such as
-`abadir.teacher`, `abadir.student` and `abadir.parent` (password `Abadir@Demo2026`);
-privileged demo accounts still require two-factor enrolment.
+For local UI exploration and cross-school analytics, two optional idempotent sample schools can be seeded:
+
+```powershell
+C:\xampp\php\php.exe artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction
+C:\xampp\php\php.exe artisan db:seed --class=AbokerSecondarySchoolSeeder --no-interaction
+```
+
+They run in local/development environments only (not part of `DatabaseSeeder` and both refuse to run in production). **Abadir Secondary School** (`ABADIR`, accounts such as `abadir.teacher`, `abadir.student`, `abadir.parent`; password `Abadir@Demo2026`) and **Aboker Secondary School** (`ABOKER`, accounts such as `aboker.teacher`, `aboker.student`, `aboker.parent`; password `Aboker@Demo2026`) each seed current and historical `2025/2026` terms, published exams/marks, attendance, LMS activity, promotion records, finance, library and timetable data; privileged demo accounts still require two-factor enrolment.
 
 ## First sign-in
 
@@ -313,6 +319,61 @@ absence SMS and email templates, the student number format and an audit row.
   light/dark tokens, toggle persistence/system fallback, offline dark CSS, public/auth/
   error/parent-portal pages, SVG/Chart.js refresh, keyboard activation and mobile overflow;
   physical-device and actual screen-reader verification remain manual.
+- Queue PDF generation (F-42, pass 68): staff (`POST /results/students/{student}/pdf-exports`,
+  `results.pdf-exports.store`, `can:results.view`) and linked parents (`POST
+  /portal/parent/children/{student}/pdf-exports`, `portal.parent.pdf-exports.store`, report
+  card only) queue report-card/transcript PDFs tracked in new `pdf_exports`
+  (migration `2026_12_27_102855_create_pdf_exports_table.php`), rendered by
+  `GeneratePdfExportJob` (`PdfExportService`, DomPDF, private `local` disk
+  `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, 24-hour expiry, failure cleanup/audits,
+  `$tries = 1`, `$timeout = 300`). Owner-only tenant-scoped downloads live at `GET
+  /pdf-exports/{pdfExport}/download` (`pdf-exports.download`), the `partials/pdf-exports`
+  panel shows status/error/download/expiry/refresh-worker notes on staff results, parent
+  results and analytics student dashboard, and `pdf-exports:prune` runs daily at 02:40 with
+  `--dry-run` (10 schedules). Legacy synchronous report-card/transcript routes remain, and
+  finance receipts, library labels and attendance report PDFs stay synchronous. Counts:
+  409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report), 35 migrations (32
+  application + 3 framework), 99 tables, 84 models, 38 factories, 156 Blade views, 81
+  controllers, 89 permissions, 17 roles and 10 schedules; no new permissions/roles/
+  dependencies/config/env keys and no API v1/OpenAPI/SDK change (still 55 operations).
+  `PdfExportTest` 7/106; full suite 409/13033 across 71 classes; migration applied on local
+  MariaDB; `pdf-exports:prune --dry-run` 0/0; `pint --dirty`, `view:cache`/`view:clear` and
+  `git diff --check` clean; no JS/assets changed. Queued PDFs require a running queue worker
+  (`php artisan queue:work`); tests use `QUEUE_CONNECTION=sync`/`Queue::fake()` and
+  `Storage::fake`; no manual real-browser click-through or real database-queue worker
+  end-to-end run was performed; pass 68 CI run `52098582400` on `9e41cd1` passed all four
+  jobs including MariaDB 10.11.
+- Demo schools and analytics-ready seed data (pass 69): new local-only, production-guarded,
+  idempotent `AbokerSecondarySchoolSeeder` creates **Aboker Secondary School** (`ABOKER`,
+  demo password `Aboker@Demo2026`) with distinct Sidama/Hawassa branding and
+  `aboker.admin`/`aboker.*` accounts. Shared `Database\Seeders\Concerns\SeedsAnalyticsDemoData`
+  enriches both Abadir and Aboker with completed `2025/2026` Terms 1-3, historical
+  `active`/`left_on=null` enrollments, published historical and current `2026/2027` Term 1
+  exams/marks with deterministic pass/fail balance, attendance registers (including
+  `2026-12-21`-`2026-12-23`), a historical LMS course with lessons/assignments/quiz attempts
+  and promotion records so regression training/temporal holdout, comparative analysis, M&E
+  evaluation/overview and trend workflows have data for both schools. Both demo seeders
+  refuse to run in production and remain manual (not wired into `DatabaseSeeder`); local
+  MariaDB seeding succeeded for both.
+- Transcript-preparation student roster exports (pass 69): Results index adds `Export Excel`
+  and `Export PDF` actions preserving `academic_year_id`, `academic_term_id`,
+  `grade_level_id`, `section_id` and `q`; both call new `GET /results/roster/export`
+  (`results.roster.export`, `can:results.view` + `throttle:exports`, `format=xlsx|pdf`
+  default `xlsx`). `ResultService::rosterRows()` returns filtered active students with
+  published assessment/subject counts, obtained/maximum/average/grade, batch attendance rate
+  and `Ready` / `No published results` readiness. New dependency-free
+  `XlsxWriterService` builds single-sheet inline-string XLSX packages with PHP `ZipArchive`
+  (bold/frozen header, no Composer package); new `results/pdf/roster.blade.php` renders a
+  landscape PDF with school/filter header, summary cards, roster table, readiness badges and
+  empty state. Unknown formats and foreign/invalid year or term IDs return 404. Attendance
+  report PDF exports were re-verified for daily, weekly, monthly and custom ranges.
+  `DemoSchoolSeedersTest` 2/90, `ResultRosterExportTest` 5/69, `AttendanceAnalysisTest`
+  8/183; full suite 417/13231 across 73 classes; 410 routes (352 web + 55 API v1 + 2
+  callbacks + 1 CSP report), 35 migrations/99 tables unchanged, 157 Blade views, 81
+  controllers, 89 permissions/17 roles/10 schedules; no JS/assets/dependencies/config/env or
+  API v1/OpenAPI/SDK change (still 55 operations). `pint --dirty` and
+  `view:cache`/`view:clear` clean; no manual Excel/LibreOffice visual review was performed
+  (package/XML structure is test-verified).
 - In-app notification inbox (`/notifications`) for every signed-in user with a topbar bell
   and unread badge, unread filter, mark read/read-all and safe internal deep links; database
   notifications are created for absence records (linked student/guardian accounts, respecting
@@ -422,8 +483,10 @@ absence SMS and email templates, the student number format and an audit row.
   `predictive_models`/`predictions` without adding tables. Pass 62 adds configurable
   `indicator_definitions` and extends `educational_indicators` with calculation method,
   responsible unit, performance threshold and threshold direction. Pass 63 adds
-  `attendance_sessions.revision` and the `attendance_sync_submissions` table (migrations now
-  34 after pass 63; 98 tables); passes 64 and 65 make no schema change. Pass 27 adds
+  `attendance_sessions.revision` and the `attendance_sync_submissions` table; passes 64-67
+  make no schema change; pass 68 adds `pdf_exports` (migrations now 35 = 32 application + 3
+  framework; 99 tables, 84 models, 38 factories); pass 69 makes no schema change (35
+  migrations, 99 tables, 84 models, 38 factories). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters with schema
   coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
@@ -571,6 +634,33 @@ absence SMS and email templates, the student number format and an audit row.
   across 70 classes; 155 Blade views; no schema/route/permission/role/dependency/config/env
   change. Automated local Chrome (CDP) verified light/dark behaviour and mobile overflow;
   physical-device and actual screen-reader verification remain manual.
+- Queue PDF generation (pass 68, F-42): report cards and transcripts requested from staff
+  results/analytics student dashboard or linked parent results are queued as tracked
+  `pdf_exports` rows (type, JSON params, status `queued|processing|completed|failed`, safe
+  filename, private path, capped error, 24-hour expiry, completion time) and rendered by
+  `GeneratePdfExportJob` through `PdfExportService` with DomPDF to private `local` storage
+  (`pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`); success/failure audits, partial-file cleanup
+  and job `failed()` handling are covered. Owner-only same-school downloads require
+  `completed`, a path, an unexpired `expires_at` and an existing file; parents can request
+  only report cards. `pdf-exports:prune` runs daily at 02:40. `PdfExportTest` 7/106; full
+  suite 409/13033 across 71 classes; 156 Blade views; 35 migrations/99 tables. Queued PDFs
+  need a running queue worker; finance receipts, library labels and attendance report PDFs
+  remain synchronous. `pint --dirty`, `view:cache`/`view:clear`, local MariaDB migration and
+  `pdf-exports:prune --dry-run` (0/0) verified; no manual browser click-through or real
+  database-queue worker run was performed; pass 68 CI run `52098582400` on `9e41cd1` passed
+  all four jobs including MariaDB 10.11 (prior verified pass 67 run `52085426243` on
+  `ffb8cb8`).
+- Demo schools and roster exports (pass 69): Abadir and Aboker demo seeders share
+  `SeedsAnalyticsDemoData` for historical/current exams, attendance, LMS and promotion data;
+  Results adds filter-preserving Excel (dependency-free `ZipArchive` XLSX) and PDF
+  transcript-preparation roster exports with readiness/attendance/marks columns, score
+  summary cards and empty states. `DemoSchoolSeedersTest` 2/90 and
+  `ResultRosterExportTest` 5/69; `AttendanceAnalysisTest` now 8/183 with daily/weekly/
+  monthly/custom PDF export coverage; full suite 417/13231 across 73 classes; 157 Blade
+  views; 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report); no schema,
+  dependency, permission, role, config/env or API v1/OpenAPI/SDK change. Local MariaDB
+  seeding ran for both demo schools; manual Excel/LibreOffice visual auditing remains
+  outstanding.
 - Two-factor authentication (F-34): dependency-free RFC 6238 TOTP (SHA-1, 6 digits, 30 s)
   with QR/manual provisioning, 8 single-use recovery codes stored as bcrypt hashes in
   encrypted columns, replay protection, a throttled `/two-factor/challenge` web sign-in
@@ -615,10 +705,17 @@ absence SMS and email templates, the student number format and an audit row.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`: PHP 8.3 + SQLite tests, pass 46
   MariaDB 10.11 `database` job (`migrate:fresh --seed --force`, `migrate:status` and the full
   suite on MariaDB), Pint lint, static checks; passing on GitHub in `astawus/astu`, latest
-  verified run `52085426243` on commit `ffb8cb8` (pass 67 code commit `bacddfa`) passed all
-  four jobs including MariaDB 10.11 (local suite 402/12922 across 70 classes; 34 migrations,
-  98 tables; passes 64-67 changed no schema; pass 63 migration verified on fresh MariaDB 10.11
-  temporary database). Prior verified run `52077830154` on follow-up commit `58be45a` passed
+  verified run `52098582400` on commit `9e41cd1` (pass 68 docs/CI verification; pass 68 code
+  commit `96adee5`) passed all four jobs including MariaDB 10.11 (local suite 409/13033
+  across 71 classes at pass 68; 35 migrations, 99 tables, 84 models, 38 factories, 156 Blade
+  views, 409 routes; `pdf-exports:prune --dry-run` 0/0). Pass 69 is locally verified at
+  417/13231 across 73 classes on SQLite and its CI run is pending/unverified at
+  documentation time (35 migrations, 99 tables, 84 models, 38 factories, 157 Blade views, 410
+  routes). Prior verified pass 67 run `52085426243` on commit `ffb8cb8` (code commit
+  `bacddfa`) passed all four jobs including MariaDB 10.11 (local suite 402/12922 across 70
+  classes; 34 migrations, 98 tables; passes 64-67 changed no schema; pass 63 migration
+  verified on fresh MariaDB 10.11 temporary database). Prior verified run
+  `52077830154` on follow-up commit `58be45a` passed
   all four jobs including MariaDB 10.11 covering passes 63-66 after fixing a random
   academic-year collision in `OnboardingAndEmptyStatesTest` (local suite 396/12550 across 69
   classes); prior verified run `51948576654` on commit `6cb7415` covered pass
@@ -688,7 +785,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **402 tests / 12922 assertions** across 70 classes covering tenancy, RBAC, two-factor
+  **417 tests / 13231 assertions** across 73 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -716,7 +813,14 @@ absence SMS and email templates, the student number format and an audit row.
   tenant-safe invoice bulk due-date updates with permission/validation/audit coverage (pass 66),
   CSP-safe dark-mode bootstrap/toggle persistence, dark CSS palette/legacy utility overrides,
   dark WCAG AA contrast checks, Chart.js/SVG theme mapping and service-worker cache v2
-  precaching (pass 67), file upload safety and
+  precaching (pass 67), queued report-card/transcript PDF exports with safe filenames,
+  school-scoped filters, parent report-card-only queueing, completion/expiry/private storage,
+  owner/tenant/completed/unexpired/file download guards, failure cleanup/audits/job `failed()`,
+  prune dry-run/removal/audit/schedule and rendered panel/forms (pass 68), demo-school
+  seeding/analytics/M&E/comparison/regression/idempotency/production guards, filter-preserving
+  roster Excel/PDF exports (XLSX package/XML, PDF, readiness/marks/attendance, tenant and
+  permission guards) and attendance PDF coverage for daily/weekly/monthly/custom periods
+  (pass 69), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -787,16 +891,28 @@ absence SMS and email templates, the student number format and an audit row.
   65 adds accessible decorative empty-state illustrations across views and a permission-filtered
   school onboarding checklist on the school dashboard, pass 66 adds bulk-action toolbars
   with live count/status regions and labelled checkboxes for marks, attendance and invoices,
-  and pass 67 adds a CSP-safe light/dark theme bootstrap/toggle with system and stored
-  persistence, dark CSS/Chart.js/SVG styling and offline dark fallback. Real device visual,
+  pass 67 adds a CSP-safe light/dark theme bootstrap/toggle with system and stored
+  persistence, dark CSS/Chart.js/SVG styling and offline dark fallback, and pass 68 adds
+  queued report-card/transcript PDF exports with a status/error/download/expiry panel on
+  staff results, parent results and analytics student dashboard (queued PDFs require a
+  running queue worker; finance receipts, library labels and attendance report PDFs remain
+  synchronous), and pass 69 adds local-only Abadir and Aboker demo seeders with historical
+  analytics data plus Results-index Excel/PDF roster exports. Real device visual,
   keyboard and screen-reader verification of the table patterns, empty-state illustrations,
-  onboarding checklist, bulk-action controls and dark mode also remains manual. Only the local-only
-  `AbadirSecondarySchoolSeeder` supplies sample school data for local exploration. The
-  REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract (`/api/v1/openapi.json`)
-  are implemented for future clients. The CI workflow (K-44 closed) runs on
-  GitHub in `astawus/astu` and passes all jobs (latest verified pass 67 run `52085426243`
-  on commit `ffb8cb8`, code commit `bacddfa`, all four jobs including MariaDB 10.11, local
-  suite 402/12922 across 70 classes; prior pass 66 run `52077830154` on commit `58be45a`,
+  onboarding checklist, bulk-action controls, dark mode and the pass 68 PDF downloads panel
+  also remains manual, and no manual real-browser click-through or real database-queue
+  worker end-to-end PDF generation run was performed for pass 68; pass 69's dependency-free
+  XLSX output was verified structurally (ZIP entries/XML/content) but not opened manually in
+  Excel/LibreOffice, and demo seeders remain manual local-only fixtures. Only the local-only
+  `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` supply sample school data
+  for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
+  (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
+  runs on GitHub in `astawus/astu` and passes all jobs (latest verified pass 68 run
+  `52098582400` on commit `9e41cd1`, all four jobs including MariaDB 10.11, local suite
+  409/13033 across 71 classes; pass 69 is locally verified at 417/13231 across 73 classes
+  with 35 migrations/99 tables and its CI is pending/unverified; prior pass 67 run
+  `52085426243` on commit `ffb8cb8`, local suite 402/12922 across 70 classes; prior pass 66 run
+  `52077830154` on commit `58be45a`,
   local suite 396/12550 across 69 classes; prior pass 62 run `51948576654` on
   commit `6cb7415`, tests 376/11740 on SQLite
   and MariaDB 10.11, `lint`, `static`; feature pass 55

@@ -877,8 +877,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > assertions** across 65 classes; 403 routes (346 web + 54 API v1 + 2 callbacks + 1 CSP
 > report); 33 migrations (30 app + 3 framework), 97 tables, 82 models, 37 factories, 151
 > Blade views, 80 controllers, 89 permissions, 17 roles and 9 schedules unchanged; no
-> permission/role/dependency/config/env or API v1 changes. CI has not yet been run for pass
-> 62; latest CI run `51942463574` on commit `d8da04c` passed all four jobs for pass 61.
+> permission/role/dependency/config/env or API v1 changes. CI run `51948576654` on commit
+> `6cb7415` passed all four jobs including MariaDB 10.11 for pass 62 (latest prior CI run
+> `51942463574` on commit `d8da04c` passed all four jobs for pass 61).
 > Remaining: manual WCAG/PDF audits and live provider credentials remain open; indicator
 > definitions select fixed computed metrics (no arbitrary formula execution) and thresholds
 > are school-defined reporting aids, not automatic decisions.
@@ -1009,10 +1010,37 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > config/env keys and no API v1/OpenAPI/SDK change (still 55 operations). Migration applied
 > on local MariaDB, `pdf-exports:prune --dry-run` reported 0 expired records/files, `pint`,
 > `view:cache`/`view:clear` clean, no JS/assets changed. Queued PDFs require a running queue
-> worker (`php artisan queue:work`); tests use `sync`/`Queue::fake()`; CI is pending for pass
-> 68 (working tree uncommitted/unpushed; latest verified CI run `52085426243` on commit
-> `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67), and no manual real-
-> browser click-through or real database-queue worker end-to-end run was performed.
+> worker (`php artisan queue:work`); tests use `sync`/`Queue::fake()`; CI run `52098582400`
+> on commit `9e41cd1` passed all four jobs including MariaDB 10.11 for pass 68 (prior run
+> `52085426243` on `ffb8cb8` passed all four jobs for pass 67), and no manual real-browser
+> click-through or real database-queue worker end-to-end run was performed.
+>
+> Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
+> exports: local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder`
+> (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and
+> `AbadirSecondarySchoolSeeder` share `SeedsAnalyticsDemoData`, adding matching `2025/2026`
+> Terms 1-3 and current `2026/2027` Terms 1-3, historical active enrollments, published
+> historical/current exams with deterministic pass/fail-balanced marks, attendance registers
+> including `2026-12-21`-`2026-12-23`, a historical LMS course with lessons/assignments/quiz
+> attempts and promotion records so analytics/comparison/regression/M&E screens have ready
+> data (seeders remain manual and outside `DatabaseSeeder`). New dependency-free
+> `XlsxWriterService` (single-sheet inline-string XLSX via PHP `ZipArchive`, bold/frozen
+> header) and `ResultService::rosterRows()`/`ResultController::exportRoster()` add
+> `GET /results/roster/export` (`results.roster.export`, `can:results.view` +
+> `throttle:exports`, `format=xlsx|pdf` default `xlsx`) using the Results-index filters over
+> all active students, with filter-preserving `Export Excel`/`Export PDF` links and a
+> landscape `results/pdf/roster.blade.php` (header, summary cards, readiness badges, empty
+> state); foreign/invalid year/term IDs and unknown formats return 404. `AttendanceAnalysisTest`
+> was extended to 8/183 with daily/weekly/monthly/custom attendance PDF exports; new
+> `DemoSchoolSeedersTest` 2/90 and `ResultRosterExportTest` 5/69. Full suite **417 tests /
+> 13231 assertions** across 73 classes; **410 non-vendor routes** (352 web + 55 API v1 + 2
+> callbacks + 1 CSP report), 35 migrations (32 application + 3 framework), 99 tables, 84
+> models, 38 factories, 157 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+> schedules unchanged; no new permissions/roles/dependencies/config/env keys, no schema
+> change and no API v1/OpenAPI/SDK change (still 55 operations). `vendor/bin/pint --dirty
+> --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB
+> seeding ran for both schools. Pass 69 CI is pending/unverified at documentation time;
+> manual Excel/LibreOffice visual review of XLSX workbooks remains outstanding.
 >
 > Feature pass 65 (2026-12-26) delivered F-48 empty-state illustrations and onboarding
 > checklist: new anonymous `<x-empty-state>` Blade component `resources/views/components/empty-state.blade.php`
@@ -1035,10 +1063,11 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > 83 models, 37 factories, 153 Blade views (was 151), 80 controllers, 89 permissions, 17
 > roles and 9 schedules unchanged; no schema/route/permission/role/schedule/dependency/
 > config/env changes. `vendor/bin/pint --dirty --format agent` clean, `view:cache`
-> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` is
-> local/unpushed; CI has not yet been run for pass 65 (latest CI-verified run 51948576654 on
-> commit `6cb7415` passed all four jobs for pass 62). Rendered-markup/static tests only:
-> real browser/device visual, keyboard and assistive-technology verification remains manual.
+> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `65ce53e` was
+> pushed to `origin/main` and passes 63-66 were verified by CI run `52077830154` on follow-up
+> commit `58be45a` (all four jobs including MariaDB 10.11). Rendered-markup/static tests
+> only: real browser/device visual, keyboard and assistive-technology verification remains
+> manual.
 >
 > Feature pass 64 (2026-12-26) delivered F-47 mobile-first table patterns: `public/assets/app.js`
 > adds `enhanceResponsiveTables()`/`applyResponsiveTableLabels()`/`tableHeaderLabels()` and
@@ -1061,11 +1090,11 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > models, 37 factories, 151 Blade views, 80 controllers, 89 permissions, 17 roles and 9
 > schedules unchanged; no schema/route/permission/role/dependency/config/env changes.
 > `node --check public/assets/app.js`, `vendor/bin/pint --dirty --format agent`, `view:cache`
-> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `eb6ca47` is
-> local/unpushed; CI has not yet been run for pass 64 (latest CI-verified run 51948576654 on
-> commit `6cb7415` passed all four jobs for pass 62). CSS/JS static rules and rendered markup
-> tests only: real-device visual, keyboard and screen-reader verification of stacked tables and
-> scroll regions remains manual.
+> compiled/cleared, strict UTF-8 scan and `git diff --check` clean. Code commit `eb6ca47` was
+> pushed to `origin/main` and passes 63-66 were verified by CI run `52077830154` on follow-up
+> commit `58be45a` (all four jobs including MariaDB 10.11). CSS/JS static rules and rendered
+> markup tests only: real-device visual, keyboard and screen-reader verification of stacked
+> tables and scroll regions remains manual.
 >
 > Feature pass 63 (2026-12-26) delivered F-24 offline attendance capture with conflict-safe
 > sync: new migration `2026_12_26_124314_add_attendance_sync_support_to_attendance_tables.php`
@@ -1389,6 +1418,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    (F-42) were implemented in pass 68 with tracked `pdf_exports` rows, owner-only downloads
    and daily pruning; finance receipts, library labels and attendance report PDFs remain
    synchronous (small/quick), and real queue-worker/browser verification remains manual.
+   Pass 69 adds transcript-preparation student roster exports (Excel/PDF) and shared
+   analytics-ready demo seeders for two schools; manual Excel/LibreOffice review of roster
+   workbooks remains outstanding.
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

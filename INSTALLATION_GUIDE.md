@@ -104,8 +104,8 @@ C:\xampp\php\php.exe artisan db:seed --force
 C:\xampp\php\php.exe artisan storage:link
 ```
 
-- `migrate` creates 28 migrations in total (25 application plus the 3 framework ones) -
-  95 tables in total including framework/Sanctum tables.
+- `migrate` creates 35 migrations in total (32 application plus the 3 framework ones) -
+  99 tables in total including framework/Sanctum tables.
 - `db:seed` runs `DatabaseSeeder` → `AccessControlSeeder`: 89 permissions, 17 roles and one
   platform super administrator (re-run `db:seed --class=AccessControlSeeder` on an existing
   database after upgrading so new permission grants such as pass 17 `audit.export`, pass 39
@@ -118,12 +118,18 @@ C:\xampp\php\php.exe artisan storage:link
   and 41 make no permission or role changes; pass 49 adds `reports.custom`; pass 50 makes
   no permission/role changes; pass 51 adds `finance.adjust` granted to `finance_officer`
   plus `school_admin`/`super_admin` wildcards).
-- Optional local sample data: `php artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction`
-  creates **Abadir Secondary School** (`ABADIR`) with 15 school demo users plus a platform
-  admin, 30 students, 8 teachers, guardians, courses, exams, finance, attendance, timetable,
-  library and announcements. It is local-only (refuses production), idempotent, not part of
-  `DatabaseSeeder`, and uses local demo credentials (`<username>@abadir.school.test`,
-  password `Abadir@Demo2026`); privileged demo accounts still require TOTP 2FA enrolment.
+- Optional local sample data (pass 69): run the manual, production-guarded, idempotent
+  `php artisan db:seed --class=AbadirSecondarySchoolSeeder --no-interaction` and
+  `php artisan db:seed --class=AbokerSecondarySchoolSeeder --no-interaction` (neither is part
+  of `DatabaseSeeder`). Abadir creates **Abadir Secondary School** (`ABADIR`) with 15 school
+  demo users plus a platform admin, 30 students, 8 teachers, guardians, courses, exams,
+  finance, attendance, timetable, library and announcements, using local demo credentials
+  `<username>@abadir.school.test` / `Abadir@Demo2026`. Aboker creates **Aboker Secondary
+  School** (`ABOKER`) with its own Sidama/Hawassa branding, `aboker.*` accounts and
+  `<username>@aboker.school.test` / `Aboker@Demo2026`. Both share
+  `SeedsAnalyticsDemoData` (matching historical/current terms, enrollments, published exams,
+  attendance, LMS, promotions) so analytics/comparison/regression/M&E screens have ready
+  data; privileged demo accounts still require TOTP 2FA enrolment.
 - `storage:link` is **required**: school logos and ID-card images are served from
   `public/storage`. Without the link those images return 404.
 - Security headers (CSP with per-request nonce, `style-src 'self'`, `report-uri`/`report-to`
@@ -277,10 +283,23 @@ pdf-exports`, `GET /pdf-exports/{pdfExport}/download`), plus the `pdf-exports:pr
 02:40 schedule (10 schedules); no new permission/role, dependency or config/env key.
 Queued PDF exports require a running queue worker (`php artisan queue:work`); without one
 they stay `queued`. Re-run `php artisan migrate --force`, deploy the updated code/views
-(`partials/pdf-exports`, results views) and restart the queue worker. Pass 68 is locally
-verified (`409` tests / `13033` assertions across 71 classes on SQLite; migration applied on
-local MariaDB; `pdf-exports:prune --dry-run` reported 0/0; `pint` and `view:cache` clean) and
-its CI run is pending because the working tree is uncommitted/unpushed.
+(`partials/pdf-exports`, results views) and restart the queue worker. Pass 68 CI run
+`52098582400` on commit `9e41cd1` passed all four jobs including MariaDB 10.11 (`409` tests /
+`13033` assertions across 71 classes on SQLite; migration applied on local MariaDB;
+`pdf-exports:prune --dry-run` reported 0/0; `pint` and `view:cache` clean).
+Pass 69 (second demo school and transcript-preparation roster exports) makes no migration,
+schema, route-permission, dependency or config/env change (still 35 migrations = 32
+application + 3 framework, 99 tables, 89 permissions, 17 roles); it adds 1 web route
+`GET /results/roster/export` (`results.roster.export`, `can:results.view` + `throttle:exports`,
+`format=xlsx|pdf` default `xlsx`), `XlsxWriterService` (uses PHP's existing `ZipArchive`
+extension for dependency-free XLSX output), `ResultService::rosterRows()`,
+`ResultController::exportRoster()`, `resources/views/results/pdf/roster.blade.php`, updated
+`resources/views/results/index.blade.php`, shared `SeedsAnalyticsDemoData`, and the new local
+`AbokerSecondarySchoolSeeder` (plus Abadir enrichment). Existing databases need no migration;
+optionally run the two demo seeders manually. Pass 69 is locally verified at **417 tests /
+13231 assertions** across 73 classes on SQLite (`DemoSchoolSeedersTest` 2/90,
+`ResultRosterExportTest` 5/69, expanded `AttendanceAnalysisTest` 8/183; local MariaDB seeded
+for both schools); CI is pending/unverified at documentation time.
 
 ### 2.6 Serve the application
 
@@ -339,7 +358,12 @@ downloads panel (`resources/views/partials/pdf-exports.blade.php`) is server-ren
 existing Blade views (`results/student`, `portal/parent/results`, `analytics/students/show`)
 and queued report-card/transcript PDFs are generated by a queue worker into private `local`
 storage under `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`; no JS/CSS changes. Keep the queue
-worker running and verify queue generation/downloads manually per section 6.
+worker running and verify queue generation/downloads manually per section 6. Pass 69 adds no
+new front-end file or build step: the Results-index `Export Excel`/`Export PDF` links and
+`resources/views/results/pdf/roster.blade.php` are server-rendered, and Excel roster files
+are generated by `XlsxWriterService` using PHP `ZipArchive` (ensure the PHP `zip` extension
+is enabled; it is standard in the project's PHP 8.3 setup). Roster exports are synchronous,
+while the pass 68 queued report-card/transcript PDFs still need the worker.
 
 ### 2.7 Run the queue worker
 
@@ -535,8 +559,8 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 409 passed / 13033 assertions (71 classes)
-C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 409 routes (351 web + 55 API v1 + 2 callbacks + 1 CSP report)
+C:\xampp\php\php.exe artisan test --compact        # expect 417 passed / 13231 assertions (73 classes)
+C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, pdf-exports:prune 02:40, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan pdf-exports:prune --dry-run
 C:\xampp\php\php.exe artisan queue:health --json
@@ -604,8 +628,18 @@ download the file (404), and that queued/failed/expired exports are not download
 that finance receipts, library labels and attendance report PDFs still work synchronously.
 `PdfExportTest` (7/106) covers the contracts with `Storage::fake` and `sync`/direct job
 invocation; a real database-queue worker end-to-end run and manual real-browser click-through
-were not performed for pass 68 and remain manual. Manual WCAG/PDF audits (K-61/K-40) and live
-provider credentials remain outstanding.
+were not performed for pass 68 and remain manual. Manual pass 69 transcript-roster check: on
+`/results` as a `results.view` user choose an academic year/term/grade/section/search filter
+and click `Export Excel` (or `Export PDF`); confirm the link preserves the selected filters,
+that the `.xlsx` opens in Excel/LibreOffice/Google Sheets with the expected school/filter
+header, column headers (bold/frozen), all filtered active students, readiness/attendance
+values and an empty roster handling, and that the PDF renders the landscape roster summary
+cards/table/readiness badges. Confirm unknown `format` and foreign/invalid year/term IDs
+return 404 and users without `results.view` are denied. Optionally run both demo seeders and
+verify the two schools' comparison/regression/M&E screens have matching `2025/2026` and
+`2026/2027` data. Structural XLSX ZIP/XML/content and PDF tests exist, but manual
+Excel/LibreOffice visual verification of generated workbooks remains outstanding. Manual
+WCAG/PDF audits (K-61/K-40) and live provider credentials remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
 and manual dispatch: `tests` (`composer install`, `.env`/key, `php artisan test --compact` on
@@ -616,13 +650,14 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
 runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`52085426243` on commit `ffb8cb8` (pass 67 code commit `bacddfa`) passed all four jobs
-including MariaDB 10.11 (local suite **402 passed / 12922 assertions** across 70 classes;
-passes 64-67 changed no schema; 34 migrations, 98 tables). Feature pass 68 was verified
-locally at **409 passed / 13033 assertions** across 71 classes on SQLite with migration 35
-(`pdf_exports`) applied on local MariaDB and `pdf-exports:prune --dry-run` reporting 0/0
-(35 migrations = 32 application + 3 framework, 99 tables), and its CI run is pending because
-the working tree is uncommitted/unpushed. Prior verified run `52077830154`
+`52098582400` on commit `9e41cd1` (pass 68 docs/CI verification; pass 68 code commit
+`96adee5`) passed all four jobs including MariaDB 10.11 (local suite **409 passed / 13033
+assertions** across 71 classes; pass 68 adds migration 35 `pdf_exports` = 35 migrations / 99
+tables; `pdf-exports:prune --dry-run` 0/0; prior pass 67 run `52085426243` on `ffb8cb8`
+passed all four jobs with 402/12922 across 70 classes). Feature pass 69 is verified locally
+at **417 passed / 13231 assertions** across 73 classes on SQLite with no schema change (35
+migrations, 99 tables), and its CI run is pending/unverified at documentation time. Prior
+verified run `52077830154`
 on follow-up commit `58be45a` passed all four jobs covering passes 63-66 after fixing a
 random academic-year collision in `OnboardingAndEmptyStatesTest` (local suite 396/12550
 across 69 classes; fresh MariaDB 10.11 temporary database verified locally for pass 63);

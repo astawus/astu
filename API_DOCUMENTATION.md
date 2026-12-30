@@ -44,11 +44,24 @@ migrations = 32 application + 3 framework, 99 tables, 89 permissions / 17 roles,
 OpenAPI/SDK operations unchanged; 156 Blade views); it makes no API v1 route, payload,
 OpenAPI/SDK operation, permission, role or dependency/config/env change. Queued PDF exports
 (report cards and transcripts) require a running queue worker (`php artisan queue:work`);
-finance receipts, library labels and attendance report PDFs remain synchronous. Pass 68 is
-locally verified (`PdfExportTest` 7/106; full suite 409 tests / 13033 assertions across 71
-classes; migration applied on local MariaDB; `pdf-exports:prune --dry-run` 0/0) with CI
-pending (working tree uncommitted/unpushed; latest verified CI run `52085426243` on
-`ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67).
+finance receipts, library labels and attendance report PDFs remain synchronous. Pass 68 CI
+run `52098582400` on commit `9e41cd1` passed all four jobs including MariaDB 10.11
+(`PdfExportTest` 7/106; full suite 409 tests / 13033 assertions across 71 classes; migration
+applied on local MariaDB; `pdf-exports:prune --dry-run` 0/0; prior verified CI run
+`52085426243` on `ffb8cb8` passed all four jobs for pass 67).
+
+Pass 69 adds 1 web route `GET /results/roster/export` (`results.roster.export`,
+`can:results.view` + `throttle:exports`; all filtered active students with `format=xlsx|pdf`,
+default `xlsx`) for transcript-preparation roster exports, plus local-only demo seeders
+`AbadirSecondarySchoolSeeder`/`AbokerSecondarySchoolSeeder` sharing
+`SeedsAnalyticsDemoData` (410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report; 35
+migrations / 99 tables / 84 models / 38 factories unchanged, 157 Blade views, 81 controllers,
+89 permissions / 17 roles, 10 schedules, 55 OpenAPI/SDK operations unchanged; no dependency
+or config/env change). Roster exports use the existing permission catalogue and store no new
+schema; `DemoSchoolSeedersTest` 2/90, `ResultRosterExportTest` 5/69 and expanded
+`AttendanceAnalysisTest` (8/183 covering daily/weekly/monthly/custom attendance PDF exports)
+were locally verified with the full suite at 417 tests / 13231 assertions across 73 classes;
+pass 69 CI is pending/unverified at documentation time.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -65,8 +78,12 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **409 routes** (351 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 68 adds 3 web routes (`POST
+Authoritative non-vendor route totals: **410 routes** (352 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 69 adds 1 web route `GET /results/roster/export`
+(`results.roster.export`, `can:results.view` + `throttle:exports`) for filter-preserving
+Excel/PDF transcript-preparation roster exports (35 migrations = 32 application + 3
+framework, 99 tables, 89 permissions / 17 roles, 157 Blade views, 55 OpenAPI/SDK operations
+unchanged; no new dependencies, config/env keys or schema). Pass 68 added 3 web routes (`POST
 /results/students/{student}/pdf-exports` `results.pdf-exports.store`; `POST
 /portal/parent/children/{student}/pdf-exports` `portal.parent.pdf-exports.store`; `GET
 /pdf-exports/{pdfExport}/download` `pdf-exports.download`) and migration
@@ -328,6 +345,13 @@ Pass 68 adds 3 web routes for queued report-card/transcript PDF exports (409 rou
 application + 3 framework, 99 tables, 156 Blade views), while changing no API v1 route,
 payload or OpenAPI/SDK operation (still 55 operations), permission/role (still 89/17),
 dependency or config/env key.
+
+Pass 69 adds 1 web route `GET /results/roster/export` (`results.roster.export`,
+`can:results.view` + `throttle:exports`) for Excel/PDF transcript-preparation roster exports
+(410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report; 35 migrations / 99 tables
+unchanged; 157 Blade views) and local-only demo seeders, while changing no API v1 route,
+payload or OpenAPI/SDK operation (still 55 operations), permission/role (still 89/17),
+schema, dependency or config/env key.
 
 ## 2. Authentication model
 
@@ -681,6 +705,7 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 | DELETE | `/exams/{exam}/paper` | `exams.paper.destroy` | exams.create + section authorisation |
 | POST | `/exams/{exam}/questions/import` | `exams.questions.import` | question_bank.manage + section authorisation |
 | GET | `/results` | `results.index` | results.view |
+| GET | `/results/roster/export` | `results.roster.export` | results.view; `throttle:exports`; `format=xlsx|pdf` (default `xlsx`), same filters as results index; foreign/invalid year or term and unknown format 404 (pass 69) |
 | GET | `/results/students/{student}` | `results.student` | results.view |
 | GET | `/results/students/{student}/report-card` | `results.report-card` | results.view |
 | GET | `/results/students/{student}/transcript` | `results.transcript` | results.view |
@@ -1220,8 +1245,8 @@ tables are wrapped (`academic/index`, `results/student` updated; `timetable/inde
 with `data-no-mobile-table`). `ResponsiveTablesTest` **4 tests / 302 assertions**; full local
 suite **388 tests / 12192 assertions** across 67 classes; no OpenAPI/SDK operation changes
 (still 55 operations), no schema/route/permission/dependency/config/env changes. Code commit
-`eb6ca47` is local/unpushed and CI has not yet been run for passes 63-64 (latest CI-verified
-run `51948576654` on commit `6cb7415` passed all four jobs for pass 62). Static CSS/JS and
+`eb6ca47` was pushed to `origin/main`; passes 63-66 were verified by CI run `52077830154` on
+follow-up commit `58be45a` (all four jobs including MariaDB 10.11). Static CSS/JS and
 rendered-markup tests only: real-device visual, keyboard and screen-reader verification
 remains manual.
 
@@ -1237,8 +1262,8 @@ visible steps are complete) with an accessible progress bar, completion markers 
 action links. `OnboardingAndEmptyStatesTest` **4 tests / 267 assertions**; full local suite
 **392 tests / 12467 assertions** across 68 classes; 153 Blade views; no OpenAPI/SDK operation
 changes (still 55 operations), no schema/route/permission/role/dependency/config/env changes.
-Code commit `65ce53e` is local/unpushed and CI has not yet been run for pass 65 (latest
-CI-verified run `51948576654` on commit `6cb7415` passed all four jobs for pass 62).
+Code commit `65ce53e` was pushed to `origin/main`; passes 63-66 were verified by CI run
+`52077830154` on follow-up commit `58be45a` (all four jobs including MariaDB 10.11).
 Rendered-markup/static tests only: real browser/device visual, keyboard and
 assistive-technology verification remains manual.
 
@@ -1306,9 +1331,32 @@ MariaDB and `pdf-exports:prune --dry-run` reported 0/0. Queued PDFs require a ru
 worker (`php artisan queue:work`); tests use `QUEUE_CONNECTION=sync`/`Queue::fake()` and
 `Storage::fake`; no manual real-browser click-through or real database-queue worker
 end-to-end run was performed. `vendor/bin/pint --dirty --format agent`, `view:cache`/
-`view:clear` and `git diff --check` clean; no JS/assets changed. Pass 68 is uncommitted/
-unpushed with CI pending (latest verified CI run `52085426243` on commit `ffb8cb8` passed all
-four jobs including MariaDB 10.11 for pass 67).
+`view:clear` and `git diff --check` clean; no JS/assets changed. Pass 68 CI run
+`52098582400` on commit `9e41cd1` passed all four jobs including MariaDB 10.11 (prior
+verified CI run `52085426243` on commit `ffb8cb8` passed all four jobs for pass 67).
+
+Pass 69 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role, schema or
+config/env change (still 55 operations, 89 permissions / 17 roles, 35 migrations / 99 tables,
+no dependency changes). It adds 1 web route `GET /results/roster/export`
+(`results.roster.export`, `can:results.view` + `throttle:exports`, `format=xlsx|pdf` default
+`xlsx`, unknown format and foreign/invalid year/term 404), `XlsxWriterService` (dependency-
+free `ZipArchive` XLSX writer), `ResultService::rosterRows()`, `ResultController::exportRoster()`
+with shared `filteredStudentsQuery()`, Results-index `Export Excel`/`Export PDF` actions
+preserving year/term/grade/section/search filters, and `results/pdf/roster.blade.php`
+(landscape school/filter header, summary cards, roster table with readiness badges, empty
+state). New `DemoSchoolSeedersTest` **2 tests / 90 assertions** (production guards,
+Abadir/Aboker identity, shared historical/current academic data, regression/M&E/comparison,
+idempotency), `ResultRosterExportTest` **5 tests / 69 assertions** (filter-preserving links,
+XLSX ZIP/XML/content/tenant isolation, filters/empty roster, PDF filtered/empty, permission/
+format/foreign-ID guards) and extended `AttendanceAnalysisTest` **8 tests / 183 assertions**
+(daily/weekly/monthly/custom attendance PDF exports). Counts: 410 routes (352 web + 55 API v1
++ 2 callbacks + 1 CSP report), 35 migrations (32 application + 3 framework), 99 tables, 84
+models, 38 factories, 157 Blade views (was 156), 81 controllers, 89 permissions, 17 roles and
+10 schedules; full local suite **417 tests / 13231 assertions** across 73 classes on SQLite;
+local MariaDB demo seeding succeeded for both schools. `vendor/bin/pint --dirty --format
+agent`, `view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed; pass 69
+CI is pending/unverified at documentation time and manual Excel/LibreOffice visual review of
+roster workbooks remains outstanding.
 
 ## 9. Webhooks and callbacks
 
