@@ -9,12 +9,15 @@ use App\Models\ExamMark;
 use App\Models\GradeLevel;
 use App\Models\Invoice;
 use App\Models\ReportDefinition;
+use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Support\Audit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -22,6 +25,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportBuilderService
 {
+    /**
+     * Supported live export formats.
+     *
+     * @var list<string>
+     */
+    public const EXPORT_FORMATS = ['csv', 'xlsx', 'pdf', 'html'];
+
+    public function __construct(protected XlsxWriterService $xlsx) {}
+
     /**
      * @var list<string>
      */
@@ -200,18 +212,93 @@ class ReportBuilderService
     }
 
     /**
-     * Stream all matching rows as a CSV download.
+     * Export all matching rows as CSV, XLSX, PDF or standalone HTML.
      */
-    public function download(ReportDefinition $definition): StreamedResponse
+    public function download(ReportDefinition $definition, string $format = 'csv'): Response|StreamedResponse
     {
-        $filename = str($definition->name)->slug()->limit(60, '')->toString() ?: 'report';
-        $filename .= '-'.now()->format('Ymd-His').'.csv';
+        $format = strtolower(trim($format));
 
-        return response()->streamDownload(function () use ($definition) {
-            $out = fopen('php://output', 'w');
-            $this->writeCsv($definition, $out);
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv']);
+        if ($format === '') {
+            $format = 'csv';
+        }
+
+        abort_unless(in_array($format, self::EXPORT_FORMATS, true), 404);
+
+        $baseName = str($definition->name)->slug()->limit(60, '')->toString() ?: 'report';
+        $baseName .= '-'.now()->format('Ymd-His');
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($definition) {
+                $out = fopen('php://output', 'w');
+                $this->writeCsv($definition, $out);
+                fclose($out);
+            }, $baseName.'.csv', ['Content-Type' => 'text/csv']);
+        }
+
+        if ($format === 'xlsx') {
+            $contents = $this->xlsx->build(
+                $this->columns($definition->type),
+                $this->exportRows($definition),
+                $definition->name,
+            );
+
+            return response($contents, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="'.$baseName.'.xlsx"',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            ]);
+        }
+
+        $data = $this->documentData($definition);
+
+        if ($format === 'pdf') {
+            return Pdf::loadView('reports.custom.pdf.export', $data)
+                ->setPaper('a4', 'landscape')
+                ->download($baseName.'.pdf');
+        }
+
+        $html = view('reports.custom.pdf.export', $data)->render();
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$baseName.'.html"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Yield formatted report rows for non-streaming exports.
+     *
+     * @return \Generator<int, list<string|int|float>>
+     */
+    protected function exportRows(ReportDefinition $definition): \Generator
+    {
+        foreach ($this->query($definition)->lazy(500) as $record) {
+            yield $this->formatRow($definition->type, $record);
+        }
+    }
+
+    /**
+     * Build the shared data set for the PDF and standalone HTML report templates.
+     *
+     * @return array<string, mixed>
+     */
+    protected function documentData(ReportDefinition $definition): array
+    {
+        $rows = $this->query($definition)
+            ->lazy(500)
+            ->map(fn (Model $record): array => $this->formatRow($definition->type, $record))
+            ->all();
+
+        return [
+            'definition' => $definition,
+            'school' => School::query()->find((int) $definition->school_id),
+            'columns' => $this->columns($definition->type),
+            'rows' => $rows,
+            'filters' => $this->describeFilters($definition),
+            'rowCount' => count($rows),
+            'generatedAt' => now(),
+        ];
     }
 
     /**

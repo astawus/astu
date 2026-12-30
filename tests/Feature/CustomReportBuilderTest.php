@@ -12,9 +12,11 @@ use App\Models\Invoice;
 use App\Models\ReportDefinition;
 use App\Models\School;
 use App\Models\StudentEnrollment;
+use App\Services\ReportBuilderService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
+use ZipArchive;
 
 class CustomReportBuilderTest extends TestCase
 {
@@ -203,6 +205,33 @@ class CustomReportBuilderTest extends TestCase
         $lines = preg_split('/\r\n|\n|\r/', trim($content)) ?: [];
 
         return array_map(fn (string $line): array => str_getcsv($line), $lines);
+    }
+
+    /**
+     * Read every entry from an XLSX ZIP archive.
+     *
+     * @return array<string, string>
+     */
+    protected function zipEntries(string $contents): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'custom_report_xlsx_');
+        $this->assertNotFalse($path);
+        file_put_contents($path, $contents);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path) === true, 'The export is not a readable ZIP/XLSX archive.');
+
+        $entries = [];
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $name = $zip->getNameIndex($index);
+            $entries[$name] = $zip->getFromIndex($index);
+        }
+
+        $zip->close();
+        @unlink($path);
+
+        return $entries;
     }
 
     /**
@@ -764,5 +793,135 @@ class CustomReportBuilderTest extends TestCase
         $this->assertSame('failed', $broken->last_status);
         $this->assertNotEmpty($broken->last_error);
         $this->assertTrue(AuditLog::query()->where('action', 'report.snapshot_failed')->where('model_id', $broken->id)->exists());
+    }
+
+    public function test_custom_report_exports_support_xlsx_pdf_and_html_formats_with_filter_and_tenant_guards(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'EXP-A', 'name' => 'Export Academy']);
+        $otherSchool = School::factory()->create(['code' => 'EXP-B', 'name' => 'Other Export Academy']);
+        $data = $this->buildReportData($school, 'EXP');
+        $this->buildReportData($otherSchool, 'OTH');
+        $registrar = $this->userWithRole($school, 'registrar');
+        $teacher = $this->userWithRole($school, 'teacher');
+        $otherRegistrar = $this->userWithRole($otherSchool, 'registrar');
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Active grade learners',
+            'type' => 'students',
+            'filters' => [
+                'academic_year_id' => $data['year']->id,
+                'grade_level_id' => $data['grade']->id,
+                'section_id' => $data['section']->id,
+                'student_status' => 'active',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $definition = ReportDefinition::withoutGlobalScopes()->where('name', 'Active grade learners')->firstOrFail();
+
+        // Export format links are shown on the preview page only to users with reports.export.
+        $this->actingAs($registrar)
+            ->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertSee('Export CSV')
+            ->assertSee('Export Excel (XLSX)')
+            ->assertSee('format=xlsx', false)
+            ->assertSee('format=pdf', false)
+            ->assertSee('format=html', false);
+
+        $this->actingAs($teacher)
+            ->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertDontSee('Export CSV')
+            ->assertDontSee('Export Excel (XLSX)');
+
+        foreach (ReportBuilderService::EXPORT_FORMATS as $format) {
+            $this->actingAs($teacher)
+                ->get(route('reports.custom.export', ['definition' => $definition, 'format' => $format]))
+                ->assertForbidden();
+
+            $this->actingAs($otherRegistrar)
+                ->get(route('reports.custom.export', ['definition' => $definition, 'format' => $format]))
+                ->assertNotFound();
+        }
+
+        $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $definition, 'format' => 'docx']))
+            ->assertNotFound();
+
+        // XLSX export is a readable single-sheet workbook with the same filters and school scope as CSV.
+        $xlsx = $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $definition, 'format' => 'xlsx']))
+            ->assertOk();
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            strtolower((string) $xlsx->headers->get('content-type'))
+        );
+        $this->assertStringContainsString('attachment', strtolower((string) $xlsx->headers->get('content-disposition')));
+        $this->assertStringContainsString('active-grade-learners-', (string) $xlsx->headers->get('content-disposition'));
+        $this->assertStringContainsString('.xlsx', (string) $xlsx->headers->get('content-disposition'));
+
+        $entries = $this->zipEntries($xlsx->getContent());
+        $this->assertArrayHasKey('[Content_Types].xml', $entries);
+        $this->assertArrayHasKey('xl/workbook.xml', $entries);
+        $this->assertArrayHasKey('xl/worksheets/sheet1.xml', $entries);
+        $sheet = $entries['xl/worksheets/sheet1.xml'];
+        $this->assertStringContainsString('ySplit="1"', $sheet);
+        $this->assertStringContainsString('Student number', $sheet);
+        $this->assertStringContainsString('Full name', $sheet);
+        $this->assertStringContainsString('EXP-001', $sheet);
+        $this->assertStringContainsString('Ada Lovelace', $sheet);
+        $this->assertStringNotContainsString('EXP-002', $sheet);
+        $this->assertStringNotContainsString('OTH-001', $sheet);
+
+        // PDF export is generated for the filtered definition.
+        $pdf = $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $definition, 'format' => 'pdf']))
+            ->assertOk();
+        $this->assertStringContainsString('application/pdf', strtolower((string) $pdf->headers->get('content-type')));
+        $this->assertStringContainsString('attachment', strtolower((string) $pdf->headers->get('content-disposition')));
+        $this->assertStringContainsString('.pdf', (string) $pdf->headers->get('content-disposition'));
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+
+        // Standalone HTML export uses the same document template and contains the report data.
+        $html = $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $definition, 'format' => 'html']))
+            ->assertOk();
+        $this->assertStringContainsString('text/html', strtolower((string) $html->headers->get('content-type')));
+        $this->assertStringContainsString('attachment', strtolower((string) $html->headers->get('content-disposition')));
+        $this->assertStringContainsString('.html', (string) $html->headers->get('content-disposition'));
+        $htmlContent = $html->getContent();
+        $this->assertStringContainsString('<!doctype html>', strtolower($htmlContent));
+        $this->assertStringContainsString('<html lang="en">', $htmlContent);
+        $this->assertStringContainsString('Export Academy', $htmlContent);
+        $this->assertStringContainsString('Active grade learners', $htmlContent);
+        $this->assertStringContainsString('Enrolment status: Active', $htmlContent);
+        $this->assertStringContainsString('Student number', $htmlContent);
+        $this->assertStringContainsString('EXP-001', $htmlContent);
+        $this->assertStringContainsString('Ada Lovelace', $htmlContent);
+        $this->assertStringContainsString('scope="col"', $htmlContent);
+        $this->assertStringContainsString('scope="row"', $htmlContent);
+        $this->assertStringContainsString('@page {', $htmlContent);
+        $this->assertStringContainsString('page-break-inside: avoid', $htmlContent);
+        $this->assertStringNotContainsString('EXP-002', $htmlContent);
+        $this->assertStringNotContainsString('OTH-001', $htmlContent);
+
+        // Empty definitions still produce valid PDF and HTML documents with an empty state.
+        $empty = ReportDefinition::factory()->forSchool($school)->create([
+            'name' => 'Empty report',
+            'type' => 'students',
+            'filters' => ['student_status' => 'withdrawn'],
+        ]);
+
+        $emptyPdf = $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $empty, 'format' => 'pdf']))
+            ->assertOk();
+        $this->assertStringStartsWith('%PDF-', $emptyPdf->getContent());
+
+        $emptyHtml = $this->actingAs($registrar)
+            ->get(route('reports.custom.export', ['definition' => $empty, 'format' => 'html']))
+            ->assertOk();
+        $this->assertStringContainsString('No records match this report definition.', $emptyHtml->getContent());
     }
 }

@@ -7,6 +7,7 @@ use App\Services\ReportBuilderService;
 use App\Services\ReportDeliveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -168,11 +169,18 @@ class ReportDefinitionController extends Controller
         ]);
     }
 
-    public function export(ReportDefinition $definition, ReportBuilderService $builder): StreamedResponse
+    public function export(Request $request, ReportDefinition $definition, ReportBuilderService $builder): Response|StreamedResponse
     {
         $this->ensureTenant($definition);
+        $format = strtolower(trim((string) $request->query('format', 'csv')));
 
-        return $builder->download($definition);
+        if ($format === '') {
+            $format = 'csv';
+        }
+
+        abort_unless(in_array($format, ReportBuilderService::EXPORT_FORMATS, true), 404);
+
+        return $builder->download($definition, $format);
     }
 
     public function snapshot(ReportDefinition $definition, ReportBuilderService $builder): RedirectResponse

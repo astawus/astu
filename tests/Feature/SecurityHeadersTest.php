@@ -131,6 +131,7 @@ class SecurityHeadersTest extends TestCase
             DIRECTORY_SEPARATOR.'finance'.DIRECTORY_SEPARATOR.'payments'.DIRECTORY_SEPARATOR.'receipt-pdf.blade.php',
             DIRECTORY_SEPARATOR.'library'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR,
             DIRECTORY_SEPARATOR.'attendance'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR,
+            DIRECTORY_SEPARATOR.'reports'.DIRECTORY_SEPARATOR.'custom'.DIRECTORY_SEPARATOR.'pdf'.DIRECTORY_SEPARATOR,
         ];
 
         foreach (File::allFiles(resource_path('views')) as $file) {

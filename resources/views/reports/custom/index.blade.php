@@ -2,7 +2,7 @@
 
 @section('title', 'Custom reports')
 @section('header', 'Custom report builder')
-@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV exports, local CSV snapshots and opt-in scheduled delivery.')
+@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV/XLSX/PDF/HTML exports, local CSV snapshots and opt-in scheduled delivery.')
 
 @section('actions')
     <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Reports</a>
@@ -87,9 +87,19 @@
                                             <i class="bi bi-eye me-1" aria-hidden="true"></i>Preview
                                         </a>
                                         @can('reports.export')
-                                            <a href="{{ route('reports.custom.export', $definition) }}" class="btn btn-sm btn-outline-secondary">
-                                                <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV
-                                            </a>
+                                            <div class="btn-group">
+                                                <a href="{{ route('reports.custom.export', $definition) }}" class="btn btn-sm btn-outline-secondary">
+                                                    <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV
+                                                </a>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                                    <span class="visually-hidden">More export formats for {{ $definition->name }}</span>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'xlsx']) }}">Excel (XLSX)</a></li>
+                                                    <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'pdf']) }}">PDF</a></li>
+                                                    <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'html']) }}">HTML</a></li>
+                                                </ul>
+                                            </div>
                                             @if ($snapshots->get($definition->id))
                                                 <a href="{{ route('reports.custom.snapshot.download', $definition) }}" class="btn btn-sm btn-outline-secondary">
                                                     <i class="bi bi-download me-1" aria-hidden="true"></i>Snapshot
@@ -134,7 +144,7 @@
                 <div class="fw-semibold text-body mb-1"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>How custom reports behave</div>
                 <ul class="mb-0">
                     <li>Definitions are scoped to your school and only query records belonging to the active school.</li>
-                    <li>Previews are read-only dry runs. Filtered CSV exports stream live matching records.</li>
+                    <li>Previews are read-only dry runs. Filtered CSV exports stream live matching records, while XLSX, PDF and standalone HTML exports include all matching records with the same filters.</li>
                     <li>Snapshots are local CSV files by default. When scheduled delivery is configured, the daily command emails the CSV (only after the mail transport accepts it) and/or uploads it plus a <code>.sha256</code> checksum to the configured off-site disk. Manual snapshots stay local only; delivery failures are recorded honestly.</li>
                     <li>Configuring delivery requires the <code>reports.export</code> permission. Changing a report type or filter clears any previous snapshot and delivery status so stale files are not offered for download.</li>
                 </ul>

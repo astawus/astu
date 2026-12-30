@@ -10,7 +10,17 @@
         <a href="{{ route('reports.custom.index', ['edit' => $definition->id]) }}#report-builder" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
     @endcan
     @can('reports.export')
-        <a href="{{ route('reports.custom.export', $definition) }}" class="btn btn-sm btn-primary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV</a>
+        <div class="btn-group">
+            <a href="{{ route('reports.custom.export', $definition) }}" class="btn btn-sm btn-primary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV</a>
+            <button type="button" class="btn btn-sm btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="visually-hidden">More export formats for {{ $definition->name }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'xlsx']) }}"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Export Excel (XLSX)</a></li>
+                <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'pdf']) }}"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Export PDF</a></li>
+                <li><a class="dropdown-item" href="{{ route('reports.custom.export', ['definition' => $definition, 'format' => 'html']) }}"><i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>Export HTML</a></li>
+            </ul>
+        </div>
     @endcan
 @endsection
 
@@ -138,7 +148,7 @@
         </table>
     </div>
     <div class="card-footer small text-muted">
-        Previews are read-only dry runs limited to the first 25 rows and never write a snapshot or change records. CSV exports stream all matching rows live from your school's records.
+        Previews are read-only dry runs limited to the first 25 rows and never write a snapshot or change records. CSV exports stream all matching rows live from your school's records; XLSX, PDF and standalone HTML exports include all matching rows using the same filters.
     </div>
 </div>
 @endsection
