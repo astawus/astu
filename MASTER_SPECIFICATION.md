@@ -2289,7 +2289,7 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   and 10 schedules unchanged; no new permissions/roles/dependencies/config/env keys, no
   schema change and no API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed.
   `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
-  clean; pass 70 CI is pending/unverified at documentation time; manual Excel/LibreOffice/Google Sheets review of generated
+  clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets review of generated
   custom-report XLSX workbooks and manual PDF/HTML visual/accessibility review remain
   outstanding (K-67).
 
@@ -2514,4 +2514,4 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     print-friendly landscape template for PDF/standalone HTML attachments, with accessible
     export options on preview/index; snapshots and scheduled delivery remain CSV-only, 410
     routes and 158 Blade views, no schema/permission/role/dependency/config/env or API v1
-    change, manual Excel/LibreOffice/PDF/HTML review outstanding (K-67), and pass 70 CI is pending/unverified at documentation time.
+    change, manual Excel/LibreOffice/PDF/HTML review outstanding (K-67), and pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.

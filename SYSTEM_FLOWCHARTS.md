@@ -1807,4 +1807,4 @@ flowchart TD
   models, 38 factories, 158 Blade views (was 157), 81 controllers, 89 permissions, 17 roles
   and 10 schedules; no schema/permission/role/dependency/config/env or API v1/OpenAPI/SDK
   change; no JS/assets changed. `pint --dirty`, `view:cache`/`view:clear` and
-  `git diff --check` clean; pass 70 CI is pending/unverified at documentation time.
+  `git diff --check` clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.

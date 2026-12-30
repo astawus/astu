@@ -106,7 +106,7 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
   views; both demo seeders run on local MariaDB), and CI run `52752073745` on commit `5df1723`
   (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; feature pass 70 is
   locally verified at 418/13298 across 73 classes with no schema change
-  (410 routes unchanged, 158 Blade views), pass 70 CI is pending/unverified at documentation time; prior
+  (410 routes unchanged, 158 Blade views), pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; prior
   verified run `52085426243`, pass 67, commit `ffb8cb8` (code commit `bacddfa`), all four jobs
   passed including MariaDB 10.11; prior verified run
   `52077830154`, pass 66 CI follow-up,
@@ -1766,7 +1766,7 @@ GET /reports/custom/{definition}/export?format=csv|xlsx|pdf|html
   157), 81 controllers, 89 permissions, 17 roles and 10 schedules unchanged; no new
   permissions/roles/dependencies/config/env keys, no schema change and no API v1/OpenAPI/SDK
   change (still 55 operations), no JS/assets changed. `pint --dirty`, `view:cache`/
-  `view:clear` and `git diff --check` clean; pass 70 CI is pending/unverified at documentation time; manual
+  `view:clear` and `git diff --check` clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; manual
   Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
   PDF/HTML visual/accessibility review remain outstanding (K-67).
 

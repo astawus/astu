@@ -212,7 +212,7 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   model, factory or permission/role change (still 35 migrations = 32 application + 3
   framework, 99 tables, 84 models, 38 factories); XLSX/PDF/HTML exports read existing
   `report_definitions` and live report data only, with no persisted export artifacts (418
-  tests / 13298 assertions across 73 classes locally; pass 70 CI is pending/unverified at documentation time).
+  tests / 13298 assertions across 73 classes locally; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

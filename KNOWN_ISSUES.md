@@ -123,7 +123,7 @@ The High items below are blocked external integrations, not regressions.
   should match it (418 tests / 13298 assertions / 73 test classes at last local
   verification on SQLite; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
-  `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI is pending/unverified at documentation time).
+  `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
   reflect it. Pass 8 added the `sms.campaigns` permission, the `sms_campaigns`
   migration/table and `.github/workflows/ci.yml`. Pass 9 added campaign scheduling
@@ -1403,7 +1403,7 @@ The High items below are blocked external integrations, not regressions.
   permissions, 17 roles and 10 schedules unchanged; no schema/permission/role/dependency/
   config/env or API v1/OpenAPI/SDK change (still 55 operations) and no JS/assets changed.
   `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
-  clean; pass 70 CI is pending/unverified at documentation time. Limits: manual Excel/LibreOffice/Google Sheets review of generated
+  clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11. Limits: manual Excel/LibreOffice/Google Sheets review of generated
   custom-report XLSX workbooks and manual PDF/HTML visual/accessibility review remain
   outstanding (K-67); snapshots/scheduled delivery remain CSV-only; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and

@@ -80,7 +80,7 @@ repeating `thead`, data-protection footer); HTML is returned as a self-contained
 preview/index views keep CSV and add XLSX/PDF/HTML export options.
 `CustomReportBuilderTest` extended to 5 tests / 292 assertions
 (new test 1/64); full local suite 418 tests / 13298
-assertions across 73 classes; pass 70 CI is pending/unverified at documentation time.
+assertions across 73 classes; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -1404,7 +1404,7 @@ callbacks + 1 CSP report) unchanged, 35 migrations (32 application + 3 framework
 84 models, 38 factories, 158 Blade views (was 157), 81 controllers, 89 permissions, 17 roles
 and 10 schedules; full local suite **418 tests / 13298 assertions** across 73
 classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
-`git diff --check` clean; no JS/assets changed; pass 70 CI is pending/unverified at documentation time; manual
+`git diff --check` clean; no JS/assets changed; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; manual
 Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
 PDF/HTML visual/accessibility review remain outstanding (K-67).
 

@@ -313,7 +313,7 @@ add accessible Excel/PDF/HTML export options while keeping CSV. Snapshots and sc
 delivery remain CSV-only; no queue worker or new JS/CSS asset is needed. Deploy the updated
 code/views; existing databases need no migration. Pass 70 is locally verified at **418 tests
 / 13298 assertions** across 73 classes on SQLite
-(`CustomReportBuilderTest` 5/292); pass 70 CI is pending/unverified at documentation time.
+(`CustomReportBuilderTest` 5/292); pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
 
 ### 2.6 Serve the application
 
@@ -683,8 +683,9 @@ runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified r
 `4f96dac`) passed all four jobs including MariaDB 10.11 (local suite **417 passed / 13231
 assertions** across 73 classes on SQLite with no schema change: 35 migrations, 99 tables).
 Pass 70 is locally verified at **418 passed / 13298 assertions** across 73 classes on SQLite
-with no schema change (35 migrations, 99 tables, 158 Blade views) and its CI run is
-pending/unverified at documentation time; prior pass 68 run `52098582400` on commit `9e41cd1` (code commit `96adee5`) passed all four
+with no schema change (35 migrations, 99 tables, 158 Blade views) and verified in CI run
+`52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including MariaDB
+10.11; prior pass 68 run `52098582400` on commit `9e41cd1` (code commit `96adee5`) passed all four
 jobs with 409/13033 across 71 classes and migration 35 `pdf_exports` = 35 migrations / 99
 tables, `pdf-exports:prune --dry-run` 0/0; prior pass 67 run `52085426243` on `ffb8cb8`
 passed all four jobs with 402/12922 across 70 classes). Prior

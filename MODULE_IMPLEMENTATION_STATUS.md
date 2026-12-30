@@ -1,6 +1,6 @@
 # IEMS — Module Implementation Status
 
-Last verified: 2026-12-30 (feature pass 70 - custom report XLSX/PDF/HTML exports) - Test suite: `php artisan test --compact` **418 passed, 13298 assertions** across 73 classes on SQLite locally (pass 70 CI is pending/unverified at documentation time; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11, after pass 68 code commit `96adee5`; prior verified run 52085426243 on commit `ffb8cb8` passed all four jobs for pass 67, prior run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`, run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 410 routes (352 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 35 migrations (32 application + 3 framework); 99 tables; 89 permissions; 17 roles; 84 models; 38 factories; 158 Blade views; 81 controllers
+Last verified: 2026-12-30 (feature pass 70 - custom report XLSX/PDF/HTML exports) - Test suite: `php artisan test --compact` **418 passed, 13298 assertions** across 73 classes on SQLite locally (pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11, after pass 68 code commit `96adee5`; prior verified run 52085426243 on commit `ffb8cb8` passed all four jobs for pass 67, prior run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`, run 51948576654 on commit `6cb7415` covered pass 62 with all four jobs, run 51942463574 on commit `d8da04c` covered the pass 61 CI fix with all four jobs, and run 51895385805 on commit `e179dd5` covered pass 60 with 362/11032; run 51838485917 on commit `641ede4` covered passes 56-59); 410 routes (352 web + 55 REST API v1 + 2 provider callbacks + 1 CSP report); 35 migrations (32 application + 3 framework); 99 tables; 89 permissions; 17 roles; 84 models; 38 factories; 158 Blade views; 81 controllers
 
 Status legend:
 
@@ -1226,7 +1226,7 @@ schedules unchanged; no schema/permission/role/dependency/config/env/API v1/Open
 (still 55 operations), no JS/assets changed. `vendor/bin/pint --dirty --format agent`,
 `view:cache`/`view:clear` and `git diff --check` clean; manual Excel/LibreOffice/Google Sheets
 review of generated custom-report XLSX workbooks and manual PDF/HTML visual/accessibility
-review remain outstanding (K-67). Pass 70 CI is pending/unverified at documentation time.
+review remain outstanding (K-67). Pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
 
 ### Finance - Verified
 `Finance\FeeController`, `InvoiceController`, `PaymentController`, `RefundController`,
@@ -1697,7 +1697,7 @@ classes on SQLite; 410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report
 migrations/99 tables/84 models/38 factories/158 Blade views/81 controllers; no schema/
 permission/role/dependency/config/env/API change; `CustomReportBuilderTest` 5/
 292; `pint`, `view:cache`/`view:clear` and `git diff --check`
-clean), pass 70 CI is pending/unverified at documentation time.
+clean), pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
 Real browser PWA/offline behavior, real-device mobile-table visual/keyboard/screen-reader
 checks, empty-state illustration/onboarding checklist visual/keyboard/AT checks, bulk-action
 physical-device/touch/screen-reader checks, physical-device/screen-reader dark-mode checks,

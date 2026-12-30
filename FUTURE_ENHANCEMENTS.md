@@ -1041,7 +1041,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > unchanged; no new permissions/roles/dependencies/config/env keys, no schema change and no
 > API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed. `vendor/bin/pint
 > --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean;
-> pass 70 CI is pending/unverified at documentation time. Manual Excel/LibreOffice/Google Sheets review of generated custom-report
+> pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11. Manual Excel/LibreOffice/Google Sheets review of generated custom-report
 > XLSX workbooks and manual PDF/HTML visual/accessibility review remain outstanding (K-67).
 >
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
