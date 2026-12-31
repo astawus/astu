@@ -22,6 +22,9 @@ class ReportDefinition extends Model
         'attendance' => 'Attendance',
         'finance' => 'Finance',
         'results' => 'Results',
+        'library' => 'Library circulation',
+        'staff_attendance' => 'Staff attendance',
+        'staff_leave' => 'Staff leave',
     ];
 
     /**

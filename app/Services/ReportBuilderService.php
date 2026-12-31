@@ -8,9 +8,14 @@ use App\Models\Exam;
 use App\Models\ExamMark;
 use App\Models\GradeLevel;
 use App\Models\Invoice;
+use App\Models\LeaveRecord;
+use App\Models\LibraryLoan;
+use App\Models\LibraryTitle;
 use App\Models\ReportDefinition;
 use App\Models\School;
 use App\Models\Section;
+use App\Models\Staff;
+use App\Models\StaffAttendance;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Support\Audit;
@@ -82,6 +87,64 @@ class ReportBuilderService
     public const PUBLISHED_FILTERS = ['all', 'published', 'unpublished'];
 
     /**
+     * Supported library loan statuses and their human labels.
+     *
+     * @var array<string, string>
+     */
+    public const LOAN_STATUSES = [
+        'borrowed' => 'Borrowed',
+        'returned' => 'Returned',
+        'lost' => 'Lost',
+    ];
+
+    /**
+     * Supported staff attendance statuses and their human labels.
+     *
+     * @var array<string, string>
+     */
+    public const STAFF_ATTENDANCE_STATUSES = [
+        'present' => 'Present',
+        'late' => 'Late',
+        'half_day' => 'Half day',
+        'on_leave' => 'On leave',
+        'absent' => 'Absent',
+    ];
+
+    /**
+     * Supported staff leave types and their human labels.
+     *
+     * @var array<string, string>
+     */
+    public const LEAVE_TYPES = [
+        'annual' => 'Annual leave',
+        'sick' => 'Sick leave',
+        'maternity' => 'Maternity leave',
+        'paternity' => 'Paternity leave',
+        'unpaid' => 'Unpaid leave',
+        'study' => 'Study leave',
+        'other' => 'Other',
+    ];
+
+    /**
+     * Supported staff leave statuses and their human labels.
+     *
+     * @var array<string, string>
+     */
+    public const LEAVE_STATUSES = [
+        'pending' => 'Pending',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Cancelled',
+    ];
+
+    /**
+     * Report types that accept an inclusive date range filter.
+     *
+     * @var list<string>
+     */
+    public const DATE_RANGE_TYPES = ['attendance', 'library', 'staff_attendance', 'staff_leave'];
+
+    /**
      * Allowed filter keys per report type.
      *
      * @var array<string, list<string>>
@@ -91,6 +154,9 @@ class ReportBuilderService
         'attendance' => ['academic_year_id', 'grade_level_id', 'section_id', 'attendance_status', 'date_from', 'date_to'],
         'finance' => ['academic_year_id', 'category', 'invoice_status'],
         'results' => ['academic_year_id', 'grade_level_id', 'section_id', 'subject_id', 'exam_id', 'published'],
+        'library' => ['library_title_id', 'loan_status', 'date_from', 'date_to'],
+        'staff_attendance' => ['staff_id', 'staff_attendance_status', 'date_from', 'date_to'],
+        'staff_leave' => ['staff_id', 'leave_type', 'leave_status', 'date_from', 'date_to'],
     ];
 
     /**
@@ -108,10 +174,17 @@ class ReportBuilderService
             return $rules;
         }
 
-        $rules['academic_year_id'] = ['nullable', 'integer', $exists('academic_years')];
+        $keys = self::FILTER_KEYS[$type] ?? [];
 
-        if (in_array($type, ['students', 'attendance', 'results'], true)) {
+        if (in_array('academic_year_id', $keys, true)) {
+            $rules['academic_year_id'] = ['nullable', 'integer', $exists('academic_years')];
+        }
+
+        if (in_array('grade_level_id', $keys, true)) {
             $rules['grade_level_id'] = ['nullable', 'integer', $exists('grade_levels')];
+        }
+
+        if (in_array('section_id', $keys, true)) {
             $rules['section_id'] = ['nullable', 'integer', $exists('sections')];
         }
 
@@ -121,12 +194,6 @@ class ReportBuilderService
 
         if ($type === 'attendance') {
             $rules['attendance_status'] = ['nullable', Rule::in(AttendanceRecord::STATUSES)];
-            $rules['date_from'] = ['nullable', 'date_format:Y-m-d'];
-            $rules['date_to'] = ['nullable', 'date_format:Y-m-d'];
-
-            if (filled($input['date_from'] ?? null)) {
-                $rules['date_to'][] = 'after_or_equal:'.$prefix.'date_from';
-            }
         }
 
         if ($type === 'finance') {
@@ -138,6 +205,31 @@ class ReportBuilderService
             $rules['subject_id'] = ['nullable', 'integer', $exists('subjects')];
             $rules['exam_id'] = ['nullable', 'integer', $exists('exams')];
             $rules['published'] = ['nullable', Rule::in(self::PUBLISHED_FILTERS)];
+        }
+
+        if ($type === 'library') {
+            $rules['library_title_id'] = ['nullable', 'integer', $exists('library_titles')];
+            $rules['loan_status'] = ['nullable', Rule::in(array_keys(self::LOAN_STATUSES))];
+        }
+
+        if ($type === 'staff_attendance') {
+            $rules['staff_id'] = ['nullable', 'integer', $exists('staff')];
+            $rules['staff_attendance_status'] = ['nullable', Rule::in(array_keys(self::STAFF_ATTENDANCE_STATUSES))];
+        }
+
+        if ($type === 'staff_leave') {
+            $rules['staff_id'] = ['nullable', 'integer', $exists('staff')];
+            $rules['leave_type'] = ['nullable', Rule::in(array_keys(self::LEAVE_TYPES))];
+            $rules['leave_status'] = ['nullable', Rule::in(array_keys(self::LEAVE_STATUSES))];
+        }
+
+        if (in_array($type, self::DATE_RANGE_TYPES, true)) {
+            $rules['date_from'] = ['nullable', 'date_format:Y-m-d'];
+            $rules['date_to'] = ['nullable', 'date_format:Y-m-d'];
+
+            if (filled($input['date_from'] ?? null)) {
+                $rules['date_to'][] = 'after_or_equal:'.$prefix.'date_from';
+            }
         }
 
         return $rules;
@@ -160,7 +252,7 @@ class ReportBuilderService
                 continue;
             }
 
-            if (in_array($key, ['academic_year_id', 'grade_level_id', 'section_id', 'subject_id', 'exam_id'], true)) {
+            if (in_array($key, ['academic_year_id', 'grade_level_id', 'section_id', 'subject_id', 'exam_id', 'library_title_id', 'staff_id'], true)) {
                 $filters[$key] = (int) $value;
             } else {
                 $filters[$key] = trim((string) $value);
@@ -183,6 +275,8 @@ class ReportBuilderService
             'sections' => Section::query()->where('school_id', $schoolId)->with('gradeLevel')->orderBy('name')->get(),
             'subjects' => Subject::query()->where('school_id', $schoolId)->orderBy('name')->get(),
             'exams' => Exam::query()->where('school_id', $schoolId)->with(['subject', 'section.gradeLevel'])->orderByDesc('exam_date')->orderByDesc('id')->get(),
+            'libraryTitles' => LibraryTitle::query()->where('school_id', $schoolId)->orderBy('title')->get(),
+            'staff' => Staff::query()->where('school_id', $schoolId)->orderBy('first_name')->orderBy('last_name')->get(),
         ];
     }
 
@@ -198,6 +292,9 @@ class ReportBuilderService
             'attendance' => ['Date', 'Grade', 'Section', 'Student number', 'Student', 'Status', 'Remarks'],
             'finance' => ['Invoice', 'Student number', 'Student', 'Category', 'Description', 'Amount', 'Paid', 'Balance', 'Status', 'Due date'],
             'results' => ['Student number', 'Student', 'Grade', 'Subject', 'Exam', 'Type', 'Marks', 'Maximum', 'Percent', 'Absent', 'Published'],
+            'library' => ['Student number', 'Student', 'Title', 'Barcode', 'Borrowed', 'Due', 'Returned', 'Status', 'Fine', 'Renewals', 'Accrued fine days'],
+            'staff_attendance' => ['Date', 'Employee number', 'Staff', 'Department', 'Position', 'Status', 'Remarks'],
+            'staff_leave' => ['Employee number', 'Staff', 'Department', 'Leave type', 'Start date', 'End date', 'Days', 'Status', 'Reason', 'Approved by'],
             default => [],
         };
     }
@@ -217,6 +314,9 @@ class ReportBuilderService
             'attendance' => $this->attendanceQuery($schoolId, $filters),
             'finance' => $this->financeQuery($schoolId, $filters),
             'results' => $this->resultsQuery($schoolId, $filters),
+            'library' => $this->libraryQuery($schoolId, $filters),
+            'staff_attendance' => $this->staffAttendanceQuery($schoolId, $filters),
+            'staff_leave' => $this->staffLeaveQuery($schoolId, $filters),
             default => abort(404, 'Unsupported report type for saved report definition.'),
         };
     }
@@ -575,6 +675,33 @@ class ReportBuilderService
             $lines[] = 'Publication: '.ucfirst((string) $filters['published']);
         }
 
+        if (! empty($filters['library_title_id'])) {
+            $title = LibraryTitle::query()->where('school_id', $schoolId)->find($filters['library_title_id']);
+            $lines[] = 'Library title: '.($title?->title ?? '#'.$filters['library_title_id']);
+        }
+
+        if (! empty($filters['loan_status'])) {
+            $lines[] = 'Loan status: '.(self::LOAN_STATUSES[$filters['loan_status']] ?? ucfirst((string) $filters['loan_status']));
+        }
+
+        if (! empty($filters['staff_id'])) {
+            $staff = Staff::query()->where('school_id', $schoolId)->find($filters['staff_id']);
+            $lines[] = 'Staff member: '.($staff?->fullName() ?? '#'.$filters['staff_id']);
+        }
+
+        if (! empty($filters['staff_attendance_status'])) {
+            $lines[] = 'Staff attendance status: '.(self::STAFF_ATTENDANCE_STATUSES[$filters['staff_attendance_status']]
+                ?? ucfirst(str_replace('_', ' ', (string) $filters['staff_attendance_status'])));
+        }
+
+        if (! empty($filters['leave_type'])) {
+            $lines[] = 'Leave type: '.(self::LEAVE_TYPES[$filters['leave_type']] ?? ucfirst((string) $filters['leave_type']));
+        }
+
+        if (! empty($filters['leave_status'])) {
+            $lines[] = 'Leave status: '.(self::LEAVE_STATUSES[$filters['leave_status']] ?? ucfirst((string) $filters['leave_status']));
+        }
+
         return $lines;
     }
 
@@ -662,6 +789,65 @@ class ReportBuilderService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<LibraryLoan>
+     */
+    protected function libraryQuery(int $schoolId, array $filters): Builder
+    {
+        return LibraryLoan::query()
+            ->where('library_loans.school_id', $schoolId)
+            ->whereHas('student', fn (Builder $student) => $student->where('students.school_id', $schoolId))
+            ->whereHas('copy', fn (Builder $copy) => $copy->where('library_copies.school_id', $schoolId))
+            ->when($filters['loan_status'] ?? null, fn (Builder $q, $value) => $q->where('status', (string) $value))
+            ->when($filters['library_title_id'] ?? null, fn (Builder $q, $value) => $q->whereHas(
+                'copy',
+                fn (Builder $copy) => $copy->where('library_title_id', (int) $value)
+            ))
+            ->when($filters['date_from'] ?? null, fn (Builder $q, $value) => $q->whereDate('borrowed_at', '>=', (string) $value))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, $value) => $q->whereDate('borrowed_at', '<=', (string) $value))
+            ->with(['student', 'copy.title'])
+            ->orderByDesc('borrowed_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<StaffAttendance>
+     */
+    protected function staffAttendanceQuery(int $schoolId, array $filters): Builder
+    {
+        return StaffAttendance::query()
+            ->where('staff_attendance.school_id', $schoolId)
+            ->whereHas('staff', fn (Builder $staff) => $staff->where('staff.school_id', $schoolId))
+            ->when($filters['staff_id'] ?? null, fn (Builder $q, $value) => $q->where('staff_id', (int) $value))
+            ->when($filters['staff_attendance_status'] ?? null, fn (Builder $q, $value) => $q->where('status', (string) $value))
+            ->when($filters['date_from'] ?? null, fn (Builder $q, $value) => $q->whereDate('date', '>=', (string) $value))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, $value) => $q->whereDate('date', '<=', (string) $value))
+            ->with('staff')
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<LeaveRecord>
+     */
+    protected function staffLeaveQuery(int $schoolId, array $filters): Builder
+    {
+        return LeaveRecord::query()
+            ->where('leave_records.school_id', $schoolId)
+            ->whereHas('staff', fn (Builder $staff) => $staff->where('staff.school_id', $schoolId))
+            ->when($filters['staff_id'] ?? null, fn (Builder $q, $value) => $q->where('staff_id', (int) $value))
+            ->when($filters['leave_type'] ?? null, fn (Builder $q, $value) => $q->where('type', (string) $value))
+            ->when($filters['leave_status'] ?? null, fn (Builder $q, $value) => $q->where('status', (string) $value))
+            ->when($filters['date_from'] ?? null, fn (Builder $q, $value) => $q->whereDate('end_date', '>=', (string) $value))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, $value) => $q->whereDate('start_date', '<=', (string) $value))
+            ->with(['staff', 'approver'])
+            ->orderByDesc('start_date')
+            ->orderByDesc('id');
+    }
+
+    /**
      * Format one model as a CSV/preview row.
      *
      * @return list<string|int|float>
@@ -673,6 +859,9 @@ class ReportBuilderService
             'attendance' => $this->attendanceRow($record),
             'finance' => $this->financeRow($record),
             'results' => $this->resultRow($record),
+            'library' => $this->libraryRow($record),
+            'staff_attendance' => $this->staffAttendanceRow($record),
+            'staff_leave' => $this->staffLeaveRow($record),
             default => [],
         };
     }
@@ -754,6 +943,65 @@ class ReportBuilderService
                 : '',
             $mark->is_absent ? 'yes' : 'no',
             (string) ($exam?->published_at?->format('Y-m-d H:i') ?? ''),
+        ];
+    }
+
+    /**
+     * @return list<string|int|float>
+     */
+    protected function libraryRow(LibraryLoan $loan): array
+    {
+        return [
+            (string) ($loan->student?->student_number ?? ''),
+            (string) ($loan->student?->fullName() ?? ''),
+            (string) ($loan->copy?->title?->title ?? ''),
+            (string) ($loan->copy?->barcode ?? ''),
+            (string) ($loan->borrowed_at?->format('Y-m-d') ?? ''),
+            (string) ($loan->due_date?->format('Y-m-d') ?? ''),
+            (string) ($loan->returned_at?->format('Y-m-d') ?? ''),
+            (string) $loan->status,
+            (float) $loan->fine_amount,
+            (int) $loan->renewal_count,
+            (int) $loan->accrued_fine_days,
+        ];
+    }
+
+    /**
+     * @return list<string|int|float>
+     */
+    protected function staffAttendanceRow(StaffAttendance $record): array
+    {
+        $staff = $record->staff;
+
+        return [
+            (string) ($record->date?->format('Y-m-d') ?? ''),
+            (string) ($staff?->employee_no ?? ''),
+            (string) ($staff?->fullName() ?? ''),
+            (string) ($staff?->department ?? ''),
+            (string) ($staff?->position ?? ''),
+            (string) $record->status,
+            (string) ($record->remarks ?? ''),
+        ];
+    }
+
+    /**
+     * @return list<string|int|float>
+     */
+    protected function staffLeaveRow(LeaveRecord $leave): array
+    {
+        $staff = $leave->staff;
+
+        return [
+            (string) ($staff?->employee_no ?? ''),
+            (string) ($staff?->fullName() ?? ''),
+            (string) ($staff?->department ?? ''),
+            (string) $leave->type,
+            (string) ($leave->start_date?->format('Y-m-d') ?? ''),
+            (string) ($leave->end_date?->format('Y-m-d') ?? ''),
+            (int) $leave->days(),
+            (string) $leave->status,
+            (string) ($leave->reason ?? ''),
+            (string) ($leave->approver?->name ?? ''),
         ];
     }
 }

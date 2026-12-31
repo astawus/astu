@@ -43,6 +43,10 @@ class ReportDefinitionController extends Controller
             'types' => ReportDefinition::TYPES,
             'schedules' => ReportDefinition::SCHEDULES,
             'snapshotFormats' => ReportDefinition::SNAPSHOT_FORMATS,
+            'loanStatuses' => ReportBuilderService::LOAN_STATUSES,
+            'staffAttendanceStatuses' => ReportBuilderService::STAFF_ATTENDANCE_STATUSES,
+            'leaveTypes' => ReportBuilderService::LEAVE_TYPES,
+            'leaveStatuses' => ReportBuilderService::LEAVE_STATUSES,
             'filterLines' => $definitions->mapWithKeys(
                 fn (ReportDefinition $definition): array => [$definition->id => $builder->describeFilters($definition)]
             ),

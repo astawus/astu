@@ -9,8 +9,14 @@ use App\Models\Exam;
 use App\Models\ExamMark;
 use App\Models\Guardian;
 use App\Models\Invoice;
+use App\Models\LeaveRecord;
+use App\Models\LibraryCopy;
+use App\Models\LibraryLoan;
+use App\Models\LibraryTitle;
 use App\Models\ReportDefinition;
 use App\Models\School;
+use App\Models\Staff;
+use App\Models\StaffAttendance;
 use App\Models\StudentEnrollment;
 use App\Services\ReportBuilderService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -1085,5 +1091,435 @@ class CustomReportBuilderTest extends TestCase
         $this->assertSame('html', $definition->snapshotFormat());
         $this->assertSame('weekly', $definition->schedule);
         $this->assertTrue(Storage::disk('local')->exists($htmlPath));
+    }
+
+    public function test_custom_report_supports_library_staff_attendance_and_staff_leave_sources(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'SRC-A']);
+        $otherSchool = School::factory()->create(['code' => 'SRC-B']);
+        $data = $this->buildReportData($school, 'SRC');
+        $otherData = $this->buildReportData($otherSchool, 'OTH');
+        $registrar = $this->userWithRole($school, 'registrar');
+        $otherRegistrar = $this->userWithRole($otherSchool, 'registrar');
+        $dayOne = $data['dayOne'];
+        $dayFive = $data['dayFive'];
+
+        $staffDawit = Staff::query()->create([
+            'school_id' => $school->id,
+            'employee_no' => 'SRC-S001',
+            'first_name' => 'Dawit',
+            'middle_name' => null,
+            'last_name' => 'Bekele',
+            'department' => 'Finance',
+            'position' => 'Accountant',
+            'employment_type' => 'full_time',
+            'status' => 'active',
+        ]);
+        $staffMarta = Staff::query()->create([
+            'school_id' => $school->id,
+            'employee_no' => 'SRC-S002',
+            'first_name' => 'Marta',
+            'middle_name' => null,
+            'last_name' => 'Alemu',
+            'department' => 'Library',
+            'position' => 'Librarian',
+            'employment_type' => 'full_time',
+            'status' => 'active',
+        ]);
+        $otherStaff = Staff::query()->create([
+            'school_id' => $otherSchool->id,
+            'employee_no' => 'OTH-S001',
+            'first_name' => 'Other',
+            'middle_name' => null,
+            'last_name' => 'Employee',
+            'department' => 'Other',
+            'position' => 'Staff',
+            'employment_type' => 'full_time',
+            'status' => 'active',
+        ]);
+
+        $algebraTitle = LibraryTitle::factory()->forSchool($school)->create(['title' => 'Algebra Textbook']);
+        $physicsTitle = LibraryTitle::factory()->forSchool($school)->create(['title' => 'Physics Notes']);
+        $otherTitle = LibraryTitle::factory()->forSchool($otherSchool)->create(['title' => 'Other School Book']);
+        $algebraCopy = LibraryCopy::factory()->forTitle($algebraTitle)->create(['barcode' => 'SRC-LIB-001']);
+        $physicsCopy = LibraryCopy::factory()->forTitle($physicsTitle)->create(['barcode' => 'SRC-LIB-002']);
+        $otherCopy = LibraryCopy::factory()->forTitle($otherTitle)->create(['barcode' => 'OTH-LIB-001']);
+
+        LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $algebraCopy->id,
+            'student_id' => $data['student']->id,
+            'borrowed_at' => $dayOne->copy()->setTime(9, 0),
+            'due_date' => $dayOne->copy()->addDays(14)->toDateString(),
+            'returned_at' => $dayOne->copy()->addDays(10)->setTime(12, 0),
+            'status' => LibraryLoan::STATUS_RETURNED,
+            'fine_amount' => 0,
+            'renewal_count' => 1,
+            'accrued_fine_days' => 0,
+        ]);
+        LibraryLoan::factory()->create([
+            'school_id' => $school->id,
+            'library_copy_id' => $physicsCopy->id,
+            'student_id' => $data['completed']->id,
+            'borrowed_at' => $dayFive->copy()->setTime(10, 0),
+            'due_date' => $dayFive->copy()->addDays(14)->toDateString(),
+            'status' => LibraryLoan::STATUS_BORROWED,
+            'fine_amount' => 15,
+            'renewal_count' => 0,
+            'accrued_fine_days' => 3,
+        ]);
+        LibraryLoan::factory()->create([
+            'school_id' => $otherSchool->id,
+            'library_copy_id' => $otherCopy->id,
+            'student_id' => $otherData['student']->id,
+            'borrowed_at' => $dayOne->copy()->setTime(9, 0),
+            'due_date' => $dayOne->copy()->addDays(14)->toDateString(),
+            'status' => LibraryLoan::STATUS_RETURNED,
+            'fine_amount' => 0,
+        ]);
+
+        StaffAttendance::query()->create([
+            'school_id' => $school->id,
+            'staff_id' => $staffDawit->id,
+            'date' => $dayOne->toDateString(),
+            'status' => 'present',
+            'remarks' => 'Arrived early',
+        ]);
+        StaffAttendance::query()->create([
+            'school_id' => $school->id,
+            'staff_id' => $staffMarta->id,
+            'date' => $dayOne->toDateString(),
+            'status' => 'on_leave',
+            'remarks' => 'Approved leave',
+        ]);
+        StaffAttendance::query()->create([
+            'school_id' => $school->id,
+            'staff_id' => $staffDawit->id,
+            'date' => $dayFive->toDateString(),
+            'status' => 'late',
+            'remarks' => 'Traffic',
+        ]);
+        StaffAttendance::query()->create([
+            'school_id' => $otherSchool->id,
+            'staff_id' => $otherStaff->id,
+            'date' => $dayOne->toDateString(),
+            'status' => 'absent',
+            'remarks' => 'Remote',
+        ]);
+
+        LeaveRecord::query()->create([
+            'school_id' => $school->id,
+            'staff_id' => $staffDawit->id,
+            'type' => 'annual',
+            'start_date' => $dayOne->toDateString(),
+            'end_date' => $dayOne->copy()->addDays(2)->toDateString(),
+            'reason' => 'Family visit',
+            'status' => 'approved',
+            'approved_by' => $registrar->id,
+        ]);
+        LeaveRecord::query()->create([
+            'school_id' => $school->id,
+            'staff_id' => $staffMarta->id,
+            'type' => 'sick',
+            'start_date' => $dayFive->copy()->subDay()->toDateString(),
+            'end_date' => $dayFive->copy()->addDay()->toDateString(),
+            'reason' => 'Flu',
+            'status' => 'pending',
+            'approved_by' => null,
+        ]);
+        LeaveRecord::query()->create([
+            'school_id' => $otherSchool->id,
+            'staff_id' => $otherStaff->id,
+            'type' => 'sick',
+            'start_date' => $dayOne->toDateString(),
+            'end_date' => $dayOne->toDateString(),
+            'reason' => 'Other school leave',
+            'status' => 'approved',
+            'approved_by' => $otherRegistrar->id,
+        ]);
+
+        // The builder exposes the new sources and school-scoped filter options.
+        $index = $this->actingAs($registrar)->get(route('reports.custom.index'))->assertOk();
+        $index->assertSee('Library circulation')
+            ->assertSee('Staff attendance')
+            ->assertSee('Staff leave')
+            ->assertSee('Loan status')
+            ->assertSee('Staff attendance status')
+            ->assertSee('Leave type')
+            ->assertSee('Algebra Textbook')
+            ->assertSee('Dawit Bekele')
+            ->assertDontSee('Other School Book')
+            ->assertDontSee('Other Employee');
+        $index->assertViewHas('types', fn ($types) => array_keys($types) === [
+            'students', 'attendance', 'finance', 'results', 'library', 'staff_attendance', 'staff_leave',
+        ]);
+
+        // Invalid values and cross-school filters are rejected.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Bad library filter',
+            'type' => 'library',
+            'filters' => ['loan_status' => 'overdue', 'library_title_id' => $otherTitle->id],
+        ]))->assertSessionHasErrors(['filters.loan_status', 'filters.library_title_id']);
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Bad staff filters',
+            'type' => 'staff_attendance',
+            'filters' => ['staff_id' => $otherStaff->id, 'staff_attendance_status' => 'remote'],
+        ]))->assertSessionHasErrors(['filters.staff_id', 'filters.staff_attendance_status']);
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Bad leave filters',
+            'type' => 'staff_leave',
+            'filters' => [
+                'leave_type' => 'holiday',
+                'leave_status' => 'draft',
+                'date_from' => '2026-02-01',
+                'date_to' => '2026-01-01',
+            ],
+        ]))->assertSessionHasErrors(['filters.leave_type', 'filters.leave_status', 'filters.date_to']);
+
+        // Library circulation source: filters, columns, rows, snapshot and HTML document output.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Returned algebra loans',
+            'type' => 'library',
+            'snapshot_format' => 'html',
+            'filters' => [
+                'library_title_id' => $algebraTitle->id,
+                'loan_status' => 'returned',
+                'date_from' => $dayOne->toDateString(),
+                'date_to' => $dayOne->toDateString(),
+                'academic_year_id' => $data['year']->id,
+                'student_status' => 'active',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHasNoErrors();
+
+        $library = ReportDefinition::withoutGlobalScopes()->where('name', 'Returned algebra loans')->firstOrFail();
+        $this->assertSame([
+            'library_title_id' => $algebraTitle->id,
+            'loan_status' => 'returned',
+            'date_from' => $dayOne->toDateString(),
+            'date_to' => $dayOne->toDateString(),
+        ], $library->filters);
+
+        $libraryPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $library))->assertOk();
+        $libraryPreview->assertSee('Library circulation')
+            ->assertSee('Library title: Algebra Textbook')
+            ->assertSee('Loan status: Returned')
+            ->assertSee('SRC-001')
+            ->assertDontSee('SRC-002')
+            ->assertDontSee('OTH-001')
+            ->assertDontSee('Physics Notes');
+        $libraryPreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['columns'] === ['Student number', 'Student', 'Title', 'Barcode', 'Borrowed', 'Due', 'Returned', 'Status', 'Fine', 'Renewals', 'Accrued fine days']
+            && $result['rows'][0][0] === 'SRC-001'
+            && $result['rows'][0][2] === 'Algebra Textbook'
+            && $result['rows'][0][3] === 'SRC-LIB-001'
+            && $result['rows'][0][4] === $dayOne->toDateString()
+            && $result['rows'][0][5] === $dayOne->copy()->addDays(14)->toDateString()
+            && $result['rows'][0][6] === $dayOne->copy()->addDays(10)->toDateString()
+            && $result['rows'][0][7] === 'returned'
+            && (float) $result['rows'][0][8] === 0.0
+            && $result['rows'][0][9] === 1
+            && $result['rows'][0][10] === 0);
+
+        $libraryCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $library))->assertOk();
+        $libraryRows = $this->csvRows($libraryCsv->streamedContent());
+        $this->assertSame(['Student number', 'Student', 'Title', 'Barcode', 'Borrowed', 'Due', 'Returned', 'Status', 'Fine', 'Renewals', 'Accrued fine days'], $libraryRows[0]);
+        $this->assertCount(2, $libraryRows);
+        $this->assertSame('SRC-001', $libraryRows[1][0]);
+        $this->assertSame('Ada Lovelace', $libraryRows[1][1]);
+        $this->assertSame('Algebra Textbook', $libraryRows[1][2]);
+        $this->assertSame('SRC-LIB-001', $libraryRows[1][3]);
+        $this->assertSame('returned', $libraryRows[1][7]);
+
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $library))
+            ->assertRedirect(route('reports.custom.preview', $library))
+            ->assertSessionHas('success', 'Local Standalone HTML snapshot generated with 1 row(s).');
+
+        $libraryHtmlPath = "reports/{$school->id}/definition-{$library->id}.html";
+        $libraryHtml = (string) Storage::disk('local')->get($libraryHtmlPath);
+        $this->assertStringContainsString('Algebra Textbook', $libraryHtml);
+        $this->assertStringContainsString('SRC-001', $libraryHtml);
+        $this->assertStringNotContainsString('OTH-001', $libraryHtml);
+
+        $this->actingAs($registrar)->put(route('reports.custom.update', $library), $this->payload([
+            'name' => 'Returned algebra loans',
+            'type' => 'library',
+            'snapshot_format' => 'html',
+            'filters' => [
+                'library_title_id' => $physicsTitle->id,
+                'loan_status' => 'borrowed',
+                'date_from' => $dayFive->toDateString(),
+                'date_to' => $dayFive->toDateString(),
+            ],
+        ]))->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHas('success', 'Custom report updated. The previous local snapshot was cleared because the definition changed.');
+
+        $library->refresh();
+        $this->assertFalse(Storage::disk('local')->exists($libraryHtmlPath));
+        $this->assertStringContainsString('Physics Notes', (string) $this->actingAs($registrar)->get(route('reports.custom.preview', $library))->assertOk()->getContent());
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $library))
+            ->assertOk()
+            ->assertSee('Library title: Physics Notes')
+            ->assertSee('Loan status: Borrowed')
+            ->assertSee('SRC-002')
+            ->assertDontSee('SRC-001');
+        $this->actingAs($registrar)->get(route('reports.custom.export', ['definition' => $library, 'format' => 'html']))
+            ->assertOk()
+            ->assertSee('Physics Notes')
+            ->assertSee('SRC-002')
+            ->assertDontSee('OTH-001');
+
+        // Staff attendance source: staff and status filters, range scoping and tenant isolation.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Staff attendance range',
+            'type' => 'staff_attendance',
+            'filters' => [
+                'date_from' => $dayOne->toDateString(),
+                'date_to' => $dayFive->toDateString(),
+                'academic_year_id' => $data['year']->id,
+            ],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHasNoErrors();
+
+        $staffAttendance = ReportDefinition::withoutGlobalScopes()->where('name', 'Staff attendance range')->firstOrFail();
+        $this->assertSame([
+            'date_from' => $dayOne->toDateString(),
+            'date_to' => $dayFive->toDateString(),
+        ], $staffAttendance->filters);
+
+        $staffPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $staffAttendance))->assertOk();
+        $staffPreview->assertSee('Staff attendance')
+            ->assertSee('SRC-S001')
+            ->assertSee('SRC-S002')
+            ->assertDontSee('OTH-S001')
+            ->assertDontSee('Remote');
+        $staffPreview->assertViewHas('preview', fn ($result) => $result['total'] === 3
+            && $result['columns'] === ['Date', 'Employee number', 'Staff', 'Department', 'Position', 'Status', 'Remarks']);
+
+        $staffCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $staffAttendance))->assertOk();
+        $staffRows = $this->csvRows($staffCsv->streamedContent());
+        $this->assertSame(['Date', 'Employee number', 'Staff', 'Department', 'Position', 'Status', 'Remarks'], $staffRows[0]);
+        $this->assertCount(4, $staffRows);
+        $presentRow = collect(array_slice($staffRows, 1))->first(fn ($row) => $row[5] === 'present');
+        $this->assertSame([
+            $dayOne->toDateString(),
+            'SRC-S001',
+            'Dawit Bekele',
+            'Finance',
+            'Accountant',
+            'present',
+            'Arrived early',
+        ], $presentRow);
+
+        $this->actingAs($registrar)->put(route('reports.custom.update', $staffAttendance), $this->payload([
+            'name' => 'Staff attendance range',
+            'type' => 'staff_attendance',
+            'filters' => [
+                'staff_id' => $staffDawit->id,
+                'staff_attendance_status' => 'present',
+                'date_from' => $dayOne->toDateString(),
+                'date_to' => $dayOne->toDateString(),
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $this->actingAs($registrar)->get(route('reports.custom.preview', $staffAttendance))
+            ->assertOk()
+            ->assertSee('Staff member: Dawit Bekele')
+            ->assertSee('Staff attendance status: Present')
+            ->assertSee('Arrived early')
+            ->assertDontSee('Approved leave')
+            ->assertViewHas('preview', fn ($result) => $result['total'] === 1);
+
+        // Staff leave source: overlapping date ranges, types, statuses and approver display.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Pending sick leave',
+            'type' => 'staff_leave',
+            'filters' => [
+                'staff_id' => $staffMarta->id,
+                'leave_type' => 'sick',
+                'leave_status' => 'pending',
+                'date_from' => $dayFive->toDateString(),
+                'date_to' => $dayFive->toDateString(),
+                'category' => 'school_fees',
+            ],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHasNoErrors();
+
+        $staffLeave = ReportDefinition::withoutGlobalScopes()->where('name', 'Pending sick leave')->firstOrFail();
+        $this->assertSame([
+            'staff_id' => $staffMarta->id,
+            'leave_type' => 'sick',
+            'leave_status' => 'pending',
+            'date_from' => $dayFive->toDateString(),
+            'date_to' => $dayFive->toDateString(),
+        ], $staffLeave->filters);
+
+        $leavePreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $staffLeave))->assertOk();
+        $leavePreview->assertSee('Staff leave')
+            ->assertSee('Staff member: Marta Alemu')
+            ->assertSee('Leave type: Sick leave')
+            ->assertSee('Leave status: Pending')
+            ->assertSee('SRC-S002')
+            ->assertSee('Flu')
+            ->assertDontSee('Family visit')
+            ->assertDontSee('OTH-S001');
+        $leavePreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['columns'] === ['Employee number', 'Staff', 'Department', 'Leave type', 'Start date', 'End date', 'Days', 'Status', 'Reason', 'Approved by']
+            && $result['rows'][0][0] === 'SRC-S002'
+            && $result['rows'][0][3] === 'sick'
+            && $result['rows'][0][4] === $dayFive->copy()->subDay()->toDateString()
+            && $result['rows'][0][5] === $dayFive->copy()->addDay()->toDateString()
+            && $result['rows'][0][6] === 3
+            && $result['rows'][0][7] === 'pending'
+            && $result['rows'][0][9] === '');
+
+        $leaveCsv = $this->actingAs($registrar)->get(route('reports.custom.export', $staffLeave))->assertOk();
+        $leaveRows = $this->csvRows($leaveCsv->streamedContent());
+        $this->assertSame(['Employee number', 'Staff', 'Department', 'Leave type', 'Start date', 'End date', 'Days', 'Status', 'Reason', 'Approved by'], $leaveRows[0]);
+        $this->assertCount(2, $leaveRows);
+        $this->assertSame([
+            'SRC-S002',
+            'Marta Alemu',
+            'Library',
+            'sick',
+            $dayFive->copy()->subDay()->toDateString(),
+            $dayFive->copy()->addDay()->toDateString(),
+            '3',
+            'pending',
+            'Flu',
+            '',
+        ], $leaveRows[1]);
+
+        $this->actingAs($registrar)->put(route('reports.custom.update', $staffLeave), $this->payload([
+            'name' => 'Pending sick leave',
+            'type' => 'staff_leave',
+            'filters' => [
+                'leave_type' => 'annual',
+                'leave_status' => 'approved',
+                'date_from' => $dayOne->toDateString(),
+                'date_to' => $dayOne->toDateString(),
+            ],
+        ]))->assertRedirect(route('reports.custom.index'));
+
+        $annualPreview = $this->actingAs($registrar)->get(route('reports.custom.preview', $staffLeave))->assertOk();
+        $annualPreview->assertSee('Leave type: Annual leave')
+            ->assertSee('Leave status: Approved')
+            ->assertSee('Family visit')
+            ->assertSee($registrar->name)
+            ->assertDontSee('Flu');
+        $annualPreview->assertViewHas('preview', fn ($result) => $result['total'] === 1
+            && $result['rows'][0][0] === 'SRC-S001'
+            && $result['rows'][0][3] === 'annual'
+            && $result['rows'][0][6] === 3
+            && $result['rows'][0][7] === 'approved'
+            && $result['rows'][0][9] === $registrar->name);
+
+        // Other-school users cannot preview or export definitions using the new sources.
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.preview', $library))->assertNotFound();
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.export', $library))->assertNotFound();
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.preview', $staffAttendance))->assertNotFound();
+        $this->actingAs($otherRegistrar)->get(route('reports.custom.export', $staffLeave))->assertNotFound();
     }
 }

@@ -2,7 +2,7 @@
 
 @section('title', 'Custom reports')
 @section('header', 'Custom report builder')
-@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV/XLSX/PDF/HTML exports, local CSV/XLSX/PDF/HTML snapshots and opt-in scheduled delivery.')
+@section('subtitle', 'Saved school-scoped report definitions for students, attendance, finance, results, library circulation, staff attendance and staff leave with dry-run previews, filtered CSV/XLSX/PDF/HTML exports, local CSV/XLSX/PDF/HTML snapshots and opt-in scheduled delivery.')
 
 @section('actions')
     <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Reports</a>
@@ -143,7 +143,7 @@
             <div class="card-body small text-muted">
                 <div class="fw-semibold text-body mb-1"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>How custom reports behave</div>
                 <ul class="mb-0">
-                    <li>Definitions are scoped to your school and only query records belonging to the active school.</li>
+                    <li>Definitions are scoped to your school and only query records belonging to the active school. Available sources cover students, attendance, finance (invoices), results, library circulation loans, staff attendance and staff leave.</li>
                     <li>Previews are read-only dry runs. Filtered CSV exports stream live matching records, while XLSX, PDF and standalone HTML exports include all matching records with the same filters.</li>
                     <li>Snapshots are local files in the definition's selected format (CSV by default; Excel XLSX, PDF and standalone HTML are also available). When scheduled delivery is configured, the daily command emails the snapshot (only after the mail transport accepts it) and/or uploads it plus a <code>.sha256</code> checksum to the configured off-site disk. Manual snapshots stay local only; delivery failures are recorded honestly.</li>
                     <li>Configuring delivery requires the <code>reports.export</code> permission. Changing a report type, filter or snapshot format clears any previous snapshot and delivery status so stale files are not offered for download.</li>
@@ -231,7 +231,7 @@
                         <div class="col-12">
                             <div class="border rounded p-3">
                                 <div class="fw-semibold mb-2">Filters</div>
-                                <div class="form-text mb-3">Only filters that apply to the selected report type are saved and applied. Leave a filter blank to include all matching values.</div>
+                                <div class="form-text mb-3">Only filters that apply to the selected report type are saved and applied. Leave a filter blank to include all matching values. Date range filters cover attendance and borrowed dates (library) inclusively, and overlap staff leave records whose start and end dates intersect the range.</div>
 
                                 <div class="row g-2 mb-3">
                                     <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Shared scope</div></div>
@@ -265,6 +265,18 @@
                                 </div>
 
                                 <div class="row g-2 mb-3">
+                                    <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Date range (attendance, library circulation, staff attendance and staff leave reports)</div></div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-date-from">Date from</label>
+                                        <input id="filter-date-from" name="filters[date_from]" type="date" class="form-control form-control-sm" value="{{ old('filters.date_from', $editing?->filters['date_from'] ?? '') }}">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-date-to">Date to</label>
+                                        <input id="filter-date-to" name="filters[date_to]" type="date" class="form-control form-control-sm" value="{{ old('filters.date_to', $editing?->filters['date_to'] ?? '') }}">
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
                                     <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Students report</div></div>
                                     <div class="col-12">
                                         <label class="form-label" for="filter-student-status">Enrolment status</label>
@@ -286,14 +298,6 @@
                                                 <option value="{{ $status }}" @selected(old('filters.attendance_status', $editing?->filters['attendance_status'] ?? '') === $status)>{{ ucfirst($status) }}</option>
                                             @endforeach
                                         </select>
-                                    </div>
-                                    <div class="col-sm-4">
-                                        <label class="form-label" for="filter-date-from">Date from</label>
-                                        <input id="filter-date-from" name="filters[date_from]" type="date" class="form-control form-control-sm" value="{{ old('filters.date_from', $editing?->filters['date_from'] ?? '') }}">
-                                    </div>
-                                    <div class="col-sm-4">
-                                        <label class="form-label" for="filter-date-to">Date to</label>
-                                        <input id="filter-date-to" name="filters[date_to]" type="date" class="form-control form-control-sm" value="{{ old('filters.date_to', $editing?->filters['date_to'] ?? '') }}">
                                     </div>
                                 </div>
 
@@ -319,7 +323,7 @@
                                     </div>
                                 </div>
 
-                                <div class="row g-2">
+                                <div class="row g-2 mb-3">
                                     <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Results report</div></div>
                                     <div class="col-sm-6">
                                         <label class="form-label" for="filter-subject">Subject</label>
@@ -346,6 +350,71 @@
                                                 <option value="{{ $exam->id }}" @selected((string) old('filters.exam_id', $editing?->filters['exam_id'] ?? '') === (string) $exam->id)>{{ $exam->title }} · {{ $exam->subject?->name ?? 'Subject' }} · {{ $exam->section?->gradeLevel?->name ?? '' }} {{ $exam->section?->name ?? '' }}</option>
                                             @endforeach
                                         </select>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Library circulation report</div></div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-library-title">Library title</label>
+                                        <select id="filter-library-title" name="filters[library_title_id]" class="form-select form-select-sm" aria-label="Library title">
+                                            <option value="">Any title</option>
+                                            @foreach ($options['libraryTitles'] as $title)
+                                                <option value="{{ $title->id }}" @selected((string) old('filters.library_title_id', $editing?->filters['library_title_id'] ?? '') === (string) $title->id)>{{ $title->title }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-loan-status">Loan status</label>
+                                        <select id="filter-loan-status" name="filters[loan_status]" class="form-select form-select-sm" aria-label="Loan status">
+                                            <option value="">Any status</option>
+                                            @foreach ($loanStatuses as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('filters.loan_status', $editing?->filters['loan_status'] ?? '') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-12"><div class="small text-muted fw-semibold text-uppercase">Staff reports (attendance and leave)</div></div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-staff">Staff member</label>
+                                        <select id="filter-staff" name="filters[staff_id]" class="form-select form-select-sm" aria-label="Staff member">
+                                            <option value="">Any staff member</option>
+                                            @foreach ($options['staff'] as $staff)
+                                                <option value="{{ $staff->id }}" @selected((string) old('filters.staff_id', $editing?->filters['staff_id'] ?? '') === (string) $staff->id)>{{ trim(($staff->employee_no ? $staff->employee_no.' · ' : '').$staff->fullName()) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-staff-attendance-status">Staff attendance status</label>
+                                        <select id="filter-staff-attendance-status" name="filters[staff_attendance_status]" class="form-select form-select-sm" aria-label="Staff attendance status">
+                                            <option value="">Any status</option>
+                                            @foreach ($staffAttendanceStatuses as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('filters.staff_attendance_status', $editing?->filters['staff_attendance_status'] ?? '') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-leave-type">Leave type</label>
+                                        <select id="filter-leave-type" name="filters[leave_type]" class="form-select form-select-sm" aria-label="Leave type">
+                                            <option value="">Any leave type</option>
+                                            @foreach ($leaveTypes as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('filters.leave_type', $editing?->filters['leave_type'] ?? '') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="filter-leave-status">Leave status</label>
+                                        <select id="filter-leave-status" name="filters[leave_status]" class="form-select form-select-sm" aria-label="Leave status">
+                                            <option value="">Any status</option>
+                                            @foreach ($leaveStatuses as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('filters.leave_status', $editing?->filters['leave_status'] ?? '') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-text">The Staff member filter applies to both staff attendance and staff leave reports. The Date range applies to attendance, library circulation, staff attendance and staff leave reports.</div>
                                     </div>
                                 </div>
                             </div>
