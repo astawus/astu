@@ -68,6 +68,16 @@ class Student extends Model
             ->latestOfMany('enrolled_on');
     }
 
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(StudentTransfer::class)->latest('transfer_date')->latest('id');
+    }
+
+    public function readmissions(): HasMany
+    {
+        return $this->hasMany(StudentReadmission::class)->latest('readmitted_on')->latest('id');
+    }
+
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class);

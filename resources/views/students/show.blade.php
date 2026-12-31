@@ -5,6 +5,7 @@
 @section('subtitle', $student->student_number.' · '.($student->activeEnrollment?->gradeLevel?->name ?? 'No active grade').' '.($student->activeEnrollment?->section?->name ?? ''))
 
 @section('actions')
+    <a href="{{ route('students.registration-form', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Registration form</a>
     <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>ID card</a>
     @can('results.view')
         <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Results</a>
@@ -208,6 +209,13 @@
                                 <div class="col-6"><label class="form-label">Enrolled on</label><input type="date" name="enrolled_on" value="{{ now()->toDateString() }}" class="form-control form-control-sm" required aria-label="Enrolled on"></div>
                                 <div class="col-6"><label class="form-label">Category</label><input name="admission_category" value="regular" class="form-control form-control-sm" aria-label="Category"></div>
                                 <div class="col-12"><label class="form-label">Transfer note</label><textarea name="transfer_note" rows="2" class="form-control form-control-sm" aria-label="Transfer note"></textarea></div>
+                                @if (in_array($student->status, ['transferred', 'archived'], true))
+                                    <div class="col-12">
+                                        <label class="form-label">Re-admission reason</label>
+                                        <textarea name="re_admission_reason" rows="2" class="form-control form-control-sm" aria-label="Re-admission reason"></textarea>
+                                        <div class="form-text">This student is {{ $student->status }}; recording an enrolment will mark them active again and log the re-admission.</div>
+                                    </div>
+                                @endif
                                 <div class="col-12"><button class="btn btn-sm btn-primary">Record enrolment</button></div>
                                 <div class="col-12"><div class="form-text">The current active enrolment is closed automatically.</div></div>
                             </form>
@@ -215,6 +223,94 @@
                     </div>
                 </div>
             @endcan
+
+            @can('students.edit')
+                @if ($student->status === 'active' && $student->activeEnrollment)
+                    <div class="col-lg-5">
+                        <div class="card border-warning">
+                            <div class="card-header"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Transfer student</div>
+                            <div class="card-body">
+                                <form method="POST" action="{{ route('students.transfer', $student) }}" class="row g-2" data-confirm="Record this transfer and close the active enrolment?">
+                                    @csrf
+                                    <div class="col-12">
+                                        <label class="form-label">Transfer date</label>
+                                        <input type="date" name="transfer_date" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" class="form-control form-control-sm" required aria-label="Transfer date">
+                                    </div>
+                                    @if ($otherSchools->isNotEmpty())
+                                        <div class="col-12">
+                                            <label class="form-label">Destination IEMS school</label>
+                                            <select name="to_school_id" class="form-select form-select-sm" aria-label="Destination IEMS school">
+                                                <option value="">Another school (enter name below)</option>
+                                                @foreach ($otherSchools as $otherSchool)
+                                                    <option value="{{ $otherSchool->id }}">{{ $otherSchool->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endif
+                                    <div class="col-12">
+                                        <label class="form-label">Destination school name</label>
+                                        <input name="destination_school" class="form-control form-control-sm" placeholder="Name of the receiving school" aria-label="Destination school name">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Reason</label>
+                                        <textarea name="reason" rows="2" class="form-control form-control-sm" required aria-label="Transfer reason"></textarea>
+                                    </div>
+                                    <div class="col-12"><button class="btn btn-sm btn-warning">Record transfer</button></div>
+                                    <div class="col-12"><div class="form-text">The active enrolment is closed with status transferred, the portal account is suspended, and history is preserved.</div></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @endcan
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Transfer history</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead><tr><th scope="col">Date</th><th scope="col">From</th><th scope="col">Destination</th><th scope="col">Reason</th><th scope="col">Recorded by</th></tr></thead>
+                            <tbody>
+                                @forelse ($student->transfers as $transfer)
+                                    <tr>
+                                        <td>{{ $transfer->transfer_date?->format('d M Y') }}</td>
+                                        <td>{{ $transfer->fromSchool?->name ?? '—' }}</td>
+                                        <td>{{ $transfer->destinationLabel() }}</td>
+                                        <td>{{ $transfer->reason ?: '—' }}</td>
+                                        <td>{{ $transfer->creator?->name ?? '—' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5"><x-empty-state icon="box-arrow-right">No transfer records.</x-empty-state></td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Re-admission history</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead><tr><th scope="col">Re-admitted on</th><th scope="col">Previous status</th><th scope="col">Academic year</th><th scope="col">Grade / section</th><th scope="col">Reason</th></tr></thead>
+                            <tbody>
+                                @forelse ($student->readmissions as $readmission)
+                                    <tr>
+                                        <td>{{ $readmission->readmitted_on?->format('d M Y') }}</td>
+                                        <td>{{ ucfirst($readmission->previous_status) }}</td>
+                                        <td>{{ $readmission->academicYear?->name ?? '—' }}</td>
+                                        <td>{{ $readmission->gradeLevel?->name ?? '—' }}{{ $readmission->section?->name ? ' '.$readmission->section->name : '' }}</td>
+                                        <td>{{ $readmission->reason ?: '—' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5"><x-empty-state icon="arrow-counterclockwise">No re-admission records.</x-empty-state></td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

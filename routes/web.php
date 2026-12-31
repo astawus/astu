@@ -202,6 +202,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
         Route::get('/students/{student}/photo', [StudentController::class, 'photo'])->name('students.photo');
         Route::get('/students/{student}/id-card', [StudentController::class, 'idCard'])->name('students.id-card');
+        Route::get('/students/{student}/registration-form', [StudentController::class, 'registrationForm'])->name('students.registration-form');
     });
     Route::post('/students', [StudentController::class, 'store'])->middleware('can:students.create')->name('students.store');
     Route::get('/students/create/form', [StudentController::class, 'create'])->middleware('can:students.create')->name('students.create');
@@ -215,6 +216,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/students/{student}/guardians/{guardian}/verify', [StudentController::class, 'verifyGuardianPhone'])->middleware('can:guardians.manage')->name('students.guardians.verify');
     Route::post('/students/{student}/account', [StudentController::class, 'createStudentAccount'])->middleware('can:students.edit')->name('students.account');
     Route::post('/students/{student}/enrollment', [StudentController::class, 'storeEnrollment'])->middleware('can:students.edit')->name('students.enrollment.store');
+    Route::post('/students/{student}/transfer', [StudentController::class, 'transfer'])->middleware('can:students.edit')->name('students.transfer');
 
     /*
     | Teachers and staff

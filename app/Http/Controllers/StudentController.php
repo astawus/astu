@@ -6,17 +6,22 @@ use App\Models\AcademicYear;
 use App\Models\ExamMark;
 use App\Models\GradeLevel;
 use App\Models\Guardian;
+use App\Models\School;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Models\StudentReadmission;
+use App\Models\StudentTransfer;
 use App\Services\AccountProvisioner;
 use App\Services\StudentAdmissionService;
 use App\Services\StudentImportService;
 use App\Services\UploadService;
 use App\Support\Audit;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -136,7 +141,11 @@ class StudentController extends Controller
     public function show(Student $student): View
     {
         $this->ensureTenant($student);
-        $student->load(['guardians', 'enrollments.academicYear', 'enrollments.gradeLevel', 'enrollments.section', 'user']);
+        $student->load([
+            'guardians', 'enrollments.academicYear', 'enrollments.gradeLevel', 'enrollments.section', 'user',
+            'transfers.fromSchool', 'transfers.toSchool', 'transfers.creator',
+            'readmissions.academicYear', 'readmissions.gradeLevel', 'readmissions.section',
+        ]);
 
         $attendance = $student->attendanceRecords()
             ->selectRaw('status, COUNT(*) as total')
@@ -165,6 +174,9 @@ class StudentController extends Controller
             'years' => AcademicYear::query()->orderByDesc('start_date')->get(),
             'grades' => GradeLevel::query()->with('sections')->orderBy('level')->get(),
             'guardians' => $student->guardians,
+            'otherSchools' => app(TenantContext::class)->isRestricted()
+                ? collect()
+                : School::query()->whereKeyNot($student->school_id)->orderBy('name')->get(),
         ]);
     }
 
@@ -342,6 +354,103 @@ class StudentController extends Controller
         return view('students.id-card', compact('student'));
     }
 
+    public function registrationForm(Student $student): View
+    {
+        $this->ensureTenant($student);
+        $student->load([
+            'school', 'guardians', 'activeEnrollment.gradeLevel', 'activeEnrollment.section',
+            'enrollments.academicYear', 'enrollments.gradeLevel', 'enrollments.section',
+        ]);
+
+        return view('students.registration-form', compact('student'));
+    }
+
+    public function transfer(Request $request, Student $student): RedirectResponse
+    {
+        $this->ensureTenant($student);
+
+        $data = $request->validate([
+            'transfer_date' => ['required', 'date', 'before_or_equal:today'],
+            'to_school_id' => [
+                'nullable', 'integer',
+                Rule::exists('schools', 'id')->where(fn ($query) => $query->where('id', '!=', $student->school_id)),
+            ],
+            'destination_school' => ['nullable', 'required_without:to_school_id', 'string', 'max:150'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $enrollment = $student->activeEnrollment;
+
+        if ($student->status !== 'active' || $enrollment === null) {
+            return back()->withInput()->withErrors([
+                'transfer_date' => 'Only active students with an active enrolment can be transferred.',
+            ]);
+        }
+
+        $transferDate = Carbon::parse($data['transfer_date'])->toDateString();
+
+        if ($enrollment->enrolled_on && $transferDate < $enrollment->enrolled_on->toDateString()) {
+            return back()->withInput()->withErrors([
+                'transfer_date' => 'The transfer date cannot be before the active enrolment start date.',
+            ]);
+        }
+
+        $toSchool = ! empty($data['to_school_id']) ? School::query()->findOrFail($data['to_school_id']) : null;
+
+        try {
+            DB::transaction(function () use ($student, $enrollment, $data, $transferDate, $toSchool) {
+                $enrollment->update([
+                    'status' => 'transferred',
+                    'left_on' => $transferDate,
+                ]);
+
+                $student->update(['status' => 'transferred']);
+
+                if ($student->user) {
+                    $student->user->update(['status' => 'suspended']);
+                }
+
+                $transfer = StudentTransfer::create([
+                    'student_id' => $student->id,
+                    'from_school_id' => $student->school_id,
+                    'to_school_id' => $toSchool?->id,
+                    'destination_school' => $toSchool ? null : $data['destination_school'],
+                    'from_enrollment_id' => $enrollment->id,
+                    'transfer_date' => $transferDate,
+                    'reason' => $data['reason'],
+                    'created_by' => auth()->id(),
+                ]);
+
+                $this->audit(
+                    'student.transferred',
+                    $student,
+                    "Student {$student->fullName()} transferred to {$transfer->destinationLabel()}",
+                    ['status' => 'active', 'enrollment_status' => 'active'],
+                    [
+                        'status' => 'transferred',
+                        'enrollment_status' => 'transferred',
+                        'enrollment_id' => $enrollment->id,
+                        'to_school_id' => $toSchool?->id,
+                        'destination_school' => $transfer->destinationLabel(),
+                        'transfer_date' => $transferDate,
+                        'reason' => $data['reason'],
+                    ],
+                );
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors([
+                'transfer_date' => 'The transfer could not be recorded. Please try again.',
+            ]);
+        }
+
+        $destinationName = $toSchool?->name ?? $data['destination_school'];
+
+        return redirect()->route('students.show', $student)
+            ->with('success', "Student {$student->fullName()} transferred to {$destinationName}.");
+    }
+
     public function linkGuardian(Request $request, Student $student, StudentAdmissionService $service): RedirectResponse
     {
         $this->ensureTenant($student);
@@ -443,6 +552,7 @@ class StudentController extends Controller
             'enrolled_on' => ['required', 'date'],
             'admission_category' => ['nullable', 'string', 'max:40'],
             'transfer_note' => ['nullable', 'string', 'max:500'],
+            're_admission_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         if (! empty($data['section_id'])) {
@@ -452,17 +562,59 @@ class StudentController extends Controller
             }
         }
 
+        $previousStatus = $student->status;
+        $isReadmission = in_array($previousStatus, ['transferred', 'archived'], true);
+
         try {
-            DB::transaction(function () use ($student, $data, $service) {
+            DB::transaction(function () use ($student, $data, $service, $isReadmission, $previousStatus) {
                 StudentEnrollment::query()
                     ->where('student_id', $student->id)
                     ->where('status', 'active')
                     ->update(['status' => 'transferred', 'left_on' => $data['enrolled_on']]);
 
-                $service->enroll($student, $data);
+                $enrollment = $service->enroll($student, $data);
+
+                if ($isReadmission) {
+                    StudentReadmission::create([
+                        'school_id' => $student->school_id,
+                        'student_id' => $student->id,
+                        'academic_year_id' => $enrollment->academic_year_id,
+                        'grade_level_id' => $enrollment->grade_level_id,
+                        'section_id' => $enrollment->section_id,
+                        'previous_status' => $previousStatus,
+                        'readmitted_on' => $enrollment->enrolled_on,
+                        'reason' => $data['re_admission_reason'] ?? $data['transfer_note'] ?? null,
+                        'created_by' => auth()->id(),
+                    ]);
+
+                    $student->update(['status' => 'active']);
+
+                    if ($student->user && $student->user->status === 'suspended') {
+                        $student->user->update(['status' => 'active']);
+                    }
+                }
             });
         } catch (\RuntimeException $e) {
             return back()->withErrors(['section_id' => $e->getMessage()]);
+        }
+
+        if ($isReadmission) {
+            $this->audit(
+                'student.readmitted',
+                $student,
+                "Student {$student->fullName()} re-admitted",
+                ['status' => $previousStatus],
+                [
+                    'status' => 'active',
+                    'academic_year_id' => $data['academic_year_id'],
+                    'grade_level_id' => $data['grade_level_id'],
+                    'section_id' => $data['section_id'] ?? null,
+                    'readmitted_on' => $data['enrolled_on'],
+                    'reason' => $data['re_admission_reason'] ?? $data['transfer_note'] ?? null,
+                ],
+            );
+
+            return back()->with('success', 'Re-admission recorded and student status restored to active.');
         }
 
         $this->audit('student.enrolled', $student, "New enrollment recorded for {$student->fullName()}");
