@@ -35,6 +35,33 @@ class ReportBuilderService
     public function __construct(protected XlsxWriterService $xlsx) {}
 
     /**
+     * Content type and filename extension metadata for an export format.
+     *
+     * @return array{content_type: string, extension: string}
+     */
+    public function formatMeta(string $format): array
+    {
+        return match ($format) {
+            'xlsx' => [
+                'content_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'extension' => 'xlsx',
+            ],
+            'pdf' => [
+                'content_type' => 'application/pdf',
+                'extension' => 'pdf',
+            ],
+            'html' => [
+                'content_type' => 'text/html; charset=UTF-8',
+                'extension' => 'html',
+            ],
+            default => [
+                'content_type' => 'text/csv',
+                'extension' => 'csv',
+            ],
+        };
+    }
+
+    /**
      * @var list<string>
      */
     public const STUDENT_STATUSES = ['active', 'completed', 'transferred', 'withdrawn', 'all'];
@@ -241,10 +268,11 @@ class ReportBuilderService
                 $this->exportRows($definition),
                 $definition->name,
             );
+            $meta = $this->formatMeta('xlsx');
 
             return response($contents, 200, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="'.$baseName.'.xlsx"',
+                'Content-Type' => $meta['content_type'],
+                'Content-Disposition' => 'attachment; filename="'.$baseName.'.'.$meta['extension'].'"',
                 'Cache-Control' => 'no-store, no-cache, must-revalidate',
             ]);
         }
@@ -258,10 +286,11 @@ class ReportBuilderService
         }
 
         $html = view('reports.custom.pdf.export', $data)->render();
+        $meta = $this->formatMeta('html');
 
         return response($html, 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$baseName.'.html"',
+            'Content-Type' => $meta['content_type'],
+            'Content-Disposition' => 'attachment; filename="'.$baseName.'.'.$meta['extension'].'"',
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
     }
@@ -320,30 +349,42 @@ class ReportBuilderService
     }
 
     /**
-     * Generate or replace the local CSV snapshot for a definition.
+     * Generate or replace the local snapshot in the definition's configured format.
      */
     public function generateSnapshot(ReportDefinition $definition): int
     {
+        $format = $definition->snapshotFormat();
         $path = $this->snapshotPath($definition);
         $disk = Storage::disk('local');
         $disk->makeDirectory(dirname($path));
         $fullPath = $disk->path($path);
-        $out = fopen($fullPath, 'w');
 
-        if ($out === false) {
-            throw new \RuntimeException('Could not open the report snapshot file for writing.');
-        }
+        if ($format === 'csv') {
+            $out = fopen($fullPath, 'w');
 
-        try {
-            $count = $this->writeCsv($definition, $out);
-        } catch (\Throwable $exception) {
+            if ($out === false) {
+                throw new \RuntimeException('Could not open the report snapshot file for writing.');
+            }
+
+            try {
+                $count = $this->writeCsv($definition, $out);
+            } catch (\Throwable $exception) {
+                fclose($out);
+                @unlink($fullPath);
+
+                throw $exception;
+            }
+
             fclose($out);
-            @unlink($fullPath);
+        } else {
+            try {
+                $count = $this->writeSnapshotDocument($definition, $format, $fullPath);
+            } catch (\Throwable $exception) {
+                @unlink($fullPath);
 
-            throw $exception;
+                throw $exception;
+            }
         }
-
-        fclose($out);
 
         $definition->forceFill([
             'last_run_at' => now(),
@@ -355,9 +396,44 @@ class ReportBuilderService
         Audit::log('report.snapshot_generated', $definition, "Snapshot generated for report {$definition->name}", [], [
             'rows' => $count,
             'schedule' => $definition->schedule,
+            'format' => $format,
         ], (int) $definition->school_id);
 
         return $count;
+    }
+
+    /**
+     * Render a non-CSV snapshot to its final local path and return the row count.
+     */
+    protected function writeSnapshotDocument(ReportDefinition $definition, string $format, string $fullPath): int
+    {
+        if ($format === 'xlsx') {
+            $count = 0;
+            $rows = (function () use ($definition, &$count): \Generator {
+                foreach ($this->exportRows($definition) as $row) {
+                    $count++;
+                    yield $row;
+                }
+            })();
+            $contents = $this->xlsx->build($this->columns($definition->type), $rows, $definition->name);
+
+            if (file_put_contents($fullPath, $contents) === false) {
+                throw new \RuntimeException('Could not write the XLSX report snapshot file.');
+            }
+
+            return $count;
+        }
+
+        $data = $this->documentData($definition);
+        $contents = $format === 'pdf'
+            ? Pdf::loadView('reports.custom.pdf.export', $data)->setPaper('a4', 'landscape')->output()
+            : view('reports.custom.pdf.export', $data)->render();
+
+        if (file_put_contents($fullPath, $contents) === false) {
+            throw new \RuntimeException('Could not write the '.strtoupper($format).' report snapshot file.');
+        }
+
+        return (int) $data['rowCount'];
     }
 
     /**
@@ -394,13 +470,14 @@ class ReportBuilderService
     {
         abort_unless($this->hasSnapshot($definition), 404);
 
+        $meta = $this->formatMeta($definition->snapshotFormat());
         $name = (str($definition->name)->slug()->limit(60, '')->toString() ?: 'report')
-            .'-snapshot-'.$definition->last_run_at->format('Ymd-His').'.csv';
+            .'-snapshot-'.$definition->last_run_at->format('Ymd-His').'.'.$meta['extension'];
 
         return response()->download(
             Storage::disk('local')->path($this->snapshotPath($definition)),
             $name,
-            ['Content-Type' => 'text/csv']
+            ['Content-Type' => $meta['content_type']]
         );
     }
 
@@ -429,7 +506,7 @@ class ReportBuilderService
 
     public function snapshotPath(ReportDefinition $definition): string
     {
-        return "reports/{$definition->school_id}/definition-{$definition->id}.csv";
+        return "reports/{$definition->school_id}/definition-{$definition->id}.{$definition->snapshotFormat()}";
     }
 
     /**

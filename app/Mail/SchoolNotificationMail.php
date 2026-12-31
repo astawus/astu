@@ -19,6 +19,7 @@ class SchoolNotificationMail extends Mailable
         public ?string $schoolName = null,
         public ?string $attachmentPath = null,
         public ?string $attachmentName = null,
+        public ?string $attachmentMime = null,
     ) {}
 
     public function envelope(): Envelope
@@ -47,7 +48,7 @@ class SchoolNotificationMail extends Mailable
         return [
             Attachment::fromPath($this->attachmentPath)
                 ->as($this->attachmentName ?: basename($this->attachmentPath))
-                ->withMime('text/csv'),
+                ->withMime($this->attachmentMime ?: 'text/csv'),
         ];
     }
 }

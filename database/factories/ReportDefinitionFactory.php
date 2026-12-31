@@ -21,6 +21,7 @@ class ReportDefinitionFactory extends Factory
             'type' => 'students',
             'filters' => ['student_status' => 'active'],
             'schedule' => 'none',
+            'snapshot_format' => 'csv',
             'delivery_email' => null,
             'delivery_offsite' => false,
             'last_run_at' => null,

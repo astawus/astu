@@ -924,4 +924,166 @@ class CustomReportBuilderTest extends TestCase
             ->assertOk();
         $this->assertStringContainsString('No records match this report definition.', $emptyHtml->getContent());
     }
+
+    public function test_custom_report_snapshots_support_xlsx_pdf_and_html_formats_with_format_invalidation(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'SNAP-FMT', 'name' => 'Snapshot Format Academy']);
+        $data = $this->buildReportData($school, 'FMT');
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        // Unknown snapshot formats are rejected and the default remains CSV when omitted.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Invalid snapshot format',
+            'snapshot_format' => 'docx',
+        ]))->assertSessionHasErrors(['snapshot_format']);
+
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Default snapshot format',
+            'schedule' => 'none',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHasNoErrors();
+
+        $default = ReportDefinition::withoutGlobalScopes()->where('name', 'Default snapshot format')->firstOrFail();
+        $this->assertSame('csv', $default->snapshotFormat());
+        $this->assertSame('CSV', $default->snapshotFormatLabel());
+
+        // A format can be chosen when saving and is shown in the builder form, audit and preview.
+        $this->actingAs($registrar)->post(route('reports.custom.store'), $this->payload([
+            'name' => 'Formatted snapshot',
+            'schedule' => 'none',
+            'snapshot_format' => 'xlsx',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHasNoErrors();
+
+        $definition = ReportDefinition::withoutGlobalScopes()->where('name', 'Formatted snapshot')->firstOrFail();
+        $this->assertSame('xlsx', $definition->snapshotFormat());
+        $this->assertSame('Excel (XLSX)', $definition->snapshotFormatLabel());
+        $createdAudit = AuditLog::query()->where('action', 'report.definition_created')->where('model_id', $definition->id)->firstOrFail();
+        $this->assertSame('xlsx', $createdAudit->new_values['snapshot_format'] ?? null);
+
+        $this->actingAs($registrar)
+            ->get(route('reports.custom.index', ['edit' => $definition->id]))
+            ->assertOk()
+            ->assertSee('Snapshot format')
+            ->assertSee('name="snapshot_format"', false)
+            ->assertSee('<option value="xlsx" selected', false);
+
+        $xlsxPath = "reports/{$school->id}/definition-{$definition->id}.xlsx";
+
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $definition))
+            ->assertRedirect(route('reports.custom.preview', $definition))
+            ->assertSessionHas('success', 'Local Excel (XLSX) snapshot generated with 1 row(s).');
+
+        $definition->refresh();
+        $this->assertSame('generated', $definition->last_status);
+        $this->assertSame(1, (int) $definition->last_row_count);
+        $this->assertTrue(Storage::disk('local')->exists($xlsxPath));
+
+        $entries = $this->zipEntries((string) Storage::disk('local')->get($xlsxPath));
+        $this->assertArrayHasKey('xl/workbook.xml', $entries);
+        $this->assertArrayHasKey('xl/worksheets/sheet1.xml', $entries);
+        $sheet = $entries['xl/worksheets/sheet1.xml'];
+        $this->assertStringContainsString('Student number', $sheet);
+        $this->assertStringContainsString('FMT-001', $sheet);
+        $this->assertStringNotContainsString('FMT-002', $sheet);
+
+        $download = $this->actingAs($registrar)->get(route('reports.custom.snapshot.download', $definition))->assertOk();
+        $this->assertStringContainsString('spreadsheetml', strtolower((string) $download->headers->get('content-type')));
+        $this->assertStringContainsString('.xlsx', (string) $download->headers->get('content-disposition'));
+        $this->assertStringStartsWith('PK', (string) file_get_contents($download->baseResponse->getFile()->getPathname()));
+
+        $audit = AuditLog::query()->where('action', 'report.snapshot_generated')->where('model_id', $definition->id)->latest('id')->firstOrFail();
+        $this->assertSame('xlsx', $audit->new_values['format'] ?? null);
+        $this->assertSame(1, (int) ($audit->new_values['rows'] ?? 0));
+
+        $this->actingAs($registrar)
+            ->get(route('reports.custom.preview', $definition))
+            ->assertOk()
+            ->assertSee('Snapshot format')
+            ->assertSee('Excel (XLSX)')
+            ->assertSee('Local Excel (XLSX) snapshot');
+
+        // Changing the snapshot format clears the stale file and delivery state before regenerating.
+        $definition->forceFill([
+            'last_delivery_at' => now(),
+            'last_delivery_status' => 'accepted',
+            'last_delivery_error' => null,
+        ])->save();
+
+        $this->actingAs($registrar)->put(route('reports.custom.update', $definition), $this->payload([
+            'name' => 'Formatted snapshot',
+            'schedule' => 'none',
+            'snapshot_format' => 'pdf',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHas('success', 'Custom report updated. The previous local snapshot was cleared because the definition changed.');
+
+        $definition->refresh();
+        $this->assertSame('pdf', $definition->snapshotFormat());
+        $this->assertNull($definition->last_status);
+        $this->assertNull($definition->last_delivery_status);
+        $this->assertFalse(Storage::disk('local')->exists($xlsxPath));
+        $this->actingAs($registrar)->get(route('reports.custom.snapshot.download', $definition))->assertNotFound();
+
+        $pdfPath = "reports/{$school->id}/definition-{$definition->id}.pdf";
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $definition))
+            ->assertRedirect(route('reports.custom.preview', $definition))
+            ->assertSessionHas('success', 'Local PDF snapshot generated with 1 row(s).');
+
+        $this->assertTrue(Storage::disk('local')->exists($pdfPath));
+        $this->assertStringStartsWith('%PDF-', (string) Storage::disk('local')->get($pdfPath));
+        $pdfDownload = $this->actingAs($registrar)->get(route('reports.custom.snapshot.download', $definition))->assertOk();
+        $this->assertStringContainsString('application/pdf', strtolower((string) $pdfDownload->headers->get('content-type')));
+        $this->assertStringContainsString('.pdf', (string) $pdfDownload->headers->get('content-disposition'));
+
+        // Standalone HTML snapshots use the shared print-friendly document template.
+        $this->actingAs($registrar)->put(route('reports.custom.update', $definition), $this->payload([
+            'name' => 'Formatted snapshot',
+            'schedule' => 'none',
+            'snapshot_format' => 'html',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHas('success', 'Custom report updated. The previous local snapshot was cleared because the definition changed.');
+
+        $definition->refresh();
+        $this->assertFalse(Storage::disk('local')->exists($pdfPath));
+
+        $htmlPath = "reports/{$school->id}/definition-{$definition->id}.html";
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.snapshot', $definition))
+            ->assertRedirect(route('reports.custom.preview', $definition))
+            ->assertSessionHas('success', 'Local Standalone HTML snapshot generated with 1 row(s).');
+
+        $htmlContents = (string) Storage::disk('local')->get($htmlPath);
+        $this->assertStringContainsString('<!doctype html>', strtolower($htmlContents));
+        $this->assertStringContainsString('FMT-001', $htmlContents);
+        $this->assertStringNotContainsString('FMT-002', $htmlContents);
+
+        $htmlDownload = $this->actingAs($registrar)->get(route('reports.custom.snapshot.download', $definition))->assertOk();
+        $this->assertStringContainsString('text/html', strtolower((string) $htmlDownload->headers->get('content-type')));
+        $this->assertStringContainsString('.html', (string) $htmlDownload->headers->get('content-disposition'));
+
+        $htmlAudit = AuditLog::query()->where('action', 'report.snapshot_generated')->where('model_id', $definition->id)->latest('id')->firstOrFail();
+        $this->assertSame('html', $htmlAudit->new_values['format'] ?? null);
+
+        // The format choice is included in update audits and an omitted field keeps the current format.
+        $updateAudit = AuditLog::query()->where('action', 'report.definition_updated')->where('model_id', $definition->id)->latest('id')->firstOrFail();
+        $this->assertSame('html', $updateAudit->new_values['snapshot_format'] ?? null);
+        $this->assertTrue((bool) ($updateAudit->new_values['snapshot_cleared'] ?? false));
+
+        $this->actingAs($registrar)->put(route('reports.custom.update', $definition), $this->payload([
+            'name' => 'Formatted snapshot',
+            'schedule' => 'weekly',
+            'filters' => ['student_status' => 'active', 'grade_level_id' => $data['grade']->id],
+        ]))->assertRedirect(route('reports.custom.index'))->assertSessionHas('success', 'Custom report updated.');
+
+        $definition->refresh();
+        $this->assertSame('html', $definition->snapshotFormat());
+        $this->assertSame('weekly', $definition->schedule);
+        $this->assertTrue(Storage::disk('local')->exists($htmlPath));
+    }
 }

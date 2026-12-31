@@ -42,6 +42,7 @@ class ReportDefinitionController extends Controller
             'options' => $builder->filterOptions($schoolId),
             'types' => ReportDefinition::TYPES,
             'schedules' => ReportDefinition::SCHEDULES,
+            'snapshotFormats' => ReportDefinition::SNAPSHOT_FORMATS,
             'filterLines' => $definitions->mapWithKeys(
                 fn (ReportDefinition $definition): array => [$definition->id => $builder->describeFilters($definition)]
             ),
@@ -67,6 +68,7 @@ class ReportDefinitionController extends Controller
             'type' => $data['type'],
             'filters' => $data['filters'],
             'schedule' => $data['schedule'],
+            'snapshot_format' => $data['snapshot_format'],
             'delivery_email' => $data['delivery_email'],
             'delivery_offsite' => $data['deliver_offsite'],
             'created_by' => $request->user()?->id,
@@ -77,6 +79,7 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'snapshot_format' => $definition->snapshotFormat(),
             'delivery_email' => $definition->delivery_email,
             'delivery_offsite' => (bool) $definition->delivery_offsite,
         ]);
@@ -95,16 +98,19 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'snapshot_format' => $definition->snapshotFormat(),
             'delivery_email' => $definition->delivery_email,
             'deliver_offsite' => (bool) $definition->delivery_offsite,
         ];
 
         $filtersChanged = $old['type'] !== $data['type'] || $old['filters'] !== $data['filters'];
+        $formatChanged = $old['snapshot_format'] !== $data['snapshot_format'];
+        $snapshotInvalidated = $filtersChanged || $formatChanged;
         $deliveryChanged = $old['delivery_email'] !== $data['delivery_email']
             || $old['deliver_offsite'] !== $data['deliver_offsite'];
         $hadSnapshot = $builder->hasSnapshot($definition);
 
-        if ($filtersChanged) {
+        if ($snapshotInvalidated) {
             $builder->clearSnapshot($definition);
         } elseif ($deliveryChanged) {
             $builder->clearDeliveryState($definition);
@@ -115,6 +121,7 @@ class ReportDefinitionController extends Controller
             'type' => $data['type'],
             'filters' => $data['filters'],
             'schedule' => $data['schedule'],
+            'snapshot_format' => $data['snapshot_format'],
             'delivery_email' => $data['delivery_email'],
             'delivery_offsite' => $data['deliver_offsite'],
             'updated_by' => $request->user()?->id,
@@ -125,15 +132,16 @@ class ReportDefinitionController extends Controller
             'type' => $definition->type,
             'filters' => $definition->filters ?? [],
             'schedule' => $definition->schedule,
+            'snapshot_format' => $definition->snapshotFormat(),
             'delivery_email' => $definition->delivery_email,
             'delivery_offsite' => (bool) $definition->delivery_offsite,
-            'snapshot_cleared' => $filtersChanged && $hadSnapshot,
-            'delivery_reset' => $deliveryChanged && ! $filtersChanged,
+            'snapshot_cleared' => $snapshotInvalidated && $hadSnapshot,
+            'delivery_reset' => $deliveryChanged && ! $snapshotInvalidated,
         ]);
 
         return redirect()->route('reports.custom.index')->with(
             'success',
-            $filtersChanged && $hadSnapshot
+            $snapshotInvalidated && $hadSnapshot
                 ? 'Custom report updated. The previous local snapshot was cleared because the definition changed.'
                 : 'Custom report updated.'
         );
@@ -200,7 +208,7 @@ class ReportDefinitionController extends Controller
 
         return redirect()
             ->route('reports.custom.preview', $definition)
-            ->with('success', "Local CSV snapshot generated with {$count} row(s).");
+            ->with('success', 'Local '.$definition->snapshotFormatLabel()." snapshot generated with {$count} row(s).");
     }
 
     public function downloadSnapshot(ReportDefinition $definition, ReportBuilderService $builder): BinaryFileResponse
@@ -213,7 +221,7 @@ class ReportDefinitionController extends Controller
     /**
      * Validate and normalize a create or update request.
      *
-     * @return array{name: string, type: string, schedule: string, delivery_email: ?string, deliver_offsite: bool, filters: array<string, int|string>}
+     * @return array{name: string, type: string, schedule: string, snapshot_format: string, delivery_email: ?string, deliver_offsite: bool, filters: array<string, int|string>}
      */
     protected function validatedData(
         Request $request,
@@ -256,6 +264,7 @@ class ReportDefinitionController extends Controller
             'name' => ['required', 'string', 'max:120', $nameRule],
             'type' => ['required', Rule::in(array_keys(ReportDefinition::TYPES))],
             'schedule' => ['required', Rule::in(array_keys(ReportDefinition::SCHEDULES))],
+            'snapshot_format' => ['nullable', Rule::in(array_keys(ReportDefinition::SNAPSHOT_FORMATS))],
             'delivery_email' => ['nullable', 'email', 'max:190'],
             'deliver_offsite' => ['nullable', 'boolean'],
             'filters' => ['nullable', 'array'],
@@ -271,10 +280,15 @@ class ReportDefinitionController extends Controller
             ? trim((string) $data['delivery_email'])
             : null;
 
+        $validatedFormat = filled($data['snapshot_format'] ?? null)
+            ? (string) $data['snapshot_format']
+            : ($definition?->snapshotFormat() ?? 'csv');
+
         return [
             'name' => trim((string) $data['name']),
             'type' => $validatedType,
             'schedule' => (string) $data['schedule'],
+            'snapshot_format' => $validatedFormat,
             'delivery_email' => $canExport ? $validatedEmail : $definition?->delivery_email,
             'deliver_offsite' => $canExport
                 ? $request->boolean('deliver_offsite')

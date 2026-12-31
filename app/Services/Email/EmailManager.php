@@ -53,6 +53,7 @@ class EmailManager
         ?string $schoolName = null,
         ?string $attachmentPath = null,
         ?string $attachmentName = null,
+        ?string $attachmentMime = null,
     ): void {
         if ($attachmentPath !== null && $attachmentPath !== '' && ! is_file($attachmentPath)) {
             throw new RuntimeException("Email attachment not found: {$attachmentPath}");
@@ -65,6 +66,7 @@ class EmailManager
                 $schoolName,
                 $attachmentPath !== '' ? $attachmentPath : null,
                 $attachmentName,
+                $attachmentMime,
             ),
         );
     }

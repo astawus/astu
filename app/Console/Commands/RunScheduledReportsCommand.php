@@ -16,7 +16,7 @@ class RunScheduledReportsCommand extends Command
         {--school= : School ID or code (defaults to all schools)}
         {--dry-run : List due saved reports without writing snapshots or delivering them}';
 
-    protected $description = 'Generate local CSV snapshots for due saved report definitions and deliver them when email/off-site delivery is configured';
+    protected $description = 'Generate local snapshots in each definition\'s format (CSV, XLSX, PDF or HTML) for due saved reports and deliver them when email/off-site delivery is configured';
 
     public function handle(ReportBuilderService $builder, ReportDeliveryService $delivery): int
     {

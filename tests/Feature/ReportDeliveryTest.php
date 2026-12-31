@@ -519,4 +519,82 @@ class ReportDeliveryTest extends TestCase
         $this->assertSame('failed', $missing->last_delivery_status);
         $this->assertTrue(AuditLog::query()->where('action', 'report.delivery_failed')->where('model_id', $missing->id)->exists());
     }
+
+    public function test_scheduled_report_delivers_non_csv_snapshot_with_matching_name_mime_and_audit(): void
+    {
+        $this->seedAccessControl();
+        $this->configureMail();
+        config([
+            'reports.offsite.disk' => 'offsite',
+            'reports.offsite.path' => 'reports',
+        ]);
+        Storage::fake('offsite');
+        Mail::fake();
+
+        $school = School::factory()->create(['code' => 'DLV-XLSX', 'name' => 'Delivery XLSX Academy']);
+        $this->buildDeliveryData($school, 'XLX');
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        $this->actingAs($registrar)
+            ->post(route('reports.custom.store'), $this->payload([
+                'name' => 'Workbook delivery report',
+                'snapshot_format' => 'xlsx',
+                'delivery_email' => 'workbook@example.test',
+                'deliver_offsite' => '1',
+            ]))
+            ->assertRedirect(route('reports.custom.index'))
+            ->assertSessionHasNoErrors();
+
+        $definition = ReportDefinition::withoutGlobalScopes()->where('name', 'Workbook delivery report')->firstOrFail();
+        $this->assertSame('xlsx', $definition->snapshotFormat());
+
+        $this->artisan('reports:run-scheduled', ['--school' => $school->code])->assertSuccessful();
+
+        $definition->refresh();
+        $this->assertSame('generated', $definition->last_status);
+        $this->assertSame('accepted', $definition->last_delivery_status);
+        $this->assertSame(1, (int) $definition->last_row_count);
+
+        $localPath = Storage::disk('local')->path("reports/{$school->id}/definition-{$definition->id}.xlsx");
+        $this->assertFileExists($localPath);
+        $localContents = (string) file_get_contents($localPath);
+        $this->assertStringStartsWith('PK', $localContents);
+
+        $attachmentName = str($definition->name)->slug()->limit(60, '')->toString()
+            .'-snapshot-'.$definition->last_run_at->format('Ymd-His').'.xlsx';
+
+        Mail::assertSent(SchoolNotificationMail::class, 1);
+        Mail::assertSent(SchoolNotificationMail::class, function (SchoolNotificationMail $mail) use ($localPath, $attachmentName) {
+            if (! $mail->hasTo('workbook@example.test')) {
+                return false;
+            }
+
+            $mail->assertHasAttachment(
+                Attachment::fromPath($localPath)
+                    ->as($attachmentName)
+                    ->withMime('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            );
+
+            return str_contains($mail->mailBody, 'Format: Excel (XLSX)')
+                && str_contains($mail->mailBody, 'Rows: 1')
+                && str_contains($mail->mailBody, 'The Excel (XLSX) snapshot is attached');
+        });
+
+        $remote = "reports/{$school->id}/definition-{$definition->id}/{$attachmentName}";
+        Storage::disk('offsite')->assertExists($remote);
+        Storage::disk('offsite')->assertExists($remote.'.sha256');
+        $this->assertSame($localContents, Storage::disk('offsite')->get($remote));
+        $this->assertSame(
+            hash('sha256', $localContents).'  '.$attachmentName.PHP_EOL,
+            Storage::disk('offsite')->get($remote.'.sha256')
+        );
+
+        $completedAudit = AuditLog::query()
+            ->where('action', 'report.delivery_completed')
+            ->where('model_id', $definition->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('accepted', $completedAudit->new_values['status'] ?? null);
+        $this->assertSame($remote, $completedAudit->new_values['offsite_path'] ?? null);
+    }
 }

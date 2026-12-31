@@ -35,7 +35,7 @@ class ReportDeliveryService
      *
      * Email is only reported as sent when the mail transport accepts it; queued email stays
      * queued until the worker runs. Off-site delivery is only reported when the configured
-     * filesystem disk accepts both the CSV and its .sha256 checksum sidecar.
+     * filesystem disk accepts both the snapshot file and its .sha256 checksum sidecar.
      *
      * @return array{status: string, errors: list<string>, email_log_id: ?int, email_status: ?string, offsite_disk: ?string, offsite_path: ?string}|null
      */
@@ -87,6 +87,7 @@ class ReportDeliveryService
                         $body,
                         $localPath,
                         $this->attachmentName($definition),
+                        $this->builder->formatMeta($definition->snapshotFormat())['content_type'],
                     );
                     $log->refresh();
                 }
@@ -279,15 +280,18 @@ class ReportDeliveryService
         $stamp = ($definition->last_run_at ?? now())->format('Y-m-d H:i');
         $rows = number_format((int) ($definition->last_row_count ?? 0));
 
+        $format = $definition->snapshotFormatLabel();
+
         return implode("\n", [
             "Scheduled report snapshot generated for {$school->name}.",
             '',
             'Report: '.$definition->name,
             'Type: '.$definition->typeLabel(),
+            'Format: '.$format,
             'Rows: '.$rows,
             'Generated: '.$stamp,
             '',
-            'The CSV snapshot is attached. It can contain student or financial records; handle it according to your school data-protection policy.',
+            "The {$format} snapshot is attached. It can contain student or financial records; handle it according to your school data-protection policy.",
         ]);
     }
 
@@ -295,8 +299,9 @@ class ReportDeliveryService
     {
         $slug = str($definition->name)->slug()->limit(60, '')->toString() ?: 'report';
         $stamp = ($definition->last_run_at ?? now())->format('Ymd-His');
+        $meta = $this->builder->formatMeta($definition->snapshotFormat());
 
-        return $slug.'-snapshot-'.$stamp.'.csv';
+        return $slug.'-snapshot-'.$stamp.'.'.$meta['extension'];
     }
 
     protected function errorMessage(Throwable $exception): string

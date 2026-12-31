@@ -2,7 +2,7 @@
 
 @section('title', 'Custom reports')
 @section('header', 'Custom report builder')
-@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV/XLSX/PDF/HTML exports, local CSV snapshots and opt-in scheduled delivery.')
+@section('subtitle', 'Saved school-scoped report definitions with dry-run previews, filtered CSV/XLSX/PDF/HTML exports, local CSV/XLSX/PDF/HTML snapshots and opt-in scheduled delivery.')
 
 @section('actions')
     <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Reports</a>
@@ -72,7 +72,7 @@
                                 <td class="small">
                                     @if ($definition->last_status === 'generated')
                                         <span class="badge-soft green">Generated</span>
-                                        <div class="text-muted mt-1">{{ $definition->last_run_at?->format('d M Y H:i') }} · {{ $definition->last_row_count ?? 0 }} row(s)</div>
+                                        <div class="text-muted mt-1">{{ $definition->snapshotFormatLabel() }} · {{ $definition->last_run_at?->format('d M Y H:i') }} · {{ $definition->last_row_count ?? 0 }} row(s)</div>
                                     @elseif ($definition->last_status === 'failed')
                                         <span class="badge-soft red">Failed</span>
                                         <div class="text-danger mt-1">{{ $definition->last_run_at?->format('d M Y H:i') }}</div>
@@ -110,7 +110,7 @@
                                             <a href="{{ route('reports.custom.index', ['edit' => $definition->id]) }}#report-builder" class="btn btn-sm btn-outline-secondary">
                                                 <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                                             </a>
-                                            <form method="POST" action="{{ route('reports.custom.snapshot', $definition) }}" data-confirm="Generate a new local CSV snapshot for this report now?">
+                                            <form method="POST" action="{{ route('reports.custom.snapshot', $definition) }}" data-confirm="Generate a new local {{ $definition->snapshotFormatLabel() }} snapshot for this report now?">
                                                 @csrf
                                                 <button class="btn btn-sm btn-outline-secondary" type="submit">
                                                     <i class="bi bi-camera me-1" aria-hidden="true"></i>Snapshot now
@@ -145,8 +145,8 @@
                 <ul class="mb-0">
                     <li>Definitions are scoped to your school and only query records belonging to the active school.</li>
                     <li>Previews are read-only dry runs. Filtered CSV exports stream live matching records, while XLSX, PDF and standalone HTML exports include all matching records with the same filters.</li>
-                    <li>Snapshots are local CSV files by default. When scheduled delivery is configured, the daily command emails the CSV (only after the mail transport accepts it) and/or uploads it plus a <code>.sha256</code> checksum to the configured off-site disk. Manual snapshots stay local only; delivery failures are recorded honestly.</li>
-                    <li>Configuring delivery requires the <code>reports.export</code> permission. Changing a report type or filter clears any previous snapshot and delivery status so stale files are not offered for download.</li>
+                    <li>Snapshots are local files in the definition's selected format (CSV by default; Excel XLSX, PDF and standalone HTML are also available). When scheduled delivery is configured, the daily command emails the snapshot (only after the mail transport accepts it) and/or uploads it plus a <code>.sha256</code> checksum to the configured off-site disk. Manual snapshots stay local only; delivery failures are recorded honestly.</li>
+                    <li>Configuring delivery requires the <code>reports.export</code> permission. Changing a report type, filter or snapshot format clears any previous snapshot and delivery status so stale files are not offered for download.</li>
                 </ul>
             </div>
         </div>
@@ -171,7 +171,7 @@
                             <input id="report-name" name="name" type="text" class="form-control form-control-sm @error('name') is-invalid @enderror" value="{{ old('name', $editing?->name) }}" maxlength="120" required>
                         </div>
 
-                        <div class="col-sm-6">
+                        <div class="col-sm-4">
                             <label class="form-label" for="report-type">Report type *</label>
                             <select id="report-type" name="type" class="form-select form-select-sm @error('type') is-invalid @enderror" required>
                                 @foreach ($types as $value => $label)
@@ -180,20 +180,31 @@
                             </select>
                         </div>
 
-                        <div class="col-sm-6">
+                        <div class="col-sm-4">
                             <label class="form-label" for="report-schedule">Snapshot schedule *</label>
                             <select id="report-schedule" name="schedule" class="form-select form-select-sm @error('schedule') is-invalid @enderror" required>
                                 @foreach ($schedules as $value => $label)
                                     <option value="{{ $value }}" @selected(old('schedule', $editing?->schedule ?? 'none') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <div class="form-text">Scheduled snapshots run daily at 02:45 via <code>reports:run-scheduled</code>. They are stored locally and delivered only when delivery options below are configured.</div>
+                        </div>
+
+                        <div class="col-sm-4">
+                            <label class="form-label" for="report-snapshot-format">Snapshot format *</label>
+                            <select id="report-snapshot-format" name="snapshot_format" class="form-select form-select-sm @error('snapshot_format') is-invalid @enderror" required>
+                                @foreach ($snapshotFormats as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('snapshot_format', $editing?->snapshot_format ?? 'csv') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-text">Scheduled snapshots run daily at 02:45 via <code>reports:run-scheduled</code>. They are stored locally in the selected format and delivered only when delivery options below are configured.</div>
                         </div>
 
                         <div class="col-12">
                             <div class="border rounded p-3">
                                 <div class="fw-semibold mb-2">Scheduled delivery</div>
-                                <div class="form-text mb-3">Optional and off by default. Delivery runs only when <code>reports:run-scheduled</code> generates a scheduled snapshot; manual snapshots stay local. Emailed and uploaded CSVs contain report data, so handle them according to your school data-protection policy.</div>
+                                <div class="form-text mb-3">Optional and off by default. Delivery runs only when <code>reports:run-scheduled</code> generates a scheduled snapshot; manual snapshots stay local. Emailed and uploaded snapshots contain report data, so handle them according to your school data-protection policy.</div>
                                 @if ($canExport)
                                     <div class="mb-3">
                                         <label class="form-label" for="report-delivery-email">Email snapshot to</label>
@@ -206,7 +217,7 @@
                                     </div>
                                     <div class="form-text">
                                         @if ($offsiteConfigured)
-                                            Off-site disk: <code>{{ $offsiteDisk }}</code>. The CSV and its <code>.sha256</code> checksum are uploaded during the scheduled run.
+                                            Off-site disk: <code>{{ $offsiteDisk }}</code>. The snapshot file and its <code>.sha256</code> checksum are uploaded during the scheduled run.
                                         @else
                                             No off-site report disk is configured (set <code>REPORT_OFFSITE_DISK</code> in <code>.env</code>). Uploads fail honestly until it is configured.
                                         @endif

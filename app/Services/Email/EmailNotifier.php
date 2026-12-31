@@ -21,7 +21,7 @@ class EmailNotifier
     }
 
     /**
-     * Record and queue an email with one local file attachment (for example a scheduled CSV report snapshot).
+     * Record and queue an email with one local file attachment (for example a scheduled report snapshot).
      */
     public function queueWithAttachment(
         School $school,
@@ -30,6 +30,7 @@ class EmailNotifier
         string $body,
         string $attachmentPath,
         ?string $attachmentName = null,
+        ?string $attachmentMime = null,
     ): EmailLog {
         return $this->dispatchEmail(
             $school,
@@ -38,6 +39,7 @@ class EmailNotifier
             $body,
             trim($attachmentPath),
             $attachmentName !== null && trim($attachmentName) !== '' ? trim($attachmentName) : null,
+            $attachmentMime !== null && trim($attachmentMime) !== '' ? trim($attachmentMime) : null,
         );
     }
 
@@ -51,6 +53,7 @@ class EmailNotifier
         string $body,
         ?string $attachmentPath = null,
         ?string $attachmentName = null,
+        ?string $attachmentMime = null,
     ): EmailLog {
         $log = EmailLog::query()->create([
             'school_id' => $school->id,
@@ -59,7 +62,7 @@ class EmailNotifier
             'status' => EmailLog::STATUS_QUEUED,
         ]);
 
-        SendEmailJob::dispatch($log->id, $body, $school->name, 1, $attachmentPath, $attachmentName);
+        SendEmailJob::dispatch($log->id, $body, $school->name, 1, $attachmentPath, $attachmentName, $attachmentMime);
 
         return $log;
     }

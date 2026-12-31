@@ -25,6 +25,7 @@ class SendEmailJob implements ShouldQueue
         public int $attemptNumber = 1,
         public ?string $attachmentPath = null,
         public ?string $attachmentName = null,
+        public ?string $attachmentMime = null,
     ) {}
 
     public function handle(EmailManager $manager): void
@@ -62,6 +63,7 @@ class SendEmailJob implements ShouldQueue
                 $this->schoolName,
                 $this->attachmentPath,
                 $this->attachmentName,
+                $this->attachmentMime,
             );
         } catch (Throwable $exception) {
             $this->handleFailure($log, $exception->getMessage() ?: 'The email could not be sent.');
@@ -94,6 +96,7 @@ class SendEmailJob implements ShouldQueue
                 $this->attemptNumber + 1,
                 $this->attachmentPath,
                 $this->attachmentName,
+                $this->attachmentMime,
             )->delay($delay);
         }
     }

@@ -37,6 +37,18 @@ class ReportDefinition extends Model
     ];
 
     /**
+     * Supported local snapshot formats and their human labels.
+     *
+     * @var array<string, string>
+     */
+    public const SNAPSHOT_FORMATS = [
+        'csv' => 'CSV',
+        'xlsx' => 'Excel (XLSX)',
+        'pdf' => 'PDF',
+        'html' => 'Standalone HTML',
+    ];
+
+    /**
      * Minimum elapsed days before a scheduled snapshot is due again.
      *
      * @var array<string, int>
@@ -62,7 +74,7 @@ class ReportDefinition extends Model
     ];
 
     protected $fillable = [
-        'school_id', 'name', 'type', 'filters', 'schedule', 'delivery_email',
+        'school_id', 'name', 'type', 'filters', 'schedule', 'snapshot_format', 'delivery_email',
         'delivery_offsite', 'last_run_at', 'last_status', 'last_row_count',
         'last_error', 'last_delivery_at', 'last_delivery_status', 'last_delivery_error',
         'created_by', 'updated_by',
@@ -97,6 +109,18 @@ class ReportDefinition extends Model
     public function scheduleLabel(): string
     {
         return self::SCHEDULES[$this->schedule] ?? ucfirst(str_replace('_', ' ', (string) $this->schedule));
+    }
+
+    public function snapshotFormat(): string
+    {
+        $format = strtolower(trim((string) $this->snapshot_format));
+
+        return array_key_exists($format, self::SNAPSHOT_FORMATS) ? $format : 'csv';
+    }
+
+    public function snapshotFormatLabel(): string
+    {
+        return self::SNAPSHOT_FORMATS[$this->snapshotFormat()];
     }
 
     public function isDue(?Carbon $now = null): bool
