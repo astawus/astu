@@ -1927,3 +1927,48 @@ flowchart TD
   `88048bb`) passed all four jobs including MariaDB 10.11;
   manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
   verification remain outstanding (K-67/K-68).
+
+## Promotion certificates, timetable PDFs and exam mark corrections (passes 73-75)
+
+```mermaid
+flowchart LR
+    subgraph Promotion certificates (pass 73)
+        A[Published results + applied promotion decision] --> B[POST /certificates/promotion/{student} or /promotion/bulk]
+        B --> C[CertificateService find-or-create promotion certificate with meta snapshot]
+        C --> D[GET /certificates/{certificate}/pdf + public verification]
+    end
+    subgraph Timetable PDFs (pass 74)
+        E[Staff or linked parent] --> F[GET /timetable/pdf or /portal/parent/children/{student}/timetable/pdf]
+        F --> G[TimetableService::grid + Teacher::titledName]
+        G --> H[Landscape A4 PDF with header, grid, student copy and title legend]
+    end
+    subgraph Exam mark corrections (pass 75)
+        I[Authorised user with exams.correct] --> J[POST /exams/{exam}/marks/correct on published/locked exam]
+        J --> K{Reason 5-1000 chars, changed value, valid mark/absence}
+        K -- invalid --> L[422 validation error]
+        K -- valid --> M[Transaction: update mark + exam_mark_corrections row + result_approvals corrected + audit exam.mark_corrected]
+    end
+```
+
+- Pass 73: `CertificateService` auto-populates promotion certificates from published
+  results and an applied promotion decision (average/rank snapshot in JSON `meta`, no
+  migration); duplicate requests reuse existing certificates, missing eligibility returns a
+  validation error, single/bulk issuance and PDF download are permission/tenant guarded.
+  `CertificatePromotionTest` 3/56; CI run `52963182963` on `6ff2202`.
+- Pass 74: `teachers.marital_status` (nullable `unmarried|married`, migration
+  `2026_12_31_123023_add_marital_status_to_teachers_table.php`) drives `Teacher::titledName()`
+  (`Mr.` male, `Mrs.` married female, `Miss` unmarried/unspecified female); shared
+  `TimetableService::grid()` feeds staff and linked-parent landscape A4 PDF endpoints with
+  school header, academic year, class/section, student-copy metadata, weekly grid and title
+  legend. `TimetablePdfTest` 3/32; CI run `53011050779` on `3eec405`.
+- Pass 75: migration `2026_12_31_183131_create_exam_mark_corrections_table.php` adds
+  `exam_mark_corrections`; new `exams.correct` permission guards `POST /exams/{exam}/marks/correct`
+  (`exams.marks.correct`). Corrections are allowed only for published/locked exams, require
+  an existing mark, a reason, a changed value and valid bounded mark/absence; normal mark
+  editing remains blocked after publication. Transactionally writes correction history,
+  updates `exam_marks`, appends a `corrected` `result_approvals` entry and audits
+  `exam.mark_corrected` with old/new values; exam detail view renders the correction form
+  and history. `ExamMarkCorrectionTest` 4/53; full suite 433/13795 across 76 classes,
+  416 routes (358 web + 55 API v1 + 2 callbacks + 1 CSP report), 38 migrations (35
+  application + 3 framework), 100 tables, 85 models, 39 factories, 160 Blade views, 81
+  controllers, 90 permissions, 17 roles and 10 schedules.

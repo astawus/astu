@@ -3,6 +3,32 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature passes 73-75 (2026-12-31)
+
+### Changed
+
+- **Result ranking and report PDF completion (interim commit `b3b0e53`)**: `ResultService` adds competition ranking (`rankAverages()` ties 1,1,3, `ranksForStudents()`, `studentRank()`); results index/student views, roster exports and report-card/transcript PDFs show rank and `/100` averages, transcripts add overall totals/average/grade/rank, and report PDF downloads are fixed. `PdfExportTest`/`ResultRosterExportTest` add 2 tests / 129 assertions (423 tests / 13649 assertions after this commit).
+
+### Added
+
+- **Auto-populated promotion certificates with PDF output (pass 73)**:
+  - `App\Services\CertificateService` adds promotion-certificate issuance/find-or-create from published results and an applied promotion decision to the next grade, uses published averages/ranks, stores a JSON `meta` snapshot without a migration, and raises validation errors when academic year, published results, or promotion decision is missing.
+  - `CertificateController` adds `POST /certificates/promotion/{student}`, `POST /certificates/promotion/bulk` and `GET /certificates/{certificate}/pdf`, updates certificate index/show/PDF views and public verification details, and audits issuance.
+  - `CertificatePromotionTest` 3/56 covers automatic population, duplicate reuse, missing-eligibility refusal, batch issuance, PDF output and permission/tenant guards.
+- **Printable timetable PDFs with titled teacher names (pass 74)**:
+  - New migration `2026_12_31_123023_add_marital_status_to_teachers_table.php` adds nullable `teachers.marital_status` (`unmarried|married`); `Teacher::titledName()` renders `Mr.` for male teachers, `Mrs.` for married female teachers and `Miss` for unmarried/unspecified female teachers (37 migrations = 34 application + 3 framework, 99 tables).
+  - Shared `TimetableService::grid()` feeds landscape A4 printable PDF endpoints `GET /timetable/pdf` (`timetable.pdf`) for school staff and `GET /portal/parent/children/{student}/timetable/pdf` (`portal.parent.timetable.pdf`) for linked parents; template includes school header/contact, academic year, class/section, student-copy metadata, weekly day/time grid, footer and teacher-title legend.
+  - `TimetablePdfTest` 3/32 covers grid data, titles, PDF content, parent linked-child access and permission/tenant guards.
+- **Audited corrections for published and locked exam results (pass 75)**:
+  - New migration `2026_12_31_183131_create_exam_mark_corrections_table.php` creates `exam_mark_corrections` (`school_id`, `exam_id`, `student_id`, `exam_mark_id`, old/new marks/absence, reason, `corrected_by`, timestamps; 38 migrations = 35 application + 3 framework, 100 tables); new `ExamMarkCorrection` model/factory and `Exam::corrections()` relation.
+  - New route `POST /exams/{exam}/marks/correct` (`exams.marks.correct`) under new `exams.correct` permission granted to `principal`, `academic_director`, `exam_officer` and wildcard admins (90 permissions, 17 roles unchanged, not granted to teachers). `ExamController@correctMark()` allows published or locked results only, requires an existing mark, a 5-1000 character reason, valid bounded marks or absence, and a changed value; transactionally records old/new correction history, updates the mark, appends a `corrected` result-approval entry and writes an `exam.mark_corrected` audit log with old/new values.
+  - Exam detail view adds a correction form for authorised staff and correction history table; locked-results copy points to audited corrections. `ExamMarkCorrectionTest` 4/53 covers audit history/results update, permission/role boundaries, validation/publication guards, locked absent/mark corrections and cross-school 404 denial.
+
+### Tests
+
+- Passes 73-75 add `CertificatePromotionTest` 3/56, `TimetablePdfTest` 3/32 and `ExamMarkCorrectionTest` 4/53.
+- Full suite **433 tests / 13795 assertions** across 76 classes; 416 non-vendor routes (358 web + 55 API v1 + 2 callbacks + 1 CSP report), 38 migrations (35 application + 3 framework), 100 tables, 85 models, 39 factories, 160 Blade views, 81 controllers; 90 permissions, 17 roles and 10 schedules. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 73 CI run `52963182963` on commit `6ff2202` and pass 74 CI run `53011050779` on commit `3eec405` passed all four jobs including MariaDB 10.11; pass 75 code commit `8769556` local pending CI/docs push.
+
 ## [Unreleased] - feature pass 72 (2026-12-31)
 
 ### Added

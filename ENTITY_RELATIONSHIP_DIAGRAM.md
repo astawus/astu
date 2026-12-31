@@ -249,7 +249,12 @@ manifest version, JSON metadata, size, uploader, school+type index) and `LmsPack
 count, started/last-committed/completed timestamps, unique package+student and school+student
 index). Pass 54 (OpenAPI 3.1 contract) and pass 55 (browser SDK, PWA static shell and
 accessibility/PDF fixes) add no entity, relationship or schema change (still 28 migrations /
-95 tables). 28 migrations (25 application + 3 framework) / 95 tables.
+95 tables). 28 migrations (25 application + 3 framework) / 95 tables. Passes 68-75 extend
+the schema to 38 migrations (35 application + 3 framework) / 100 tables: `pdf_exports`
+(pass 68), `report_definitions.snapshot_format` (pass 71), `teachers.marital_status`
+(pass 74) and `exam_mark_corrections` (pass 75; `ExamMarkCorrection` belongs to school,
+exam, student, exam mark and correcting user, and `Exam::corrections()` exposes the
+immutable old/new mark/absence history). Pass 73 adds no schema change.
 
 ## Identity rule
 

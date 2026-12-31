@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-31 (feature pass 72 - additional custom report data sources)
+Last updated: 2026-12-31 (feature pass 75 - audited corrections for published exam results)
 
 ## 1. Vision
 
@@ -2649,3 +2649,25 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     locally verified and verified in CI run `52954576878` on commit `f6b9908` (code commit
     `88048bb`) passing all four jobs including MariaDB 10.11, with the K-67/K-68 manual
     review limits still applying.
+35. Auto-populated promotion certificates (pass 73) add `CertificateService` issuance from
+    published results and an applied next-grade promotion decision, single and bulk
+    promotion-certificate routes, PDF output, duplicate reuse, richer public verification
+    details and issuance audits without a schema change; `CertificatePromotionTest` 3/56,
+    CI run `52963182963` on commit `6ff2202` passed all four jobs including MariaDB 10.11.
+36. Printable timetable PDFs (pass 74) add nullable `teachers.marital_status` (migration
+    `2026_12_31_123023_add_marital_status_to_teachers_table.php`; 37 migrations, 99 tables)
+    and `Teacher::titledName()` (`Mr.`/`Mrs.`/`Miss` rules), shared `TimetableService::grid()`
+    and landscape A4 PDF endpoints for staff and linked parents with school header, grid,
+    student-copy metadata and title legend; `TimetablePdfTest` 3/32, CI run `53011050779`
+    on commit `3eec405` passed all four jobs including MariaDB 10.11.
+37. Audited post-publication exam mark corrections (pass 75) add
+    `exam_mark_corrections` (migration `2026_12_31_183131_create_exam_mark_corrections_table.php`;
+    38 migrations, 100 tables), `ExamMarkCorrection` model/factory, `Exam::corrections()`,
+    new `exams.correct` permission (90 permissions, 17 roles; principal, academic director,
+    exam officer and wildcard admins only) and `POST /exams/{exam}/marks/correct`
+    (`exams.marks.correct`); `ExamController@correctMark()` allows published/locked results
+    only and transactionally records immutable old/new correction history, updates the mark,
+    appends a `corrected` result-approval entry and writes an `exam.mark_corrected` audit;
+    exam view shows the correction form/history for authorised staff; `ExamMarkCorrectionTest`
+    4/53, full suite 433/13795 across 76 classes, 416 routes (358 web + 55 API v1 + 2
+    callbacks + 1 CSP report), 85 models, 39 factories, 160 Blade views, 81 controllers.

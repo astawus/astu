@@ -173,13 +173,13 @@ one school.
 | `super_admin` | Platform Super Administrator | Platform | All permissions (`*`) |
 | `multi_school_admin` | Multi-School Administrator | Platform | `platform.*`, `analytics.view`, `reports.view`, `reports.export`, `reports.custom`, `users.view`, `audit.view`, `audit.export`, `announcements.manage` |
 | `school_admin` | School Administrator | School | All school-scoped permissions (`*`, platform permissions stripped) |
-| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view/publish, announcements, users view, messages + oversight, audit view/export, timetable view |
+| `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish/correct, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view/publish, announcements, users view, messages + oversight, audit view/export, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
-| `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/invigilation/item analysis, question bank, results, promotion view, reports/export/custom, analytics + indicators manage, LMS view/publish, certificates view, announcements |
+| `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/correct/invigilation/item analysis, question bank, results, promotion view, reports/export/custom, analytics + indicators manage, LMS view/publish, certificates view, announcements |
 | `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports/export/custom, LMS enrol, announcements, timetable view |
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
 | `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/grade/library, messages |
-| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
+| `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/correct/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
 | `finance_officer` | Finance Officer | School | Finance view/manage/verify/refund/adjust/configure/reports, reports export/custom, LMS enrol |
 | `hr_officer` | Human Resource Officer | School | Staff view/manage and staff attendance lock/correct, teachers view, attendance view/reports, reports, announcements |
 | `librarian` | Librarian | School | LMS view/library manage, physical library catalogue manage + loans manage, students view, reports, messages |
@@ -209,7 +209,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (89 entries)
+## 3. Permission catalogue (90 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -276,13 +276,18 @@ via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 ### Examinations
 `exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,
-`exams.item_analysis`, `exams.invigilation`, `question_bank.manage`, `results.view`,
+`exams.correct`, `exams.item_analysis`, `exams.invigilation`, `question_bank.manage`, `results.view`,
 `promotion.view`, `promotion.approve`, `certificates.view`, `certificates.issue`,
 `certificates.verify`
 
 `exams.invigilation` (pass 14) guards assigning and removing exam invigilators on
 `/exams/{exam}/invigilation`; viewing the roster uses `exams.view`. `academic_director` and
-`exam_officer` hold it and `school_admin` receives it via wildcard.
+`exam_officer` hold it and `school_admin` receives it via wildcard. `exams.correct` (pass 75)
+guards `POST /exams/{exam}/marks/correct` for published/locked result corrections with mandatory
+reasons and immutable old/new audit history; `principal`, `academic_director`, `exam_officer`
+and wildcard admins hold it, while teachers do not. Existing databases must re-run
+`AccessControlSeeder` to create the permission and apply the role grants (catalogue 89 -> 90,
+roles unchanged at 17).
 
 ### Learning
 `lms.view`, `lms.manage`, `lms.courses.create`, `lms.courses.publish`, `lms.enroll`,
