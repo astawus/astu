@@ -99,8 +99,10 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified feature pass is pass 70, CI run `52836667699` on commit
-  `e1666d3` (code commit `cadfbff`), all four jobs passed including MariaDB 10.11, local
+  (`astawus/astu`; latest verified feature pass is pass 71, CI run `52901932091` on commit
+  `f1f98b0` (code commit `3e7c943`), all four jobs passed including MariaDB 10.11, local
+  suite 420/13396 across 73 classes; earlier pass 70 CI run `52836667699` on commit
+  `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11 with local
   suite 418/13298 across 73 classes; earlier pass 68 run `52098582400` on commit `9e41cd1`
   (code commit `96adee5`) passed all four jobs including MariaDB 10.11 with local SQLite
   suite 409/13033 across 71 classes, 35 migrations/99 tables and 409 routes; migration
@@ -110,12 +112,12 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
   views; both demo seeders run on local MariaDB), and CI run `52752073745` on commit `5df1723`
   (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; feature pass 70 is
   locally verified at 418/13298 across 73 classes with no schema change
-  (410 routes unchanged, 158 Blade views), pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; feature pass 71 is
-  locally verified at 420/13396 across 73 classes with migration 36
+  (410 routes unchanged, 158 Blade views), pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; feature pass 71 adds
+  migration 36
   (`2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php`:
   `report_definitions.snapshot_format`, 36 migrations = 33 application + 3 framework, 99
-  tables, 158 Blade views, 410 routes unchanged) applied/rolled back/re-applied on local
-  MariaDB, with pass 71 CI pending/unverified at documentation time; prior
+  tables, 158 Blade views, 410 routes unchanged), applied/rolled back/re-applied on local
+  MariaDB; prior
   verified run `52085426243`, pass 67, commit `ffb8cb8` (code commit `bacddfa`), all four jobs
   passed including MariaDB 10.11; prior verified run
   `52077830154`, pass 66 CI follow-up,
@@ -620,7 +622,7 @@ reports:run-scheduled (daily 02:45, withoutOverlapping)
   v1/OpenAPI/SDK change (still 55 operations); migration 36 adds only
   `report_definitions.snapshot_format` (36 migrations = 33 application + 3 framework, 99
   tables). `CustomReportBuilderTest` 6/370, `ReportDeliveryTest` 4/152, full suite 420/13396
-  across 73 classes; pass 71 CI pending/unverified at documentation time; manual Excel/
+  across 73 classes; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/
   LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker verification
   remain outstanding (K-68).
 
@@ -1856,8 +1858,7 @@ reports:run-scheduled (daily 02:45, withoutOverlapping)
   38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules
   unchanged; no route/permission/role/schedule/dependency/config/env or API v1/OpenAPI/SDK
   change (still 55 operations), no JS/assets changed. `pint --dirty --format agent`,
-  `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI pending/unverified at
-  documentation time; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
   SMTP/off-site/queue-worker verification remain outstanding (K-68).
 
 ## 12. Extension points

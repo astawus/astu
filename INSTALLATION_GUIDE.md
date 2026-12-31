@@ -332,8 +332,7 @@ No new route, permission, role, schedule, queue requirement, JS/CSS asset, depen
 config/env key. Deploy the updated code/views and run the migration. Pass 71 is locally
 verified at **420 tests / 13396 assertions** across 73 classes on SQLite
 (`CustomReportBuilderTest` 6/370, `ReportDeliveryTest` 4/152; migration applied, rolled back
-with `--step=1` and re-applied on local MariaDB); pass 71 CI is pending/unverified at
-documentation time.
+with `--step=1` and re-applied on local MariaDB); pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11.
 
 ### 2.6 Serve the application
 
@@ -711,16 +710,17 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 `DB_CONNECTION=mariadb`, database/user `iems`), `lint` (`vendor/bin/pint --test --format
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
-runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified run
-`52752073745` on commit `5df1723` (pass 69 docs/CI verification; pass 69 code commit
-`4f96dac`) passed all four jobs including MariaDB 10.11 (local suite **417 passed / 13231
-assertions** across 73 classes on SQLite with no schema change: 35 migrations, 99 tables).
-Pass 70 is locally verified at **418 passed / 13298 assertions** across 73 classes on SQLite
-with no schema change (35 migrations, 99 tables, 158 Blade views) and verified in CI run
-`52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including MariaDB
-10.11; pass 71 is locally verified at **420 passed / 13396 assertions** across 73 classes on
-SQLite with migration 36 (`report_definitions.snapshot_format`; 36 migrations, 99 tables, 158
-Blade views) with CI pending/unverified at documentation time; prior pass 68 run `52098582400` on commit `9e41cd1` (code commit `96adee5`) passed all four
+runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified feature pass is
+pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four
+jobs including MariaDB 10.11 (local suite **420 passed / 13396 assertions** across 73 classes
+on SQLite with migration 36 `report_definitions.snapshot_format`; 36 migrations, 99 tables,
+158 Blade views). Pass 70 was verified in CI run `52836667699` on commit `e1666d3` (code
+commit `cadfbff`), all four jobs including MariaDB 10.11 (local suite **418 passed / 13298
+assertions** across 73 classes on SQLite; 35 migrations, 99 tables, 158 Blade views). Pass 69
+was verified in CI run `52752073745` on commit `5df1723` (pass 69 docs/CI verification; pass
+69 code commit `4f96dac`), all four jobs including MariaDB 10.11 (local suite **417 passed /
+13231 assertions** across 73 classes on SQLite with no schema change: 35 migrations, 99
+tables). Prior pass 68 run `52098582400` on commit `9e41cd1` (code commit `96adee5`) passed all four
 jobs with 409/13033 across 71 classes and migration 35 `pdf_exports` = 35 migrations / 99
 tables, `pdf-exports:prune --dry-run` 0/0; prior pass 67 run `52085426243` on `ffb8cb8`
 passed all four jobs with 402/12922 across 70 classes). Prior

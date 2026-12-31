@@ -9,8 +9,8 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**420 tests / 13396 assertions**, 73 classes locally on SQLite; pass 71 is
-> locally verified with CI pending/unverified at documentation time; pass 70 CI run
+> passes (**420 tests / 13396 assertions**, 73 classes locally on SQLite; pass 71 CI run
+> `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run
 > `52836667699` on `e1666d3` (code commit `cadfbff`) passed all four jobs including
 > MariaDB 10.11; pass 69 CI run `52752073745` on `5df1723` (code commit `4f96dac`) passed
 > all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed
@@ -729,10 +729,10 @@ absence SMS and email templates, the student number format and an audit row.
   models, 38 factories, 157 Blade views, 410 routes). Pass 70 verified in CI run
   `52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including
   MariaDB 10.11 (local suite 418/13298 across 73 classes; 35 migrations, 99 tables, 84
-  models, 38 factories, 158 Blade views, 410 routes). Pass 71 is locally verified at
-  420/13396 across 73 classes (36 migrations, 99 tables, 84 models, 38
-  factories, 158 Blade views, 410 routes); pass 71 CI is pending/unverified at
-  documentation time. Prior verified pass 67 run `52085426243` on commit `ffb8cb8` (code commit
+  models, 38 factories, 158 Blade views, 410 routes). Pass 71 is verified at 420/13396
+  across 73 classes (36 migrations, 99 tables, 84 models, 38 factories, 158 Blade views, 410
+  routes) in CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`), all four jobs
+  including MariaDB 10.11. Prior verified pass 67 run `52085426243` on commit `ffb8cb8` (code commit
   `bacddfa`) passed all four jobs including MariaDB 10.11 (local suite 402/12922 across 70
   classes; 34 migrations, 98 tables; passes 64-67 changed no schema; pass 63 migration
   verified on fresh MariaDB 10.11 temporary database). Prior verified run
@@ -938,11 +938,12 @@ absence SMS and email templates, the student number format and an audit row.
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
   runs on GitHub in `astawus/astu` and passes all jobs (latest verified feature pass is pass
-  70: CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs
-  including MariaDB 10.11, local suite 418/13298 across 73 classes; pass 69 verified in CI
-  run `52752073745` on commit `5df1723` (code commit `4f96dac`), all four jobs including
-  MariaDB 10.11, local suite 417/13231 across 73 classes; pass 71 is locally verified at
-  420/13396 across 73 classes with CI pending/unverified at documentation time; prior pass 68 run `52098582400`
+  71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`), all four jobs
+  including MariaDB 10.11, local suite 420/13396 across 73 classes; pass 70 verified in CI
+  run `52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including
+  MariaDB 10.11, local suite 418/13298 across 73 classes; pass 69 verified in CI run
+  `52752073745` on commit `5df1723` (code commit `4f96dac`), all four jobs including
+  MariaDB 10.11, local suite 417/13231 across 73 classes; prior pass 68 run `52098582400`
   on commit `9e41cd1`, local suite 409/13033 across 71 classes; prior pass 67 run
   `52085426243` on commit `ffb8cb8`, local suite 402/12922 across 70 classes; prior pass 66 run
   `52077830154` on commit `58be45a`,

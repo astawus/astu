@@ -1081,8 +1081,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > 84 models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
 > schedules unchanged; no route/permission/role/schedule/dependency/config/env or API v1/
 > OpenAPI/SDK change (still 55 operations), no JS/assets changed. `vendor/bin/pint --dirty
-> --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI
-> pending/unverified at documentation time; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+> --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML
 > review and live SMTP/off-site/queue-worker verification of formatted snapshot delivery
 > remain outstanding (K-68).
 >

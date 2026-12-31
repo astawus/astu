@@ -96,7 +96,7 @@ and `.sha256` sidecar; optional `attachmentMime` defaulting to `text/csv` throug
 CSV defaults preserved; no new route, API v1/OpenAPI/SDK operation (still 55), permission,
 role, schedule, dependency, config/env or JS/asset change. `CustomReportBuilderTest` 6/370
 (new 1/78) and `ReportDeliveryTest` 4/152 (new 1/19); full local suite 420 tests / 13396
-assertions across 73 classes; pass 71 CI pending/unverified at documentation time.
+assertions across 73 classes; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -1457,8 +1457,7 @@ accept optional `attachmentMime` defaulting to `text/csv` and propagate it acros
 / 78 assertions**) and `ReportDeliveryTest` to **4 tests / 152 assertions** (new pass 71 test
 **1 test / 19 assertions**); full local suite **420 tests / 13396 assertions** across 73
 classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
-`git diff --check` clean; no JS/assets changed; pass 71 CI pending/unverified at
-documentation time; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
+`git diff --check` clean; no JS/assets changed; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
 SMTP/off-site/queue-worker verification of formatted snapshot delivery remain outstanding
 (K-68).
 

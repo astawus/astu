@@ -219,8 +219,9 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   `report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`;
   36 migrations = 33 application + 3 framework, 99 tables, 84 models, 38 factories, 89
   permissions / 17 roles unchanged), applied, rolled back with `--step=1` and re-applied on
-  local MariaDB (420 tests / 13396 assertions across 73 classes locally; pass 71 CI pending/
-  unverified at documentation time).
+  local MariaDB (420 tests / 13396 assertions across 73 classes locally; pass 71 CI run
+  `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including
+  MariaDB 10.11).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
