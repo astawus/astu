@@ -333,6 +333,17 @@ config/env key. Deploy the updated code/views and run the migration. Pass 71 is 
 verified at **420 tests / 13396 assertions** across 73 classes on SQLite
 (`CustomReportBuilderTest` 6/370, `ReportDeliveryTest` 4/152; migration applied, rolled back
 with `--step=1` and re-applied on local MariaDB); pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11.
+Pass 72 (additional custom-report data sources: library circulation, staff attendance and
+staff leave) makes no migration, schema, route, permission, dependency or config/env change
+(still 36 migrations = 33 application + 3 framework, 99 tables, 89 permissions, 17 roles,
+410 routes). Deploy the updated code/views only; existing databases need no migration. The
+custom report builder (`/reports/custom`) now offers `Library circulation`, `Staff
+attendance` and `Staff leave` types with school-scoped library title/loan status, staff,
+staff attendance status, leave type/status and shared date-range filters; preview and all
+export/snapshot/delivery formats reuse the existing paths. Pass 72 is locally verified at
+**421 tests / 13520 assertions** across 73 classes on SQLite (`CustomReportBuilderTest`
+7/488); CI verification is pending. Manual spreadsheet/PDF/HTML review and live
+SMTP/off-site/queue-worker delivery checks remain outstanding (K-67/K-68).
 
 ### 2.6 Serve the application
 
@@ -600,7 +611,7 @@ loaded.
 ## 6. Verification checklist
 
 ```powershell
-C:\xampp\php\php.exe artisan test --compact        # expect 420 passed / 13396 assertions (73 classes)
+C:\xampp\php\php.exe artisan test --compact        # expect 421 passed / 13520 assertions (73 classes)
 C:\xampp\php\php.exe artisan route:list --except-vendor   # expect 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report)
 C:\xampp\php\php.exe artisan schedule:list         # db:backup 01:30 (encrypted), backup:files 01:45, queue:health every 15 minutes, library:accrue-fines 02:00, audit:prune 02:15, payments:reconcile hourly :15, sms:dispatch-scheduled every minute, sanctum:prune-expired --hours=24 02:30, pdf-exports:prune 02:40, reports:run-scheduled 02:45
 C:\xampp\php\php.exe artisan pdf-exports:prune --dry-run
@@ -700,6 +711,14 @@ uploads the selected format (XLSX attachment/off-site file plus `.sha256` sideca
 the default for omitted/legacy payloads. Structural tests exist (`CustomReportBuilderTest`
 6/370, `ReportDeliveryTest` 4/152), but manual Excel/LibreOffice/Google Sheets/PDF/HTML
 review and live SMTP/off-site/queue-worker verification remain outstanding (K-68). Manual
+pass 72 additional custom-report source check: in the builder confirm Library circulation,
+Staff attendance and Staff leave appear with accessible title/loan-status, staff/attendance-
+status and leave-type/leave-status selectors plus the shared date-range row; save each type
+with school-scoped filters, preview and export/snapshot, and confirm only that school's
+library/staff/leave rows appear (cross-school filter IDs are rejected with validation
+errors). Automated tests cover filters/rows/columns/tenant isolation and reuse the existing
+export structure checks (`CustomReportBuilderTest` 7/488), while manual spreadsheet/PDF/HTML
+review and live delivery verification remain K-67/K-68. Manual
 WCAG/PDF audits (K-61/K-40) and live provider credentials remain outstanding.
 
 CI: `.github/workflows/ci.yml` runs four PHP 8.3 jobs on push to main/master, pull request
@@ -710,11 +729,13 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 `DB_CONNECTION=mariadb`, database/user `iems`), `lint` (`vendor/bin/pint --test --format
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
-runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified feature pass is
-pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four
-jobs including MariaDB 10.11 (local suite **420 passed / 13396 assertions** across 73 classes
-on SQLite with migration 36 `report_definitions.snapshot_format`; 36 migrations, 99 tables,
-158 Blade views). Pass 70 was verified in CI run `52836667699` on commit `e1666d3` (code
+runs on GitHub for `https://github.com/astawus/astu` (`main`); latest completed verified
+feature pass is pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`)
+passed all four jobs including MariaDB 10.11 (local suite **420 passed / 13396 assertions**
+across 73 classes on SQLite with migration 36 `report_definitions.snapshot_format`; 36
+migrations, 99 tables, 158 Blade views). Pass 72 is locally verified at **421 passed /
+13520 assertions** across 73 classes on SQLite (no schema change; still 36 migrations, 99
+tables, 158 Blade views) and its CI verification is pending. Pass 70 was verified in CI run `52836667699` on commit `e1666d3` (code
 commit `cadfbff`), all four jobs including MariaDB 10.11 (local suite **418 passed / 13298
 assertions** across 73 classes on SQLite; 35 migrations, 99 tables, 158 Blade views). Pass 69
 was verified in CI run `52752073745` on commit `5df1723` (pass 69 docs/CI verification; pass

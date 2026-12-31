@@ -1011,8 +1011,9 @@ flowchart TD
 
 `ReportDefinition` stores school-scoped saved definitions (`reports.view` for list/preview,
 `reports.export` for CSV export and snapshot download, `reports.custom` for create/edit/delete
-and manual snapshots) with `type` in `students|attendance|finance|results`, validated JSON
-filters, `schedule` in `none|daily|weekly|monthly`, and snapshot state
+and manual snapshots) with `type` in `students|attendance|finance|results|library|staff_attendance|staff_leave`
+(pass 72 adds the last three sources), validated JSON filters, `schedule` in
+`none|daily|weekly|monthly`, and snapshot state
 (`last_run_at`, `last_status`, `last_row_count`, `last_error`). `ReportBuilderService`
 validates school-scoped reference IDs and type-specific filters, normalizes allowed keys,
 builds filter descriptions/options, returns dry-run previews (first 25 rows plus total, no
@@ -1862,3 +1863,66 @@ flowchart TD
   clean; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/
   Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker verification of formatted
   snapshot delivery remain outstanding (K-68).
+
+## 50. Additional custom report data sources flow (pass 72)
+
+```mermaid
+flowchart TD
+    A[/reports/custom builder form] --> B{Report type}
+    B -- library --> C[Library title select + Loan status select + shared date range]
+    B -- staff_attendance --> D[Staff select + Attendance status select + shared date range]
+    B -- staff_leave --> E[Staff select + Leave type select + Leave status select + shared date range]
+    B -- students/attendance/finance/results --> F[Existing form controls unchanged]
+    C --> G[POST/PUT /reports/custom - reports.custom]
+    D --> G
+    E --> G
+    F --> G
+    G --> H{Type-specific filterRules}
+    H -- disallowed key --> I[Drop key from stored JSON filters]
+    H -- academic_year_id/grade_level_id/section_id --> J[Allowed only for students/attendance/finance/results]
+    H -- library ID/status --> K[School-scoped library_titles + loan_status in borrowed|returned|lost]
+    H -- staff ID/attendance status --> L[School-scoped staff + present|late|half_day|on_leave|absent]
+    H -- staff leave type/status --> M[School-scoped staff + leave type/status values]
+    H -- date range --> N{date_from and date_to}
+    N -- date_to < date_from --> O[422 validation error]
+    N -- valid --> P[Inclusive dates; leave overlaps end_date >= date_from and start_date <= date_to]
+    I --> Q[normalizeFilters keeps library_title_id/staff_id as integers]
+    K --> Q
+    L --> Q
+    M --> Q
+    J --> Q
+    P --> Q
+    Q --> R[filterOptions loads school-scoped libraryTitles and staff]
+    R --> S[Preview / CSV / XLSX / PDF / HTML export / snapshot / scheduled delivery]
+    S --> T{Selected type query}
+    T -- library --> U[School-scoped loans + same-school student/copy/title; columns Student number, Student, Title, Barcode, Borrowed, Due, Returned, Status, Fine, Renewals, Accrued fine days]
+    T -- staff_attendance --> V[School-scoped records + same-school staff; columns Date, Employee number, Staff, Department, Position, Status, Remarks]
+    T -- staff_leave --> W[School-scoped records + same-school staff/approver; columns Employee number, Staff, Department, Leave type, Start date, End date, Days, Status, Reason, Approved by]
+```
+
+- `App\Models\ReportDefinition::TYPES` adds `library` (Library circulation),
+  `staff_attendance` (Staff attendance) and `staff_leave` (Staff leave) beside the existing
+  `students`, `attendance`, `finance` and `results` types with no schema migration.
+- `ReportBuilderService` adds `LOAN_STATUSES`, `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`,
+  `LEAVE_STATUSES` and `DATE_RANGE_TYPES`; `FILTER_KEYS` adds the new type-specific keys;
+  `filterRules()` applies shared academic-year/grade/section and date-range validation only
+  where allowed, validates school-scoped `library_titles`/`staff` IDs and status/type values,
+  and enforces `date_to >= date_from`; `normalizeFilters()` keeps the new IDs as integers;
+  `filterOptions()` adds school-scoped `libraryTitles` and `staff`; `describeFilters()` adds
+  human-readable lines; new school-scoped queries/columns/rows cover loans, staff attendance
+  and staff leave (leave days use `days()` and date filtering matches overlapping records).
+- `ReportDefinitionController` passes the new option maps; `resources/views/reports/custom/index.blade.php`
+  moves date-range inputs into a shared labelled row and adds accessible library/staff
+  selectors plus updated subtitle/help text. All existing preview/export/snapshot/delivery
+  paths reuse the new rows/columns; cross-school IDs fail validation (422) and foreign
+  definitions remain 404.
+- `CustomReportBuilderTest` extended to **7 tests / 488 assertions** (new pass 72 test **1
+  test / 118 assertions**); full suite **421 tests / 13520 assertions** across 73 classes;
+  410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations (33
+  application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81
+  controllers, 89 permissions, 17 roles and 10 schedules unchanged; no route/permission/
+  role/schedule/migration/dependency/config/env or API v1/OpenAPI/SDK change (still 55
+  operations), no JS/assets changed. `pint --dirty --format agent`, `view:cache`/`view:clear`
+  and `git diff --check` clean; pass 72 is locally verified with CI verification pending;
+  manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
+  verification remain outstanding (K-67/K-68).

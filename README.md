@@ -9,7 +9,8 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**420 tests / 13396 assertions**, 73 classes locally on SQLite; pass 71 CI run
+> passes (**421 tests / 13520 assertions**, 73 classes locally on SQLite; pass 72 is
+> locally verified and latest completed CI pass 71 run
 > `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run
 > `52836667699` on `e1666d3` (code commit `cadfbff`) passed all four jobs including
 > MariaDB 10.11; pass 69 CI run `52752073745` on `5df1723` (code commit `4f96dac`) passed
@@ -117,7 +118,8 @@ absence SMS and email templates, the student number format and an audit row.
   reused by phone, the first guardian stays primary, phone verification is not bypassed);
   temporary uploads are private to the school and uploading user and the batch is audited.
 - Custom report builder (`/reports/custom`, pass 49) with opt-in scheduled delivery (pass 50):
-  saved school-scoped definitions for students, attendance, finance and results with validated
+  saved school-scoped definitions for students, attendance, finance, results, library
+  circulation, staff attendance and staff leave (pass 72) with validated
   type-specific filters, dry-run previews (first 25 rows plus total count, no writes), filtered
   streaming CSV exports and local CSV snapshots stored under
   `reports/{schoolId}/definition-{id}.csv` (manual snapshots remain local only). `reports.view`
@@ -140,7 +142,11 @@ absence SMS and email templates, the student number format and an audit row.
   snapshots are stored at `reports/{schoolId}/definition-{id}.{ext}`, downloads and scheduled
   email/off-site artifacts use format-specific extensions, MIME types and `.sha256` sidecars,
   changing the format clears the stale snapshot and delivery state, omitted/legacy payloads
-  fall back to CSV, and CSV defaults remain unchanged.
+  fall back to CSV, and CSV defaults remain unchanged. Pass 72 adds library circulation
+  (loans by title/status/borrowed date, fine/renewal/accrued-day columns), staff attendance
+  (staff/status/date filters with department/position/remarks) and staff leave (staff/type/
+  status/overlapping date range with inclusive days and approver) sources, all school-scoped
+  and compatible with existing preview/export/snapshot/delivery paths.
 - File upload safety (F-38, pass 18; archive entry scanning pass 31): named profiles enforce
   allow-listed extensions, size limits, safe filenames, content signatures and UUID storage;
   the built-in scanner rejects EICAR/script payloads, decompresses and scans ZIP/Office Open
@@ -501,7 +507,8 @@ absence SMS and email templates, the student number format and an audit row.
   (35 migrations, 99 tables, 84 models, 38 factories); pass 71 adds
   `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adding
   `report_definitions.snapshot_format` (`string(10)`, default `csv`; migrations now 36 = 33
-  application + 3 framework, 99 tables, 84 models, 38 factories). Pass 27 adds
+  application + 3 framework, 99 tables, 84 models, 38 factories); pass 72 makes no schema
+  change (36 migrations, 99 tables, 84 models, 38 factories). Pass 27 adds
   nine composite query-path indexes for aggregate, report, list and audit filters with schema
   coverage tests. Pass 28 revokes the target user's
   database sessions, remember token and Sanctum API tokens on admin password resets, admin
@@ -806,7 +813,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50440431297` with `tests` 198/3492, commit `a653a02`; previous pass 19 run
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
-  **420 tests / 13396 assertions** across 73 classes covering tenancy, RBAC, two-factor
+  **421 tests / 13520 assertions** across 73 classes covering tenancy, RBAC, two-factor
   authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
@@ -845,7 +852,9 @@ absence SMS and email templates, the student number format and an audit row.
   filters, empty states and permission/tenant/unknown-format guards (pass 70), configurable
   custom-report snapshot/scheduled-delivery formats (CSV/XLSX/PDF/HTML), format-change
   invalidation, format-specific download/attachment names and MIME types and off-site
-  `.sha256` sidecars (pass 71), file upload safety and
+  `.sha256` sidecars (pass 71), additional custom-report library circulation, staff attendance
+  and staff leave sources with school-scoped filters, columns, rows, snapshots and tenant
+  guards (pass 72), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -933,13 +942,16 @@ absence SMS and email templates, the student number format and an audit row.
   Google Sheets workbook review plus PDF/HTML visual/accessibility review remains outstanding
   (K-67); pass 71 snapshot and scheduled-delivery XLSX/PDF/HTML artifacts are also structurally
   tested only, with manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
-  SMTP/off-site/queue-worker delivery verification remaining outstanding (K-68). Only the local-only
+  SMTP/off-site/queue-worker delivery verification remaining outstanding (K-68); pass 72's
+  additional report sources are covered by automated filter/row/tenant tests and reuse the
+  same structural export checks. Only the local-only
   `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` supply sample school data
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
-  runs on GitHub in `astawus/astu` and passes all jobs (latest verified feature pass is pass
-  71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`), all four jobs
-  including MariaDB 10.11, local suite 420/13396 across 73 classes; pass 70 verified in CI
+  runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
+  pass is pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`), all four
+  jobs including MariaDB 10.11, local suite 420/13396 across 73 classes; pass 72 is locally
+  verified at 421/13520 across 73 classes pending its CI run; pass 70 verified in CI
   run `52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including
   MariaDB 10.11, local suite 418/13298 across 73 classes; pass 69 verified in CI run
   `52752073745` on commit `5df1723` (code commit `4f96dac`), all four jobs including

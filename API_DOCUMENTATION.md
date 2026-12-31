@@ -98,6 +98,22 @@ role, schedule, dependency, config/env or JS/asset change. `CustomReportBuilderT
 (new 1/78) and `ReportDeliveryTest` 4/152 (new 1/19); full local suite 420 tests / 13396
 assertions across 73 classes; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11.
 
+Pass 72 adds three custom-report data sources beside the existing `students`, `attendance`,
+`finance` and `results` types: `library` (library circulation loans), `staff_attendance`
+and `staff_leave`. It adds no route, API v1/OpenAPI/SDK operation (still 55), permission,
+role, schedule, migration, dependency, config/env or JS/asset change (410 routes unchanged;
+36 migrations = 33 application + 3 framework, 99 tables, 84 models, 38 factories, 158 Blade
+views, 81 controllers, 89 permissions, 17 roles, 10 schedules unchanged). `ReportDefinition::TYPES`
+exposes the new labels; school-scoped filter rules validate `library_title_id`/`loan_status`
+and `date_from`/`date_to` for library loans, `staff_id`/`staff_attendance_status` and dates
+for staff attendance, and `staff_id`/`leave_type`/`leave_status` and dates for staff leave
+(leave date ranges match overlapping records); cross-school IDs fail validation (422) and
+foreign definitions still return 404. The builder form adds accessible selectors for the
+new filters and moves date-range inputs to a shared row. Preview/CSV/XLSX/PDF/HTML export,
+local snapshots and scheduled delivery all reuse the existing paths for the new columns/rows.
+`CustomReportBuilderTest` is now **7 tests / 488 assertions** (new pass 72 test **1 test / 118
+assertions**); full local suite **421 tests / 13520 assertions** across 73 classes.
+
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
 `POST /payments/callback/{provider}`) and the CSP violation report collector
@@ -978,7 +994,7 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET | `/analytics/monitoring` | `analytics.monitoring` | analytics.view (pass 62: educational M&E dashboard evaluating the 18 built-in indicators by school/academic year/term/grade/section/subject with configurable school definitions, registration trend, threshold statuses and honest no-data states; accessible Chart.js charts/data tables; throttled `analytics`: 20/min) |
 | GET | `/reports` | `reports.index` | reports.view |
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
-| GET/POST/PUT/DELETE | `/reports/custom…` | `reports.custom.index/store/update/destroy` | reports.view (index/preview) / reports.custom (manage; pass 49 saved school-scoped definitions with type-specific filters and schedule) |
+| GET/POST/PUT/DELETE | `/reports/custom…` | `reports.custom.index/store/update/destroy` | reports.view (index/preview) / reports.custom (manage; pass 49 saved school-scoped definitions with type-specific filters and schedule; pass 72 adds library circulation, staff attendance and staff leave sources with school-scoped title/staff/status/type/date filters) |
 | GET | `/reports/custom/{definition}/preview` | `reports.custom.preview` | reports.view (dry-run first 25 rows + total, no writes; pass 70 adds XLSX/PDF/HTML export options alongside CSV) |
 | GET | `/reports/custom/{definition}/export` | `reports.custom.export` | reports.export + `throttle:exports`; pass 70 accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats 404): streamed CSV (unchanged), XLSX via `XlsxWriterService`, PDF via DomPDF A4 landscape or standalone HTML attachment from the shared print-friendly template; snapshots and scheduled delivery remain CSV-only in pass 70 (pass 71 makes their per-definition format configurable) |
 | POST/GET | `/reports/custom/{definition}/snapshot`, `/reports/custom/{definition}/snapshot/download` | `reports.custom.snapshot`, `reports.custom.snapshot.download` | reports.export (manual local snapshot generation and download; pass 50 adds opt-in delivery settings; pass 71 generates/downloads the definition's configured `snapshot_format` CSV/XLSX/PDF/HTML with matching extension/MIME and stores it under `reports/{school_id}/definition-{id}.{ext}`, CSV default) |
@@ -1460,6 +1476,37 @@ classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:
 `git diff --check` clean; no JS/assets changed; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
 SMTP/off-site/queue-worker verification of formatted snapshot delivery remain outstanding
 (K-68).
+
+Pass 72 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role, schedule,
+migration, dependency or config/env change (still 55 operations, 89 permissions / 17 roles,
+410 routes = 352 web + 55 API v1 + 2 callbacks + 1 CSP report, 36 migrations = 33
+application + 3 framework, 99 tables, 84 models, 38 factories, 158 Blade views, 81
+controllers, 10 schedules). `ReportDefinition::TYPES` adds `library` (Library circulation),
+`staff_attendance` (Staff attendance) and `staff_leave` (Staff leave).
+`ReportBuilderService` adds `LOAN_STATUSES`, `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`,
+`LEAVE_STATUSES` and `DATE_RANGE_TYPES`; `FILTER_KEYS` adds library
+(`library_title_id`, `loan_status`, `date_from`, `date_to`), staff attendance (`staff_id`,
+`staff_attendance_status`, `date_from`, `date_to`) and staff leave (`staff_id`,
+`leave_type`, `leave_status`, `date_from`, `date_to`); `filterRules()` applies shared
+academic-year/grade/section and date-range validation only where allowed, validates
+school-scoped `library_titles`/`staff` IDs plus status/type values, and keeps `date_to >=
+date_from`; `normalizeFilters()` keeps the new IDs as integers; `filterOptions()` adds
+school-scoped `libraryTitles` and `staff`; `describeFilters()` adds human labels. New
+queries/columns/rows cover school-scoped library loans (student number/name, title,
+barcode, borrowed/due/returned dates, status, fine, renewals, accrued fine days; title,
+loan status and inclusive borrowed date range filters), staff attendance (date, employee
+number, name, department, position, status, remarks; staff, status and inclusive date
+range filters) and staff leave (employee number, name, department, leave type, start/end
+dates, inclusive days, status, reason, approved by; staff, leave type, status and overlap
+date filters where `end_date >= date_from` and `start_date <= date_to`).
+`ReportDefinitionController` passes the new option maps; `resources/views/reports/custom/index.blade.php`
+moves date-range inputs into a shared labelled row and adds accessible library/staff
+selectors plus updated help text. `CustomReportBuilderTest` extended to **7 tests / 488
+assertions** (new pass 72 test **1 test / 118 assertions**); full local suite **421 tests /
+13520 assertions** across 73 classes on SQLite; `vendor/bin/pint --dirty --format agent`,
+`view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed; pass 72 is
+locally verified and CI verification is pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+review and live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 
 ## 9. Webhooks and callbacks
 

@@ -121,8 +121,8 @@ The High items below are blocked external integrations, not regressions.
   84 models and 38 factories, and summarises framework tables including Sanctum
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (420 tests / 13396 assertions / 73 test classes at last local
-  verification on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  should match it (421 tests / 13520 assertions / 73 test classes at last local
+  verification on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 is locally verified with CI verification pending; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
   `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
@@ -1449,6 +1449,32 @@ The High items below are blocked external integrations, not regressions.
   Sheets/PDF/HTML review plus live SMTP/off-site/queue-worker verification remain
   outstanding (K-68); manual WCAG/PDF audits (K-61/K-40), live provider credentials
   (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain outstanding.
+
+- Feature pass 72 (2026-12-31) added additional custom-report data sources for library
+  circulation, staff attendance and staff leave: `ReportDefinition::TYPES` adds `library`,
+  `staff_attendance` and `staff_leave`; `ReportBuilderService` adds status/type/date-range
+  constants and type-specific school-scoped filter keys/rules (library title/loan status and
+  borrowed date range; staff/staff-attendance status and date range; staff/leave type/leave
+  status and overlapping leave date range), integer normalization, school-scoped
+  `libraryTitles`/`staff` filter options, filter descriptions and queries/columns/rows for
+  loans (student number/name, title, barcode, borrowed/due/returned dates, status, fine,
+  renewals, accrued fine days), staff attendance (date, employee number, name, department,
+  position, status, remarks) and staff leave (employee number, name, department, leave type,
+  start/end dates, inclusive days, status, reason, approved by). The builder view adds
+  accessible selectors and a shared date-range row; all existing preview/export/snapshot/
+  delivery paths work with the new sources. `CustomReportBuilderTest` extended to **7 tests
+  / 488 assertions** (new pass 72 test **1 test / 118 assertions**); full local suite **421
+  tests / 13520 assertions** across 73 classes on SQLite; 410 routes (352 web + 55 API v1 +
+  2 callbacks + 1 CSP report), 36 migrations (33 application + 3 framework), 99 tables, 84
+  models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+  schedules unchanged; no route/permission/role/schedule/migration/dependency/config/env or
+  API v1/OpenAPI/SDK change (still 55 operations) and no JS/assets changed.
+  `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
+  clean; pass 72 is locally verified with CI verification pending. Limits: the new sources
+  reuse the existing export/snapshot/delivery paths and share K-67/K-68 manual
+  spreadsheet/PDF/HTML review and live delivery verification limits; manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

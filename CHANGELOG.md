@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 72 (2026-12-31)
+
+### Added
+
+- **Additional custom-report data sources: library circulation, staff attendance and staff leave (pass 72)**:
+  - `App\Models\ReportDefinition::TYPES` adds `library` (Library circulation), `staff_attendance` (Staff attendance) and `staff_leave` (Staff leave) beside the existing `students`, `attendance`, `finance` and `results` types; no schema migration is needed (`report_definitions.type` and `filters` already store the type and filter JSON).
+  - `App\Services\ReportBuilderService` adds status/type constants (`LOAN_STATUSES`, `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`, `LEAVE_STATUSES`, `DATE_RANGE_TYPES`), allowed filter keys for the new sources (`library`: `library_title_id`, `loan_status`, `date_from`, `date_to`; `staff_attendance`: `staff_id`, `staff_attendance_status`, `date_from`, `date_to`; `staff_leave`: `staff_id`, `leave_type`, `leave_status`, `date_from`, `date_to`), and generalises `filterRules()` so shared academic-year/grade/section and date-range validation is applied only to types that allow those keys. New school-scoped validation rules cover `library_titles`, `staff`, loan status, staff attendance status, leave type/status and `date_to >= date_from`; `normalizeFilters()` keeps new ID filters as integers; `filterOptions()` adds school-scoped `libraryTitles` and `staff` lists.
+  - New report queries/columns/rows: library circulation loans join school-scoped student and copy/title (student number/name, title, barcode, borrowed/due/returned dates, status, fine, renewals, accrued fine days; filters by title, loan status and inclusive borrowed date range); staff attendance records join staff (date, employee number, name, department, position, status, remarks; filters by staff, attendance status and inclusive date range); staff leave records join staff and approver (employee number/name, department, leave type, start/end dates, inclusive days, status, reason, approved by; filters by staff, leave type, status and overlapping date range where `end_date >= date_from` and `start_date <= date_to`). `describeFilters()` adds human labels for the new filters, and all existing preview/CSV/XLSX/PDF/HTML/snapshot/scheduled-delivery paths work with the new sources.
+  - `ReportDefinitionController` passes the new status/type option maps to the builder view; `resources/views/reports/custom/index.blade.php` moves the date-range inputs into a shared labelled row (applies to attendance, library, staff attendance and staff leave), adds library title/loan status and staff member/staff attendance status/leave type/leave status selectors with accessible labels, and updates the page subtitle/help text. No new routes, permissions, roles, schedules, migrations, dependencies, config/env keys, view files or API v1/OpenAPI/SDK operations; no JS/assets changed.
+
+### Tests
+
+- Extended `tests/Feature/CustomReportBuilderTest.php` to **7 tests / 488 assertions** (new Pass 72 test **1 test / 118 assertions**) covering new report type/filter options and school-scoped option lists, invalid status/type/cross-school filter rejection, library circulation filtering/columns/rows/HTML snapshot/invalidation/tenant isolation, staff attendance date range/staff/status filters and tenant scoping, staff leave type/status/overlap filters/days/approver display, and cross-school preview/export guards.
+- Full suite **421 tests / 13520 assertions** across 73 classes; 410 non-vendor routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations (33 application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers; 89 permissions, 17 roles and 10 schedules unchanged; no dependency/config/env/API v1/OpenAPI/SDK change and no JS/assets changed. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean.
+
 ## [Unreleased] - feature pass 71 (2026-12-31)
 
 ### Added

@@ -1085,6 +1085,32 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > review and live SMTP/off-site/queue-worker verification of formatted snapshot delivery
 > remain outstanding (K-68).
 >
+> Feature pass 72 (2026-12-31) added additional custom-report data sources for library
+> circulation, staff attendance and staff leave. `ReportDefinition::TYPES` adds `library`
+> (Library circulation), `staff_attendance` (Staff attendance) and `staff_leave` (Staff
+> leave); `ReportBuilderService` adds loan/staff-attendance/leave-type/leave-status and
+> date-range constants, type-specific school-scoped filter keys/rules (including
+> school-scoped `library_titles`/`staff` validation, `date_to >= date_from`, overlapping
+> leave date range), integer normalization, school-scoped `libraryTitles`/`staff` filter
+> options, human-readable filter descriptions, and queries/columns/rows for library loans
+> (student number/name, title, barcode, borrowed/due/returned dates, status, fine,
+> renewals, accrued fine days), staff attendance (date, employee number, name, department,
+> position, status, remarks) and staff leave (employee number, name, department, leave
+> type, start/end dates, inclusive days, status, reason, approved by). The custom report
+> builder view moves date-range inputs into a shared labelled row and adds accessible
+> library title/loan status and staff/attendance-status/leave-type/leave-status selectors
+> with updated help text; preview/CSV/XLSX/PDF/HTML export, local snapshots and scheduled
+> delivery reuse existing paths. `CustomReportBuilderTest` extended to **7 tests / 488
+> assertions** (new pass 72 test **1 test / 118 assertions**); full suite **421 tests /
+> 13520 assertions** across 73 classes; 410 routes (352 web + 55 API v1 + 2 callbacks + 1
+> CSP report), 36 migrations (33 application + 3 framework), 99 tables, 84 models, 38
+> factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules
+> unchanged; no dependency/config/env/API v1/OpenAPI/SDK or JS/assets change.
+> `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
+> clean; pass 72 is locally verified with CI verification pending; manual
+> Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
+> verification remain outstanding (K-67/K-68).
+>
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
 > exports: local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder`
 > (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and
@@ -1428,7 +1454,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 55 routes (pass 63 adds `POST /api/v1/attendance/sync`), API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; pass 55 adds the zero-dependency browser SDK at `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, 55 operations after pass 63 adds `attendanceSync` as methods/`operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeout and login/logout token handling); pass 63 adds idempotent conflict-safe attendance sync; future work is a native mobile client and general offline authenticated sync (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Pass 55 delivers a PWA static-shell baseline (manifest/icons, all-layout metadata, static-only service worker and accessible offline fallback; API/authenticated HTML are never cached) plus a zero-dependency browser SDK (F-23). Pass 63 delivers attendance-only offline capture with conflict-safe idempotent sync: mark-page `localStorage` queue (`iems.attendance.queue.v1.<school>-<user>`) via `public/assets/attendance-offline.js`, revision-checked `POST /attendance/sync` and `POST /api/v1/attendance/sync` shared `AttendanceSyncService`, 409 conflicts (`session_locked`/`session_changed`/`roster_changed`/`idempotency_conflict`) with server session for resolution, replay of matching keys, retained conflict/failed entries with explicit discard, and revision/alert/audit handling. Remaining: native mobile wrapper, general offline authenticated data storage (the service worker still never caches API or authenticated HTML, so the mark page must already be open on the device), push notifications, and manual real-browser PWA/offline verification |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
-| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Pass 70 adds live XLSX/PDF/HTML custom-report export formats and pass 71 makes per-definition snapshot/scheduled-delivery formats configurable (`report_definitions.snapshot_format`, CSV default, XLSX/PDF/HTML selectable with format-specific storage/downloads/attachments/off-site `.sha256` sidecars; manual Excel/LibreOffice/PDF/HTML and live SMTP/off-site verification remain K-68). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and user-editable report/snapshot templates |
+| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Pass 70 adds live XLSX/PDF/HTML custom-report export formats and pass 71 makes per-definition snapshot/scheduled-delivery formats configurable (`report_definitions.snapshot_format`, CSV default, XLSX/PDF/HTML selectable with format-specific storage/downloads/attachments/off-site `.sha256` sidecars; manual Excel/LibreOffice/PDF/HTML and live SMTP/off-site verification remain K-68). Pass 72 adds library circulation, staff attendance and staff leave sources with school-scoped title/staff/status/type/date filters and school-scoped columns/rows. Remaining: WhatsApp delivery, further data sources, user-defined joins/groupings and user-editable report/snapshot templates |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
 | F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |
 | F-33 | Enhanced predictive analytics | Current OLS is a screening tool | Cross-validation, feature selection, per-subject models, explainability, clear disclaimers |
@@ -1497,6 +1523,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    configurable (CSV default, XLSX/PDF/HTML selectable, format-aware storage/download/email
    attachments/off-site checksums), and manual Excel/LibreOffice/Google Sheets/PDF/HTML
    review plus live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
+   Pass 72 adds library circulation, staff attendance and staff leave sources to the same
+   builder/export/snapshot/delivery paths with automated school-scoped filter/row/tenant
+   coverage; the manual review limits above still apply.
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

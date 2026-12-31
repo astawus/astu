@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-31 (feature pass 71 - custom report snapshot/delivery formats)
+Last updated: 2026-12-31 (feature pass 72 - additional custom report data sources)
 
 ## 1. Vision
 
@@ -174,6 +174,11 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (extension, MIME, body, `.sha256` sidecar), clears stale snapshot/delivery state on format
   change, preserves CSV defaults/legacy fallback, and leaves routes, permissions, roles,
   schedules, dependencies, config/env and API v1/OpenAPI/SDK operations unchanged.
+- Additional custom-report data sources (pass 72, section 3.60): the builder supports
+  library circulation loans (title/loan status/borrowed date filters), staff attendance
+  (staff/status/date filters) and staff leave (staff/leave type/status/overlapping date
+  filters) with school-scoped validation/options, formatted columns/rows and tenant guards,
+  reusing existing preview/export/snapshot/delivery paths.
 
 ### 3.5 Absence SMS
 
@@ -1253,7 +1258,8 @@ replaces disconnected spreadsheets and paper registers. The platform must:
 
 - New `report_definitions` table/migration (`2026_12_23_020656_create_report_definitions_table.php`)
   and `App\Models\ReportDefinition` model/factory: school-scoped `name` (trimmed, unique per
-  school), `type` in `students|attendance|finance|results`, JSON `filters`, `schedule` in
+  school), `type` in `students|attendance|finance|results|library|staff_attendance|staff_leave`
+  (pass 72 adds the last three sources), JSON `filters`, `schedule` in
   `none|daily|weekly|monthly`, snapshot state (`last_run_at`, `last_status` in
   `generated|failed`, `last_row_count`, `last_error`), `created_by`/`updated_by` user
   references, index `(school_id, schedule)` and `isDue()` using 1/7/30-day schedule
@@ -2351,6 +2357,55 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
   verification of formatted snapshot delivery remain outstanding (K-68).
 
+### 3.60 Additional custom-report data sources: library circulation, staff attendance and staff leave (pass 72)
+
+- `App\Models\ReportDefinition::TYPES` adds `library` (Library circulation),
+  `staff_attendance` (Staff attendance) and `staff_leave` (Staff leave) beside the existing
+  `students`, `attendance`, `finance` and `results` types; no schema migration is required.
+- `App\Services\ReportBuilderService` adds `LOAN_STATUSES` (`borrowed|returned|lost`),
+  `STAFF_ATTENDANCE_STATUSES` (`present|late|half_day|on_leave|absent`), `LEAVE_TYPES`
+  (`annual|sick|maternity|paternity|unpaid|study|other`), `LEAVE_STATUSES`
+  (`pending|approved|rejected|cancelled`) and `DATE_RANGE_TYPES`. `FILTER_KEYS` adds
+  `library` (`library_title_id`, `loan_status`, `date_from`, `date_to`),
+  `staff_attendance` (`staff_id`, `staff_attendance_status`, `date_from`, `date_to`) and
+  `staff_leave` (`staff_id`, `leave_type`, `leave_status`, `date_from`, `date_to`).
+  `filterRules()` applies academic-year/grade/section and date-range validation only to
+  types that allow those keys, validates school-scoped `library_titles`/`staff` IDs and
+  status/type values, and enforces `date_to >= date_from`; `normalizeFilters()` keeps the
+  new IDs as integers; `filterOptions()` adds school-scoped `libraryTitles` and `staff`;
+  `describeFilters()` adds human-readable lines for the new filters.
+- New school-scoped queries/columns/rows:
+  - Library circulation: loans with same-school student/copy/title (student number/name,
+    title, barcode, borrowed/due/returned dates, status, fine, renewals, accrued fine days)
+    filtered by title, loan status and inclusive borrowed `date_from`/`date_to`.
+  - Staff attendance: records with same-school staff (date, employee number, name,
+    department, position, status, remarks) filtered by staff, attendance status and
+    inclusive date range.
+  - Staff leave: records with same-school staff/approver (employee number, name, department,
+    leave type, start/end dates, inclusive days, status, reason, approved by) filtered by
+    staff, leave type, leave status and overlapping date range (`end_date >= date_from` and
+    `start_date <= date_to`).
+- `ReportDefinitionController` passes the new option maps to the builder view;
+  `resources/views/reports/custom/index.blade.php` moves date-range inputs into a shared
+  labelled row and adds accessible library title/loan status and staff/attendance status/
+  leave type/leave status selectors with updated subtitle/help text. All existing
+  preview/CSV/XLSX/PDF/HTML export/local-snapshot/scheduled-delivery paths work with the
+  new sources.
+- `tests/Feature/CustomReportBuilderTest.php` extended to **7 tests / 488 assertions** (new
+  pass 72 test **1 test / 118 assertions**) covering new type/filter options and
+  school-scoped option lists, invalid status/type/cross-school filter rejection, library
+  filtering/columns/rows/HTML snapshot/invalidation/tenant isolation, staff attendance
+  filters/rows and staff leave type/status/overlap/days/approver display plus cross-school
+  preview/export guards. Full suite **421 tests / 13520 assertions** across 73 classes;
+  **410 routes** (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations (33
+  application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81
+  controllers, 89 permissions, 17 roles and 10 schedules unchanged; no route/permission/
+  role/schedule/migration/dependency/config/env or API v1/OpenAPI/SDK change (still 55
+  operations), no JS/assets changed. `vendor/bin/pint --dirty --format agent`,
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 72 is locally verified with
+  CI verification pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
+  SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
+
 ## 4. Non-functional requirements
 
 | Area | Requirement |
@@ -2584,3 +2639,11 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     change; 410 routes and 158 Blade views unchanged, no permission/role/schedule/dependency/
     config/env or API v1 change (still 55 operations), manual spreadsheet/PDF/HTML review
     and live SMTP/off-site/queue-worker verification outstanding (K-68), and pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11.
+34. Additional custom-report data sources (pass 72) add library circulation, staff
+    attendance and staff leave report types with school-scoped title/staff/status/type/date
+    filters, formatted columns/rows, filter descriptions and tenant guards; existing
+    preview/export/snapshot/delivery paths are reused with no schema, route, permission,
+    role, schedule, dependency, config/env or API v1/OpenAPI/SDK change (still 55
+    operations); `CustomReportBuilderTest` 7/488, full suite 421/13520 across 73 classes,
+    locally verified with CI verification pending and the K-67/K-68 manual review limits
+    still applying.

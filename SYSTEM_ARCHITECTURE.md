@@ -49,7 +49,9 @@ live XLSX/PDF/HTML output formats to the existing custom report export route
 `XlsxWriterService` and a shared print-friendly PDF/HTML report template, and pass 71 makes
 per-definition snapshot and scheduled-delivery formats configurable (`report_definitions.
 snapshot_format`, CSV default with XLSX/PDF/HTML selectable) across snapshot storage/download/
-audits and email/off-site delivery; the service worker
+audits and email/off-site delivery, and pass 72 adds library circulation, staff attendance
+and staff leave sources to the custom report builder with school-scoped filters, columns,
+rows and tenant guards; the service worker
 still never caches API responses or authenticated HTML (cache `v2` precaches
 `assets/theme.js`).
 
@@ -95,13 +97,14 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
 | `database/factories` | 38 factories used by tests (pass 68 adds `PdfExportFactory` with `completed($path)`/`failed()` states) |
 | `resources/views` | Blade views grouped by module (incl. `platform/backups`, `emails/notification`, `sms/campaigns`, `students/import`, `students/guardians-import`, `exams/marks-import`, `reports/custom`, `notifications/index`, pass 53 `lms/packages` / exam paper panels, pass 58 expanded `portal/parent` child monitoring views, pass 59 `finance/exemptions/index` plus LMS policy/optional-pricing/report sections, pass 60 `analytics/students/{index,show}` plus `attendance/pdf/reports` with expanded attendance/platform report views, pass 61 expanded `analytics/index` plus `analytics/comparison`, `platform/reports/comparison` and `platform/reports/predictions`, pass 62 adds `analytics/monitoring`, shared `analytics/partials/monitoring-evaluation`, `indicators/definitions`, `indicators/partials/definition-fields` and `platform/reports/monitoring` plus updated analytics/indicators/platform report navigation, pass 64 wraps the grading-scale table in `academic/index`, nested per-exam detail in `results/student` and opts the weekly grid in `timetable/index` out with `data-no-mobile-table` so all non-PDF web tables are wrapped, and pass 65 adds `components/empty-state` and `partials/empty-illustration` with all 122 legacy empty-state blocks across 90 views migrated plus the school onboarding checklist card in `dashboard/school`, pass 66 adds bulk-action toolbars/checkboxes to `exams/show`, `attendance/mark` and `finance/invoices/index`, and pass 67 adds `partials/theme-init`/`partials/theme-toggle` to all 7 HTML layouts, theme-aware SVG chart classes in `portal/parent/results`, and fixes three public/error layout icon stylesheets to existing local `bootstrap-icons.min.css`, pass 68 adds `partials/pdf-exports` (PDF downloads panel included in `results/student`, `portal/parent/results` and `analytics/students/show`) and updates those views' PDF request forms, and pass 69 adds `results/pdf/roster.blade.php` plus `Export Excel`/`Export PDF` actions on `results/index`, and pass 70 adds `reports/custom/pdf/export.blade.php` (shared print-friendly PDF/HTML report template with metadata, scoped headers, empty state, `@page` margins, page-break protection and data-protection footer) plus accessible XLSX/PDF/HTML export options on `reports/custom/index` and `reports/custom/preview`, and pass 71 adds the `snapshot_format` selector/status and dynamic format labels to `reports/custom/index` and `reports/custom/preview` (no new view files); 158 Blade views) |
 | `public/vendor`, `public/assets` | Locally served Bootstrap, Icons, Chart.js, app CSS and delegated behavior JS (`public/assets/app.js`); pass 53 vendors MIT `h5p-standalone` 3.8.2 under `public/vendor/h5p-standalone` (self-hosted, no CDN) with `h5p-player.js`, `h5p-bridge.js`, `h5p-runtime.css`, `scorm-api.js` and `lms-package-player.js` under `public/assets`; pass 55 adds the browser SDK `public/assets/iems-api-client.js` and PWA static files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/*.png`) served without a build step; pass 63 adds `public/assets/attendance-offline.js` (mark-page localStorage queue plus conflict/failed retention and auto-flush) and updates the SDK to 55 operations; pass 64 enhances `public/assets/app.js` (`enhanceResponsiveTables`, `applyResponsiveTableLabels`, `tableHeaderLabels`, `scrollRegionLabel`, `syncScrollableRegions` on load/debounced resize) and `public/assets/app.css` (card-stacked rows below 768 px, visually hidden `thead`, touch-scroll/focus-visible fallback); pass 65 adds inline SVG empty-state/onboarding styles to `public/assets/app.css` and server-rendered `<x-empty-state>`/SVG Blade components with no build step; pass 66 enhances `public/assets/app.js` (`bulkSelection`, `selectedBulkInputs`, `selectedBulkRows`, `announceBulkStatus`, `updateBulkFormState`, `handleBulkAction`, scoped `data-mark-all` with change events, bulk change/input/click/init wiring) and `public/assets/app.css` (`.iems-bulk-toolbar` styles, no inline styles); pass 67 adds external CSP-safe `public/assets/theme.js` (early `data-bs-theme` bootstrap from `localStorage` key `iems.theme`/system `prefers-color-scheme`, live system/cross-tab sync, accessible toggle/meta sync, `iems:themechange` event, `window.IemsTheme` chart palette/refresh API), refactors `app.css` to light/dark custom properties with dark Bootstrap palette/legacy utility/white-panel exceptions/system-dark offline/print tokens and theme SVG chart classes, updates Chart.js views to `CHART_COLOR_TOKENS`, bumps `public/sw.js` cache to `v2` precaching `assets/theme.js`, and adds `color-scheme: light dark` to script-free `public/offline.html` |
-| `tests/Feature` | 73 test classes (420 tests / 13396 assertions; pass 71 extends `CustomReportBuilderTest` to 6/370 (new 1/78 covering snapshot format validation/default/CSV fallback, XLSX/PDF/HTML snapshot storage/download MIME/path/audit, format-change invalidation clearing snapshot and delivery state, update audit and omitted-format preservation) and `ReportDeliveryTest` to 4/152 (new 1/19 covering scheduled XLSX delivery attachment name/MIME/body, off-site XLSX upload plus `.sha256` sidecar and audit); pass 70 extends `CustomReportBuilderTest` to 5/292 (new 1/64 covering preview export links/permissions, all-format permission and cross-school 404s, unknown format 404, XLSX ZIP/XML/header/filter/school isolation, PDF content type/filename/`%PDF-`, standalone HTML attachment markup/filters/tenant isolation and empty PDF/HTML states) and updates `SecurityHeadersTest` (still 13 tests) to exclude `reports/custom/pdf/` from the CSP inline-style view scan; pass 69 adds `DemoSchoolSeedersTest` 2/90 (production guard, both schools' analytics/regression/comparison/M&E data and idempotency), `ResultRosterExportTest` 5/69 (filter links, XLSX ZIP/XML/content/school isolation/filtering/empty, PDF filtered/empty, permissions/404s) and extends `AttendanceAnalysisTest` to 8/183 for daily/weekly/monthly/custom PDF exports; pass 68 adds `PdfExportTest` 7/106 covering queueing/completion/download, permission/type/year guards, parent linked-child report-card-only queueing, delivery/download guards, failure cleanup/audits/job `failed()`, prune dry-run/removal/audit/schedule and rendered panel/forms; pass 67 adds `DarkModeTest` 5/229 and updates `AccessibilityTest` 18/2023 and `PwaBaselineTest` 5/99; pass 66 adds `BulkActionsTest` 4/73; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189 and `SecurityHeadersTest` 13/487) |
+| `tests/Feature` | 73 test classes (421 tests / 13520 assertions; pass 72 extends `CustomReportBuilderTest` to 7/488 (new 1/118 covering library circulation/staff attendance/staff leave sources, filters, columns/rows, snapshots, validation and tenant isolation); pass 71 extended `CustomReportBuilderTest` to 6/370 (new 1/78 covering snapshot format validation/default/CSV fallback, XLSX/PDF/HTML snapshot storage/download MIME/path/audit, format-change invalidation clearing snapshot and delivery state, update audit and omitted-format preservation) and `ReportDeliveryTest` to 4/152 (new 1/19 covering scheduled XLSX delivery attachment name/MIME/body, off-site XLSX upload plus `.sha256` sidecar and audit); pass 70 extends `CustomReportBuilderTest` to 5/292 (new 1/64 covering preview export links/permissions, all-format permission and cross-school 404s, unknown format 404, XLSX ZIP/XML/header/filter/school isolation, PDF content type/filename/`%PDF-`, standalone HTML attachment markup/filters/tenant isolation and empty PDF/HTML states) and updates `SecurityHeadersTest` (still 13 tests) to exclude `reports/custom/pdf/` from the CSP inline-style view scan; pass 69 adds `DemoSchoolSeedersTest` 2/90 (production guard, both schools' analytics/regression/comparison/M&E data and idempotency), `ResultRosterExportTest` 5/69 (filter links, XLSX ZIP/XML/content/school isolation/filtering/empty, PDF filtered/empty, permissions/404s) and extends `AttendanceAnalysisTest` to 8/183 for daily/weekly/monthly/custom PDF exports; pass 68 adds `PdfExportTest` 7/106 covering queueing/completion/download, permission/type/year guards, parent linked-child report-card-only queueing, delivery/download guards, failure cleanup/audits/job `failed()`, prune dry-run/removal/audit/schedule and rendered panel/forms; pass 67 adds `DarkModeTest` 5/229 and updates `AccessibilityTest` 18/2023 and `PwaBaselineTest` 5/99; pass 66 adds `BulkActionsTest` 4/73; pass 65 adds `OnboardingAndEmptyStatesTest` 4/267; pass 64 adds `ResponsiveTablesTest` 4/302; pass 63 adds `AttendanceOfflineSyncTest` 8/107 and updates `OpenApiSpecificationTest` 5/1831, `ClientSdkTest` 3/66 and `PwaBaselineTest` 5/94; pass 62 `MonitoringEvaluationTest` 5/260 and `IndicatorsAndAccountManagementTest` 3/97; `ComparativeAnalysisTest` 4/189 and `SecurityHeadersTest` 13/487) |
 | `.github/workflows/ci.yml` | CI workflow (pass 8; replaces `tests.yml`): PHP 8.3
   + SQLite test job, pass 46 MariaDB 10.11 `database` job (migrations, seeders, full suite),
   Pint lint job and static checks job; passing on GitHub
-  (`astawus/astu`; latest verified feature pass is pass 71, CI run `52901932091` on commit
+  (`astawus/astu`; latest completed verified feature pass is pass 71, CI run `52901932091` on commit
   `f1f98b0` (code commit `3e7c943`), all four jobs passed including MariaDB 10.11, local
-  suite 420/13396 across 73 classes; earlier pass 70 CI run `52836667699` on commit
+  suite 420/13396 across 73 classes; pass 72 is locally verified at 421/13520 across 73
+  classes with CI verification pending; earlier pass 70 CI run `52836667699` on commit
   `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11 with local
   suite 418/13298 across 73 classes; earlier pass 68 run `52098582400` on commit `9e41cd1`
   (code commit `96adee5`) passed all four jobs including MariaDB 10.11 with local SQLite
@@ -317,7 +320,7 @@ account can reach platform routes or platform-wide data.
 | `NotificationService` | In-app database notifications: linked student/guardian absence and payment-status notices, audience-targeted announcement notices, active-user/school checks and dedupe |
 | `ResultService` | Published marks, subject summaries, averages, grading scale, attendance rate, pass 26 grouped batch aggregates (`averagesForStudents`, `attendanceRatesForStudents`) with tenant scoping, and pass 69 `rosterRows()` transcript-preparation rows (published-result readiness counts and batched attendance rates) |
 | `XlsxWriterService` | Pass 69 dependency-free XLSX writer using PHP `ZipArchive`: single-sheet inline-string workbook with bold/frozen header row and downloadable HTTP response; reused in pass 70 for custom report XLSX exports and pass 71 for XLSX snapshots |
-| `ReportBuilderService` | Pass 49 saved school-scoped custom report definitions, type-specific validated filters, dry-run preview, streamed CSV exports and local snapshots; pass 70 adds `EXPORT_FORMATS` (`csv|xlsx|pdf|html`), format-aware `download()`, `exportRows()` lazy row generator and `documentData()` for PDF/HTML (CSV default, unknown formats 404); pass 71 adds `formatMeta()` and format-aware `generateSnapshot()`/`snapshotPath()`/`downloadSnapshot()` (`reports/{school_id}/definition-{id}.{ext}`, CSV default preserved, XLSX/PDF/HTML supported, non-CSV failure cleanup, `report.snapshot_generated` audit `format`) |
+| `ReportBuilderService` | Pass 49 saved school-scoped custom report definitions, type-specific validated filters, dry-run preview, streamed CSV exports and local snapshots; pass 70 adds `EXPORT_FORMATS` (`csv|xlsx|pdf|html`), format-aware `download()`, `exportRows()` lazy row generator and `documentData()` for PDF/HTML (CSV default, unknown formats 404); pass 71 adds `formatMeta()` and format-aware `generateSnapshot()`/`snapshotPath()`/`downloadSnapshot()` (`reports/{school_id}/definition-{id}.{ext}`, CSV default preserved, XLSX/PDF/HTML supported, non-CSV failure cleanup, `report.snapshot_generated` audit `format`); pass 72 adds `library`, `staff_attendance` and `staff_leave` sources with school-scoped title/loan-status, staff/attendance-status, staff/leave-type/leave-status and date-range/overlap filters, new status/type constants/options/descriptions and school-scoped columns/rows |
 | `ItemAnalysisService` | Classical test theory statistics from marks and responses |
 | `LmsAccessService` | LMS fee invoice creation, paid-course gate, idempotent enrolment |
 | `AikenExamImporter` | Pass 53 Aiken multiple-choice parser/importer: structured per-question/line errors, max 500 questions, transactional write-only-when-clean imports |
@@ -625,6 +628,44 @@ reports:run-scheduled (daily 02:45, withoutOverlapping)
   across 73 classes; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/
   LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker verification
   remain outstanding (K-68).
+
+## 7.8 Additional custom report data sources (pass 72)
+
+```
+/reports/custom builder form (reports.custom manage)
+  -> type select adds: library (Library circulation), staff_attendance, staff_leave
+  -> shared date range row (attendance, library, staff attendance, staff leave)
+  -> library title / loan status selectors
+  -> staff member, staff attendance status, leave type, leave status selectors
+  -> POST/PUT /reports/custom: type-specific filterRules() only apply allowed keys
+       library: library_title_id (school library_titles), loan_status, date_from/date_to
+       staff_attendance: staff_id (school staff), staff_attendance_status, date_from/date_to
+       staff_leave: staff_id, leave_type, leave_status, date_from/date_to (overlap)
+       date_to >= date_from when date_from is filled; disallowed keys dropped
+  -> normalizeFilters() keeps library_title_id/staff_id as integers
+  -> filterOptions() loads school-scoped libraryTitles and staff
+report rows (preview/CSV/XLSX/PDF/HTML/snapshot/scheduled delivery reuse existing paths)
+  -> library: school-scoped loans + same-school student and copy/title
+       columns: Student number, Student, Title, Barcode, Borrowed, Due, Returned, Status,
+                Fine, Renewals, Accrued fine days
+       filters: copy.library_title_id, loan status, borrowed_at date range
+  -> staff_attendance: school-scoped records + same-school staff
+       columns: Date, Employee number, Staff, Department, Position, Status, Remarks
+       filters: staff_id, status, date range
+  -> staff_leave: school-scoped records + same-school staff/approver
+       columns: Employee number, Staff, Department, Leave type, Start date, End date, Days,
+                Status, Reason, Approved by
+       filters: staff_id, type, status, end_date >= date_from and start_date <= date_to
+```
+
+- No migration, route, permission, role, schedule, dependency, config/env key, JS/CSS asset
+  or API v1/OpenAPI/SDK change (still 410 routes / 55 operations, 36 migrations = 33
+  application + 3 framework, 99 tables, 84 models, 38 factories, 158 Blade views, 81
+  controllers, 89 permissions, 17 roles, 10 schedules). `CustomReportBuilderTest` 7/488
+  (new 1/118), full suite 421/13520 across 73 classes; `pint`, `view:cache`/`view:clear` and
+  `git diff --check` clean; pass 72 is locally verified with CI verification pending; manual
+  spreadsheet/PDF/HTML review and live SMTP/off-site/queue-worker verification remain
+  outstanding (K-67/K-68).
 
 ## 8. Finance architecture
 
@@ -1197,7 +1238,8 @@ reports:run-scheduled (daily 02:45, withoutOverlapping)
 
   Pass 49 added the custom report builder with saved definitions and local snapshots:
   `ReportDefinition` (`report_definitions` migration `2026_12_23_020656`) stores school-scoped
-  unique names, `type` (`students|attendance|finance|results`), JSON filters, schedule
+  unique names, `type` (`students|attendance|finance|results|library|staff_attendance|staff_leave`;
+  pass 72 adds the last three report sources), JSON filters, schedule
   (`none|daily|weekly|monthly`), snapshot state (`last_run_at`, `last_status`, `last_row_count`,
   `last_error`), creator/updater references and a `(school_id, schedule)` index, with `isDue()`
   using 1/7/30-day intervals. `ReportBuilderService` validates school-scoped type-specific
@@ -1860,6 +1902,29 @@ reports:run-scheduled (daily 02:45, withoutOverlapping)
   change (still 55 operations), no JS/assets changed. `pint --dirty --format agent`,
   `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
   SMTP/off-site/queue-worker verification remain outstanding (K-68).
+
+  Pass 72 adds additional custom-report data sources: `ReportDefinition::TYPES` gains
+  `library` (Library circulation), `staff_attendance` (Staff attendance) and `staff_leave`
+  (Staff leave) with no migration. `ReportBuilderService` adds `LOAN_STATUSES`,
+  `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`, `LEAVE_STATUSES`, `DATE_RANGE_TYPES`,
+  type-specific school-scoped `FILTER_KEYS`/validation/options/descriptions and new
+  school-scoped queries/columns/rows for library loans (student/title/barcode/dates/status/
+  fine/renewals/accrued fine days; title, loan status and inclusive borrowed date range),
+  staff attendance (date/employee/name/department/position/status/remarks; staff, status and
+  inclusive date range) and staff leave (employee/name/department/leave type/start/end/
+  inclusive days/status/reason/approver; staff, leave type, status and overlapping date
+  range). `ReportDefinitionController` passes option maps; `reports/custom/index.blade.php`
+  moves date-range inputs to a shared labelled row and adds accessible library/staff
+  selectors/help text; existing preview/export/snapshot/delivery paths reuse the new rows.
+  `CustomReportBuilderTest` extended to **7 tests / 488 assertions** (new pass 72 test **1
+  test / 118 assertions**); full suite **421 tests / 13520 assertions** across 73 classes;
+  410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations, 99 tables, 84
+  models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+  schedules unchanged; no route/permission/role/schedule/migration/dependency/config/env or
+  API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed. `pint --dirty
+  --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 72 is locally
+  verified with CI verification pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+  review and live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 
 ## 12. Extension points
 
