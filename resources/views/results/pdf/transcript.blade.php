@@ -28,7 +28,12 @@
         .empty { color: #475569; font-size: 11px; }
         .signatures { margin-top: 40px; width: 100%; }
         .signatures td { width: 50%; padding-top: 30px; border-top: 1px solid #64748b; font-size: 9px; color: #475569; }
-        .header, .meta, h2.year, .signatures, .footer { page-break-inside: avoid; }
+        .rank-line { margin: 0 0 10px; font-size: 9px; color: #475569; }
+        .overall { width: 100%; border-collapse: collapse; margin-top: 18px; }
+        .overall td { width: 25%; padding: 7px; border: 1px solid #e3e8f0; text-align: center; }
+        .overall .value { font-size: 14px; font-weight: bold; color: #0f2b46; }
+        .overall .label { color: #475569; font-size: 8px; text-transform: uppercase; }
+        .header, .meta, h2.year, .overall, .signatures, .footer { page-break-inside: avoid; }
     </style>
 </head>
 <body>
@@ -81,9 +86,27 @@
                 </tr>
             </tfoot>
         </table>
+        <p class="rank-line">
+            Annual average out of 100: {{ $summary['average'] !== null ? number_format($summary['average'], 2) : '—' }}
+            &middot; Rank: {{ $row['rank']['rank'] !== null ? $row['rank']['rank'].' of '.$row['rank']['total'] : '—' }}
+        </p>
     @empty
         <p class="empty">No published results are recorded for this student.</p>
     @endforelse
+
+    @if ($annual->isNotEmpty())
+        <table class="overall">
+            <tr>
+                <td><div class="value">{{ number_format($overall['total_obtained'], 2) }}</div><div class="label">Cumulative obtained</div></td>
+                <td><div class="value">{{ number_format($overall['total_maximum'], 2) }}</div><div class="label">Cumulative maximum</div></td>
+                <td><div class="value">{{ $overall['average'] !== null ? number_format($overall['average'], 2) : '—' }}</div><div class="label">Cumulative average (/100)</div></td>
+                <td><div class="value">{{ $overall['rank'] !== null ? $overall['rank'].' of '.$overall['rank_total'] : '—' }}</div><div class="label">Cumulative rank</div></td>
+            </tr>
+        </table>
+        <p class="rank-line">
+            Cumulative averages and ranks include all published courses recorded for this student. Students with equal averages share a rank.
+        </p>
+    @endif
 
     <table class="signatures">
         <tr><td>Registrar signature</td><td class="text-right">Principal / school stamp</td></tr>

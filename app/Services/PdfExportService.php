@@ -110,6 +110,7 @@ class PdfExportService
             'year' => $year,
             'term' => $term,
             'summary' => $results->summary($student, $year?->id, $term?->id),
+            'rank' => $results->studentRank($student, $year?->id, $term?->id),
             'attendanceRate' => $results->attendanceRate($student, $year),
             'generatedAt' => now(),
         ];
@@ -130,12 +131,27 @@ class PdfExportService
         $annual = $years->map(fn (AcademicYear $year) => [
             'year' => $year,
             'summary' => $results->summary($student, $year->id),
+            'rank' => $results->studentRank($student, $year->id),
         ])->filter(fn ($row) => $row['summary']['rows'] !== [])->values();
+
+        $scale = $results->gradingScale((int) $student->school_id);
+        $totalObtained = (float) $annual->sum(fn (array $row) => (float) $row['summary']['total_obtained']);
+        $totalMaximum = (float) $annual->sum(fn (array $row) => (float) $row['summary']['total_maximum']);
+        $overallAverage = $totalMaximum > 0 ? round($totalObtained / $totalMaximum * 100, 2) : null;
+        $overallRank = $results->studentRank($student);
 
         return [
             'student' => $student,
             'school' => $student->school,
             'annual' => $annual,
+            'overall' => [
+                'total_obtained' => round($totalObtained, 2),
+                'total_maximum' => round($totalMaximum, 2),
+                'average' => $overallAverage,
+                'grade' => $overallAverage !== null ? $scale?->gradeFor($overallAverage) : null,
+                'rank' => $overallRank['rank'],
+                'rank_total' => $overallRank['total'],
+            ],
             'generatedAt' => now(),
         ];
     }

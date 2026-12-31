@@ -25,7 +25,7 @@
         table.results tfoot td { font-weight: bold; background: #f4f6fb; border-top: 2px solid #0f2b46; }
         .empty-cell { text-align: center; color: #475569; }
         .summary { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        .summary td { width: 25%; padding: 8px; border: 1px solid #e3e8f0; text-align: center; }
+        .summary td { width: 20%; padding: 8px; border: 1px solid #e3e8f0; text-align: center; }
         .summary .value { font-size: 16px; font-weight: bold; color: #0f2b46; }
         .summary .label { color: #475569; font-size: 9px; text-transform: uppercase; }
         .signatures { margin-top: 40px; width: 100%; }
@@ -109,15 +109,16 @@
 
     <table class="summary">
         <tr>
-            <td><div class="value">{{ $summary['average'] !== null ? number_format($summary['average'], 2).'%' : '—' }}</div><div class="label">Overall average</div></td>
+            <td><div class="value">{{ $summary['average'] !== null ? number_format($summary['average'], 2) : '—' }}</div><div class="label">Average (/100)</div></td>
             <td><div class="value">{{ $summary['grade']['grade'] ?? '—' }}</div><div class="label">Overall grade</div></td>
+            <td><div class="value">{{ $rank['rank'] !== null ? $rank['rank'].' / '.$rank['total'] : '—' }}</div><div class="label">Grade rank</div></td>
             <td><div class="value">{{ $attendanceRate !== null ? number_format($attendanceRate, 1).'%' : '—' }}</div><div class="label">Attendance</div></td>
             <td><div class="value">{{ count($summary['rows']) }}</div><div class="label">Subjects assessed</div></td>
         </tr>
     </table>
 
     <div class="note">
-        Grades are derived from the school's configured grading scale. Attendance is computed from recorded attendance registers for the academic year. Results include only examinations that have been approved and published.
+        Grades are derived from the school's configured grading scale. The average is calculated out of 100, and rank compares active students in the same grade with published results for the selected period (students with equal averages share a rank). Attendance is computed from recorded attendance registers for the academic year. Results include only examinations that have been approved and published.
     </div>
 
     <table class="signatures">

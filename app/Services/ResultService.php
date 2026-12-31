@@ -8,6 +8,7 @@ use App\Models\AttendanceRecord;
 use App\Models\ExamMark;
 use App\Models\GradingScale;
 use App\Models\Student;
+use App\Models\StudentEnrollment;
 use App\Support\TenantContext;
 use Illuminate\Support\Collection;
 
@@ -101,6 +102,118 @@ class ResultService
     public function averageFor(Student $student, ?int $academicYearId = null, ?int $academicTermId = null): ?float
     {
         return $this->averagesForStudents([$student->id], $academicYearId, $academicTermId)[(int) $student->id] ?? null;
+    }
+
+    /**
+     * Competition ranks (1, 1, 3) for averages keyed by student id.
+     *
+     * @param  array<int, float|null>  $averages
+     * @return array<int, array{rank: ?int, total: int}>
+     */
+    public function rankAverages(array $averages): array
+    {
+        $ranked = collect($averages)
+            ->filter(fn ($average) => $average !== null)
+            ->map(fn ($average) => (float) $average)
+            ->sortDesc();
+
+        $total = $ranked->count();
+        $ranks = [];
+        $position = 0;
+        $lastAverage = null;
+        $lastRank = 0;
+
+        foreach ($ranked as $id => $average) {
+            $position++;
+
+            if ($lastAverage !== null && abs($average - $lastAverage) < 0.00001) {
+                $rank = $lastRank;
+            } else {
+                $rank = $position;
+                $lastRank = $rank;
+                $lastAverage = $average;
+            }
+
+            $ranks[(int) $id] = ['rank' => $rank, 'total' => $total];
+        }
+
+        foreach ($averages as $id => $average) {
+            if ($average === null) {
+                $ranks[(int) $id] = ['rank' => null, 'total' => $total];
+            }
+        }
+
+        return $ranks;
+    }
+
+    /**
+     * Ranks for the given students based on published-result averages out of 100.
+     *
+     * @param  iterable<int, int>  $studentIds
+     * @return array<int, array{rank: ?int, total: int}>
+     */
+    public function ranksForStudents(iterable $studentIds, ?int $academicYearId = null, ?int $academicTermId = null): array
+    {
+        $ids = collect($studentIds)
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $averages = $this->averagesForStudents($ids->all(), $academicYearId, $academicTermId);
+        $map = [];
+
+        foreach ($ids as $id) {
+            $map[$id] = $averages[$id] ?? null;
+        }
+
+        return $this->rankAverages($map);
+    }
+
+    /**
+     * Rank and average for a student among active peers in the same school and grade.
+     *
+     * @return array{rank: ?int, total: int, average: ?float}
+     */
+    public function studentRank(Student $student, ?int $academicYearId = null, ?int $academicTermId = null): array
+    {
+        $gradeId = StudentEnrollment::withoutGlobalScopes()
+            ->where('student_id', $student->id)
+            ->when($academicYearId, fn ($query, $yearId) => $query->where('academic_year_id', $yearId))
+            ->orderByDesc('enrolled_on')
+            ->orderByDesc('id')
+            ->value('grade_level_id');
+
+        if (! $gradeId) {
+            $gradeId = $student->activeEnrollment?->grade_level_id;
+        }
+
+        $peerIds = Student::withoutGlobalScopes()
+            ->where('school_id', $student->school_id)
+            ->where('status', 'active')
+            ->when($gradeId, fn ($query, $id) => $query->whereHas('enrollments', function ($enrollmentQuery) use ($id, $academicYearId) {
+                $enrollmentQuery->where('grade_level_id', $id)
+                    ->when($academicYearId, fn ($yearQuery, $yearId) => $yearQuery->where('academic_year_id', $yearId));
+            }), fn ($query) => $query->whereKey($student->id))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->push((int) $student->id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $averages = $this->averagesForStudents($peerIds, $academicYearId, $academicTermId);
+        $rank = $this->rankAverages($averages)[(int) $student->id] ?? ['rank' => null, 'total' => 0];
+
+        return [
+            'rank' => $rank['rank'],
+            'total' => $rank['total'],
+            'average' => $averages[(int) $student->id] ?? null,
+        ];
     }
 
     /**
@@ -213,7 +326,7 @@ class ResultService
             $year,
         );
 
-        return $list->map(function (Student $student) use ($year, $term, $academicYearId, $academicTermId, $attendanceRates): array {
+        $rows = $list->map(function (Student $student) use ($year, $term, $academicYearId, $academicTermId, $attendanceRates): array {
             $summary = $this->summary($student, $academicYearId, $academicTermId);
             $assessments = array_sum(array_map(
                 fn (array $row): int => count($row['exams']),
@@ -237,12 +350,26 @@ class ResultService
                 'obtained' => $summary['total_obtained'],
                 'maximum' => $summary['total_maximum'],
                 'average' => $summary['average'],
+                'rank' => null,
+                'rank_total' => 0,
                 'grade_label' => $summary['grade']['grade'] ?? null,
                 'grade_remark' => $summary['grade']['remark'] ?? null,
                 'attendance_rate' => $attendanceRates[(int) $student->id] ?? null,
                 'transcript_ready' => $ready,
                 'transcript_status' => $ready ? 'Ready' : 'No published results',
             ];
+        });
+
+        $ranks = $this->rankAverages($rows->mapWithKeys(fn (array $row) => [
+            (int) $row['student_id'] => $row['average'],
+        ])->all());
+
+        return $rows->map(function (array $row) use ($ranks): array {
+            $rank = $ranks[(int) $row['student_id']] ?? ['rank' => null, 'total' => 0];
+            $row['rank'] = $rank['rank'];
+            $row['rank_total'] = $rank['total'];
+
+            return $row;
         })->all();
     }
 

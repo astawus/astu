@@ -75,7 +75,7 @@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col" class="text-end">Subjects</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Average</th><th scope="col">Grade</th><th scope="col" class="text-end"></th></tr>
+                <tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col" class="text-end">Subjects</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Average (/100)</th><th scope="col" class="text-end">Rank</th><th scope="col">Grade</th><th scope="col" class="text-end"></th></tr>
             </thead>
             <tbody>
                 @forelse ($students as $student)
@@ -90,6 +90,10 @@
                         <td class="text-end">{{ number_format((float) ($summary['total_obtained'] ?? 0), 2) }}</td>
                         <td class="text-end">{{ number_format((float) ($summary['total_maximum'] ?? 0), 2) }}</td>
                         <td class="text-end fw-semibold">{{ isset($summary['average']) && $summary['average'] !== null ? number_format($summary['average'], 2).'%' : '—' }}</td>
+                        <td class="text-end">
+                            @php($rank = $ranks[$student->id] ?? null)
+                            {{ $rank && $rank['rank'] !== null ? $rank['rank'].' / '.$rank['total'] : '—' }}
+                        </td>
                         <td>
                             @if (! empty($summary['grade']))
                                 <span class="badge-soft {{ $summary['average'] >= 50 ? 'green' : 'red' }}">{{ $summary['grade']['grade'] }}</span>
@@ -102,7 +106,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><x-empty-state icon="clipboard-x">No students match this filter.</x-empty-state></td></tr>
+                    <tr><td colspan="9"><x-empty-state icon="clipboard-x">No students match this filter.</x-empty-state></td></tr>
                 @endforelse
             </tbody>
         </table>

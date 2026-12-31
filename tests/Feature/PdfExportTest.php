@@ -14,6 +14,7 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\PdfExportService;
+use App\Services\ResultService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -160,6 +161,25 @@ class PdfExportTest extends TestCase
             ->get(route('pdf-exports.download', $transcript))
             ->assertOk()
             ->assertDownload('transcript-PDF-001.pdf');
+    }
+
+    public function test_report_card_and_transcript_data_include_rank_and_cumulative_average(): void
+    {
+        $data = $this->schoolWithStudent();
+        $student = $data['student'];
+        $results = app(ResultService::class);
+        $exports = app(PdfExportService::class);
+
+        $reportCard = $exports->reportCardData($student, $data['year'], $data['term'], $results);
+        $this->assertSame(1, $reportCard['rank']['rank']);
+        $this->assertSame(1, $reportCard['rank']['total']);
+        $this->assertSame(87.0, $reportCard['summary']['average']);
+
+        $transcript = $exports->transcriptData($student, $results);
+        $this->assertSame(1, $transcript['overall']['rank']);
+        $this->assertSame(1, $transcript['overall']['rank_total']);
+        $this->assertSame(87.0, $transcript['overall']['average']);
+        $this->assertSame(1, $transcript['annual']->first()['rank']['rank']);
     }
 
     public function test_staff_pdf_export_requests_require_results_permission_and_valid_type(): void
@@ -419,7 +439,7 @@ class PdfExportTest extends TestCase
         );
     }
 
-    public function test_results_pages_show_queued_pdf_downloads_panel_and_forms(): void
+    public function test_results_pages_show_direct_pdf_downloads_and_queued_panel(): void
     {
         $data = $this->schoolWithStudent();
         $admin = $data['admin'];
@@ -432,7 +452,8 @@ class PdfExportTest extends TestCase
             ->assertOk()
             ->assertSee('Report card PDF')
             ->assertSee('Transcript PDF')
-            ->assertSee(route('results.pdf-exports.store', $student), false)
+            ->assertSee(route('results.report-card', ['student' => $student, 'academic_year_id' => $data['year']->id]), false)
+            ->assertSee(route('results.transcript', $student), false)
             ->assertDontSee('PDF downloads');
 
         Queue::fake();
@@ -462,7 +483,7 @@ class PdfExportTest extends TestCase
             ->get(route('portal.parent.results', $student))
             ->assertOk()
             ->assertSee('Download report card (PDF)')
-            ->assertSee(route('portal.parent.pdf-exports.store', $student), false)
+            ->assertSee(route('portal.parent.report-card', ['student' => $student, 'academic_year_id' => $data['year']->id]), false)
             ->assertDontSee('PDF downloads');
 
         $this->actingAs($parentUser)

@@ -31,7 +31,9 @@ class ResultController extends Controller
         $terms = $yearId ? AcademicTerm::query()->where('academic_year_id', $yearId)->orderBy('sequence')->get() : collect();
         $termId = $request->integer('academic_term_id') ?: null;
 
-        $students = $this->filteredStudentsQuery($request)
+        $filteredQuery = $this->filteredStudentsQuery($request);
+        $rankedIds = (clone $filteredQuery)->pluck('id')->all();
+        $students = $filteredQuery
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->paginate(25)
@@ -40,9 +42,10 @@ class ResultController extends Controller
         $summaries = $students->getCollection()->mapWithKeys(fn (Student $student) => [
             $student->id => $results->summary($student, $yearId, $termId),
         ]);
+        $ranks = $results->ranksForStudents($rankedIds, $yearId, $termId);
 
         return view('results.index', compact(
-            'students', 'summaries', 'years', 'terms', 'yearId', 'termId',
+            'students', 'summaries', 'ranks', 'years', 'terms', 'yearId', 'termId',
         ) + [
             'grades' => GradeLevel::query()->orderBy('level')->get(),
             'sections' => Section::query()->with('gradeLevel')->orderBy('name')->get(),
@@ -97,7 +100,9 @@ class ResultController extends Controller
             'Subjects',
             'Obtained',
             'Maximum',
-            'Average (%)',
+            'Average (/100)',
+            'Rank',
+            'Ranked students',
             'Grade',
             'Attendance rate (%)',
             'Transcript readiness',
@@ -116,6 +121,8 @@ class ResultController extends Controller
             $row['obtained'],
             $row['maximum'],
             $row['average'],
+            $row['rank'],
+            $row['rank_total'],
             $row['grade_label'],
             $row['attendance_rate'],
             $row['transcript_status'],
@@ -207,6 +214,7 @@ class ResultController extends Controller
             'year' => $year,
             'terms' => $terms,
             'annual' => $results->summary($student, $yearId),
+            'rank' => $results->studentRank($student, $yearId),
             'termSummaries' => $termSummaries,
             'attendanceRate' => $results->attendanceRate($student, $year),
             'pdfExports' => $exports->recentFor($student, $request->user()),

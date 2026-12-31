@@ -67,6 +67,7 @@ class StudentPortalController extends Controller
             'year' => $year,
             'terms' => $terms,
             'annual' => $results->summary($student, $year?->id),
+            'rank' => $results->studentRank($student, $year?->id),
             'termSummaries' => $terms->mapWithKeys(fn (AcademicTerm $term) => [
                 $term->id => $results->summary($student, $year?->id, $term->id),
             ]),

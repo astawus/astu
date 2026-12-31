@@ -35,7 +35,10 @@
 </div>
 
 <div class="card mb-4">
-    <div class="card-header"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Published results — {{ $year?->name }}</div>
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i> Published results — {{ $year?->name }}</span>
+        <span class="badge-soft blue">Rank {{ $rank['rank'] !== null ? $rank['rank'].' of '.$rank['total'] : '—' }} · Average {{ $annual['average'] !== null ? number_format($annual['average'], 2).' / 100' : '—' }}</span>
+    </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead><tr><th scope="col">Subject</th><th scope="col" class="text-end">Obtained</th><th scope="col" class="text-end">Maximum</th><th scope="col" class="text-end">Percent</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>

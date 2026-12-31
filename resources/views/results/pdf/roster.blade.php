@@ -97,7 +97,8 @@
                 <th scope="col" class="num">Subjects</th>
                 <th scope="col" class="num">Obtained</th>
                 <th scope="col" class="num">Maximum</th>
-                <th scope="col" class="num">Average</th>
+                <th scope="col" class="num">Average (/100)</th>
+                <th scope="col" class="num">Rank</th>
                 <th scope="col">Grade</th>
                 <th scope="col" class="num">Attendance</th>
                 <th scope="col">Transcript readiness</th>
@@ -118,7 +119,8 @@
                     <td class="num">{{ $row['subjects'] }}</td>
                     <td class="num">{{ number_format((float) $row['obtained'], 2) }}</td>
                     <td class="num">{{ number_format((float) $row['maximum'], 2) }}</td>
-                    <td class="num">{{ $row['average'] !== null ? number_format((float) $row['average'], 2).'%' : '&ndash;' }}</td>
+                    <td class="num">{{ $row['average'] !== null ? number_format((float) $row['average'], 2) : '&ndash;' }}</td>
+                    <td class="num">{{ $row['rank'] !== null ? $row['rank'].' / '.$row['rank_total'] : '&ndash;' }}</td>
                     <td>{{ $row['grade_label'] ?? '&ndash;' }}</td>
                     <td class="num">{{ $row['attendance_rate'] !== null ? number_format((float) $row['attendance_rate'], 1).'%' : '&ndash;' }}</td>
                     <td>
@@ -126,13 +128,13 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="16" class="empty-cell">No active students match the selected filters.</td></tr>
+                <tr><td colspan="18" class="empty-cell">No active students match the selected filters.</td></tr>
             @endforelse
         </tbody>
     </table>
 
     <div class="note">
-        Roster figures include only approved and published examinations for the selected academic year and term. Attendance is calculated from recorded attendance registers for the selected academic year. &ldquo;Ready&rdquo; indicates at least one published result with a computed average; other students have no published results in the selected scope.
+        Roster figures include only approved and published examinations for the selected academic year and term. Averages are calculated out of 100 and ranks compare students on this roster by average (students with equal averages share a rank). Attendance is calculated from recorded attendance registers for the selected academic year. &ldquo;Ready&rdquo; indicates at least one published result with a computed average; other students have no published results in the selected scope.
     </div>
 
     <div class="footer">

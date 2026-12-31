@@ -8,10 +8,12 @@ use App\Models\AttendanceRecord;
 use App\Models\AttendanceSession;
 use App\Models\Exam;
 use App\Models\ExamMark;
+use App\Models\GradeLevel;
 use App\Models\School;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\ResultService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -229,6 +231,9 @@ class ResultRosterExportTest extends TestCase
         $sheet = $entries['xl/worksheets/sheet1.xml'];
         $this->assertNotFalse(simplexml_load_string($sheet));
         $this->assertStringContainsString('Student number', $sheet);
+        $this->assertStringContainsString('Average (/100)', $sheet);
+        $this->assertStringContainsString('Rank', $sheet);
+        $this->assertStringContainsString('Ranked students', $sheet);
         $this->assertStringContainsString('Transcript readiness', $sheet);
         $this->assertStringContainsString('ROS-001', $sheet);
         $this->assertStringContainsString('Hanna', $sheet);
@@ -245,6 +250,105 @@ class ResultRosterExportTest extends TestCase
         $this->assertStringContainsString('<v>50</v>', $sheet);
         $this->assertStringNotContainsString('OTH-999', $sheet);
         $this->assertStringNotContainsString('Schoolchild', $sheet);
+    }
+
+    public function test_result_ranks_use_average_out_of_hundred_with_ties_and_grade_scope(): void
+    {
+        $fixture = $this->rosterFixture();
+        $school = $fixture['school'];
+        $structure = $fixture;
+
+        $second = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $structure['section'], [
+            'first_name' => 'Sara',
+            'last_name' => 'Alemu',
+            'student_number' => 'ROS-003',
+        ]);
+        $third = $this->enrolledStudent($school, $structure['year'], $structure['grade'], $fixture['sectionB'], [
+            'first_name' => 'Dawit',
+            'last_name' => 'Mekonnen',
+            'student_number' => 'ROS-004',
+        ]);
+
+        $exam = Exam::factory()->published()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $fixture['year']->id,
+            'academic_term_id' => $fixture['term']->id,
+            'grade_level_id' => $fixture['grade']->id,
+            'section_id' => $fixture['section']->id,
+            'subject_id' => $fixture['subject']->id,
+            'title' => 'Ranking Midterm',
+            'max_marks' => 100,
+        ]);
+
+        ExamMark::factory()->create([
+            'exam_id' => $exam->id,
+            'school_id' => $school->id,
+            'student_id' => $fixture['ready']->id,
+            'marks_obtained' => 80,
+        ]);
+        ExamMark::factory()->create([
+            'exam_id' => $exam->id,
+            'school_id' => $school->id,
+            'student_id' => $second->id,
+            'marks_obtained' => 80,
+        ]);
+        ExamMark::factory()->create([
+            'exam_id' => $exam->id,
+            'school_id' => $school->id,
+            'student_id' => $third->id,
+            'marks_obtained' => 40,
+        ]);
+
+        // Same-school student in another grade must not affect this grade's rank.
+        $otherGrade = GradeLevel::factory()->grade(10)->create(['school_id' => $school->id]);
+        $otherSection = Section::factory()->forGrade($otherGrade)->create(['school_id' => $school->id]);
+        $otherGradeStudent = $this->enrolledStudent($school, $fixture['year'], $otherGrade, $otherSection, [
+            'student_number' => 'ROS-010',
+        ]);
+        $otherExam = Exam::factory()->published()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $fixture['year']->id,
+            'academic_term_id' => $fixture['term']->id,
+            'grade_level_id' => $otherGrade->id,
+            'section_id' => $otherSection->id,
+            'subject_id' => $fixture['subject']->id,
+            'max_marks' => 100,
+        ]);
+        ExamMark::factory()->create([
+            'exam_id' => $otherExam->id,
+            'school_id' => $school->id,
+            'student_id' => $otherGradeStudent->id,
+            'marks_obtained' => 99,
+        ]);
+
+        $service = app(ResultService::class);
+        $ranks = $service->ranksForStudents(
+            [$fixture['ready']->id, $second->id, $third->id],
+            $fixture['year']->id,
+            $fixture['term']->id,
+        );
+
+        $this->assertSame(['rank' => 1, 'total' => 3], $ranks[$fixture['ready']->id]);
+        $this->assertSame(['rank' => 1, 'total' => 3], $ranks[$second->id]);
+        $this->assertSame(['rank' => 3, 'total' => 3], $ranks[$third->id]);
+
+        $studentRank = $service->studentRank($fixture['ready'], $fixture['year']->id, $fixture['term']->id);
+        $this->assertSame(1, $studentRank['rank']);
+        $this->assertSame(3, $studentRank['total']);
+        $this->assertSame(80.0, $studentRank['average']);
+
+        $rows = $service->rosterRows(
+            $fixture['ready']->newCollection([$fixture['ready'], $second, $third]),
+            $fixture['year'],
+            $fixture['term'],
+            $fixture['year']->id,
+            $fixture['term']->id,
+        );
+        $byNumber = collect($rows)->keyBy('student_number');
+        $this->assertSame(1, $byNumber['ROS-001']['rank']);
+        $this->assertSame(1, $byNumber['ROS-003']['rank']);
+        $this->assertSame(3, $byNumber['ROS-004']['rank']);
+        $this->assertSame(3, $byNumber['ROS-001']['rank_total']);
     }
 
     public function test_roster_excel_export_applies_section_grade_and_search_filters(): void
