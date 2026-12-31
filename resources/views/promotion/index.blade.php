@@ -5,6 +5,15 @@
 @section('subtitle', 'Promotion is proposed from published results (minimum average '.$minAverage.'%, attendance '.$minAttendance.'%). Each decision is recorded and optional enrollment changes are applied explicitly.')
 
 @section('actions')
+    @can('certificates.issue')
+        @if ($summary['promoted'] > 0)
+            <form method="POST" action="{{ route('certificates.promotion.bulk') }}" data-confirm="Generate promotion certificates for all promoted students in {{ $year->name }}?">
+                @csrf
+                <input type="hidden" name="academic_year_id" value="{{ $year->id }}">
+                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Promotion certificates</button>
+            </form>
+        @endif
+    @endcan
     @can('promotion.approve')
         <form method="POST" action="{{ route('promotion.approve-all') }}" data-confirm="Record proposed decisions for all eligible students without applying enrollment changes?">
             @csrf
@@ -87,6 +96,20 @@
                             @endif
                         </td>
                         <td class="text-end">
+                            @php($promotionCertificate = $promotionCertificates->get($student->id))
+                            @if ($promotionCertificate)
+                                @can('certificates.view')
+                                    <a href="{{ route('certificates.show', $promotionCertificate) }}" class="btn btn-sm btn-outline-secondary">Certificate</a>
+                                @endcan
+                            @elseif ($record && $record->decision === 'promote')
+                                @can('certificates.issue')
+                                    <form method="POST" action="{{ route('certificates.promotion.store', $student) }}" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="academic_year_id" value="{{ $year->id }}">
+                                        <button class="btn btn-sm btn-outline-secondary">Certificate</button>
+                                    </form>
+                                @endcan
+                            @endif
                             @can('promotion.approve')
                                 <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#decide-{{ $student->id }}">Decide</button>
                                 <div class="modal fade text-start" id="decide-{{ $student->id }}" tabindex="-1" aria-hidden="true">

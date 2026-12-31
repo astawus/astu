@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Models\Certificate;
 use App\Models\GradeLevel;
 use App\Models\PromotionRecord;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Services\CertificateService;
 use App\Services\ResultService;
 use App\Services\StudentAdmissionService;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +50,12 @@ class PromotionController extends Controller
         $studentIds = $enrollments->pluck('student_id');
         $averages = $results->averagesForStudents($studentIds, $year->id);
         $attendanceRates = $results->attendanceRatesForStudents($studentIds, $year);
+        $promotionCertificates = Certificate::query()
+            ->where('type', CertificateService::TYPE_PROMOTION)
+            ->where('academic_year_id', $year->id)
+            ->whereIn('student_id', $studentIds)
+            ->get()
+            ->keyBy('student_id');
 
         $rows = $enrollments->map(function (StudentEnrollment $enrollment) use ($averages, $attendanceRates, $minAverage, $minAttendance, $records) {
             $student = $enrollment->student;
@@ -86,6 +94,7 @@ class PromotionController extends Controller
             'minAttendance' => $minAttendance,
             'nextYear' => $nextYear,
             'grades' => GradeLevel::query()->orderBy('level')->get(),
+            'promotionCertificates' => $promotionCertificates,
             'summary' => [
                 'total' => $rows->count(),
                 'decided' => $rows->filter(fn ($row) => $row['record'] !== null)->count(),
@@ -93,6 +102,7 @@ class PromotionController extends Controller
                 'repeat' => $rows->where('proposed', 'repeat')->count(),
                 'graduate' => $rows->where('proposed', 'graduate')->count(),
                 'pending' => $rows->where('proposed', 'pending')->count(),
+                'promoted' => $records->where('decision', 'promote')->count(),
             ],
         ]);
     }

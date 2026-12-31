@@ -324,6 +324,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/certificates', [CertificateController::class, 'index'])->middleware('can:certificates.view')->name('certificates.index');
     Route::post('/certificates', [CertificateController::class, 'store'])->middleware('can:certificates.issue')->name('certificates.store');
+    Route::post('/certificates/promotion/bulk', [CertificateController::class, 'storePromotionBatch'])->middleware('can:certificates.issue')->name('certificates.promotion.bulk');
+    Route::post('/certificates/promotion/{student}', [CertificateController::class, 'storePromotion'])->middleware('can:certificates.issue')->name('certificates.promotion.store');
+    Route::get('/certificates/{certificate}/pdf', [CertificateController::class, 'pdf'])->middleware('can:certificates.view')->name('certificates.pdf');
     Route::get('/certificates/{certificate}', [CertificateController::class, 'show'])->middleware('can:certificates.view')->name('certificates.show');
 
     Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware(['can:analytics.view', 'throttle:analytics'])->name('analytics.index');

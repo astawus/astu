@@ -55,6 +55,9 @@
                             <label class="form-label">Remarks</label>
                             <textarea name="remarks" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Optional remarks included on the certificate" aria-label="Remarks">{{ old('remarks') }}</textarea>
                         </div>
+                        <div class="col-12 small text-muted">
+                            Promotion certificates automatically include the student's recorded promotion decision, published subject grades and average out of 100.
+                        </div>
                         <div class="col-12 d-grid">
                             <button class="btn btn-primary"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Issue certificate</button>
                         </div>

@@ -778,6 +778,7 @@ class AccessibilityTest extends TestCase
         $templates = [
             'results/pdf/report-card.blade.php' => true,
             'results/pdf/transcript.blade.php' => true,
+            'certificates/pdf/certificate.blade.php' => true,
             'finance/payments/receipt-pdf.blade.php' => false,
             'library/pdf/labels.blade.php' => false,
         ];
@@ -805,6 +806,7 @@ class AccessibilityTest extends TestCase
         $templates = [
             'results/pdf/report-card.blade.php',
             'results/pdf/transcript.blade.php',
+            'certificates/pdf/certificate.blade.php',
             'finance/payments/receipt-pdf.blade.php',
             'library/pdf/labels.blade.php',
         ];

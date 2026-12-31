@@ -41,6 +41,10 @@
                     <div class="col-md-6"><div class="text-muted">Student number</div><div class="fw-semibold">{{ $certificate->student?->student_number ?? '-' }}</div></div>
                     <div class="col-md-6"><div class="text-muted">School</div><div class="fw-semibold">{{ $certificate->school?->name ?? '-' }}</div></div>
                     <div class="col-md-6"><div class="text-muted">Academic year</div><div class="fw-semibold">{{ $certificate->academicYear?->name ?? '-' }}</div></div>
+                    @if ($certificate->type === 'promotion' && data_get($certificate->meta, 'to_grade_name'))
+                        <div class="col-md-6"><div class="text-muted">Promoted from / to</div><div class="fw-semibold">{{ data_get($certificate->meta, 'from_grade_name', '-') }} &rarr; {{ data_get($certificate->meta, 'to_grade_name') }}</div></div>
+                        <div class="col-md-6"><div class="text-muted">Average (/100)</div><div class="fw-semibold">{{ data_get($certificate->meta, 'average') !== null ? number_format((float) data_get($certificate->meta, 'average'), 2) : '-' }}</div></div>
+                    @endif
                     <div class="col-md-6"><div class="text-muted">Issued on</div><div class="fw-semibold">{{ $certificate->issued_at?->format('d M Y') ?? '-' }}</div></div>
                     <div class="col-md-6"><div class="text-muted">Record status</div><span class="badge-soft green">Issued and recorded</span></div>
                 </div>
