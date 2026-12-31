@@ -227,7 +227,8 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   factories, 89 permissions / 17 roles); new report types/filters read existing
   `library_loans`/`library_copies`/`library_titles`, `staff_attendance`/`staff` and
   `leave_records`/`staff` rows within the active school (421 tests / 13520 assertions
-  across 73 classes locally; CI verification pending).
+  across 73 classes locally; pass 72 CI run `52954576878` on commit `f6b9908` (code commit
+  `88048bb`) passed all four jobs including MariaDB 10.11).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.

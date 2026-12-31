@@ -112,7 +112,9 @@ foreign definitions still return 404. The builder form adds accessible selectors
 new filters and moves date-range inputs to a shared row. Preview/CSV/XLSX/PDF/HTML export,
 local snapshots and scheduled delivery all reuse the existing paths for the new columns/rows.
 `CustomReportBuilderTest` is now **7 tests / 488 assertions** (new pass 72 test **1 test / 118
-assertions**); full local suite **421 tests / 13520 assertions** across 73 classes.
+assertions**); full local suite **421 tests / 13520 assertions** across 73 classes; pass 72 CI
+run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including
+MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -1504,8 +1506,9 @@ moves date-range inputs into a shared labelled row and adds accessible library/s
 selectors plus updated help text. `CustomReportBuilderTest` extended to **7 tests / 488
 assertions** (new pass 72 test **1 test / 118 assertions**); full local suite **421 tests /
 13520 assertions** across 73 classes on SQLite; `vendor/bin/pint --dirty --format agent`,
-`view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed; pass 72 is
-locally verified and CI verification is pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+`view:cache`/`view:clear` and `git diff --check` clean; no JS/assets changed; pass 72 CI
+run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including
+MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML
 review and live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 
 ## 9. Webhooks and callbacks

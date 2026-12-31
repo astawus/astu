@@ -103,8 +103,9 @@ still never caches API responses or authenticated HTML (cache `v2` precaches
   Pint lint job and static checks job; passing on GitHub
   (`astawus/astu`; latest completed verified feature pass is pass 71, CI run `52901932091` on commit
   `f1f98b0` (code commit `3e7c943`), all four jobs passed including MariaDB 10.11, local
-  suite 420/13396 across 73 classes; pass 72 is locally verified at 421/13520 across 73
-  classes with CI verification pending; earlier pass 70 CI run `52836667699` on commit
+  suite 420/13396 across 73 classes; pass 72 CI run `52954576878` on commit `f6b9908` (code
+  commit `88048bb`) passed all four jobs including MariaDB 10.11 with local suite 421/13520
+  across 73 classes; earlier pass 70 CI run `52836667699` on commit
   `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11 with local
   suite 418/13298 across 73 classes; earlier pass 68 run `52098582400` on commit `9e41cd1`
   (code commit `96adee5`) passed all four jobs including MariaDB 10.11 with local SQLite
@@ -663,7 +664,8 @@ report rows (preview/CSV/XLSX/PDF/HTML/snapshot/scheduled delivery reuse existin
   application + 3 framework, 99 tables, 84 models, 38 factories, 158 Blade views, 81
   controllers, 89 permissions, 17 roles, 10 schedules). `CustomReportBuilderTest` 7/488
   (new 1/118), full suite 421/13520 across 73 classes; `pint`, `view:cache`/`view:clear` and
-  `git diff --check` clean; pass 72 is locally verified with CI verification pending; manual
+  `git diff --check` clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit
+  `88048bb`) passed all four jobs including MariaDB 10.11; manual
   spreadsheet/PDF/HTML review and live SMTP/off-site/queue-worker verification remain
   outstanding (K-67/K-68).
 
@@ -1922,8 +1924,9 @@ report rows (preview/CSV/XLSX/PDF/HTML/snapshot/scheduled delivery reuse existin
   models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
   schedules unchanged; no route/permission/role/schedule/migration/dependency/config/env or
   API v1/OpenAPI/SDK change (still 55 operations), no JS/assets changed. `pint --dirty
-  --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 72 is locally
-  verified with CI verification pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+  --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 72 CI run
+  `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including
+  MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML
   review and live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 
 ## 12. Extension points

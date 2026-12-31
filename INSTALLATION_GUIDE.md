@@ -342,7 +342,8 @@ attendance` and `Staff leave` types with school-scoped library title/loan status
 staff attendance status, leave type/status and shared date-range filters; preview and all
 export/snapshot/delivery formats reuse the existing paths. Pass 72 is locally verified at
 **421 tests / 13520 assertions** across 73 classes on SQLite (`CustomReportBuilderTest`
-7/488); CI verification is pending. Manual spreadsheet/PDF/HTML review and live
+7/488); pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all
+four jobs including MariaDB 10.11. Manual spreadsheet/PDF/HTML review and live
 SMTP/off-site/queue-worker delivery checks remain outstanding (K-67/K-68).
 
 ### 2.6 Serve the application
@@ -729,13 +730,15 @@ SQLite), pass 46 `database` (`mariadb:10.11` service with
 `DB_CONNECTION=mariadb`, database/user `iems`), `lint` (`vendor/bin/pint --test --format
 agent`), and `static` (`composer validate --strict --no-check-publish`, `php -l`,
 `route:cache`/`view:cache` compile checks). It
-runs on GitHub for `https://github.com/astawus/astu` (`main`); latest completed verified
-feature pass is pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`)
-passed all four jobs including MariaDB 10.11 (local suite **420 passed / 13396 assertions**
-across 73 classes on SQLite with migration 36 `report_definitions.snapshot_format`; 36
-migrations, 99 tables, 158 Blade views). Pass 72 is locally verified at **421 passed /
-13520 assertions** across 73 classes on SQLite (no schema change; still 36 migrations, 99
-tables, 158 Blade views) and its CI verification is pending. Pass 70 was verified in CI run `52836667699` on commit `e1666d3` (code
+runs on GitHub for `https://github.com/astawus/astu` (`main`); latest verified feature pass is
+pass 72: CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four
+jobs including MariaDB 10.11 (local suite **421 passed / 13520 assertions** across 73 classes
+on SQLite; no schema change; still 36 migrations = 33 application + 3 framework, 99 tables,
+84 models, 38 factories, 158 Blade views, 81 controllers; 89 permissions, 17 roles, 10
+schedules and 410 routes unchanged). Pass 71 was verified in CI run `52901932091` on commit
+`f1f98b0` (code commit `3e7c943`), all four jobs including MariaDB 10.11 (local suite **420
+passed / 13396 assertions** across 73 classes on SQLite with migration 36
+`report_definitions.snapshot_format`; 36 migrations, 99 tables, 158 Blade views). Pass 70 was verified in CI run `52836667699` on commit `e1666d3` (code
 commit `cadfbff`), all four jobs including MariaDB 10.11 (local suite **418 passed / 13298
 assertions** across 73 classes on SQLite; 35 migrations, 99 tables, 158 Blade views). Pass 69
 was verified in CI run `52752073745` on commit `5df1723` (pass 69 docs/CI verification; pass

@@ -1923,6 +1923,7 @@ flowchart TD
   controllers, 89 permissions, 17 roles and 10 schedules unchanged; no route/permission/
   role/schedule/migration/dependency/config/env or API v1/OpenAPI/SDK change (still 55
   operations), no JS/assets changed. `pint --dirty --format agent`, `view:cache`/`view:clear`
-  and `git diff --check` clean; pass 72 is locally verified with CI verification pending;
+  and `git diff --check` clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit
+  `88048bb`) passed all four jobs including MariaDB 10.11;
   manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
   verification remain outstanding (K-67/K-68).

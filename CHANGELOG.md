@@ -16,7 +16,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 ### Tests
 
 - Extended `tests/Feature/CustomReportBuilderTest.php` to **7 tests / 488 assertions** (new Pass 72 test **1 test / 118 assertions**) covering new report type/filter options and school-scoped option lists, invalid status/type/cross-school filter rejection, library circulation filtering/columns/rows/HTML snapshot/invalidation/tenant isolation, staff attendance date range/staff/status filters and tenant scoping, staff leave type/status/overlap filters/days/approver display, and cross-school preview/export guards.
-- Full suite **421 tests / 13520 assertions** across 73 classes; 410 non-vendor routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations (33 application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers; 89 permissions, 17 roles and 10 schedules unchanged; no dependency/config/env/API v1/OpenAPI/SDK change and no JS/assets changed. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean.
+- Full suite **421 tests / 13520 assertions** across 73 classes; 410 non-vendor routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report), 36 migrations (33 application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers; 89 permissions, 17 roles and 10 schedules unchanged; no dependency/config/env/API v1/OpenAPI/SDK change and no JS/assets changed. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 71 (2026-12-31)
 

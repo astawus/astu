@@ -122,7 +122,7 @@ The High items below are blocked external integrations, not regressions.
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
   should match it (421 tests / 13520 assertions / 73 test classes at last local
-  verification on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 is locally verified with CI verification pending; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  verification on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
   `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
@@ -1470,7 +1470,8 @@ The High items below are blocked external integrations, not regressions.
   schedules unchanged; no route/permission/role/schedule/migration/dependency/config/env or
   API v1/OpenAPI/SDK change (still 55 operations) and no JS/assets changed.
   `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
-  clean; pass 72 is locally verified with CI verification pending. Limits: the new sources
+  clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all
+  four jobs including MariaDB 10.11. Limits: the new sources
   reuse the existing export/snapshot/delivery paths and share K-67/K-68 manual
   spreadsheet/PDF/HTML review and live delivery verification limits; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and

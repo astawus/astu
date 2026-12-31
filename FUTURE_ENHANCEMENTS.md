@@ -1107,7 +1107,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10 schedules
 > unchanged; no dependency/config/env/API v1/OpenAPI/SDK or JS/assets change.
 > `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
-> clean; pass 72 is locally verified with CI verification pending; manual
+> clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; manual
 > Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
 > verification remain outstanding (K-67/K-68).
 >

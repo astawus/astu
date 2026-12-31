@@ -2,7 +2,7 @@
 
 Last run: 2026-12-31 (feature pass 72 - additional custom report data sources)
 Command: `php artisan test --compact`
-Result: **421 passed, 13520 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 72 is locally verified with CI verification pending; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **421 passed, 13520 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -486,8 +486,9 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   views, 81 controllers, 89 permissions, 17 roles and 10 schedules unchanged; no route/
   permission/role/schedule/migration/dependency/config/env or API v1/OpenAPI/SDK change
   (still 55 operations), no JS/assets changed. `pint --dirty --format agent`,
-  `view:cache`/`view:clear` and `git diff --check` clean; pass 72 is locally verified with
-  CI verification pending; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 72 CI run `52954576878` on
+  commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11;
+  manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
   SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
@@ -918,7 +919,8 @@ vendor\bin\phpunit --filter=PromotionTest
   Pass 72 adds no migration or schema change (still 36 migrations = 33 application + 3
   framework, 99 tables, 84 models, 38 factories, 81 controllers, 158 Blade views, 410 routes;
   89 permissions / 17 roles / 10 schedules unchanged), is locally verified at **421/13520
-  across 73 classes** on SQLite, and its CI verification is pending.
+  across 73 classes** on SQLite, and pass 72 CI run `52954576878` on commit `f6b9908` (code
+  commit `88048bb`) passed all four jobs including MariaDB 10.11.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -1047,7 +1049,8 @@ vendor\bin\phpunit --filter=PromotionTest
   feature pass 71 was verified locally at **420 passed / 13396 assertions** across 73 classes
   on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11;
   feature pass 72 was verified locally at **421 passed / 13520 assertions** across 73 classes
-  on SQLite with CI verification pending;
+  on SQLite and pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`)
+  passed all four jobs including MariaDB 10.11;
   earlier
   runs retained their three-job
   results before the `database` job was added.
