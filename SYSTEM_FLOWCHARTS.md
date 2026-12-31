@@ -1972,3 +1972,29 @@ flowchart LR
   416 routes (358 web + 55 API v1 + 2 callbacks + 1 CSP report), 38 migrations (35
   application + 3 framework), 100 tables, 85 models, 39 factories, 160 Blade views, 81
   controllers, 90 permissions, 17 roles and 10 schedules.
+
+## Student registration forms, transfers and re-admission (pass 76)
+
+```mermaid
+flowchart LR
+    A[Student profile] --> B[GET /students/{student}/registration-form]
+    B --> C[Printable registration form: personal, sociodemographic, guardians, academic, enrolment history, signatures]
+    D[Authorised staff with students.edit] --> E[POST /students/{student}/transfer]
+    E --> F{Active student and enrolment, valid date, destination, reason}
+    F -- invalid --> G[422 validation error]
+    F -- valid --> H[Transaction: enrolment transferred/left_on, student transferred, portal account suspended, student_transfers row, audit student.transferred]
+    I[Record enrolment for transferred student] --> J[student_readmissions row + status active + portal account reactivated + audit student.readmitted]
+```
+
+- Pass 76: migration `2026_12_31_184800_create_student_readmissions_and_extend_transfers.php`
+  adds `student_transfers.destination_school` and `student_readmissions`; new
+  `StudentTransfer`/`StudentReadmission` models/factories and `Student::transfers()`/
+  `readmissions()`. `registrationForm()` renders the printable full registration record;
+  `transfer()` closes active enrolment, suspends portal access, records history and audits
+  `student.transferred`; `storeEnrollment()` records re-admissions with optional
+  `re_admission_reason`, restores active status/account and audits `student.readmitted`.
+  Student profile exposes the form link, transfer form, transfer history and re-admission
+  history. `StudentRegistrationAndTransferTest` 4/66; full suite 437/13873 across 77
+  classes, 418 routes (360 web + 55 API v1 + 2 callbacks + 1 CSP report), 39 migrations
+  (36 application + 3 framework), 101 tables, 87 models, 41 factories, 161 Blade views,
+  81 controllers, 90 permissions, 17 roles and 10 schedules.

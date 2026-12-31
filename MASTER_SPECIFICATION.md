@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-31 (feature pass 75 - audited corrections for published exam results)
+Last updated: 2026-12-31 (feature pass 76 - student registration forms, transfer workflow and re-admission history)
 
 ## 1. Vision
 
@@ -2671,3 +2671,18 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     exam view shows the correction form/history for authorised staff; `ExamMarkCorrectionTest`
     4/53, full suite 433/13795 across 76 classes, 416 routes (358 web + 55 API v1 + 2
     callbacks + 1 CSP report), 85 models, 39 factories, 160 Blade views, 81 controllers.
+38. Student registration forms, transfers and re-admission history (pass 76) add
+    migration `2026_12_31_184800_create_student_readmissions_and_extend_transfers.php`
+    (`student_transfers.destination_school` plus `student_readmissions`; 39 migrations =
+    36 application + 3 framework, 101 tables), `StudentTransfer`/`StudentReadmission`
+    models/factories and student relations, printable `GET /students/{student}/registration-form`
+    (`students.registration-form`, `students.view`), and `POST /students/{student}/transfer`
+    (`students.transfer`, `students.edit`) closing the active enrolment, suspending the
+    portal account, recording transfer history and auditing `student.transferred`; recording
+    an enrolment for a transferred/archived student logs a `student_readmissions` row,
+    restores active status and reactivates the portal account with `student.readmitted`
+    audit. Student profile adds registration-form link, transfer form, transfer history and
+    re-admission history; `StudentRegistrationAndTransferTest` 4/66, full suite 437/13873
+    across 77 classes, 418 routes (360 web + 55 API v1 + 2 callbacks + 1 CSP report), 87
+    models, 41 factories, 161 Blade views, 81 controllers, permissions/roles/schedules
+    unchanged (90/17/10).

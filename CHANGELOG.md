@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 76 (2026-12-31)
+
+### Added
+
+- **Student registration form, transfer workflow and re-admission history (pass 76)**:
+  - New migration `2026_12_31_184800_create_student_readmissions_and_extend_transfers.php` adds nullable `student_transfers.destination_school` and creates `student_readmissions` (`school_id`, `student_id`, `academic_year_id`, `grade_level_id`, `section_id`, `previous_status`, `readmitted_on`, `reason`, `created_by`, timestamps; 39 migrations = 36 application + 3 framework, 101 tables); new `StudentTransfer`/`StudentReadmission` models and factories, and `Student::transfers()`/`readmissions()` relations.
+  - `StudentController@registrationForm()` adds printable `GET /students/{student}/registration-form` (`students.registration-form`, `students.view`) with school header, photo, personal identification, sociodemographic, guardian table, academic details, enrolment history and signature/stamp blocks; student show links to it.
+  - `StudentController@transfer()` adds `POST /students/{student}/transfer` (`students.transfer`, `students.edit`) requiring active student/enrolment, valid past/today transfer date on/after enrolment, target IEMS school or destination school name, and reason; transactionally closes the active enrolment as transferred, sets student status transferred, suspends the portal account, records `student_transfers` history and audits `student.transferred`. Student show displays transfer/re-admission history and a transfer form for active students.
+  - Existing enrolment recording now treats transferred/archived students as re-admissions: creates a `student_readmissions` row (optional `re_admission_reason`), restores active status and reactivates a suspended portal account, audits `student.readmitted`, and surfaces history in the student profile. No new permissions/roles/schedules.
+
+### Tests
+
+- New `StudentRegistrationAndTransferTest` **4 tests / 66 assertions** covers registration form rendering, tenant/permission guards, transfer history/account suspension, validation/role/cross-school guards, external destinations and re-admission restoration/history/audit.
+- Full suite **437 tests / 13873 assertions** across 77 classes; 418 non-vendor routes (360 web + 55 API v1 + 2 callbacks + 1 CSP report), 39 migrations (36 application + 3 framework), 101 tables, 87 models, 41 factories, 161 Blade views, 81 controllers, 90 permissions, 17 roles and 10 schedules unchanged. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB migration applied; passes 73-75 docs CI run `53019640557` on `b8cbd0a` passed; pass 76 code commit `4ec8a04` pending CI/docs push.
+
 ## [Unreleased] - feature passes 73-75 (2026-12-31)
 
 ### Changed

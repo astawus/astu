@@ -274,6 +274,9 @@ it via its school-scoped wildcard. Per-school bulk campaign switch and rate limi
 edited on the Settings school form and require `settings.manage` (held by `school_admin`
 via wildcard and `ict_admin`); no new permission was added in pass 9.
 
+### Students
+`students.view` guards the student directory, profile, ID card/registration form and export links; `students.edit` guards profile edits, portal account creation, new/transfer/re-admission enrolment recordings (`POST /students/{student}/enrollment` and `POST /students/{student}/transfer`), including transfer/re-admission history shown on the student profile. No new permissions were added in pass 76.
+
 ### Examinations
 `exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,
 `exams.correct`, `exams.item_analysis`, `exams.invigilation`, `question_bank.manage`, `results.view`,
