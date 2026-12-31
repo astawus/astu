@@ -29,6 +29,8 @@
             </div>
             <div class="card-body small">
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Gender</span><span>{{ ucfirst($teacher->gender) }}</span></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Marital status</span><span>{{ $teacher->maritalStatusLabel() }}</span></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Timetable name</span><span>{{ $teacher->titledName() }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Phone</span><span>{{ $teacher->phone ?? '—' }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Email</span><span>{{ $teacher->email ?? '—' }}</span></div>
                 <div class="d-flex justify-content-between py-1"><span class="text-muted">Qualification</span><span>{{ $teacher->qualification ?? '—' }}</span></div>
@@ -55,6 +57,13 @@
                                 @foreach (['male', 'female', 'other'] as $gender)
                                     <option value="{{ $gender }}" @selected($teacher->gender === $gender)>{{ ucfirst($gender) }}</option>
                                 @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6"><label class="form-label">Marital status</label>
+                            <select name="marital_status" class="form-select form-select-sm" aria-label="Marital status">
+                                <option value="">Not specified</option>
+                                <option value="unmarried" @selected($teacher->marital_status === 'unmarried')>Unmarried</option>
+                                <option value="married" @selected($teacher->marital_status === 'married')>Married</option>
                             </select>
                         </div>
                         <div class="col-6"><label class="form-label">Status</label>

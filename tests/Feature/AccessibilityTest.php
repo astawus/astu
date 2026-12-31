@@ -779,6 +779,7 @@ class AccessibilityTest extends TestCase
             'results/pdf/report-card.blade.php' => true,
             'results/pdf/transcript.blade.php' => true,
             'certificates/pdf/certificate.blade.php' => true,
+            'timetable/pdf/timetable.blade.php' => true,
             'finance/payments/receipt-pdf.blade.php' => false,
             'library/pdf/labels.blade.php' => false,
         ];
@@ -807,6 +808,7 @@ class AccessibilityTest extends TestCase
             'results/pdf/report-card.blade.php',
             'results/pdf/transcript.blade.php',
             'certificates/pdf/certificate.blade.php',
+            'timetable/pdf/timetable.blade.php',
             'finance/payments/receipt-pdf.blade.php',
             'library/pdf/labels.blade.php',
         ];

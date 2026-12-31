@@ -14,7 +14,7 @@ class Teacher extends Model
 
     protected $fillable = [
         'school_id', 'user_id', 'employee_no', 'first_name', 'middle_name', 'last_name',
-        'gender', 'phone', 'email', 'address', 'qualification', 'specialization',
+        'gender', 'marital_status', 'phone', 'email', 'address', 'qualification', 'specialization',
         'employment_date', 'status', 'photo_path',
     ];
 
@@ -39,5 +39,31 @@ class Teacher extends Model
             [$this->first_name, $this->middle_name, $this->last_name],
             fn ($part) => filled($part)
         ));
+    }
+
+    public function salutation(): ?string
+    {
+        return match ($this->gender) {
+            'male' => 'Mr.',
+            'female' => $this->marital_status === 'married' ? 'Mrs.' : 'Miss',
+            default => null,
+        };
+    }
+
+    public function titledName(): string
+    {
+        $name = $this->fullName();
+        $salutation = $this->salutation();
+
+        return $salutation ? $salutation.' '.$name : $name;
+    }
+
+    public function maritalStatusLabel(): string
+    {
+        return match ($this->marital_status) {
+            'married' => 'Married',
+            'unmarried' => 'Unmarried',
+            default => 'Not specified',
+        };
     }
 }

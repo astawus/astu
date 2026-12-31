@@ -5,6 +5,9 @@
 @section('subtitle', 'Weekly periods per section with section, teacher and classroom conflict detection.')
 
 @section('actions')
+    @if ($section && $year)
+        <a href="{{ route('timetable.pdf', ['section_id' => $section->id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF</a>
+    @endif
     <a href="{{ route('timetable.substitutions.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Substitutions</a>
     @can('academic.view')
         <a href="{{ route('academic.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Academic setup</a>
@@ -71,7 +74,7 @@
                                         <td class="small iems-minw-130">
                                             @if ($period)
                                                 <div class="fw-semibold">{{ $period->subject?->name }}</div>
-                                                <div class="text-muted">{{ $period->teacher?->fullName() ?? 'No teacher' }}</div>
+                                                <div class="text-muted">{{ $period->teacher?->titledName() ?? 'No teacher' }}</div>
                                                 <div class="text-muted">{{ $period->classroom?->name }}</div>
                                                 @can('timetable.manage')
                                                     <form method="POST" action="{{ route('timetable.destroy', $period) }}" data-confirm="Remove this period?" class="mt-1">
@@ -116,7 +119,7 @@
                                 <select name="teacher_id" class="form-select form-select-sm" aria-label="Teacher">
                                     <option value="">Unassigned</option>
                                     @foreach ($teachers as $teacher)
-                                        <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>{{ $teacher->fullName() }}</option>
+                                        <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>{{ $teacher->titledName() }}</option>
                                     @endforeach
                                 </select>
                             </div>

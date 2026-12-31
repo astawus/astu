@@ -30,6 +30,15 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-md-4">
+                    <label class="form-label">Marital status</label>
+                    <select name="marital_status" class="form-select" aria-label="Marital status">
+                        <option value="">Not specified</option>
+                        <option value="unmarried" @selected(old('marital_status') === 'unmarried')>Unmarried</option>
+                        <option value="married" @selected(old('marital_status') === 'married')>Married</option>
+                    </select>
+                    <div class="form-text">Used for female teacher titles: Miss (unmarried) or Mrs. (married).</div>
+                </div>
                 <div class="col-md-4"><label class="form-label">Phone</label><input name="phone" value="{{ old('phone') }}" class="form-control" aria-label="Phone"></div>
                 <div class="col-md-4"><label class="form-label">Email</label><input type="email" name="email" value="{{ old('email') }}" class="form-control" aria-label="Email"></div>
                 <div class="col-md-6"><label class="form-label">Qualification</label><input name="qualification" value="{{ old('qualification') }}" class="form-control" placeholder="B.Ed, MSc…" aria-label="Qualification"></div>

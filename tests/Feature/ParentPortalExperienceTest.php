@@ -754,6 +754,7 @@ class ParentPortalExperienceTest extends TestCase
             'portal.parent.results',
             'portal.parent.report-card',
             'portal.parent.timetable',
+            'portal.parent.timetable.pdf',
             'portal.parent.assignments',
             'portal.parent.learning',
             'portal.parent.resources',

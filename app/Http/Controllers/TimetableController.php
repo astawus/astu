@@ -8,9 +8,13 @@ use App\Models\Section;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TimetableSession;
+use App\Services\TimetableService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -48,6 +52,42 @@ class TimetableController extends Controller
             'teachers' => Teacher::query()->where('status', 'active')->orderBy('first_name')->get(),
             'classrooms' => Classroom::query()->orderBy('name')->get(),
         ]);
+    }
+
+    public function pdf(Request $request, TimetableService $timetable): Response
+    {
+        $this->schoolId();
+        $school = $this->currentSchool();
+        $year = AcademicYear::query()->where('is_current', true)->first()
+            ?? AcademicYear::query()->orderByDesc('start_date')->first();
+
+        $sections = Section::query()->with('gradeLevel')->orderBy('name')->get();
+        $sectionId = $request->integer('section_id') ?: $sections->first()?->id;
+        $section = $sectionId ? $sections->firstWhere('id', $sectionId) : null;
+
+        abort_unless($section && $year, 404, 'Select a section and academic year before downloading the timetable.');
+
+        $sessions = TimetableSession::query()
+            ->where('section_id', $section->id)
+            ->where('academic_year_id', $year->id)
+            ->with(['subject', 'teacher', 'classroom'])
+            ->orderBy('start_time')
+            ->orderBy('end_time')
+            ->get();
+
+        $pdf = Pdf::loadView('timetable.pdf.timetable', [
+            'school' => $school,
+            'year' => $year,
+            'section' => $section,
+            'days' => self::DAYS,
+            'slots' => $timetable->grid($sessions),
+            'sessionCount' => $sessions->count(),
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'timetable-'.(Str::slug(($section->gradeLevel?->name ?? 'grade').'-'.$section->name.'-'.($year->name ?? 'year')) ?: 'section').'.pdf';
+
+        return $pdf->download($filename);
     }
 
     public function store(Request $request): RedirectResponse

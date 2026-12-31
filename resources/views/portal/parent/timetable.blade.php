@@ -5,6 +5,9 @@
 @section('subtitle', ($year?->name ?? 'No academic year').' · '.($section?->gradeLevel?->name ?? $student->activeEnrollment?->gradeLevel?->name ?? 'No grade').' '.($section?->name ?? $student->activeEnrollment?->section?->name ?? '').' · weekly class periods')
 
 @section('actions')
+    @if ($section && $year && $sessions->isNotEmpty())
+        <a href="{{ route('portal.parent.timetable.pdf', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF</a>
+    @endif
     <a href="{{ route('portal.parent.show', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Overview</a>
     <a href="{{ route('portal.parent.results', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Results</a>
 @endsection
@@ -50,7 +53,7 @@
                                     <tr>
                                         <td class="small text-nowrap">{{ substr((string) $session->start_time, 0, 5) }}–{{ substr((string) $session->end_time, 0, 5) }}</td>
                                         <td class="small fw-semibold">{{ $session->subject?->name ?? 'Unassigned subject' }}</td>
-                                        <td class="small">{{ $session->teacher?->fullName() ?? '—' }}</td>
+                                        <td class="small">{{ $session->teacher?->titledName() ?? '—' }}</td>
                                         <td class="small">{{ $session->classroom?->name ?? '—' }}</td>
                                     </tr>
                                 @empty

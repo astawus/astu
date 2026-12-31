@@ -242,6 +242,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/staff/{staff}', [StaffController::class, 'update'])->middleware('can:staff.manage')->name('staff.update');
 
     Route::get('/timetable', [TimetableController::class, 'index'])->middleware('can:timetable.view')->name('timetable.index');
+    Route::get('/timetable/pdf', [TimetableController::class, 'pdf'])->middleware('can:timetable.view')->name('timetable.pdf');
     Route::post('/timetable', [TimetableController::class, 'store'])->middleware('can:timetable.manage')->name('timetable.store');
     Route::delete('/timetable/{session}', [TimetableController::class, 'destroy'])->middleware('can:timetable.manage')->name('timetable.destroy');
     Route::get('/timetable/substitutions', [TimetableSubstitutionController::class, 'index'])->middleware('can:timetable.view')->name('timetable.substitutions.index');
@@ -537,6 +538,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/children/{student}/results/report-card', [ParentPortalController::class, 'reportCard'])->name('report-card');
         Route::post('/children/{student}/pdf-exports', [ParentPortalController::class, 'queueReportCard'])->name('pdf-exports.store');
         Route::get('/children/{student}/timetable', [ParentPortalController::class, 'timetable'])->name('timetable');
+        Route::get('/children/{student}/timetable/pdf', [ParentPortalController::class, 'timetablePdf'])->name('timetable.pdf');
         Route::get('/children/{student}/assignments', [ParentPortalController::class, 'assignments'])->name('assignments');
         Route::get('/children/{student}/learning', [ParentPortalController::class, 'learning'])->name('learning');
         Route::get('/children/{student}/resources', [ParentPortalController::class, 'resources'])->name('resources');

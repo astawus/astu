@@ -73,10 +73,10 @@
                             </td>
                             <td class="small">{{ $session?->section?->gradeLevel?->name }} {{ $session?->section?->name }}</td>
                             <td class="small">{{ $session?->subject?->name }}</td>
-                            <td class="small">{{ $substitution->absentTeacher?->fullName() ?? 'Unknown' }}</td>
+                            <td class="small">{{ $substitution->absentTeacher?->titledName() ?? 'Unknown' }}</td>
                             <td class="small">
                                 @if ($substitution->isAssigned())
-                                    <span class="badge-soft green">{{ $substitution->substituteTeacher?->fullName() }}</span>
+                                    <span class="badge-soft green">{{ $substitution->substituteTeacher?->titledName() }}</span>
                                 @else
                                     <span class="badge-soft amber">Pending - unassigned</span>
                                 @endif
@@ -91,7 +91,7 @@
                                                 <option value="">Select substitute</option>
                                                 @foreach ($teachers as $teacher)
                                                     @continue($teacher->id === $substitution->absent_teacher_id)
-                                                    <option value="{{ $teacher->id }}" @selected($substitution->substitute_teacher_id === $teacher->id)>{{ $teacher->fullName() }}</option>
+                                                    <option value="{{ $teacher->id }}" @selected($substitution->substitute_teacher_id === $teacher->id)>{{ $teacher->titledName() }}</option>
                                                 @endforeach
                                             </select>
                                             <button class="btn btn-sm btn-outline-primary">{{ $substitution->isAssigned() ? 'Update' : 'Assign' }}</button>
@@ -146,7 +146,7 @@
                             </td>
                             <td class="small">
                                 @if ($session->teacher)
-                                    {{ $session->teacher->fullName() }}
+                                    {{ $session->teacher->titledName() }}
                                 @else
                                     <span class="badge-soft gray">No teacher assigned</span>
                                 @endif
@@ -155,7 +155,7 @@
                                 @if ($substitution)
                                     <span class="badge-soft {{ $substitution->isAssigned() ? 'green' : 'amber' }}">{{ $substitution->statusLabel() }}</span>
                                     @if ($substitution->isAssigned())
-                                        <div class="text-muted">{{ $substitution->substituteTeacher?->fullName() }}</div>
+                                        <div class="text-muted">{{ $substitution->substituteTeacher?->titledName() }}</div>
                                     @endif
                                 @elseif ($session->teacher_id === null)
                                     <span class="badge-soft gray">Not eligible</span>
@@ -175,7 +175,7 @@
                                                     <option value="">Unassigned (pending)</option>
                                                     @foreach ($teachers as $teacher)
                                                         @continue($teacher->id === $session->teacher_id)
-                                                        <option value="{{ $teacher->id }}">{{ $teacher->fullName() }}</option>
+                                                        <option value="{{ $teacher->id }}">{{ $teacher->titledName() }}</option>
                                                     @endforeach
                                                 </select>
                                             </div>

@@ -20,10 +20,12 @@ use App\Services\Payments\PaymentManager;
 use App\Services\Payments\PaymentService;
 use App\Services\PdfExportService;
 use App\Services\ResultService;
+use App\Services\TimetableService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -231,6 +233,30 @@ class ParentPortalController extends Controller
             'days' => TimetableController::DAYS,
             ...$portal->timetable($student),
         ]);
+    }
+
+    public function timetablePdf(Request $request, Student $student, ParentPortalService $portal, TimetableService $timetable): Response
+    {
+        $guardian = $this->guardian($request);
+        $this->authorizeChild($guardian, $student, 'timetable');
+
+        $student->load(['school', 'activeEnrollment.gradeLevel', 'activeEnrollment.section']);
+        $data = $portal->timetable($student);
+
+        $pdf = Pdf::loadView('timetable.pdf.timetable', [
+            'school' => $student->school,
+            'year' => $data['year'],
+            'section' => $data['section'],
+            'student' => $student,
+            'days' => TimetableController::DAYS,
+            'slots' => $timetable->grid($data['sessions']),
+            'sessionCount' => $data['sessions']->count(),
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'timetable-'.(Str::slug(($student->student_number ?? 'student').'-'.$student->fullName()) ?: 'student').'.pdf';
+
+        return $pdf->download($filename);
     }
 
     public function assignments(Request $request, Student $student, ParentPortalService $portal): View
