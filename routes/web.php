@@ -287,6 +287,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/exams', [ExamController::class, 'store'])->middleware('can:exams.create')->name('exams.store');
     Route::get('/exams/{exam}', [ExamController::class, 'show'])->middleware('can:exams.view')->name('exams.show');
     Route::post('/exams/{exam}/marks', [ExamController::class, 'storeMarks'])->middleware('can:exams.marks')->name('exams.marks.store');
+    Route::post('/exams/{exam}/marks/correct', [ExamController::class, 'correctMark'])->middleware('can:exams.correct')->name('exams.marks.correct');
     Route::middleware('can:exams.marks')->group(function () {
         Route::get('/exams/{exam}/marks/import', [ExamMarkImportController::class, 'create'])->name('exams.marks.import.form');
         Route::get('/exams/{exam}/marks/import/template', [ExamMarkImportController::class, 'template'])->name('exams.marks.import.template');

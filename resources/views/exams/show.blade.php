@@ -87,7 +87,7 @@
                         <form method="POST" action="{{ route('exams.lock', $exam) }}" data-confirm="Lock results permanently?">@csrf<button class="btn btn-sm btn-dark w-100"><i class="bi bi-lock me-1" aria-hidden="true"></i>Lock results</button></form>
                     @endcan
                 @else
-                    <p class="small text-muted mb-1">This examination is locked. Results are read-only.</p>
+                    <p class="small text-muted mb-1">This examination is locked. Results are read-only except through authorised, audited corrections.</p>
                 @endif
             </div>
         </div>
@@ -238,6 +238,87 @@
         @endif
     </form>
 </div>
+
+@if ($exam->published_at !== null || $corrections->isNotEmpty())
+    <div class="card mb-4" id="result-corrections">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-shield-check me-1" aria-hidden="true"></i> Result corrections</span>
+            <span class="badge-soft {{ $corrections->isEmpty() ? 'gray' : 'amber' }}">{{ $corrections->count() }} recorded</span>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted">Published and locked results cannot be changed through normal marks entry. Authorised corrections require a reason and are permanently recorded below and in the audit trail.</p>
+
+            @can('exams.correct')
+                @if ($markedStudents->isNotEmpty())
+                    <form method="POST" action="{{ route('exams.marks.correct', $exam) }}" class="row g-2 align-items-end mb-4">
+                        @csrf
+                        <div class="col-md-4">
+                            <label class="form-label" for="correctionStudent">Student</label>
+                            <select name="student_id" id="correctionStudent" class="form-select form-select-sm" required>
+                                @foreach ($markedStudents as $student)
+                                    <option value="{{ $student->id }}" @selected((int) old('student_id') === $student->id)>{{ $student->fullName() }} ({{ $student->student_number }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="correctionMarks">Corrected marks</label>
+                            <input type="number" step="0.01" min="0" max="{{ (float) $exam->max_marks }}" name="marks" id="correctionMarks" value="{{ old('marks') }}" class="form-control form-control-sm" aria-label="Corrected marks">
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-check mb-1">
+                                <input type="checkbox" class="form-check-input" id="correctionAbsent" name="absent" value="1" @checked(old('absent'))>
+                                <label class="form-check-label small" for="correctionAbsent">Mark absent</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="correctionReason">Reason *</label>
+                            <input type="text" name="reason" id="correctionReason" value="{{ old('reason') }}" class="form-control form-control-sm" required minlength="5" maxlength="1000" aria-label="Correction reason">
+                        </div>
+                        <div class="col-12 d-flex flex-wrap align-items-center gap-2">
+                            <button class="btn btn-sm btn-warning"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Apply audited correction</button>
+                            <span class="small text-muted">Leave marks blank and tick absent to record an absence. Marks cannot exceed {{ (float) $exam->max_marks }}.</span>
+                        </div>
+                    </form>
+                @endif
+            @endcan
+
+            @if ($corrections->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Student</th>
+                                <th scope="col">Previous</th>
+                                <th scope="col">Corrected to</th>
+                                <th scope="col">Reason</th>
+                                <th scope="col">Recorded</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($corrections as $correction)
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold small">{{ $correction->student?->fullName() ?? 'Student removed' }}</div>
+                                        <small class="text-muted">{{ $correction->student?->student_number }}</small>
+                                    </td>
+                                    <td class="small">{{ $correction->old_is_absent ? 'Absent' : number_format((float) $correction->old_marks_obtained, 2).' / '.(float) $exam->max_marks }}</td>
+                                    <td class="small">{{ $correction->new_is_absent ? 'Absent' : number_format((float) $correction->new_marks_obtained, 2).' / '.(float) $exam->max_marks }}</td>
+                                    <td class="small">{{ $correction->reason }}</td>
+                                    <td>
+                                        <div class="small">{{ $correction->correctedBy?->name ?? 'System' }}</div>
+                                        <small class="text-muted">{{ $correction->created_at?->format('d M Y H:i') }}</small>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="small text-muted mb-0">No corrections recorded.</p>
+            @endif
+        </div>
+    </div>
+@endif
 
 <div class="row g-4">
     <div class="col-lg-7">

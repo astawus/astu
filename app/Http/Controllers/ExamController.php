@@ -6,10 +6,12 @@ use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\Exam;
 use App\Models\ExamMark;
+use App\Models\ExamMarkCorrection;
 use App\Models\ExamQuestion;
 use App\Models\QuestionOption;
 use App\Models\ResultApproval;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\StudentResponse;
 use App\Models\Subject;
@@ -23,6 +25,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -170,10 +173,24 @@ class ExamController extends Controller
 
         $approvals = ResultApproval::query()->where('exam_id', $exam->id)->with('user')->latest()->get();
 
+        $corrections = ExamMarkCorrection::query()
+            ->where('exam_id', $exam->id)
+            ->with(['student', 'correctedBy'])
+            ->latest()
+            ->get();
+
+        $markedStudents = Student::query()
+            ->whereIn('id', $marks->keys()->all())
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
+
         return view('exams.show', [
             'exam' => $exam,
             'roster' => $roster,
             'marks' => $marks,
+            'markedStudents' => $markedStudents,
+            'corrections' => $corrections,
             'approvals' => $approvals,
             'types' => self::TYPES,
             'canEditMarks' => ! $exam->isLocked() && $exam->published_at === null,
@@ -233,6 +250,92 @@ class ExamController extends Controller
         $this->audit('exam.marks_saved', $exam, "Marks saved for {$exam->title}");
 
         return back()->with('success', 'Marks saved. Submit the results when entry is complete.');
+    }
+
+    public function correctMark(Request $request, Exam $exam): RedirectResponse
+    {
+        $this->ensureTenant($exam);
+        $this->authorizeSection($request, (int) $exam->section_id);
+
+        if ($exam->published_at === null) {
+            return back()->with('error', 'Results must be published before an audited correction can be made.');
+        }
+
+        $data = $request->validate([
+            'student_id' => ['required', 'integer'],
+            'marks' => ['nullable', 'numeric', 'min:0', 'lte:'.$exam->max_marks],
+            'absent' => ['nullable', 'boolean'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'marks.lte' => 'Marks cannot exceed the exam maximum of '.$exam->max_marks.'.',
+            'reason.min' => 'Provide a reason for correcting a published result.',
+        ]);
+
+        $mark = ExamMark::query()
+            ->where('exam_id', $exam->id)
+            ->where('student_id', (int) $data['student_id'])
+            ->firstOrFail();
+
+        $student = Student::query()->findOrFail($mark->student_id);
+        $submittedMarks = $data['marks'] ?? null;
+        $newAbsent = $request->boolean('absent') || $submittedMarks === null || $submittedMarks === '';
+        $newMarks = $newAbsent ? null : round((float) $submittedMarks, 2);
+        $oldAbsent = (bool) $mark->is_absent;
+        $oldMarks = $mark->marks_obtained !== null ? round((float) $mark->marks_obtained, 2) : null;
+
+        if ($oldAbsent === $newAbsent && ($newAbsent || ($oldMarks !== null && $newMarks !== null && abs($oldMarks - $newMarks) < 0.01))) {
+            throw ValidationException::withMessages([
+                'marks' => 'The corrected value must differ from the current published mark.',
+            ]);
+        }
+
+        DB::transaction(function () use ($data, $exam, $mark, $newAbsent, $newMarks, $oldAbsent, $oldMarks, $student) {
+            ExamMarkCorrection::query()->create([
+                'school_id' => $exam->school_id,
+                'exam_id' => $exam->id,
+                'student_id' => $student->id,
+                'exam_mark_id' => $mark->id,
+                'old_marks_obtained' => $oldMarks,
+                'old_is_absent' => $oldAbsent,
+                'new_marks_obtained' => $newMarks,
+                'new_is_absent' => $newAbsent,
+                'reason' => $data['reason'],
+                'corrected_by' => auth()->id(),
+            ]);
+
+            $mark->update([
+                'marks_obtained' => $newMarks,
+                'is_absent' => $newAbsent,
+                'updated_by' => auth()->id(),
+            ]);
+
+            ResultApproval::query()->create([
+                'school_id' => $exam->school_id,
+                'exam_id' => $exam->id,
+                'user_id' => auth()->id(),
+                'action' => 'corrected',
+                'remarks' => Str::limit($student->fullName().': '.$data['reason'], 250),
+            ]);
+        });
+
+        $this->audit(
+            'exam.mark_corrected',
+            $exam,
+            "Published mark corrected for {$student->fullName()}: {$data['reason']}",
+            [
+                'student_id' => $student->id,
+                'marks_obtained' => $oldMarks,
+                'is_absent' => $oldAbsent,
+            ],
+            [
+                'student_id' => $student->id,
+                'marks_obtained' => $newMarks,
+                'is_absent' => $newAbsent,
+                'reason' => $data['reason'],
+            ],
+        );
+
+        return back()->with('success', "Mark corrected for {$student->fullName()}. The correction was recorded in the audit trail.");
     }
 
     public function submit(Request $request, Exam $exam): RedirectResponse

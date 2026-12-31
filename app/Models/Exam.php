@@ -72,6 +72,11 @@ class Exam extends Model
         return $this->hasMany(ExamMark::class);
     }
 
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(ExamMarkCorrection::class);
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(ExamQuestion::class)->orderBy('question_no');
