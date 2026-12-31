@@ -1044,6 +1044,48 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11. Manual Excel/LibreOffice/Google Sheets review of generated custom-report
 > XLSX workbooks and manual PDF/HTML visual/accessibility review remain outstanding (K-67).
 >
+> Feature pass 71 (2026-12-31) made custom-report snapshot and scheduled-delivery formats
+> configurable per definition: new migration
+> `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adds
+> `report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`; 36
+> migrations = 33 application + 3 framework, 99 tables), applied, rolled back with
+> `--step=1` and re-applied on local MariaDB. `ReportDefinition` adds `SNAPSHOT_FORMATS`
+> (`csv` => CSV, `xlsx` => Excel (XLSX), `pdf` => PDF, `html` => Standalone HTML), fillable
+> `snapshot_format`, `snapshotFormat()` (case/whitespace normalization with `csv` fallback
+> for legacy/unknown values) and `snapshotFormatLabel()`; `ReportDefinitionFactory` defaults
+> to `csv`. `ReportBuilderService` adds `formatMeta()` returning content type/extension for
+> `csv|xlsx|pdf|html` (CSV default), reuses it for XLSX/HTML (and PDF/CSV snapshot) download
+> headers/filenames, and makes `generateSnapshot()`, `snapshotPath()` and
+> `downloadSnapshot()` format-aware: CSV preserves `writeCsv()` and
+> `reports/{school_id}/definition-{id}.csv`; XLSX builds a single-sheet workbook through a
+> lazy row-counting `exportRows()` generator and `XlsxWriterService::build()`; PDF renders
+> `reports/custom/pdf/export.blade.php` via DomPDF A4 landscape; HTML renders the same
+> template; non-CSV write failures remove partial files; `report.snapshot_generated` audits
+> include `format`; snapshot downloads use the configured extension/MIME type.
+> `ReportDefinitionController` passes `snapshotFormats`, validates nullable `snapshot_format`
+> with `Rule::in(...)`, falls back to the existing definition format (or `csv`) when
+> omitted/blank, persists/audits `snapshot_format`, clears stale snapshot and delivery state
+> on type/filter/format changes (delivery-only changes reset delivery state), and reports
+> snapshot success with the configured label (CSV message unchanged). Index builder adds the
+> required `snapshot_format` select; index/preview show dynamic format labels/status/confirm
+> prompts; `RunScheduledReportsCommand` description updated. `ReportDeliveryService` uses
+> `formatMeta()` extension/MIME for email attachments, adds `Format: {label}` and
+> `The {label} snapshot is attached...` to bodies (CSV text preserved), and uploads any
+> snapshot format plus `.sha256` sidecar; `SchoolNotificationMail`/`EmailManager`/
+> `EmailNotifier`/`SendEmailJob` accept optional `attachmentMime` defaulting to `text/csv`
+> and propagate it across retries. `CustomReportBuilderTest` extended to **6 tests / 370
+> assertions** (new pass 71 test **1 test / 78 assertions**) and `ReportDeliveryTest` to **4
+> tests / 152 assertions** (new pass 71 test **1 test / 19 assertions**); full suite **420
+> tests / 13396 assertions** across 73 classes; **410 non-vendor routes** (352 web + 55 API
+> v1 + 2 callbacks + 1 CSP report), 36 migrations (33 application + 3 framework), 99 tables,
+> 84 models, 38 factories, 158 Blade views, 81 controllers, 89 permissions, 17 roles and 10
+> schedules unchanged; no route/permission/role/schedule/dependency/config/env or API v1/
+> OpenAPI/SDK change (still 55 operations), no JS/assets changed. `vendor/bin/pint --dirty
+> --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 71 CI
+> pending/unverified at documentation time; manual Excel/LibreOffice/Google Sheets/PDF/HTML
+> review and live SMTP/off-site/queue-worker verification of formatted snapshot delivery
+> remain outstanding (K-68).
+>
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
 > exports: local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder`
 > (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and
@@ -1387,7 +1429,7 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 | F-23 | REST/JSON API (implemented in pass 7) | Mobile apps and third-party integrations | `/api/v1` with Sanctum bearer tokens, 55 routes (pass 63 adds `POST /api/v1/attendance/sync`), API Resources, per-endpoint permissions and rate limits; pass 35 adds expiring `api`-scoped tokens (`SANCTUM_TOKEN_EXPIRATION`, default 30 days), `abilities:api` enforcement and daily expired-token pruning; pass 37 adds read-only physical-library catalogue/circulation APIs and student/linked-child portal loan listings; pass 38 adds title `replacement_fee`/`accrue_fines_daily` and loan `accrued_fine_days` fields; pass 54 adds the public OpenAPI 3.1.0 contract at `GET /api/v1/openapi.json` generated from registered `api.v1.*` routes with route/security/permission/tenant metadata, component schemas/responses and live payload schema tests; pass 55 adds the zero-dependency browser SDK at `public/assets/iems-api-client.js` (`IemsApi` 1.0.0, 55 operations after pass 63 adds `attendanceSync` as methods/`operation()`, bearer/`X-School-Id` headers, `IemsApiError`, timeout and login/logout token handling); pass 63 adds idempotent conflict-safe attendance sync; future work is a native mobile client and general offline authenticated sync (F-24) |
 | F-24 | Mobile/PWA client | Parents and teachers mostly use phones | Pass 55 delivers a PWA static-shell baseline (manifest/icons, all-layout metadata, static-only service worker and accessible offline fallback; API/authenticated HTML are never cached) plus a zero-dependency browser SDK (F-23). Pass 63 delivers attendance-only offline capture with conflict-safe idempotent sync: mark-page `localStorage` queue (`iems.attendance.queue.v1.<school>-<user>`) via `public/assets/attendance-offline.js`, revision-checked `POST /attendance/sync` and `POST /api/v1/attendance/sync` shared `AttendanceSyncService`, 409 conflicts (`session_locked`/`session_changed`/`roster_changed`/`idempotency_conflict`) with server session for resolution, replay of matching keys, retained conflict/failed entries with explicit discard, and revision/alert/audit handling. Remaining: native mobile wrapper, general offline authenticated data storage (the service worker still never caches API or authenticated HTML, so the mark page must already be open on the device), push notifications, and manual real-browser PWA/offline verification |
 | F-25 | Multi-language UI | Amharic and Afaan Oromoo are needed in many schools | Laravel JSON/php translations; PDF fonts (Unicode); RTL not required |
-| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and XLSX/PDF/HTML report output/templates |
+| F-27 | Report builder and scheduled reports | Fixed reports may not match every school's needs | Local custom report builder with saved definitions, validated filters, dry-run previews, filtered CSV exports and scheduled local CSV snapshots (`reports:run-scheduled` daily 02:45) implemented in pass 49; pass 50 adds opt-in scheduled email CSV attachment and/or off-site disk upload delivery (with `.sha256` sidecars, honest `sent|queued|uploaded|accepted|partial|failed` statuses and audits; `REPORT_OFFSITE_DISK`/`REPORT_OFFSITE_PATH`; manual snapshots stay local only; live SMTP/remote bucket verification remains K-43). Pass 70 adds live XLSX/PDF/HTML custom-report export formats and pass 71 makes per-definition snapshot/scheduled-delivery formats configurable (`report_definitions.snapshot_format`, CSV default, XLSX/PDF/HTML selectable with format-specific storage/downloads/attachments/off-site `.sha256` sidecars; manual Excel/LibreOffice/PDF/HTML and live SMTP/off-site verification remain K-68). Remaining: WhatsApp delivery, more data sources, user-defined joins/groupings and user-editable report/snapshot templates |
 | F-31 | Transport, hostel and payroll modules | Common school needs, explicitly out of current scope | Start only after core is hardened |
 | F-32 | Biometric/QR attendance capture | Register marking is manual | Device adapter feeds the same `attendance_sessions/records` pipeline |
 | F-33 | Enhanced predictive analytics | Current OLS is a screening tool | Cross-validation, feature selection, per-subject models, explainability, clear disclaimers |
@@ -1452,8 +1494,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    analytics-ready demo seeders for two schools; manual Excel/LibreOffice review of roster
    workbooks remains outstanding. Pass 70 adds live XLSX/PDF/HTML formats to custom report
    exports on the existing route (reusing `XlsxWriterService` and a shared print-friendly
-   PDF/HTML template); snapshots and scheduled delivery remain CSV-only, and manual
-   Excel/LibreOffice/PDF/HTML review remains outstanding (K-67).
+   PDF/HTML template); pass 71 makes per-definition snapshot and scheduled-delivery formats
+   configurable (CSV default, XLSX/PDF/HTML selectable, format-aware storage/download/email
+   attachments/off-site checksums), and manual Excel/LibreOffice/Google Sheets/PDF/HTML
+   review plus live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

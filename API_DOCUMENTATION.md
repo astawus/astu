@@ -82,6 +82,22 @@ preview/index views keep CSV and add XLSX/PDF/HTML export options.
 (new test 1/64); full local suite 418 tests / 13298
 assertions across 73 classes; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
 
+Pass 71 makes custom-report snapshot and scheduled-delivery formats configurable per
+definition (new migration `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php`
+adds `report_definitions.snapshot_format` string(10) default `csv`; 36 migrations = 33
+application + 3 framework, 99 tables/84 models/38 factories/158 views/81 controllers/89
+permissions/17 roles/10 schedules unchanged; 410 routes unchanged). Builder validation
+accepts nullable `snapshot_format` in `csv|xlsx|pdf|html` (omitted/blank keeps the existing
+format or defaults to `csv`); snapshot generation/storage/download (`reports/{school_id}/
+definition-{id}.{ext}`), `report.snapshot_generated` audits (`format`), format-change
+invalidation, and scheduled email/off-site attachments (format-specific extension/MIME/body
+and `.sha256` sidecar; optional `attachmentMime` defaulting to `text/csv` through
+`SchoolNotificationMail`/`EmailManager`/`EmailNotifier`/`SendEmailJob`) are format-aware, with
+CSV defaults preserved; no new route, API v1/OpenAPI/SDK operation (still 55), permission,
+role, schedule, dependency, config/env or JS/asset change. `CustomReportBuilderTest` 6/370
+(new 1/78) and `ReportDeliveryTest` 4/152 (new 1/19); full local suite 420 tests / 13396
+assertions across 73 classes; pass 71 CI pending/unverified at documentation time.
+
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
 `POST /payments/callback/{provider}`) and the CSP violation report collector
@@ -964,8 +980,8 @@ adjust invoices automatically; they can be toggled active/inactive or deleted.
 | GET | `/reports/export/{type}` | `reports.export` | reports.export |
 | GET/POST/PUT/DELETE | `/reports/custom…` | `reports.custom.index/store/update/destroy` | reports.view (index/preview) / reports.custom (manage; pass 49 saved school-scoped definitions with type-specific filters and schedule) |
 | GET | `/reports/custom/{definition}/preview` | `reports.custom.preview` | reports.view (dry-run first 25 rows + total, no writes; pass 70 adds XLSX/PDF/HTML export options alongside CSV) |
-| GET | `/reports/custom/{definition}/export` | `reports.custom.export` | reports.export + `throttle:exports`; pass 70 accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats 404): streamed CSV (unchanged), XLSX via `XlsxWriterService`, PDF via DomPDF A4 landscape or standalone HTML attachment from the shared print-friendly template; snapshots and scheduled delivery remain CSV-only |
-| POST/GET | `/reports/custom/{definition}/snapshot`, `/reports/custom/{definition}/snapshot/download` | `reports.custom.snapshot`, `reports.custom.snapshot.download` | reports.export (manual local CSV snapshot generation and download; pass 50 adds opt-in delivery settings) |
+| GET | `/reports/custom/{definition}/export` | `reports.custom.export` | reports.export + `throttle:exports`; pass 70 accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats 404): streamed CSV (unchanged), XLSX via `XlsxWriterService`, PDF via DomPDF A4 landscape or standalone HTML attachment from the shared print-friendly template; snapshots and scheduled delivery remain CSV-only in pass 70 (pass 71 makes their per-definition format configurable) |
+| POST/GET | `/reports/custom/{definition}/snapshot`, `/reports/custom/{definition}/snapshot/download` | `reports.custom.snapshot`, `reports.custom.snapshot.download` | reports.export (manual local snapshot generation and download; pass 50 adds opt-in delivery settings; pass 71 generates/downloads the definition's configured `snapshot_format` CSV/XLSX/PDF/HTML with matching extension/MIME and stores it under `reports/{school_id}/definition-{id}.{ext}`, CSV default) |
 | GET/POST/PUT/DELETE | `/announcements…` | `announcements.*` | announcements.manage |
 | GET/POST/PUT | `/users…` | `users.*` | users.view / users.manage |
 | POST | `/users/{user}/reset-password`, `/users/{user}/status` | `users.reset-password`, `users.status` | users.manage (password reset and suspension revoke target sessions, remember token and API tokens; self-suspension refused with 422; audits include revoked counts) |
@@ -1407,6 +1423,44 @@ classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:
 `git diff --check` clean; no JS/assets changed; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; manual
 Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
 PDF/HTML visual/accessibility review remain outstanding (K-67).
+
+Pass 71 adds no API v1 route, payload, OpenAPI/SDK operation, permission, role, schedule,
+dependency or config/env change (still 55 operations, 89 permissions / 17 roles, 410 routes =
+352 web + 55 API v1 + 2 callbacks + 1 CSP report, 99 tables, 84 models, 38 factories, 158
+Blade views, 81 controllers, 10 schedules). It adds migration
+`2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adding
+`report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`; 36
+migrations = 33 application + 3 framework, 99 tables), applied, rolled back with
+`--step=1` and re-applied on local MariaDB. `ReportDefinition` adds `SNAPSHOT_FORMATS`
+(`csv`, `xlsx`, `pdf`, `html` with labels CSV, Excel (XLSX), PDF, Standalone HTML), fillable
+`snapshot_format`, `snapshotFormat()` (case/whitespace normalization with `csv` fallback for
+legacy/unknown values) and `snapshotFormatLabel()`; factory defaults to `csv`.
+`ReportBuilderService` adds `formatMeta()` (content type/extension for `csv|xlsx|pdf|html`,
+CSV default), uses it for XLSX/HTML (and PDF/CSV snapshot) download headers/filenames, and
+makes `generateSnapshot()`/`snapshotPath()`/`downloadSnapshot()` format-aware: CSV keeps
+`writeCsv()` and `reports/{school_id}/definition-{id}.csv`; XLSX uses lazy row-counting
+`exportRows()` + `XlsxWriterService::build()`; PDF renders
+`reports/custom/pdf/export.blade.php` via DomPDF A4 landscape; HTML renders the same
+template; non-CSV write failures remove partial files; `report.snapshot_generated` audits
+include `format`; snapshot downloads use the configured extension/MIME type.
+`ReportDefinitionController` passes `snapshotFormats`, validates nullable `snapshot_format`
+with `Rule::in(...)`, falls back to the existing definition format (or `csv`) when omitted/
+blank, persists/audits `snapshot_format`, clears stale snapshot and delivery state when
+type, filters or format change (delivery-only changes reset delivery state), and uses
+format-labeled snapshot messages; index/preview views show the format selector/status/labels;
+`RunScheduledReportsCommand` description updated. `ReportDeliveryService` emails format-specific
+attachments (extension/MIME from `formatMeta()`, body with `Format: {label}` and
+`The {label} snapshot is attached...`, CSV text preserved) and uploads any snapshot format
+plus `.sha256` sidecar; `SchoolNotificationMail`/`EmailManager`/`EmailNotifier`/`SendEmailJob`
+accept optional `attachmentMime` defaulting to `text/csv` and propagate it across retries.
+`CustomReportBuilderTest` extended to **6 tests / 370 assertions** (new pass 71 test **1 test
+/ 78 assertions**) and `ReportDeliveryTest` to **4 tests / 152 assertions** (new pass 71 test
+**1 test / 19 assertions**); full local suite **420 tests / 13396 assertions** across 73
+classes on SQLite; `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
+`git diff --check` clean; no JS/assets changed; pass 71 CI pending/unverified at
+documentation time; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
+SMTP/off-site/queue-worker verification of formatted snapshot delivery remain outstanding
+(K-68).
 
 ## 9. Webhooks and callbacks
 

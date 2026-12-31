@@ -1808,3 +1808,57 @@ flowchart TD
   and 10 schedules; no schema/permission/role/dependency/config/env or API v1/OpenAPI/SDK
   change; no JS/assets changed. `pint --dirty`, `view:cache`/`view:clear` and
   `git diff --check` clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
+
+## 49. Custom report snapshot and scheduled-delivery formats flow (pass 71)
+
+```mermaid
+flowchart TD
+    A[/reports/custom builder form] --> B[snapshot_format select: csv default, xlsx, pdf, html]
+    B --> C[POST/PUT /reports/custom - reports.custom; nullable Rule::in SNAPSHOT_FORMATS]
+    C --> D{snapshot_format provided?}
+    D -- no/blank --> E[Keep existing definition format; csv on create]
+    D -- yes --> F[Validate csv|xlsx|pdf|html else 422]
+    E --> G[Persist report_definitions.snapshot_format + audit definition_created/updated]
+    F --> G
+    G --> H{Type, filters or snapshot format changed?}
+    H -- yes --> I[Clear stale snapshot and delivery state + snapshot_cleared audit; old snapshot download 404]
+    H -- no --> J[Preserve snapshot; name/schedule-only updates keep it]
+    I --> K[POST /reports/custom/{definition}/snapshot - reports.custom.snapshot, reports.export]
+    J --> K
+    K --> L[ReportDefinitionController::snapshot -> ReportBuilderService::generateSnapshot]
+    L --> M{snapshotFormat}
+    M -- csv --> N[writeCsv unchanged -> reports/{school_id}/definition-{id}.csv]
+    M -- xlsx --> O[exportRows lazy count + XlsxWriterService::build single-sheet inline strings]
+    M -- pdf --> P[documentData + DomPDF A4 landscape reports/custom/pdf/export.blade.php]
+    M -- html --> Q[documentData + standalone template output]
+    N --> R[report.snapshot_generated audit with format]
+    O --> R
+    P --> R
+    Q --> R
+    R --> S[GET /reports/custom/{definition}/snapshot - formatMeta extension/MIME/filename]
+    R --> T[reports:run-scheduled daily 02:45 withoutOverlapping]
+    T --> U{delivery configured?}
+    U -- email --> V[ReportDeliveryService attachment name/MIME from formatMeta + body Format label]
+    V --> W[SchoolNotificationMail/EmailManager/EmailNotifier/SendEmailJob optional attachmentMime default text/csv, preserved on retry]
+    U -- offsite --> X[Upload snapshot file in selected format + .sha256 sidecar to REPORT_OFFSITE_DISK]
+    U -- none --> Y[Manual snapshots remain local only]
+```
+
+- Migration `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adds
+  `report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`; 36
+  migrations = 33 application + 3 framework, 99 tables), applied, rolled back with
+  `--step=1` and re-applied on local MariaDB. CSV defaults and legacy/unknown values fall
+  back to CSV; changing type, filters or snapshot format clears stale snapshot and delivery
+  state (delivery-only changes reset delivery state); snapshot downloads and scheduled
+  email/off-site artifacts use the configured extension/MIME and `.sha256` sidecar.
+- `CustomReportBuilderTest` extended to **6 tests / 370 assertions** (new pass 71 test **1
+  test / 78 assertions**) and `ReportDeliveryTest` to **4 tests / 152 assertions** (new pass
+  71 test **1 test / 19 assertions**); full suite **420 tests / 13396 assertions** across 73
+  classes; 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report) unchanged, 36
+  migrations, 99 tables, 84 models, 38 factories, 158 Blade views, 81 controllers, 89
+  permissions, 17 roles and 10 schedules unchanged; no route/permission/role/schedule/
+  dependency/config/env or API v1/OpenAPI/SDK change (still 55 operations), no JS/assets
+  changed. `pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
+  clean; pass 71 CI pending/unverified at documentation time; manual Excel/LibreOffice/
+  Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker verification of formatted
+  snapshot delivery remain outstanding (K-68).

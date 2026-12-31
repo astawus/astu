@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2026-12-30 (feature pass 70 - custom report XLSX/PDF/HTML exports)
+Last run: 2026-12-31 (feature pass 71 - custom report snapshot/delivery formats)
 Command: `php artisan test --compact`
-Result: **418 passed, 13298 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **420 passed, 13396 assertions, 0 failures** (73 classes, in-memory SQLite locally; pass 71 CI pending/unverified at documentation time; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -65,8 +65,8 @@ Result: **418 passed, 13298 assertions, 0 failures** (73 classes, in-memory SQLi
 | `ExamResultsTest` | 4 | 44 | Lifecycle draft→published, summary/averages, item analysis, immutability, hiding unapproved marks; batch result-average parity and tenant-scoped batch aggregates; exam detail approval history renders approver names (pass 52 `ResultApproval::user()` relation fix) |
 | `ExamMarkImportTest` | 4 | 109 | Pass 47 marks CSV import wizard: permission boundaries, template download, tenant/exam/user/token 404 isolation, empty upload rejection, mapping duplicate/missing-required validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm requires preview stage, upserts `exam_marks` on `exam_id` + `student_id` preserving `entered_by`/setting `updated_by`/blank remarks null, absent rows null marks, audits `exam.marks_imported`, deletes temp state, rejects duplicate/mismatched/ambiguous roll rows, invalid absence flags, absent-with-marks, non-numeric/out-of-range marks and long remarks, locked/published exam blocking (403 on error report) |
 | `GuardianImportWizardTest` | 4 | 123 | Pass 48 guardians CSV import wizard: permission/template/tenant/user/token 404 boundaries, `Import guardians` link visibility, BOM/export-style header auto-mapping, empty upload rejection, duplicate/missing-required mapping validation, dry-run preview makes no writes, first-25-row preview and CSV error report, confirm links only valid rows (reuses guardians by phone, first guardian primary, `phone_verified_at` null), audits `guardian.imported`/`guardian.linked`, deletes temp state, confirm-before-preview rejection, row validation failures (missing name, bad alt phone, long address/language, invalid booleans), inactive/cross-school student rejection and confirm-time status recheck |
-| `ReportDeliveryTest` | 3 | 133 | Pass 50 scheduled report delivery: delivery email/offsite configuration requires `reports.export` in addition to route access and is validated/trimmed, `reports.custom`-only updates preserve existing delivery settings and attempts to set delivery are refused (403), cross-school 404 isolation and unique names preserved; scheduled runs email the generated CSV attachment (`Mail::fake()` + sync queue → `sent`) and upload the snapshot plus `.sha256` checksum sidecar to `Storage::fake('offsite')` under `{path}/{school_id}/definition-{id}/{filename}` with `report.delivery_completed` audit and stored `last_delivery_*`; manual snapshots stay local only; honest failure coverage for unconfigured `log` mailer (`unconfigured` `EmailLog`), missing/failed off-site disk with artifact cleanup, partial delivery (`partial` audit), delivery reset when settings change without clearing a valid snapshot, snapshot/type-filter changes clearing delivery state and command failure exit code |
-| `CustomReportBuilderTest` | 5 | 292 | Pass 49 custom report builder (plus pass 70 live XLSX/PDF/HTML export formats, filters, empty states and permission/tenant/unknown-format guards, preview export format links): `reports.view` preview/index vs `reports.export` CSV/snapshot download vs `reports.custom` manage gates, cross-school 404 isolation for preview/export/snapshot/update/delete, unique name per school and trimmed duplicate rejection, invalid type/schedule and attendance date range validation, cross-school filter value rejection, stored filters restricted to type-allowed keys and audited creation; CRUD/edit form, active-default and `all` student status filters, attendance status/date range filters, finance category/status filters, results publication/subject filters, dry-run previews (25-row limit, totals, no writes) and streamed filtered CSV content for all four report types; local snapshot generation/download/failure audits, `reports:run-scheduled` dry-run no writes, school-scoped due runs, 1/7/30-day due windows, broken-definition failure exit/status/audit and unknown-school failure, snapshot preservation on name/schedule-only update, snapshot clearing on type/filter change, deletion cleanup and manual snapshot failures |
+| `ReportDeliveryTest` | 4 | 152 | Pass 50 scheduled report delivery (plus pass 71 XLSX scheduled-delivery attachment/MIME/body and off-site `.sha256` coverage): delivery email/offsite configuration requires `reports.export` in addition to route access and is validated/trimmed, `reports.custom`-only updates preserve existing delivery settings and attempts to set delivery are refused (403), cross-school 404 isolation and unique names preserved; scheduled runs email the generated CSV attachment (`Mail::fake()` + sync queue → `sent`) and upload the snapshot plus `.sha256` checksum sidecar to `Storage::fake('offsite')` under `{path}/{school_id}/definition-{id}/{filename}` with `report.delivery_completed` audit and stored `last_delivery_*`; pass 71 adds a scheduled XLSX snapshot delivery test asserting `.xlsx` attachment name, spreadsheetml MIME, format-aware email body, identical off-site XLSX upload plus `.sha256` sidecar and delivery audit; manual snapshots stay local only; honest failure coverage for unconfigured `log` mailer (`unconfigured` `EmailLog`), missing/failed off-site disk with artifact cleanup, partial delivery (`partial` audit), delivery reset when settings change without clearing a valid snapshot, snapshot/type-filter changes clearing delivery state and command failure exit code |
+| `CustomReportBuilderTest` | 6 | 370 | Pass 49 custom report builder (plus pass 70 live XLSX/PDF/HTML export formats, filters, empty states and permission/tenant/unknown-format guards, preview export format links, and pass 71 configurable snapshot formats/invalidation): `reports.view` preview/index vs `reports.export` CSV/snapshot download vs `reports.custom` manage gates, cross-school 404 isolation for preview/export/snapshot/update/delete, unique name per school and trimmed duplicate rejection, invalid type/schedule and attendance date range validation, cross-school filter value rejection, stored filters restricted to type-allowed keys and audited creation; CRUD/edit form, active-default and `all` student status filters, attendance status/date range filters, finance category/status filters, results publication/subject filters, dry-run previews (25-row limit, totals, no writes) and streamed filtered CSV content for all four report types; local snapshot generation/download/failure audits, `reports:run-scheduled` dry-run no writes, school-scoped due runs, 1/7/30-day due windows, broken-definition failure exit/status/audit and unknown-school failure, snapshot preservation on name/schedule-only update, snapshot clearing on type/filter change, deletion cleanup and manual snapshot failures; pass 71 snapshot-format validation/default/CSV-fallback, XLSX store/audit/form/preview, XLSX/PDF/HTML snapshot content/path/download MIME/filename/audit, format-change invalidation clearing snapshot and delivery state with download 404, update audit `snapshot_format`/`snapshot_cleared`, omitted-format preservation and name/schedule-only snapshot preservation |
 | `LmsFinanceAccessTest` | 3 | 31 | Free enrolment, paid gate until verified payment, portal submission, cross-student invoice denial |
 | `LmsModulesTest` | 5 | 67 | Assignment submit/grade/replace rules, quiz creation/types/auto-grading/attempt limit, library upload/download/tenant scoping, messaging threads/read/reply/isolation |
 | `AdminAndDocumentsTest` | 6 | 111 | User CRUD/status/self-suspend, role permissions/system-role protection, settings/SMS templates/encrypted integrations/provider resolution, audit filters, PDF smoke tests (report card, transcript, receipt, unverified receipt 404), certificate issue/verify, password change, login throttling |
@@ -109,7 +109,7 @@ Result: **418 passed, 13298 assertions, 0 failures** (73 classes, in-memory SQLi
 | `QueryIndexCoverageTest` | 1 | 18 | Schema introspection asserts all nine pass 27 composite query-path index names and exact column order on enrolments, exams, marks, attendance, invoices, payments and audit logs |
 | `CredentialRevocationTest` | 9 | 67 | Admin password reset, admin 2FA reset, status toggle suspension and user-update suspension revoke target database sessions, remember token and Sanctum tokens with audit counts; self-suspension through user update refused (422); profile password change regenerates the current session and revokes other sessions/tokens; disabling own non-privileged 2FA revokes API tokens while keeping browser sessions; forced-password-change users can log out; service preserves a named current database session |
 | `QueueMonitoringTest` | 9 | 138 | Permission guards for school roles, database queue pending/reserved/delayed counts and oldest waiting/oldest reservation timestamps, failed-job listing with sanitised/truncated first exception line (no payload rendering), honest non-database queue and unsupported failed-driver warnings/`n/a`, retry requeue with attempts reset and expired `retryUntil` cleared, invalid JSON/unknown/sync/push-failure rejection leaving failed rows intact, unknown UUID 404s, forget deletion and `system.queue_job_retried`/`system.queue_job_forgotten` audits; pass 43 adds `queue:health` JSON/text output, `15 * * * *` schedule assertion, stale pending/stuck reserved warnings and `--fail-on-warning` failure exit, failed-job/unmonitorable-driver warnings, negative threshold rejection and queue-page oldest-reservation/`queue:health` assertions |
-| **Total** | **418** | **13298** | 73 classes |
+| **Total** | **420** | **13396** | 73 classes |
 
 Every class passed on the recorded run. No test is skipped or marked incomplete.
 
@@ -424,6 +424,46 @@ Every class passed on the recorded run. No test is skipped or marked incomplete.
   `view:cache`/`view:clear` and `git diff --check` clean; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11. Manual
   Excel/LibreOffice/Google Sheets review of generated custom-report XLSX workbooks and manual
   PDF/HTML visual/accessibility review remain outstanding (K-67).
+- **Configurable custom-report snapshot and scheduled-delivery formats (pass 71)**: new
+  migration `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adds
+  `report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`; 36
+  migrations = 33 application + 3 framework, 99 tables), applied, rolled back with
+  `--step=1` and re-applied on local MariaDB. `ReportDefinition` adds `SNAPSHOT_FORMATS`
+  (`csv` => CSV, `xlsx` => Excel (XLSX), `pdf` => PDF, `html` => Standalone HTML), fillable
+  `snapshot_format`, `snapshotFormat()` (case/whitespace normalization with `csv` fallback
+  for legacy/unknown values) and `snapshotFormatLabel()`; `ReportDefinitionFactory` defaults
+  to `csv`. `ReportBuilderService` adds `formatMeta()` returning content type/extension for
+  `csv|xlsx|pdf|html` (CSV default), reuses it for XLSX/HTML (and PDF/CSV snapshot) download
+  headers/filenames, and makes `generateSnapshot()`, `snapshotPath()` and
+  `downloadSnapshot()` format-aware: CSV preserves `writeCsv()` and
+  `reports/{school_id}/definition-{id}.csv`; XLSX builds a single-sheet workbook through a
+  lazy row-counting `exportRows()` generator and `XlsxWriterService::build()`; PDF renders
+  the shared `reports/custom/pdf/export.blade.php` template via DomPDF A4 landscape; HTML
+  renders the same template; non-CSV write failures remove partial files;
+  `report.snapshot_generated` audits include `format`; snapshot downloads use the configured
+  extension/MIME type. `ReportDefinitionController` passes `snapshotFormats`, validates
+  nullable `snapshot_format` with `Rule::in(...)`, falls back to the existing definition
+  format (or `csv`) when omitted/blank, persists/audits `snapshot_format`, clears stale
+  snapshot and delivery state on type/filter/format changes (delivery-only changes reset
+  delivery state), and reports snapshot success with the configured label (CSV message
+  unchanged). Index builder adds the required `snapshot_format` select; index/preview show
+  dynamic format labels/status/confirm prompts; `RunScheduledReportsCommand` description
+  updated. `ReportDeliveryService` uses `formatMeta()` extension/MIME for email attachments,
+  adds `Format: {label}` and `The {label} snapshot is attached...` to bodies (CSV text
+  preserved), and uploads any snapshot format plus `.sha256` sidecar;
+  `SchoolNotificationMail`/`EmailManager`/`EmailNotifier`/`SendEmailJob` accept optional
+  `attachmentMime` defaulting to `text/csv` and propagate it across retries. Extended
+  `CustomReportBuilderTest` to **6 tests / 370 assertions** (new pass 71 test **1 test / 78
+  assertions**) and `ReportDeliveryTest` to **4 tests / 152 assertions** (new pass 71 test
+  **1 test / 19 assertions**); full suite **420 tests / 13396 assertions** across 73
+  classes; 410 routes (352 web + 55 API v1 + 2 callbacks + 1 CSP report) unchanged, 36
+  migrations (33 application + 3 framework), 99 tables, 84 models, 38 factories, 158 Blade
+  views, 81 controllers, 89 permissions, 17 roles and 10 schedules unchanged; no route/
+  permission/role/schedule/dependency/config/env/API v1/OpenAPI/SDK change (still 55
+  operations), no JS/assets changed. `pint --dirty --format agent`, `view:cache`/`view:clear`
+  and `git diff --check` clean; pass 71 CI pending/unverified at documentation time; manual
+  Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
+  verification of formatted snapshot delivery remain outstanding (K-68).
 - **Credential/session lifecycle (pass 28)**: admin password resets, admin 2FA resets,
   account suspension (toggle or update) revoke the target user's stored database sessions,
   rotate `remember_token` and revoke all Sanctum API tokens; profile password changes
@@ -844,6 +884,13 @@ vendor\bin\phpunit --filter=PromotionTest
   controllers, 158 Blade views, 410 routes; 89 permissions / 17 roles / 10 schedules
   unchanged), is locally verified at **418/13298 across 73 classes** on
   SQLite, and pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11.
+  Pass 71 adds migration `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php`
+  (`report_definitions.snapshot_format` string(10) default `csv`; 36 migrations = 33
+  application + 3 framework, 99 tables, 84 models, 38 factories, 81 controllers, 158 Blade
+  views, 410 routes; 89 permissions / 17 roles / 10 schedules unchanged), locally verified
+  at **420/13396 across 73 classes** on SQLite with the migration applied, rolled back with
+  `--step=1` and re-applied on local MariaDB; pass 71 CI is pending/unverified at
+  documentation time.
   `AnalyticsController` uses a driver-aware month expression (`DATE_FORMAT` on
   MySQL/MariaDB, `strftime` on SQLite, `to_char` on PostgreSQL, `FORMAT` on SQL Server), so
   analytics is exercised by tests on both; raw SQL added elsewhere must either be portable
@@ -969,6 +1016,8 @@ vendor\bin\phpunit --filter=PromotionTest
   commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11;
   feature pass 70 was verified locally at **418 passed / 13298 assertions**
   across 73 classes on SQLite and pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11;
+  feature pass 71 was verified locally at **420 passed / 13396 assertions** across 73 classes
+  on SQLite with pass 71 CI pending/unverified at documentation time;
   earlier
   runs retained their three-job
   results before the `database` job was added.

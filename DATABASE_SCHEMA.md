@@ -5,9 +5,10 @@ Schema source of truth: `database/migrations/2026_12_14_00000*.php` plus additiv
 migrations `database/migrations/2026_12_16_*.php`, `database/migrations/2026_12_17_*.php`,
 `database/migrations/2026_12_19_*.php`, `database/migrations/2026_12_21_*.php`,
 `database/migrations/2026_12_23_*.php`, `database/migrations/2026_12_24_*.php`,
-`database/migrations/2026_12_25_*.php`, `database/migrations/2026_12_26_*.php` and
-`database/migrations/2026_12_27_*.php` (35 migrations on disk: 32 application + 3 framework;
-99 tables, 84 models, 38 factories).
+`database/migrations/2026_12_25_*.php`, `database/migrations/2026_12_26_*.php`,
+`database/migrations/2026_12_27_*.php` and
+`database/migrations/2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php`
+(36 migrations on disk: 33 application + 3 framework; 99 tables, 84 models, 38 factories).
 All application tables have `id`, `created_at`, `updated_at` unless stated. Tables marked
 **SD** use soft deletes.
 
@@ -212,7 +213,14 @@ All application tables have `id`, `created_at`, `updated_at` unless stated. Tabl
   model, factory or permission/role change (still 35 migrations = 32 application + 3
   framework, 99 tables, 84 models, 38 factories); XLSX/PDF/HTML exports read existing
   `report_definitions` and live report data only, with no persisted export artifacts (418
-  tests / 13298 assertions across 73 classes locally; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
+  tests / 13298 assertions across 73 classes locally; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11). Pass 71
+  (configurable custom-report snapshot/delivery formats) adds
+  `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adding
+  `report_definitions.snapshot_format` (`string(10)`, default `csv`, after `schedule`;
+  36 migrations = 33 application + 3 framework, 99 tables, 84 models, 38 factories, 89
+  permissions / 17 roles unchanged), applied, rolled back with `--step=1` and re-applied on
+  local MariaDB (420 tests / 13396 assertions across 73 classes locally; pass 71 CI pending/
+  unverified at documentation time).
 - Enumerations are stored as strings; allowed values are defined in model constants
   (e.g. `Payment::METHODS`, `AttendanceRecord::STATUSES`, `Exam::TYPES`).
 - Money: `decimal(12,2)` (some analytics columns `decimal(8,2)`), currency `ETB`.
@@ -803,7 +811,7 @@ are not persisted so a corrected request can reuse its key. Per-key and per-regi
 locks serialize concurrent syncs; absence alerts are queued after commit and pending alerts
 are cancelled when absent is corrected to present.
 
-## 10. Reporting (`2026_12_23_020656`, extended `2026_12_23_025535`)
+## 10. Reporting (`2026_12_23_020656`, extended `2026_12_23_025535`, `2026_12_31_040356`)
 
 ### `report_definitions`
 `school_id` (FK → `schools`, cascade delete), `name` (unique per school via
@@ -811,18 +819,20 @@ are cancelled when absent is corrected to present.
 allowed keys depend on `type`: `academic_year_id`, `grade_level_id`, `section_id`,
 `student_status` defaulting to active, `attendance_status`, `date_from`/`date_to`,
 `category`, `invoice_status`, `subject_id`, `exam_id`, `published`), `schedule`
-(`none|daily|weekly|monthly`, default `none`), `last_run_at` (nullable), `last_status`
+(`none|daily|weekly|monthly`, default `none`), `snapshot_format` (string 10, default `csv`,
+after `schedule`, pass 71; `csv|xlsx|pdf|html`), `last_run_at` (nullable), `last_status`
 (nullable `generated|failed`), `last_row_count` (unsigned int, nullable), `last_error`
 (nullable text), `delivery_email` (nullable string 190, pass 50), `delivery_offsite`
 (boolean default false, pass 50), `last_delivery_at` (nullable timestamp, pass 50),
 `last_delivery_status` (nullable string 20, pass 50; `sent|queued|uploaded|accepted|partial|failed`),
 `last_delivery_error` (nullable string 500, pass 50), `created_by`/`updated_by` (nullable
-FK → `users`, null on delete); index `(school_id, schedule)`. CSV snapshots are written on
-the local disk under `reports/{schoolId}/definition-{id}.csv` (not a database column; manual
-snapshots stay local only); when a definition opts in, `reports:run-scheduled` delivers the
-snapshot by email attachment and/or uploads it to `REPORT_OFFSITE_DISK` under
+FK → `users`, null on delete); index `(school_id, schedule)`. Snapshots are written on
+the local disk under `reports/{schoolId}/definition-{id}.{ext}` where `{ext}` matches
+`snapshot_format` (`csv` default, `xlsx`, `pdf`, `html`; pass 71; not a database column;
+manual snapshots stay local only); when a definition opts in, `reports:run-scheduled`
+delivers the snapshot by email attachment and/or uploads it to `REPORT_OFFSITE_DISK` under
 `{REPORT_OFFSITE_PATH}/{school_id}/definition-{id}/{filename}` with a `.sha256` sidecar and
-records honest delivery state/audits.
+records honest delivery state/audits. Legacy/unknown stored values fall back to `csv`.
 
 ### `pdf_exports` (pass 68, migration `2026_12_27_102855`)
 `school_id` (FK → `schools`, cascade delete), `user_id` (nullable FK → `users`, null on
@@ -889,4 +899,4 @@ and audits `pdf_export.failed`; queue/completion audits are `pdf_export.queued`/
 | Custom report export format integrity (pass 70) | `GET /reports/custom/{definition}/export` requires `reports.export` + `throttle:exports` and accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown 404); tenant/cross-school guards still return 404 for foreign definitions. CSV streaming and CSV-only snapshots/scheduled delivery are unchanged; XLSX reuses the same formatted report columns/rows and `XlsxWriterService` single-sheet inline-string package with bold/frozen header; PDF and standalone HTML share `resources/views/reports/custom/pdf/export.blade.php` with school/report/filter/row-count metadata, semantic scoped headers, empty state, `@page` margins, page-break protection and repeating `thead`; HTML is returned as a self-contained attachment. No schema change and no stored export files |
 | Queued PDF export integrity (pass 68) | `pdf_exports` rows carry `school_id` cascade plus nullable `user_id`/`student_id` nullOnDelete FKs; staff queueing validates `type` in `report_card|transcript` and school-scoped year/term filters (404 invalid/mismatched), parent queueing authorizes the linked child and always forces `report_card` (posted type ignored). `PdfExportService` renders to private `local` disk under `pdf-exports/{school_id}/{Ymd}/{uuid}.pdf`, marks `completed` with `completed_at`/24-hour `expires_at` and audits `pdf_export.queued`/`completed`/`failed`; failures delete partial files, set `status=failed`/`path=null`, cap `error` at 500 chars and set a 24-hour expiry, and `GeneratePdfExportJob::failed()` marks unexpected failures/timeouts failed. Download requires the owning same-school user plus `completed`, a path, unexpired `expires_at` and an existing file (otherwise 404). `pdf-exports:prune {--dry-run}` removes expired records/files and stale >24 h unfinished rows, audits `system.pdf_exports_pruned` when records are removed and returns record/file counts |
 | Offline attendance sync integrity (pass 63) | `attendance_sync_submissions` is unique on `(school_id, idempotency_key)`; `AttendanceSyncService` normalizes and SHA-256 hashes the canonical register payload (section/subject/date/label/base_revision/base_session_id + sorted statuses/remarks), serializes per key and per `(school, section, subject, date)` with cache locks, replays matching same-user/same-payload rows as HTTP 200 `status=replayed` without mutation, and returns HTTP 409 `idempotency_conflict` for key reuse with different payload/user, `session_locked` for locked sessions, `session_changed` for stale/missing base revision/session and `roster_changed` when the section roster no longer matches, preserving the server register and retaining conflict rows; 422 validation failures (including missing current academic year, ungraded section and foreign-school students) are not persisted. Applied syncs run in one transaction, increment `attendance_sessions.revision`, upsert records, cancel pending absence alerts when absent is corrected, queue alerts via `AttendanceAlertService::queueForSession()` after commit and audit `attendance.synced`; conflicts audit `attendance.sync_conflict`. Unprivileged teachers require a matching teacher profile and section/subject assignment; section-wide sync marking is inferred from `attendance.approve`, `attendance.lock` or `school.settings.manage`; tenant context is required (403/401) |
-| Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local CSV files under `reports/{schoolId}/definition-{id}.csv`, type/filter changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the CSV through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; changing delivery settings clears prior delivery state without clearing a valid snapshot |
+| Custom report definition, snapshot and delivery integrity | Unique `(school_id, name)` on `report_definitions`; type/filter validation uses school-scoped rules and drops keys not allowed for the type; cross-school definitions return 404; snapshots are local files under `reports/{schoolId}/definition-{id}.{ext}` (CSV default in pass 49/50; pass 71 configures `snapshot_format` `csv|xlsx|pdf|html` with `csv` fallback for legacy/unknown values), type/filter/format changes clear stale snapshots and delivery state, deleting removes snapshots, failures delete partial files and record `last_status=failed`/`last_error` with `report.snapshot_failed` audit, and `report.snapshot_generated` audits include `format`. Pass 50 delivery is opt-in per definition and requires `reports.export` to configure; manual snapshots stay local only; scheduled delivery emails the snapshot through the existing email pipeline (unconfigured `log` mailer is not accepted) and/or uploads to `REPORT_OFFSITE_DISK` with a `.sha256` sidecar (artifacts removed on failure), recording honest `sent|queued|uploaded|accepted|partial|failed` status and `report.delivery_completed`/`partial`/`failed` audits; pass 71 makes email attachment extension/MIME/body and off-site uploads format-aware (`SchoolNotificationMail`/`EmailManager`/`EmailNotifier`/`SendEmailJob` optional `attachmentMime` default `text/csv` propagated across retries); changing delivery settings clears prior delivery state without clearing a valid snapshot |
