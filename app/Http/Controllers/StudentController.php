@@ -18,9 +18,11 @@ use App\Services\StudentImportService;
 use App\Services\UploadService;
 use App\Support\Audit;
 use App\Support\TenantContext;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -352,6 +354,29 @@ class StudentController extends Controller
         $student->load(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'school']);
 
         return view('students.id-card', compact('student'));
+    }
+
+    public function idCardPdf(Student $student): Response
+    {
+        $this->ensureTenant($student);
+        $student->load(['activeEnrollment.gradeLevel', 'activeEnrollment.section', 'school']);
+
+        $logoPath = $student->school?->logo_path
+            && Storage::disk('public')->exists($student->school->logo_path)
+            ? Storage::disk('public')->path($student->school->logo_path)
+            : null;
+
+        $photoPath = $student->photo_path && Storage::disk('local')->exists($student->photo_path)
+            ? Storage::disk('local')->path($student->photo_path)
+            : null;
+
+        $pdf = Pdf::loadView('students.pdf.id-card', [
+            'student' => $student,
+            'logoPath' => $logoPath,
+            'photoPath' => $photoPath,
+        ])->setPaper('a4');
+
+        return $pdf->download('student-id-'.$student->student_number.'.pdf');
     }
 
     public function registrationForm(Student $student): View

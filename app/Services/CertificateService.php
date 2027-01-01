@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\Certificate;
+use App\Models\CertificateReissue;
 use App\Models\PromotionRecord;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Audit;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -179,5 +181,79 @@ class CertificateService
         } while (Certificate::withoutGlobalScopes()->where('verification_number', $number)->exists());
 
         return $number;
+    }
+
+    /**
+     * Issue a replacement certificate and record the reissuance against the original.
+     */
+    public function reissue(Certificate $certificate, User $issuer, string $reason): Certificate
+    {
+        $school = School::withoutGlobalScopes()->find($certificate->school_id);
+
+        if (! $school) {
+            throw ValidationException::withMessages([
+                'reason' => 'The certificate does not belong to an active school.',
+            ]);
+        }
+
+        if (CertificateReissue::withoutGlobalScopes()->where('certificate_id', $certificate->id)->exists()) {
+            throw ValidationException::withMessages([
+                'reason' => 'This certificate has already been reissued. Reissue the replacement certificate instead.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($certificate, $issuer, $reason, $school): Certificate {
+            $reissuedAt = now();
+            $originalMeta = is_array($certificate->meta) ? $certificate->meta : [];
+            $meta = array_merge($originalMeta, [
+                'reissued_from_id' => $certificate->id,
+                'reissued_from_number' => $certificate->verification_number,
+                'reissue_reason' => $reason,
+                'reissued_on' => $reissuedAt->toDateString(),
+                'issued_by_name' => $issuer->name,
+                'student_name' => $certificate->student?->fullName() ?? ($originalMeta['student_name'] ?? null),
+                'student_number' => $certificate->student?->student_number ?? ($originalMeta['student_number'] ?? null),
+                'school_name' => $school->name,
+            ]);
+
+            $replacement = Certificate::withoutGlobalScopes()->create([
+                'school_id' => $school->id,
+                'student_id' => $certificate->student_id,
+                'type' => $certificate->type,
+                'title' => $certificate->title,
+                'verification_number' => $this->uniqueVerificationNumber((string) ($school->code ?: 'IEMS')),
+                'academic_year_id' => $certificate->academic_year_id,
+                'issued_by' => $issuer->id,
+                'issued_at' => $reissuedAt,
+                'meta' => $meta,
+            ]);
+
+            CertificateReissue::withoutGlobalScopes()->create([
+                'school_id' => $school->id,
+                'certificate_id' => $certificate->id,
+                'replacement_certificate_id' => $replacement->id,
+                'reason' => $reason,
+                'reissued_by' => $issuer->id,
+                'reissued_at' => $reissuedAt,
+            ]);
+
+            Audit::log(
+                'certificate.reissued',
+                $replacement,
+                "Certificate {$certificate->verification_number} reissued as {$replacement->verification_number}",
+                [
+                    'certificate_id' => $certificate->id,
+                    'verification_number' => $certificate->verification_number,
+                ],
+                [
+                    'replacement_certificate_id' => $replacement->id,
+                    'replacement_verification_number' => $replacement->verification_number,
+                    'reason' => $reason,
+                ],
+                (int) $school->id,
+            );
+
+            return $replacement;
+        });
     }
 }

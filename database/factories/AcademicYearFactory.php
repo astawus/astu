@@ -15,12 +15,13 @@ class AcademicYearFactory extends Factory
 
     public function definition(): array
     {
-        $start = now()->startOfYear()->subYears(fake()->numberBetween(0, 2));
+        $anchorYear = now()->month >= 9 ? now()->year : now()->year - 1;
+        $start = now()->setDate($anchorYear, 9, 1)->startOfDay()->subYears(fake()->numberBetween(0, 2));
 
         return [
             'school_id' => School::factory(),
             'name' => $start->year.'/'.($start->year + 1),
-            'start_date' => $start->copy()->month(9)->day(1),
+            'start_date' => $start->copy(),
             'end_date' => $start->copy()->addYear()->month(6)->day(30),
             'is_current' => true,
             'status' => 'active',

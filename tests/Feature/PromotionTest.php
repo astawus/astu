@@ -26,11 +26,13 @@ class PromotionTest extends TestCase
         $admin = $this->userWithRole($school, 'school_admin');
         $structure = $this->academicSetup($school);
 
+        $nextStart = now()->addYears(2);
+
         $nextYear = AcademicYear::factory()->create([
             'school_id' => $school->id,
-            'name' => '2027/2028',
-            'start_date' => now()->addYear()->month(9)->day(1),
-            'end_date' => now()->addYears(2)->month(6)->day(30),
+            'name' => $nextStart->year.'/'.($nextStart->year + 1),
+            'start_date' => $nextStart->copy()->month(9)->day(1),
+            'end_date' => $nextStart->copy()->addYear()->month(6)->day(30),
             'is_current' => false,
         ]);
 

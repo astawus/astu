@@ -202,6 +202,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
         Route::get('/students/{student}/photo', [StudentController::class, 'photo'])->name('students.photo');
         Route::get('/students/{student}/id-card', [StudentController::class, 'idCard'])->name('students.id-card');
+        Route::get('/students/{student}/id-card/pdf', [StudentController::class, 'idCardPdf'])->name('students.id-card.pdf');
         Route::get('/students/{student}/registration-form', [StudentController::class, 'registrationForm'])->name('students.registration-form');
     });
     Route::post('/students', [StudentController::class, 'store'])->middleware('can:students.create')->name('students.store');
@@ -330,6 +331,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/certificates', [CertificateController::class, 'store'])->middleware('can:certificates.issue')->name('certificates.store');
     Route::post('/certificates/promotion/bulk', [CertificateController::class, 'storePromotionBatch'])->middleware('can:certificates.issue')->name('certificates.promotion.bulk');
     Route::post('/certificates/promotion/{student}', [CertificateController::class, 'storePromotion'])->middleware('can:certificates.issue')->name('certificates.promotion.store');
+    Route::post('/certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])->middleware('can:certificates.issue')->name('certificates.reissue');
     Route::get('/certificates/{certificate}/pdf', [CertificateController::class, 'pdf'])->middleware('can:certificates.view')->name('certificates.pdf');
     Route::get('/certificates/{certificate}', [CertificateController::class, 'show'])->middleware('can:certificates.view')->name('certificates.show');
 

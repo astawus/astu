@@ -11,13 +11,24 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CertificateController extends Controller
 {
-    public const TYPES = ['promotion' => 'Certificate of Promotion', 'completion' => 'Certificate of Completion', 'graduation' => 'Graduation Certificate', 'merit' => 'Certificate of Merit', 'participation' => 'Certificate of Participation', 'character' => 'Character Certificate', 'other' => 'Other'];
+    public const TYPES = [
+        'admission' => 'Admission Confirmation',
+        'enrollment' => 'Certificate of Enrollment',
+        'promotion' => 'Certificate of Promotion',
+        'completion' => 'Certificate of Completion',
+        'graduation' => 'Graduation Certificate',
+        'merit' => 'Certificate of Merit',
+        'participation' => 'Certificate of Participation',
+        'character' => 'Character Certificate',
+        'other' => 'Other',
+    ];
 
     public function index(Request $request): View
     {
@@ -83,13 +94,35 @@ class CertificateController extends Controller
                     : 'A promotion certificate already exists for this student and academic year.');
         }
 
+        $selectedYear = isset($data['academic_year_id'])
+            ? AcademicYear::query()->find($data['academic_year_id'])
+            : null;
+
+        $enrollment = $student->enrollments()
+            ->with(['academicYear', 'gradeLevel', 'section'])
+            ->when($selectedYear, fn ($query) => $query->where('academic_year_id', $selectedYear->id))
+            ->where('status', 'active')
+            ->first()
+            ?? $student->enrollments()
+                ->with(['academicYear', 'gradeLevel', 'section'])
+                ->when($selectedYear, fn ($query) => $query->where('academic_year_id', $selectedYear->id))
+                ->first();
+
+        if (in_array($data['type'], ['admission', 'enrollment'], true) && $enrollment === null) {
+            throw ValidationException::withMessages([
+                'academic_year_id' => 'An enrolment record is required before issuing this certificate.',
+            ]);
+        }
+
+        $academicYearId = $data['academic_year_id'] ?? $enrollment?->academic_year_id;
+
         $certificate = Certificate::query()->create([
             'school_id' => $schoolId,
             'student_id' => $student->id,
             'type' => $data['type'],
             'title' => ($data['title'] ?? null) ?: self::TYPES[$data['type']],
             'verification_number' => $certificates->uniqueVerificationNumber($school?->code ?? 'IEMS'),
-            'academic_year_id' => $data['academic_year_id'] ?? null,
+            'academic_year_id' => $academicYearId,
             'issued_by' => $request->user()->id,
             'issued_at' => now(),
             'meta' => [
@@ -98,6 +131,13 @@ class CertificateController extends Controller
                 'student_number' => $student->student_number,
                 'school_name' => $school?->name,
                 'issued_by_name' => $request->user()->name,
+                'academic_year_name' => $enrollment?->academicYear?->name ?? $selectedYear?->name,
+                'grade_name' => $enrollment?->gradeLevel?->name,
+                'section_name' => $enrollment?->section?->name,
+                'enrolled_on' => $enrollment?->enrolled_on?->toDateString(),
+                'admission_date' => $student->admission_date?->toDateString(),
+                'admission_category' => $enrollment?->admission_category,
+                'previous_school' => $enrollment?->previous_school,
             ],
         ]);
 
@@ -105,6 +145,20 @@ class CertificateController extends Controller
 
         return redirect()->route('certificates.show', $certificate)
             ->with('success', "Certificate issued. Verification number: {$certificate->verification_number}.");
+    }
+
+    public function reissue(Request $request, Certificate $certificate, CertificateService $certificates): RedirectResponse
+    {
+        $this->ensureTenant($certificate);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        $replacement = $certificates->reissue($certificate, $request->user(), $data['reason']);
+
+        return redirect()->route('certificates.show', $replacement)
+            ->with('success', "Certificate reissued. New verification number: {$replacement->verification_number}.");
     }
 
     public function storePromotion(Request $request, Student $student, CertificateService $certificates): RedirectResponse
@@ -182,19 +236,38 @@ class CertificateController extends Controller
     {
         $this->ensureTenant($certificate);
 
-        $certificate->load(['student.activeEnrollment.gradeLevel', 'academicYear', 'school']);
+        $certificate->load([
+            'student.activeEnrollment.gradeLevel', 'student.activeEnrollment.section',
+            'academicYear', 'school', 'issuedBy',
+            'reissues.replacement', 'reissues.reissuedBy', 'originReissue.certificate',
+        ]);
 
-        return view('certificates.show', compact('certificate'));
+        return view('certificates.show', [
+            'certificate' => $certificate,
+            'qrSvg' => $certificate->verificationQrSvg(3),
+        ]);
     }
 
     public function pdf(Certificate $certificate): Response
     {
         $this->ensureTenant($certificate);
 
-        $certificate->load(['student', 'academicYear', 'school']);
+        $certificate->load([
+            'student.activeEnrollment.gradeLevel', 'student.activeEnrollment.section',
+            'academicYear', 'school', 'issuedBy',
+            'reissues.replacement', 'reissues.reissuedBy', 'originReissue.certificate',
+        ]);
 
-        $pdf = Pdf::loadView('certificates.pdf.certificate', compact('certificate'))
-            ->setPaper('a4');
+        $logoPath = $certificate->school?->logo_path
+            && Storage::disk('public')->exists($certificate->school->logo_path)
+            ? Storage::disk('public')->path($certificate->school->logo_path)
+            : null;
+
+        $pdf = Pdf::loadView('certificates.pdf.certificate', [
+            'certificate' => $certificate,
+            'qrSvg' => $certificate->verificationQrSvg(2),
+            'logoPath' => $logoPath,
+        ])->setPaper('a4');
 
         return $pdf->download('certificate-'.$certificate->verification_number.'.pdf');
     }

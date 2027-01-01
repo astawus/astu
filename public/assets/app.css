@@ -744,6 +744,7 @@ main:focus, main:focus-visible { outline: none; }
 .iems-progress-8 { height: 8px; }
 .iems-progress-10 { height: 10px; }
 .iems-cert-logo { height: 64px; object-fit: contain; }
+.iems-cert-qr svg { width: 104px; height: 104px; }
 .iems-cert-title { letter-spacing: .18em; color: var(--iems-link); }
 .iems-cert-frame { border: 8px double #0f2b46; border-radius: 12px; }
 .iems-cert-frame-sm { border: 2px solid var(--iems-navy); border-radius: .75rem; }

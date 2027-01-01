@@ -782,6 +782,7 @@ class AccessibilityTest extends TestCase
             'timetable/pdf/timetable.blade.php' => true,
             'finance/payments/receipt-pdf.blade.php' => false,
             'library/pdf/labels.blade.php' => false,
+            'students/pdf/id-card.blade.php' => false,
         ];
 
         foreach ($templates as $template => $hasDataTable) {

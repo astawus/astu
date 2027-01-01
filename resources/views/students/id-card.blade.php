@@ -5,7 +5,8 @@
 @section('subtitle', $student->fullName().' · '.$student->student_number)
 
 @section('actions')
-    <button class="btn btn-sm btn-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
+    <a href="{{ route('students.id-card.pdf', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF</a>
+    <button class="btn btn-sm btn-outline-primary" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
     <a href="{{ route('students.show', $student) }}" class="btn btn-sm btn-outline-secondary">Back</a>
 @endsection
 

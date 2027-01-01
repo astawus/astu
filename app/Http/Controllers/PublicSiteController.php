@@ -80,7 +80,7 @@ class PublicSiteController extends Controller
     {
         $certificate = Certificate::withoutGlobalScopes()
             ->where('verification_number', $number)
-            ->with(['student', 'school', 'academicYear'])
+            ->with(['student', 'school', 'academicYear', 'reissues.replacement', 'originReissue.certificate'])
             ->first();
 
         $courseCertificate = null;

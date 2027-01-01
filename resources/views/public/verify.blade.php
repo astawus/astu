@@ -32,6 +32,27 @@
     </div>
 
     @if ($certificate)
+        @php
+            $latestReissue = $certificate->reissues->first();
+            $origin = $certificate->originReissue;
+            $meta = is_array($certificate->meta) ? $certificate->meta : [];
+        @endphp
+        @if ($latestReissue)
+            <div class="alert alert-warning small">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                This certificate was reissued{{ $latestReissue->reissued_at ? ' on '.$latestReissue->reissued_at->format('d M Y') : '' }}.
+                @if ($latestReissue->replacement)
+                    The replacement verification number is <code>{{ $latestReissue->replacement->verification_number }}</code>.
+                @endif
+            </div>
+        @endif
+        @if ($origin)
+            <div class="alert alert-info small">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+                This is a replacement certificate for <code>{{ $origin->certificate?->verification_number ?? '-' }}</code>,
+                reissued on {{ $origin->reissued_at?->format('d M Y') ?? '-' }}.
+            </div>
+        @endif
         <div class="card mb-4">
             <div class="card-body">
                 <div class="row g-3 small">
@@ -40,13 +61,31 @@
                     <div class="col-md-6"><div class="text-muted">Student</div><div class="fw-semibold">{{ $certificate->student?->fullName() ?? '-' }}</div></div>
                     <div class="col-md-6"><div class="text-muted">Student number</div><div class="fw-semibold">{{ $certificate->student?->student_number ?? '-' }}</div></div>
                     <div class="col-md-6"><div class="text-muted">School</div><div class="fw-semibold">{{ $certificate->school?->name ?? '-' }}</div></div>
-                    <div class="col-md-6"><div class="text-muted">Academic year</div><div class="fw-semibold">{{ $certificate->academicYear?->name ?? '-' }}</div></div>
+                    <div class="col-md-6"><div class="text-muted">Academic year</div><div class="fw-semibold">{{ data_get($meta, 'academic_year_name') ?? $certificate->academicYear?->name ?? '-' }}</div></div>
                     @if ($certificate->type === 'promotion' && data_get($certificate->meta, 'to_grade_name'))
                         <div class="col-md-6"><div class="text-muted">Promoted from / to</div><div class="fw-semibold">{{ data_get($certificate->meta, 'from_grade_name', '-') }} &rarr; {{ data_get($certificate->meta, 'to_grade_name') }}</div></div>
                         <div class="col-md-6"><div class="text-muted">Average (/100)</div><div class="fw-semibold">{{ data_get($certificate->meta, 'average') !== null ? number_format((float) data_get($certificate->meta, 'average'), 2) : '-' }}</div></div>
                     @endif
+                    @if (data_get($meta, 'grade_name'))
+                        <div class="col-md-6"><div class="text-muted">Grade / section</div><div class="fw-semibold">{{ $meta['grade_name'] }}{{ data_get($meta, 'section_name') ? ' ('.$meta['section_name'].')' : '' }}</div></div>
+                    @endif
+                    @if (data_get($meta, 'admission_date'))
+                        <div class="col-md-6"><div class="text-muted">Admission date</div><div class="fw-semibold">{{ \Illuminate\Support\Carbon::parse($meta['admission_date'])->format('d M Y') }}</div></div>
+                    @endif
+                    @if (data_get($meta, 'enrolled_on'))
+                        <div class="col-md-6"><div class="text-muted">Enrolled on</div><div class="fw-semibold">{{ \Illuminate\Support\Carbon::parse($meta['enrolled_on'])->format('d M Y') }}</div></div>
+                    @endif
                     <div class="col-md-6"><div class="text-muted">Issued on</div><div class="fw-semibold">{{ $certificate->issued_at?->format('d M Y') ?? '-' }}</div></div>
-                    <div class="col-md-6"><div class="text-muted">Record status</div><span class="badge-soft green">Issued and recorded</span></div>
+                    <div class="col-md-6">
+                        <div class="text-muted">Record status</div>
+                        @if ($latestReissue)
+                            <span class="badge-soft amber">Reissued</span>
+                        @elseif ($origin)
+                            <span class="badge-soft blue">Replacement certificate</span>
+                        @else
+                            <span class="badge-soft green">Issued and recorded</span>
+                        @endif
+                    </div>
                 </div>
                 @if (data_get($certificate->meta, 'remarks'))
                     <hr><div class="small"><span class="text-muted">Remarks:</span> {{ data_get($certificate->meta, 'remarks') }}</div>
@@ -54,7 +93,7 @@
             </div>
         </div>
         <div class="alert alert-light border small">
-            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>This page confirms that the certificate number exists in the issuing school's records. It does not replace the signed and stamped original certificate. If the details above do not match the document you hold, contact the school.
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>This page confirms that the certificate number exists in the issuing school's records, including its replacement history where applicable. It does not replace the signed and stamped original certificate. If the details above do not match the document you hold, contact the school.
         </div>
     @elseif ($courseCertificate)
         <div class="card mb-4">
