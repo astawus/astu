@@ -35,6 +35,7 @@ class AccessControlSeeder extends Seeder
         'students.create' => ['Admit students', 'Students'],
         'students.edit' => ['Edit student records', 'Students'],
         'students.delete' => ['Archive students', 'Students'],
+        'students.merge' => ['Review and merge duplicate students', 'Students'],
         'students.import' => ['Import students', 'Students'],
         'students.export' => ['Export student data', 'Students'],
         'guardians.view' => ['View guardians', 'Students'],
@@ -156,7 +157,7 @@ class AccessControlSeeder extends Seeder
         ]],
         'registrar' => ['Registrar', 'school', [
             'school.dashboard.view', 'academic.view', 'students.view', 'students.create',
-            'students.edit', 'students.import', 'students.export', 'guardians.view',
+            'students.edit', 'students.merge', 'students.import', 'students.export', 'guardians.view',
             'guardians.manage', 'attendance.view', 'results.view', 'promotion.view',
             'certificates.view', 'certificates.issue', 'certificates.verify',
             'reports.view', 'reports.export', 'reports.custom', 'lms.enroll', 'announcements.manage',

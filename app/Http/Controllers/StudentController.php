@@ -285,9 +285,18 @@ class StudentController extends Controller
             ->with('success', "Student {$student->fullName()} admitted with ID {$student->student_number}.");
     }
 
-    public function show(Student $student): View
+    public function show(Student $student): View|RedirectResponse
     {
         $this->ensureTenant($student);
+
+        if ($student->merged_into_student_id !== null) {
+            $target = $student->resolvedMergeTarget();
+            if ($target !== null) {
+                return redirect()->route('students.show', $target)
+                    ->with('info', "Student {$student->student_number} was merged into {$target->student_number}. Showing the surviving master record.");
+            }
+        }
+
         $student->load([
             'guardians', 'enrollments.academicYear', 'enrollments.gradeLevel', 'enrollments.section', 'user',
             'transfers.fromSchool', 'transfers.toSchool', 'transfers.creator',
@@ -324,6 +333,7 @@ class StudentController extends Controller
             'otherSchools' => app(TenantContext::class)->isRestricted()
                 ? collect()
                 : School::query()->whereKeyNot($student->school_id)->orderBy('name')->get(),
+            'mergeHistory' => $student->merges()->with(['sourceStudent', 'mergedBy'])->get(),
         ]);
     }
 

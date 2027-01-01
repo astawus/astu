@@ -17,7 +17,7 @@ class Student extends Model
     use BelongsToSchool, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'school_id', 'user_id', 'student_number', 'registration_number', 'first_name', 'middle_name', 'last_name',
+        'school_id', 'user_id', 'merged_into_student_id', 'student_number', 'registration_number', 'first_name', 'middle_name', 'last_name',
         'gender', 'date_of_birth', 'photo_path', 'nationality', 'national_id', 'language',
         'region', 'zone', 'woreda', 'city', 'address', 'sociodemographic', 'support_needs',
         'admission_date', 'status', 'created_by',
@@ -36,6 +36,37 @@ class Student extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_student_id')->withTrashed();
+    }
+
+    public function merges(): HasMany
+    {
+        return $this->hasMany(StudentMerge::class, 'target_student_id')->latest('merged_at');
+    }
+
+    public function isMerged(): bool
+    {
+        return $this->merged_into_student_id !== null;
+    }
+
+    public function resolvedMergeTarget(): ?self
+    {
+        $target = $this->mergedInto;
+        $visited = [$this->id => true];
+
+        while ($target !== null && ! isset($visited[$target->id])) {
+            if ($target->merged_into_student_id === null) {
+                return $target;
+            }
+            $visited[$target->id] = true;
+            $target = $target->mergedInto;
+        }
+
+        return null;
     }
 
     public function guardians(): BelongsToMany

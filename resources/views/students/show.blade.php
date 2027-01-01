@@ -5,17 +5,50 @@
 @section('subtitle', $student->student_number.' · '.($student->activeEnrollment?->gradeLevel?->name ?? 'No active grade').' '.($student->activeEnrollment?->section?->name ?? ''))
 
 @section('actions')
-    <a href="{{ route('students.registration-form', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Registration form</a>
-    <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>ID card</a>
-    @can('results.view')
-        <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Results</a>
-    @endcan
-    @can('students.edit')
-        <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
-    @endcan
+    @if (! $student->trashed())
+        <a href="{{ route('students.registration-form', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Registration form</a>
+        <a href="{{ route('students.id-card', $student) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>ID card</a>
+        @can('results.view')
+            <a href="{{ route('results.student', $student) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>Results</a>
+        @endcan
+        @can('students.merge')
+            <a href="{{ route('students.duplicates', ['student_id' => $student->id]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-intersect me-1" aria-hidden="true"></i>Check duplicates</a>
+        @endcan
+        @can('students.edit')
+            <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
+        @endcan
+    @endif
 @endsection
 
 @section('content')
+@if ($student->trashed())
+    <div class="alert alert-secondary d-flex gap-2 align-items-start" role="status">
+        <i class="bi bi-archive fs-5" aria-hidden="true"></i>
+        <div class="small">This student record is archived. Historical academic, guardianship and audit records remain available for review, but the record is read-only.</div>
+    </div>
+@endif
+@if ($mergeHistory->isNotEmpty())
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-intersect me-1" aria-hidden="true"></i> Merged duplicate records</div>
+        <div class="list-group list-group-flush">
+            @foreach ($mergeHistory as $merge)
+                <div class="list-group-item d-flex flex-wrap justify-content-between gap-2 small">
+                    <div>
+                        <span class="fw-semibold">{{ $merge->sourceStudent?->fullName() ?? 'Archived student' }}</span>
+                        <code class="ms-1">{{ $merge->sourceStudent?->student_number }}</code>
+                        @if ($merge->reason)
+                            <div class="text-muted">{{ $merge->reason }}</div>
+                        @endif
+                    </div>
+                    <div class="text-end text-muted">
+                        {{ collect($merge->record_counts ?? [])->sum('moved') }} record(s) transferred &middot;
+                        {{ $merge->merged_at?->format('d M Y H:i') }}
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
 <div class="row g-4 mb-4">
     <div class="col-lg-4">
         <div class="card h-100">
@@ -47,7 +80,7 @@
                 <span><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i> Profile</span>
                 @if ($student->user)
                     <span class="badge-soft green">Portal: {{ $student->user->username }}</span>
-                @elseif (auth()->user()->hasPermission('students.edit'))
+                @elseif (! $student->trashed() && auth()->user()->hasPermission('students.edit'))
                     <form method="POST" action="{{ route('students.account', $student) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create student account</button></form>
                 @endif
             </div>
@@ -101,17 +134,19 @@
                                             @endif
                                         </div>
                                     </div>
-                                    @can('guardians.manage')
-                                        <div class="d-flex flex-wrap gap-1 align-items-start">
-                                            @unless ($guardian->isVerified())
-                                                <form method="POST" action="{{ route('students.guardians.verify', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-success">Verify phone</button></form>
-                                            @endunless
-                                            @unless ($guardian->user)
-                                                <form method="POST" action="{{ route('students.guardians.account', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create account</button></form>
-                                            @endunless
-                                            <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" data-confirm="Unlink this guardian from the student?">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Unlink</button></form>
-                                        </div>
-                                    @endcan
+                                    @if (! $student->trashed())
+                                        @can('guardians.manage')
+                                            <div class="d-flex flex-wrap gap-1 align-items-start">
+                                                @unless ($guardian->isVerified())
+                                                    <form method="POST" action="{{ route('students.guardians.verify', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-success">Verify phone</button></form>
+                                                @endunless
+                                                @unless ($guardian->user)
+                                                    <form method="POST" action="{{ route('students.guardians.account', [$student, $guardian]) }}">@csrf<button class="btn btn-sm btn-outline-primary">Create account</button></form>
+                                                @endunless
+                                                <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" data-confirm="Unlink this guardian from the student?">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Unlink</button></form>
+                                            </div>
+                                        @endcan
+                                    @endif
                                 </div>
                             </div>
                         @empty
@@ -121,7 +156,8 @@
                 </div>
             </div>
 
-            @can('guardians.manage')
+            @if (! $student->trashed())
+                @can('guardians.manage')
                 <div class="col-lg-5">
                     <div class="card">
                         <div class="card-header"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Link another guardian</div>
@@ -144,7 +180,8 @@
                         </div>
                     </div>
                 </div>
-            @endcan
+                @endcan
+            @endif
         </div>
     </div>
 
@@ -173,7 +210,8 @@
                     </div>
                 </div>
             </div>
-            @can('students.edit')
+            @if (! $student->trashed())
+                @can('students.edit')
                 <div class="col-lg-5">
                     <div class="card">
                         <div class="card-header"><i class="bi bi-arrow-up-right-circle me-1" aria-hidden="true"></i> New enrolment</div>
@@ -223,9 +261,11 @@
                         </div>
                     </div>
                 </div>
-            @endcan
+                @endcan
+            @endif
 
-            @can('students.edit')
+            @if (! $student->trashed())
+                @can('students.edit')
                 @if ($student->status === 'active' && $student->activeEnrollment)
                     <div class="col-lg-5">
                         <div class="card border-warning">
@@ -263,7 +303,8 @@
                         </div>
                     </div>
                 @endif
-            @endcan
+                @endcan
+            @endif
 
             <div class="col-12">
                 <div class="card">

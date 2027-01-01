@@ -58,6 +58,7 @@ use App\Http\Controllers\SmsNotificationController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
+use App\Http\Controllers\StudentMergeController;
 use App\Http\Controllers\StudentMonitoringController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TimetableController;
@@ -196,12 +197,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/students/guardians/import/confirm', [GuardianImportController::class, 'confirm'])->name('students.guardians.import.confirm');
         Route::get('/students/guardians/import/{token}/errors', [GuardianImportController::class, 'errors'])->name('students.guardians.import.errors');
     });
+    Route::middleware(['can:students.view', 'can:students.merge'])->group(function () {
+        Route::get('/students/duplicates', [StudentMergeController::class, 'index'])->name('students.duplicates');
+        Route::get('/students/duplicates/preview', [StudentMergeController::class, 'preview'])->name('students.merge.preview');
+        Route::post('/students/merge', [StudentMergeController::class, 'merge'])->name('students.merge');
+    });
     Route::middleware('can:students.view')->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');
         Route::get('/students/roster', [StudentController::class, 'roster'])->name('students.roster');
         Route::get('/students/roster/export', [StudentController::class, 'rosterExport'])->middleware(['can:students.export', 'throttle:exports'])->name('students.roster.export');
         Route::get('/students/export', [StudentController::class, 'export'])->middleware(['can:students.export', 'throttle:exports'])->name('students.export');
-        Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::get('/students/{student}', [StudentController::class, 'show'])->withTrashed()->name('students.show');
         Route::get('/students/{student}/photo', [StudentController::class, 'photo'])->withTrashed()->name('students.photo');
         Route::get('/students/{student}/id-card', [StudentController::class, 'idCard'])->name('students.id-card');
         Route::get('/students/{student}/id-card/pdf', [StudentController::class, 'idCardPdf'])->name('students.id-card.pdf');

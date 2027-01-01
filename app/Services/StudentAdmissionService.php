@@ -135,6 +135,7 @@ class StudentAdmissionService
 
         return Student::withoutGlobalScopes()
             ->where('school_id', $schoolId)
+            ->whereNull('merged_into_student_id')
             ->whereRaw('LOWER(first_name) = ?', [$firstName])
             ->whereRaw('LOWER(last_name) = ?', [$lastName])
             ->when($dob, fn ($query) => $query->whereDate('date_of_birth', $dob))

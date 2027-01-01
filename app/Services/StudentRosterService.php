@@ -143,7 +143,8 @@ class StudentRosterService
     {
         $query = Student::withoutGlobalScopes()
             ->withTrashed()
-            ->where('students.school_id', $schoolId);
+            ->where('students.school_id', $schoolId)
+            ->whereNull('students.merged_into_student_id');
 
         if (! empty($filters['gender'])) {
             $query->where('students.gender', $filters['gender']);
