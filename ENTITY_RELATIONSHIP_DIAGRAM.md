@@ -257,7 +257,11 @@ exam, student, exam mark and correcting user, and `Exam::corrections()` exposes 
 immutable old/new mark/absence history), and pass 76's `student_transfers.destination_school`
 plus `student_readmissions` (`StudentReadmission` belongs to school, student, academic
 year, grade level, optional section and creator; `Student::transfers()`/`readmissions()`
-expose history). Pass 73 adds no schema change.
+expose history). Pass 73 adds no schema change. Pass 77 extends the schema to 40
+migrations (37 application + 3 framework) / 102 tables with `certificate_reissues`
+(`CertificateReissue` belongs to school, original certificate and optional replacement
+certificate plus reissuing user; unique `certificate_id` enforces one reissue per
+certificate; `Certificate::reissues()`/`originReissue()` expose replacement history).
 
 ## Identity rule
 

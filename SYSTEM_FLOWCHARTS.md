@@ -1998,3 +1998,32 @@ flowchart LR
   classes, 418 routes (360 web + 55 API v1 + 2 callbacks + 1 CSP report), 39 migrations
   (36 application + 3 framework), 101 tables, 87 models, 41 factories, 161 Blade views,
   81 controllers, 90 permissions, 17 roles and 10 schedules.
+
+## Certificate lifecycle, reissues and student ID PDFs (pass 77)
+
+```mermaid
+flowchart LR
+    A[Authorised staff] --> B[Issue admission/enrollment certificate]
+    B --> C{Active enrolment exists?}
+    C -- no --> D[422 validation error]
+    C -- yes --> E[Snapshot year/grade/section/admission data into meta + verification number + QR]
+    F[Certificate show/PDF] --> G[Logo + QR + statement + reissue provenance/history]
+    H[POST /certificates/{certificate}/reissue] --> I{Original already reissued?}
+    I -- yes --> J[422 validation error]
+    I -- no --> K[CertificateService::reissue transaction: replacement certificate with new verification number, copied meta, certificate_reissues row, audit certificate.reissued]
+    K --> L[Public verification: original shows reissue notice/replacement number; replacement shows origin]
+    M[GET /students/{student}/id-card/pdf] --> N[Designed student ID card PDF with photo/logo/validity]
+```
+
+- Pass 77: migration `2026_12_31_190248_create_certificate_reissues_table.php` creates
+  `certificate_reissues`; new `CertificateReissue` model/factory and `CertificateFactory`;
+  `Certificate` adds reissue relations and `verificationQrSvg()` using pure-PHP `QrCode`.
+  `CertificateController` adds admission/enrollment certificate types with enrolment
+  snapshots and `POST /certificates/{certificate}/reissue`; certificate show/PDF views add
+  logo/QR/admission/enrollment statements and reissue notices/history; public verification
+  shows reissued/replacement status. New `GET /students/{student}/id-card/pdf` renders the
+  printable ID card PDF. `CertificateLifecycleTest` 3/102 and `StudentIdCardPdfTest`
+  1/13; full suite 441/14002 across 79 classes, 420 routes (362 web + 55
+  API v1 + 2 callbacks + 1 CSP report), 40 migrations (37 application + 3 framework), 102
+  tables, 88 models, 43 factories, 162 Blade views, 81 controllers, 90 permissions, 17
+  roles and 10 schedules.

@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-31 (feature pass 76 - student registration forms, transfer workflow and re-admission history)
+Last updated: 2026-12-31 (feature pass 77 - admission/enrollment certificates, QR verification, certificate reissues and printable student ID cards)
 
 ## 1. Vision
 
@@ -2686,3 +2686,20 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     across 77 classes, 418 routes (360 web + 55 API v1 + 2 callbacks + 1 CSP report), 87
     models, 41 factories, 161 Blade views, 81 controllers, permissions/roles/schedules
     unchanged (90/17/10).
+39. Admission/enrollment certificates, QR verification, reissue history and student ID PDFs
+    (pass 77) add migration `2026_12_31_190248_create_certificate_reissues_table.php`
+    (`certificate_reissues`; 40 migrations = 37 application + 3 framework, 102 tables),
+    `CertificateReissue` model/factory, `CertificateFactory` and `Certificate` reissue/QR
+    helpers; `CertificateController` adds admission/enrollment certificate types with
+    enrolment snapshots and required-enrolment validation, plus `POST
+    /certificates/{certificate}/reissue` (`certificates.reissue`, `certificates.issue`)
+    through `CertificateService::reissue()` (new verification number, copied metadata,
+    single-level reissue per certificate, chained replacement reissues, audit
+    `certificate.reissued`). Certificate show/PDF views render logo, inline QR code,
+    admission/enrollment statements and reissue provenance/history; public verification
+    displays reissue/replacement status. `GET /students/{student}/id-card/pdf`
+    (`students.id-card.pdf`, `students.view`) renders the printable ID card PDF.
+    `CertificateLifecycleTest` 3/102 and `StudentIdCardPdfTest` 1/13; full suite
+    441/14002 across 79 classes, 420 routes (362 web + 55 API v1 + 2 callbacks + 1
+    CSP report), 88 models, 43 factories, 162 Blade views, 81 controllers, permissions/roles/
+    schedules unchanged (90/17/10).

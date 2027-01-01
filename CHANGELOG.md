@@ -3,6 +3,21 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 77 (2026-12-31)
+
+### Added
+
+- **Admission/enrollment certificates, QR verification, reissue history and printable student ID cards (pass 77)**:
+  - New migration `2026_12_31_190248_create_certificate_reissues_table.php` creates `certificate_reissues` (`school_id`, unique `certificate_id`, `replacement_certificate_id`, `reason`, `reissued_by`, `reissued_at`, timestamps; 40 migrations = 37 application + 3 framework, 102 tables); new `CertificateReissue` model/factory and `CertificateFactory`; `Certificate` adds `reissues()`, `originReissue()`, `issuedBy()`, `verificationPayload()` and `verificationQrSvg()` (pure-PHP `QrCode` SVG, falling back to the verification number if the absolute URL exceeds 62 bytes).
+  - `CertificateController` adds `admission` (Admission Confirmation) and `enrollment` (Certificate of Enrollment) certificate types, snapshotting enrolment/academic year/grade/section/admission data into `meta`, requiring an active enrolment and defaulting the academic year from that enrolment when omitted. Certificate show/PDF templates render school logo, inline QR code, admission/enrollment/grade statements, enrolment snapshot fields and reissue notices; show page lists reissue history and offers a replacement form for authorised staff.
+  - `CertificateService::reissue()` creates a replacement certificate with a new verification number in a transaction, copies metadata with reissue provenance, records the `certificate_reissues` link and audits `certificate.reissued`; each certificate can be reissued once while replacements can be reissued again, original certificates remain verifiable with a reissue notice and replacements show their origin. New route `POST /certificates/{certificate}/reissue` (`certificates.reissue`, `certificates.issue`). Public verification now shows reissued/replacement status and links.
+  - New `StudentController@idCardPdf()` and route `GET /students/{student}/id-card/pdf` (`students.id-card.pdf`, `students.view`) render the designed student ID card PDF template (`students/pdf/id-card.blade.php`) with school header/logo, optional student photograph, student/academic details and validity footer; student ID card page adds a Download PDF action. No new permissions/roles/schedules.
+
+### Tests
+
+- New `CertificateLifecycleTest` **3 tests / 102 assertions** covers admission/enrollment snapshots, missing-enrolment validation, QR/logo show/PDF output, replacement issuance/new verification number/copied metadata/history/audit, duplicate/chain reissue rules, permission/reason/tenant validation and public verification of reissued/replacement certificates. New `StudentIdCardPdfTest` **1 test / 13 assertions** covers ID card rendering/PDF headers, permission guards and cross-school isolation; `SecurityHeadersTest`/`AccessibilityTest` include the new PDF template; `PromotionTest` stabilises next-year naming and `AcademicYearFactory` anchors the default academic year to the most recently started September session so date-dependent billing/LMS/transfer tests stay deterministic across calendar-year boundaries.
+- Full suite **441 tests / 14002 assertions** across 79 classes; 420 non-vendor routes (362 web + 55 API v1 + 2 callbacks + 1 CSP report), 40 migrations (37 application + 3 framework), 102 tables, 88 models, 43 factories, 162 Blade views, 81 controllers, 90 permissions, 17 roles and 10 schedules unchanged. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB migration applied; pass 76 docs CI run `53021524453` on `75e42f4` passed all four jobs; pass 77 code/docs CI pending.
+
 ## [Unreleased] - feature pass 76 (2026-12-31)
 
 ### Added

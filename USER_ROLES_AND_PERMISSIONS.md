@@ -275,7 +275,7 @@ edited on the Settings school form and require `settings.manage` (held by `schoo
 via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 ### Students
-`students.view` guards the student directory, profile, ID card/registration form and export links; `students.edit` guards profile edits, portal account creation, new/transfer/re-admission enrolment recordings (`POST /students/{student}/enrollment` and `POST /students/{student}/transfer`), including transfer/re-admission history shown on the student profile. No new permissions were added in pass 76.
+`students.view` guards the student directory, profile, ID card/registration form/ID card PDF and export links; `students.edit` guards profile edits, portal account creation, new/transfer/re-admission enrolment recordings (`POST /students/{student}/enrollment` and `POST /students/{student}/transfer`), including transfer/re-admission history shown on the student profile. Certificates: `certificates.view` guards certificate list/show/PDF/ID card viewing while `certificates.issue` guards manual admission/enrollment/promotion/other certificate issuance and replacement reissues (`POST /certificates/{certificate}/reissue`, route name `certificates.reissue`), including reason validation, one reissue per certificate and tenant/cross-school guards; public verification remains unauthenticated. No new permissions were added in passes 76-77.
 
 ### Examinations
 `exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,
