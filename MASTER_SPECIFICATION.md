@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2026-12-31 (feature pass 77 - admission/enrollment certificates, QR verification, certificate reissues and printable student ID cards)
+Last updated: 2027-01-01 (feature pass 78 - student master register, authoritative roster generation and registration numbers)
 
 ## 1. Vision
 
@@ -2702,4 +2702,23 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     `CertificateLifecycleTest` 3/102 and `StudentIdCardPdfTest` 1/13; full suite
     441/14002 across 79 classes, 420 routes (362 web + 55 API v1 + 2 callbacks + 1
     CSP report), 88 models, 43 factories, 162 Blade views, 81 controllers, permissions/roles/
+    schedules unchanged (90/17/10).
+40. Student master register, authoritative roster generation and registration numbers
+    (pass 78) add migration `2027_01_01_094932_add_registration_number_to_students_table.php`
+    (`students.registration_number` nullable string 40 with per-school unique index;
+    41 migrations = 38 application + 3 framework, 102 tables), `Student::displayRegistrationNumber()`
+    fallback to `student_number`, registration-number handling across admission, forms,
+    PDF registration form, CSV import/template (including soft-deleted duplicate checks),
+    CSV export, search, API resource and OpenAPI Student schema. New
+    `StudentRosterService` provides the authoritative school-scoped roster over
+    `student_enrollments` with current/latest year default, year/grade/section/subject/
+    class-teacher/gender/enrollment-status/student-status/search filters, historical and
+    archived soft-deleted rows, and row/pagination/filter-summary helpers shared by
+    attendance, exam marks/responses/import, results and report cards. New routes
+    `GET /students/roster` (`students.roster`) and `GET /students/roster/export`
+    (`students.roster.export`, CSV/XLSX/PDF) with printable roster page and landscape PDF
+    template. `StudentRosterTest` 9/373, `StudentAdmissionTest` 7/72,
+    `StudentImportWizardTest` 5/113 and `AccessibilityTest` 18/2221; full suite
+    452/14503 across 80 classes, 422 routes (364 web + 55 API v1 + 2 callbacks + 1 CSP
+    report), 88 models, 43 factories, 164 Blade views, 81 controllers, permissions/roles/
     schedules unchanged (90/17/10).

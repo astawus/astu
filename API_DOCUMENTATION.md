@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (352 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (364 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -116,6 +116,23 @@ assertions**); full local suite **421 tests / 13520 assertions** across 73 class
 run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including
 MariaDB 10.11.
 
+Passes 73-78 add 12 web routes and no API v1 route changes (still 55 API v1 routes and 55
+OpenAPI/SDK operations): pass 73 adds promotion certificate issuance and PDF routes
+(`POST /certificates/promotion/{student}`, `POST /certificates/promotion/bulk`,
+`GET /certificates/{certificate}/pdf`); pass 74 adds printable timetable PDFs
+(`GET /timetable/pdf`, `GET /portal/parent/children/{student}/timetable/pdf`); pass 75 adds
+audited published/locked mark corrections (`POST /exams/{exam}/marks/correct` under
+`exams.correct`); pass 76 adds printable student registration forms and transfers
+(`GET /students/{student}/registration-form`, `POST /students/{student}/transfer`); pass 77
+adds certificate reissues and student ID card PDF (`POST /certificates/{certificate}/reissue`,
+`GET /students/{student}/id-card/pdf`); pass 78 adds the student master roster and exports
+(`GET /students/roster`, `GET /students/roster/export` with `format=csv|xlsx|pdf`) and
+adds nullable per-school unique `registration_number` to the Student API resource, search
+and OpenAPI Student schema (41 migrations = 38 application + 3 framework, 102 tables, 90
+permissions / 17 roles, 164 Blade views). Pass 78 full local suite: 452 tests / 14503
+assertions across 80 classes; pass 77 docs CI run `53090757970` on `5ddea91` passed all four
+jobs including MariaDB 10.11; pass 78 CI pending.
+
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
 `POST /payments/callback/{provider}`) and the CSP violation report collector
@@ -131,8 +148,13 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **410 routes** (352 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 69 adds 1 web route `GET /results/roster/export`
+Authoritative non-vendor route totals: **422 routes** (364 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 78 adds 2 web routes `GET /students/roster`
+(`students.roster`) and `GET /students/roster/export` (`students.roster.export`,
+`students.view` + `students.export` + `throttle:exports`, `format=csv|xlsx|pdf`) and migration 41
+`2027_01_01_094932_add_registration_number_to_students_table.php` (`students.registration_number`
+nullable string 40 with per-school unique index; 41 migrations, 102 tables, 90 permissions /
+17 roles, 164 Blade views); passes 73-77 added 10 web routes as listed above. Pass 69 adds 1 web route `GET /results/roster/export`
 (`results.roster.export`, `can:results.view` + `throttle:exports`) for filter-preserving
 Excel/PDF transcript-preparation roster exports (35 migrations = 32 application + 3
 framework, 99 tables, 89 permissions / 17 roles, 157 Blade views, 55 OpenAPI/SDK operations
@@ -578,6 +600,7 @@ automatically.
 | GET | `/teacher/dashboard` | `teacher.dashboard` | school.dashboard.view |
 | GET/POST | `/academic` | `academic.index/store` | academic.view / academic.manage |
 | GET/POST | `/timetable` | `timetable.*` | timetable.view / timetable.manage |
+| GET | `/timetable/pdf` | `timetable.pdf` | timetable.view (pass 74 printable timetable PDF with titled teachers) |
 | GET | `/timetable/substitutions` | `timetable.substitutions.index` | timetable.view (date/section filters) |
 | POST | `/timetable/substitutions` | `timetable.substitutions.store` | timetable.substitutions |
 | POST | `/timetable/substitutions/{substitution}/assign` | `timetable.substitutions.assign` | timetable.substitutions |
@@ -600,6 +623,8 @@ on both create and update.
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
 | GET | `/students` | `students.index` | students.view |
+| GET | `/students/roster` | `students.roster` | students.view (pass 78 printable/filterable authoritative master roster) |
+| GET | `/students/roster/export` | `students.roster.export` | students.view + students.export + `throttle:exports`; `format=csv|xlsx|pdf`, same roster filters (pass 78) |
 | GET/POST | `/students/create/form`, `/students` | `students.create/store` | students.create |
 | GET | `/students/export` | `students.export` | students.export |
 | GET | `/students/import` | `students.import.form` | students.import (upload screen; `?token=` resumes mapping/preview) |
@@ -611,7 +636,10 @@ on both create and update.
 | POST | `/students/import` | `students.import` | students.import (legacy direct import; auto-maps headers through the same service) |
 | GET/PUT | `/students/{student}`, `/students/{student}/edit` | `students.show/update/edit` | students.view / students.edit |
 | DELETE | `/students/{student}` | `students.archive` | students.delete (archives the student; no hard delete) |
-| GET | `/students/{student}/photo`, `/students/{student}/id-card` | `students.photo/id-card` | students.view |
+| GET | `/students/{student}/photo`, `/students/{student}/id-card` | `students.photo/id-card` | students.view (photo route resolves archived/trashed historical students; pass 78) |
+| GET | `/students/{student}/registration-form` | `students.registration-form` | students.view (pass 76 printable registration form) |
+| POST | `/students/{student}/transfer` | `students.transfer` | students.edit (pass 76 transfer workflow) |
+| GET | `/students/{student}/id-card/pdf` | `students.id-card.pdf` | students.view (pass 77 printable ID card PDF) |
 | POST | `/students/{student}/enrollment` | `students.enrollment.store` | students.edit |
 | POST | `/students/{student}/account` | `students.account` | students.edit |
 | POST | `/students/{student}/guardians` | `students.guardians.store` | guardians.manage |
@@ -622,8 +650,10 @@ on both create and update.
 Admission payload (required unless noted): `first_name`, `last_name`, `gender`,
 `academic_year_id`, `grade_level_id`; optional `middle_name`, `date_of_birth`, address fields,
 `section_id`, `roll_number`, `admission_category`, `previous_school`, `previous_grade`,
-`sociodemographic`, `support_needs`, `guardian_name`, `guardian_phone`,
-`guardian_relationship`, `guardian_verified`, `confirm_duplicate`.
+`sociodemographic`, `support_needs`, `registration_number` (nullable, trimmed and unique per
+school including soft-deleted students; falls back to `student_number` for display),
+`guardian_name`, `guardian_phone`, `guardian_relationship`, `guardian_verified`,
+`confirm_duplicate`.
 `guardian_name`, `guardian_phone` and `guardian_relationship` are required by the current
 form validation.
 
@@ -743,6 +773,7 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 | GET/POST | `/exams/create`, `/exams` | `exams.create/store` | exams.create |
 | GET | `/exams/{exam}` | `exams.show` | exams.view |
 | POST | `/exams/{exam}/marks` | `exams.marks.store` | exams.marks |
+| POST | `/exams/{exam}/marks/correct` | `exams.marks.correct` | exams.correct (pass 75 audited correction of published/locked marks with old/new history, reason and approval entry) |
 | POST | `/exams/{exam}/submit` | `exams.submit` | exams.marks |
 | POST | `/exams/{exam}/approve` | `exams.approve` | exams.approve |
 | POST | `/exams/{exam}/publish` | `exams.publish` | exams.publish |
@@ -768,6 +799,10 @@ blockers with `failure_reason`. Campaigns have no `/api/v1` endpoints in this re
 | GET | `/certificates` | `certificates.index` | certificates.view |
 | POST | `/certificates` | `certificates.store` | certificates.issue |
 | GET | `/certificates/{certificate}` | `certificates.show` | certificates.view |
+| POST | `/certificates/promotion/{student}` | `certificates.promotion.store` | certificates.issue (pass 73 auto-populated promotion certificate) |
+| POST | `/certificates/promotion/bulk` | `certificates.promotion.bulk` | certificates.issue (pass 73 bulk promotion certificates) |
+| GET | `/certificates/{certificate}/pdf` | `certificates.pdf` | certificates.view (pass 73 certificate PDF) |
+| POST | `/certificates/{certificate}/reissue` | `certificates.reissue` | certificates.issue (pass 77 replacement reissue with new verification number and history) |
 
 Exam payload: `academic_year_id`, `section_id`, `subject_id`, `title`, `type`
 (one of the `Exam::TYPES`), `max_marks`, `pass_marks`, `weight`; optional `academic_term_id`,
@@ -1060,6 +1095,7 @@ Leaving a secret field blank preserves the existing stored value.
 | GET | `/portal/parent/children/{student}/results/report-card` | `portal.parent.report-card` | Linked child only; validated `academic_year_id`/`term_id` (404 invalid; pass 58 PDF) |
 | GET | `/portal/parent/children/{student}/attendance` | `portal.parent.attendance` | Linked child only (`status` filter; pass 58 history) |
 | GET | `/portal/parent/children/{student}/timetable` | `portal.parent.timetable` | Linked child only (pass 58) |
+| GET | `/portal/parent/children/{student}/timetable/pdf` | `portal.parent.timetable.pdf` | Linked child only (pass 74 printable timetable PDF) |
 | GET | `/portal/parent/children/{student}/assignments` | `portal.parent.assignments` | Linked child only (pass 58) |
 | GET | `/portal/parent/children/{student}/learning` | `portal.parent.learning` | Linked child only (pass 58) |
 | GET | `/portal/parent/children/{student}/resources` | `portal.parent.resources` | Linked child only; e-library direct downloads hidden without `lms.view` (pass 58) |
@@ -1128,8 +1164,8 @@ User objects (`UserResource`) return `id`, `name`, `username`, `email`, `phone`,
 | GET | `/api/v1/academic/years` | `academic.view` | Academic years, current flag, terms |
 | GET | `/api/v1/academic/grade-levels` | `academic.view` | Grade levels with sections |
 | GET | `/api/v1/academic/subjects` | `academic.view` | Subjects with grade level |
-| GET | `/api/v1/students` | `students.view` | Paginated (`per_page` 1–100, default 25); filters include `q`, `status`, `grade_level_id`, `section_id` |
-| GET | `/api/v1/students/{student}` | `students.view` | Student profile with enrollment, guardians, user link |
+| GET | `/api/v1/students` | `students.view` | Paginated (`per_page` 1–100, default 25); filters include `q` (also matches `registration_number`), `status`, `grade_level_id`, `section_id` |
+| GET | `/api/v1/students/{student}` | `students.view` | Student profile with enrollment, guardians, user link and nullable `registration_number` (pass 78) |
 | GET | `/api/v1/students/{student}/results` | `results.view` | Published results summary; optional `academic_year_id` (404 if not in school) and `academic_term_id` |
 | GET | `/api/v1/teachers` | `teachers.view` | Teachers list |
 | GET | `/api/v1/staff` | `staff.view` | Staff list |

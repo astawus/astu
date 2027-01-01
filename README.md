@@ -9,7 +9,8 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**441 tests / 14002 assertions**, 79 classes locally on SQLite; pass 76 docs
+> passes (**452 tests / 14503 assertions**, 80 classes locally on SQLite; pass 77 docs
+> CI run `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 76 docs
 > CI run `53021524453` on `75e42f4` passed all four jobs including MariaDB 10.11; passes
 > 73-75 docs CI run `53019640557` on commit `b8cbd0a` passed all four jobs including
 > MariaDB 10.11;
