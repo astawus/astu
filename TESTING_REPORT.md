@@ -1,8 +1,8 @@
 # IEMS — Testing Report
 
-Last run: 2027-01-01 (feature pass 78 - student master register, authoritative roster generation and registration numbers)
+Last run: 2027-01-01 (feature pass 79 - controlled duplicate student detection and record merging)
 Command: `php artisan test --compact`
-Result: **452 passed, 14503 assertions, 0 failures** (80 classes, in-memory SQLite locally; pass 78 local verification; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 76 docs CI run `53021524453` on `75e42f4` passed all four jobs; passes 73-75 docs CI run `53019640557` on `b8cbd0a` passed all four jobs; historical CI entries follow: pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
+Result: **456 passed, 14644 assertions, 0 failures** (81 classes, in-memory SQLite locally; pass 79 local verification; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 76 docs CI run `53021524453` on `75e42f4` passed all four jobs; passes 73-75 docs CI run `53019640557` on `b8cbd0a` passed all four jobs; historical CI entries follow: pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; pass 69 CI run 52752073745 on commit `5df1723` (code commit `4f96dac`) passed all four jobs including MariaDB 10.11; pass 68 CI run 52098582400 on commit `9e41cd1` passed all four jobs including MariaDB 10.11 after pass 68 code commit `96adee5`; prior verified CI run 52085426243 on commit `ffb8cb8` passed all four jobs including MariaDB 10.11 for pass 67 after pass 67 code commit `bacddfa` and docs update `ffb8cb8` were pushed to `origin/main`; prior CI run 52077830154 on commit `58be45a` passed all four jobs covering passes 63-66 after the CI fix for a random academic-year collision in `OnboardingAndEmptyStatesTest`; run 51948576654 (commit `6cb7415`) passed all four jobs for pass 62; run 51942463574 (commit `d8da04c`) passed all four jobs for the pass 61 CI fix; run 51895385805 (commit `e179dd5`) covered pass 60 and passed all four jobs including MariaDB 10.11; CI run 51838485917 (commit `641ede4`) passed all four jobs for passes 56-59)
 
 ## 1. Test environment
 
@@ -25,7 +25,7 @@ Result: **452 passed, 14503 assertions, 0 failures** (80 classes, in-memory SQLi
 
 | Helper | Purpose |
 | --- | --- |
-| `seedAccessControl()` | Runs `AccessControlSeeder` (90 permissions, 17 roles, super admin) |
+| `seedAccessControl()` | Runs `AccessControlSeeder` (91 permissions, 17 roles, super admin) |
 | `userWithRole($school, 'role')` | Creates an active user with a school-scoped role |
 | `platformAdmin()` | Creates a user with `super_admin` |
 | `academicSetup($school)` | Current year, grade 9 (or supplied level), section, subject; returns models |
@@ -66,6 +66,7 @@ Result: **452 passed, 14503 assertions, 0 failures** (80 classes, in-memory SQLi
 | `StudentRegistrationAndTransferTest` | 4 | 66 | Pass 76 printable student registration form rendering and tenant/permission guards, transfer history/account suspension/audit, validation/permission/cross-school guards, external destination, and re-admission restoration/history/audit |
 | `CertificateLifecycleTest` | 3 | 102 | Pass 77 admission/enrollment certificate issuance snapshots and required-enrolment validation, QR/logo show/PDF rendering, replacement reissue with new verification number/copied metadata/history/audit, duplicate and chained reissue rules, permission/reason/tenant validation, and public verification of reissued/replacement certificates |
 | `StudentIdCardPdfTest` | 1 | 13 | Pass 77 printable student ID card and PDF rendering, filename/content-type, `students.view` permission boundaries and cross-school 404 isolation |
+| `StudentDuplicateMergeTest` | 4 | 124 | Pass 79 controlled duplicate student detection and merging: identity-signal candidate pairs (name+DOB, national ID, registration number, shared guardian/phone), permissions/tenant/focus filtering, non-mutating merge preview, archived read-only profile UI, transactional merge record transfer with conflict preservation on the archived source, blank-field profile fill, guardian pivot dedupe/flags, portal move/suspension, snapshots/merge log/audit, target merge history, merged-source redirect, roster/default/duplicate exclusion, duplicate portal suspension, and endpoint validation/confirmation/self/cross-school/archived guards |
 | `StudentRosterTest` | 9 | 373 | Pass 78 authoritative student master roster: current/latest-year default, required columns/export links/print, year/grade/section/subject (grade constraint and grade-less subject)/class-teacher honorifics/combined filters, gender and enrollment/student statuses, historical and soft-deleted students, service row fallbacks, search across names/numbers/guardian/tenant isolation, invalid/foreign filter 404s, role permissions, trashed photo route, CSV/XLSX/PDF/empty/filtered/historical exports with signatures, PDF template rendering, shared roster use by exams/attendance/results, rejection of non-roster attendance students and empty mark roster without a current year |
 | `ExamMarkCorrectionTest` | 4 | 53 | Pass 75 audited corrections for published/locked results: old/new correction history, mark update, result-approval and audit-log entries, results recalculation, rendered correction history, permission/role boundaries, reason/range/changed-value/publication validation, absent-to-mark and mark-to-absent corrections, and cross-school 404 denial |
 | `CertificatePromotionTest` | 3 | 56 | Pass 73 auto-populated promotion certificates: eligibility from published results and applied next-grade promotion, average/rank snapshot meta, duplicate reuse, single/bulk issuance, PDF output, public verification details and permission/tenant guards |
@@ -1058,9 +1059,11 @@ vendor\bin\phpunit --filter=PromotionTest
   feature pass 72 was verified locally at **421 passed / 13520 assertions** across 73 classes
   on SQLite and pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`)
   passed all four jobs including MariaDB 10.11; feature pass 78 was verified locally at
-  **452 passed / 14503 assertions** across 80 classes on SQLite (pass 77 docs CI run
-  `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 78 CI
-  pending);
+  **452 passed / 14503 assertions** across 80 classes on SQLite and pass 78 code commit
+  `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs
+  including MariaDB 10.11 (pass 77 docs CI run `53090757970` on `5ddea91` passed all four
+  jobs including MariaDB 10.11); feature pass 79 was verified locally at **456 passed /
+  14644 assertions** across 81 classes on SQLite (pass 79 CI pending);
   earlier
   runs retained their three-job
   results before the `database` job was added.

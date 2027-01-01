@@ -9,7 +9,9 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**452 tests / 14503 assertions**, 80 classes locally on SQLite; pass 77 docs
+> passes (**456 tests / 14644 assertions**, 81 classes locally on SQLite; pass 78 code commit
+> `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs
+> including MariaDB 10.11; pass 77 docs
 > CI run `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 76 docs
 > CI run `53021524453` on `75e42f4` passed all four jobs including MariaDB 10.11; passes
 > 73-75 docs CI run `53019640557` on commit `b8cbd0a` passed all four jobs including
@@ -108,6 +110,15 @@ absence SMS and email templates, the student number format and an audit row.
 - Admission with permanent student numbers (configurable format in Settings with live
   preview, locked once numbers are issued), duplicate detection, guardian linking, phone
   verification, and student/parent portal accounts.
+- Controlled duplicate student detection and record merging (`/students/duplicates`,
+  `students.view` + new `students.merge` permission): identity-signal candidate pairs (name+DOB,
+  national ID, registration number, shared guardian/phone), non-mutating merge preview, and
+  transactional merge that fills blank profile fields, dedupes guardian links, moves or
+  suspends portal accounts, moves 23 related record groups while preserving conflicting
+  unique/same-year rows on the archived source, snapshots both records, logs/audits
+  `student.merged`, soft-deletes the source with a merge pointer, redirects merged profiles to
+  the surviving master profile, shows merge history and hides mutating forms on archived
+  profiles; merged rows are excluded from roster/default/duplicate queries.
 - Student CSV import wizard (`/students/import`, `students.import` permission): download a
   template, upload a CSV for an academic year, map arbitrary columns to student fields with
   header alias suggestions, dry-run preview with per-row validation and section capacity
@@ -858,7 +869,11 @@ absence SMS and email templates, the student number format and an audit row.
   invalidation, format-specific download/attachment names and MIME types and off-site
   `.sha256` sidecars (pass 71), additional custom-report library circulation, staff attendance
   and staff leave sources with school-scoped filters, columns, rows, snapshots and tenant
-  guards (pass 72), file upload safety and
+  guards (pass 72), promotion certificates, timetable PDFs, audited exam mark corrections,
+  registration forms/transfers/re-admissions, admission/enrollment certificates with QR
+  verification/reissues, student ID card PDFs, the authoritative student master register and
+  roster exports with registration numbers (passes 73-78), and controlled duplicate student
+  detection/merging with archived read-only profiles (pass 79), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -948,13 +963,19 @@ absence SMS and email templates, the student number format and an audit row.
   tested only, with manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live
   SMTP/off-site/queue-worker delivery verification remaining outstanding (K-68); pass 72's
   additional report sources are covered by automated filter/row/tenant tests and reuse the
-  same structural export checks. Only the local-only
+  same structural export checks. Passes 73-79 (promotion certificates, timetable PDFs, mark
+  corrections, registration forms/transfers/re-admissions, certificates/reissues/ID cards,
+  roster/registration numbers and duplicate detection/merge) are automated-test-verified only:
+  manual PDF visual review for passes 73-78 and a manual multi-tab/browser duplicate-merge
+  drill for pass 79 remain outstanding. Only the local-only
   `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` supply sample school data
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
   runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
-  pass is pass 71: CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`), all four
-  jobs including MariaDB 10.11, local suite 420/13396 across 73 classes; pass 72 verified
+  pass is pass 78: code commit `c2e6ce2` / docs commit `023165f`, CI run `53175980168` on
+  `023165f`, all four jobs including MariaDB 10.11, local suite 452/14503 across 80 classes;
+  pass 79 local suite 456/14644 across 81 classes, CI pending; pass 77 CI run `53090757970`
+  on `5ddea91` passed all four jobs; pass 72 verified
   in CI run `52954576878` on commit `f6b9908` (code commit `88048bb`), all four jobs
   including MariaDB 10.11, local suite 421/13520 across 73 classes; pass 70 verified in CI
   run `52836667699` on commit `e1666d3` (code commit `cadfbff`), all four jobs including

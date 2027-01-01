@@ -261,7 +261,16 @@ expose history). Pass 73 adds no schema change. Pass 77 extends the schema to 40
 migrations (37 application + 3 framework) / 102 tables with `certificate_reissues`
 (`CertificateReissue` belongs to school, original certificate and optional replacement
 certificate plus reissuing user; unique `certificate_id` enforces one reissue per
-certificate; `Certificate::reissues()`/`originReissue()` expose replacement history).
+certificate; `Certificate::reissues()`/`originReissue()` expose replacement history). Pass 78
+adds nullable per-school unique `students.registration_number` (41 migrations / 102 tables;
+authoritative roster reads `student_enrollments` via `StudentRosterService`). Pass 79 extends
+the schema to 42 migrations (39 application + 3 framework) / 103 tables with
+`students.merged_into_student_id` (nullable indexed self FK `nullOnDelete` outside SQLite) and
+`student_merges` (`StudentMerge` belongs to school, source student and target student plus the
+merging user; unique `source_student_id` enforces one merge log per archived source and JSON
+snapshots/moved fields/record counts/conflicts preserve the merge audit; `Student` exposes
+`mergedInto()`/`merges()` and merged sources are soft-deleted for roster/default/duplicate
+exclusion while `students.show` redirects to the surviving target).
 
 ## Identity rule
 

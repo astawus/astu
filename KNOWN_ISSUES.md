@@ -65,6 +65,7 @@ The High items below are blocked external integrations, not regressions.
 | K-66 | Low | Transcript-preparation roster XLSX exports (pass 69) and student master roster exports (pass 78 CSV/XLSX/PDF) are only structurally tested, not manually opened in spreadsheet/PDF viewers | `XlsxWriterService` writes a deliberately small single-sheet inline-string XLSX package via PHP `ZipArchive` (bold/frozen header, no formulas or advanced styling); `ResultRosterExportTest` and `StudentRosterTest` validate ZIP entries, XML parsing, headers/content, tenant isolation and filters, plus PDF/CSV response signatures and rendered template markup; the generated `.xlsx` workbooks were not opened manually in Microsoft Excel, LibreOffice Calc or Google Sheets, and the roster PDF visual/WCAG layout was not manually audited | Manually open exported roster workbooks in Excel/LibreOffice/Google Sheets and review/print the roster PDFs before relying on them for production transcript preparation or the master register; replace the writer with a full library only if formatting/formula needs grow (requires dependency approval) |
 | K-67 | Low | Custom report-builder XLSX/PDF/HTML exports (pass 70) are structurally tested only and were not manually opened/reviewed | `CustomReportBuilderTest` validates XLSX ZIP entries/XML/header/filter/school isolation (reusing the small dependency-free `XlsxWriterService`: single worksheet, inline strings, bold/frozen header, no formulas/advanced styling), PDF content type/filename/`%PDF-` and empty state, and standalone HTML attachment markup/scoped headers/filters/tenant isolation/empty state; generated `.xlsx` workbooks were not opened in Microsoft Excel/LibreOffice Calc/Google Sheets, and PDF/HTML visual layout, print pagination and screen-reader accessibility were not manually reviewed. Snapshots and scheduled delivery remained CSV-only in pass 70 (pass 71 later made their formats configurable) | Manually open exported custom-report workbooks in Excel/LibreOffice/Google Sheets and review/print the PDF and HTML exports before relying on them; replace `XlsxWriterService` with a full library only if formatting/formula needs grow (requires dependency approval) |
 | K-68 | Low | Formatted custom-report snapshots and scheduled-delivery artifacts (pass 71 XLSX/PDF/HTML) are structurally tested only, and real email/off-site/queue delivery was not verified live | `CustomReportBuilderTest` and `ReportDeliveryTest` validate `snapshot_format` storage/defaults/validation, format-specific snapshot paths/extensions/MIME types/downloads/audits, format-change invalidation, XLSX ZIP/XML content, PDF `%PDF-` content and standalone HTML markup, email attachment name/MIME/body and off-site upload plus `.sha256` sidecar under `Storage::fake('offsite')`/`Mail::fake()`; generated snapshot/delivery XLSX/PDF/HTML files were not manually opened/reviewed in Microsoft Excel/LibreOffice Calc/Google Sheets or for PDF/HTML visual/print/screen-reader accessibility, and no live SMTP/remote-storage upload or real database-queue worker run was performed | Manually generate and review XLSX/PDF/HTML snapshots in spreadsheet/PDF/HTML viewers, exercise scheduled delivery with a configured live mailer/off-site disk and running queue worker before relying on formatted delivery in production; keep CSV as default or fall back to CSV if a viewer/delivery target is incompatible |
+| K-69 | Low | Controlled duplicate merge and archived-profile UI (pass 79) are automated-test-verified only and there is no unmerge/undo workflow | `StudentDuplicateMergeTest` covers candidate signals, preview, transactional transfer of 23 related record groups with conflicting unique/same-year rows preserved on the archived source, guardian/portal/profile handling, snapshots, audit, merge history, read-only archived profiles, merged-source redirect, roster/default/duplicate exclusion and endpoint guards; no manual multi-tab/browser merge drill was performed and recovery relies on stored `student_merges` snapshots/audit rather than an automated restore command | Perform a manual browser drill; add an explicit snapshot-based restore tool if operational needs require undo |
 | K-63 | Low | Analytics cache freshness depends on Eloquent model events and TTL fallback for raw SQL writes | Pass 40 caches the web `/analytics` dashboard summary per school/academic year via `AnalyticsSummaryService` for `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables caching). Pass 41 adds event-driven invalidation: `AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the analytics-relevant models (pass 42 adds `Course`, now 18 models: academic years, assignment submissions, attendance records/sessions, course enrolments, courses, exams/marks, grade levels, invoices, lesson progress, payments, quiz attempts, sections, students/enrolments, subjects and teachers); a write bumps the per-school generation in `analytics.summary.version.school.{schoolId}` (UUID) so the next request recomputes live, while other schools keep their cache. Dashboard cache keys include the generation: `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); pass 42 caches `GET /api/v1/analytics/overview` with the same TTL/generation and an `analytics.overview.v1` key (`.year.none.version.{generation}` when no year), exposes `data.cached` and `data.generated_at` (= `computed_at`), and accepts `?refresh=1`. Old-generation entries are unreachable and expire by TTL. Cached pages show their computed time, a lag warning and a **Refresh now** link (`?refresh=1`) that forgets the current key and recomputes; cache-store `get`/`put`/`forget`/invalidation exceptions fall back to live computation/TTL expiry, and pass 42 `AnalyticsCachingTest` (8 tests / 106 assertions) forces cache-store `get`/`put`/`forget`/`forever` failures to cover web/API live fallback and ignored invalidation write failure. Pass 44 adds `AnalyticsSummaryService::reportSummary()` caching the reports index summary per school/academic year under key `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`) with the same `ANALYTICS_CACHE_TTL` and per-school generation; `ReportController@index` passes freshness state and the reports view shows computed time, cached/live/disabled/unavailable notices, a TTL lag warning and **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy, falling back live with "Reports cache unavailable" on cache-store failure. `AnalyticsCachingTest` is now 11 tests / 153 assertions (report cache hit/invalidation and finance-write refresh, report failure fallback without Refresh link, report permission denial not populating cache, TTL `0` report assertions). Raw SQL or query-builder bulk writes bypass Eloquent events, so they can lag until TTL expiry or Refresh; CSV exports remain live/uncached by design; real-volume tuning remains F-41/F-44 | Prefer Eloquent writes or use Refresh/`ANALYTICS_CACHE_TTL=0` for immediate freshness after bulk SQL; event invalidation is in place for normal writes, API overview and reports index summary are cached, failure paths are tested, while raw-write lag and real-volume tuning remain F-41/F-44 |
 
 ## 6. Resolved issues (kept for history)
@@ -115,14 +116,14 @@ The High items below are blocked external integrations, not regressions.
 
 - `API_DOCUMENTATION.md` documents the web routes (sections 4-7), the REST API v1
   (section 8) and webhooks (section 9); the authoritative list is
-  `php artisan route:list --except-vendor` (410 routes: 352 web + 55 API v1 + 2 callback
+  `php artisan route:list --except-vendor` (425 routes: 367 web + 55 API v1 + 2 callback
   routes + 1 CSP report endpoint) and should be refreshed when routes change.
-- `DATABASE_SCHEMA.md` reflects the 36 migrations (33 application + 3 framework), 99 tables,
-  84 models and 38 factories, and summarises framework tables including Sanctum
+- `DATABASE_SCHEMA.md` reflects the 42 migrations (39 application + 3 framework), 103 tables,
+  89 models and 43 factories, and summarises framework tables including Sanctum
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (421 tests / 13520 assertions / 73 test classes at last local
-  verification on SQLite; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  should match it (456 tests / 14644 assertions / 81 test classes at last local
+  verification on SQLite; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 79 CI pending; historical: pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
   `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
@@ -1476,6 +1477,34 @@ The High items below are blocked external integrations, not regressions.
   spreadsheet/PDF/HTML review and live delivery verification limits; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
   restore drills remain outstanding.
+
+- Feature pass 79 (2027-01-01) delivered controlled duplicate student detection and record
+  merging (K-69 recorded): migration `2027_01_01_175633_add_merge_tracking_to_students_and_create_student_merges_table.php` adds
+  nullable indexed `students.merged_into_student_id` (self FK `nullOnDelete` outside SQLite)
+  and creates `student_merges` (school, unique source, target, JSON snapshots/moved
+  fields/record counts/conflicts, reason, merger, timestamp; 42 migrations = 39 application
+  + 3 framework, 103 tables). New `StudentMerge` model, `Student` merge helpers, and
+  `StudentMergeService` (identity-signal candidate detection, no-write preview, transactional
+  merge moving 23 related record groups with conflict preservation, profile blank-fill,
+  guardian dedupe/flags, portal move or suspension, snapshots/merge log/audit
+  `student.merged`, soft-deleted source with merge pointer). New routes
+  `GET /students/duplicates`, `GET /students/duplicates/preview`, `POST /students/merge`
+  under `students.view` + new `students.merge` permission (91 permissions, 17 roles
+  unchanged; granted to `registrar` plus wildcard admins); views `students/duplicates` and
+  `students/merge-preview`; students index duplicate-review link; merged-source redirect,
+  target merge history, read-only archived profile UI, and merged-row exclusion from
+  roster/default/duplicate queries. New `StudentDuplicateMergeTest` **4 tests / 124
+  assertions**; full local suite **456 tests / 14644 assertions** across 81 classes; 425
+  routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 166 Blade views, 82 controllers,
+  89 models, 43 factories, 10 schedules; no API v1/OpenAPI/SDK/dependency/config/env/JS
+  change. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
+  `git diff --check` clean; local MariaDB migration applied and `AccessControlSeeder`
+  re-seeded; pass 78 CI run `53175980168` on `023165f` passed all four jobs; pass 79 CI
+  pending. Limits: duplicate detection/merge and archived-profile UI are automated-test-
+  verified only (K-69); manual PDF visual review for passes 73-78 and a manual
+  multi-tab/browser merge drill for pass 79 remain outstanding; manual WCAG/PDF audits (K-61/K-40), live provider
+  credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain
+  outstanding.
 
 ## 8. How to report a new issue
 

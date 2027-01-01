@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (364 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (367 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -116,7 +116,7 @@ assertions**); full local suite **421 tests / 13520 assertions** across 73 class
 run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including
 MariaDB 10.11.
 
-Passes 73-78 add 12 web routes and no API v1 route changes (still 55 API v1 routes and 55
+Passes 73-79 add 15 web routes and no API v1 route changes (still 55 API v1 routes and 55
 OpenAPI/SDK operations): pass 73 adds promotion certificate issuance and PDF routes
 (`POST /certificates/promotion/{student}`, `POST /certificates/promotion/bulk`,
 `GET /certificates/{certificate}/pdf`); pass 74 adds printable timetable PDFs
@@ -128,10 +128,14 @@ adds certificate reissues and student ID card PDF (`POST /certificates/{certific
 `GET /students/{student}/id-card/pdf`); pass 78 adds the student master roster and exports
 (`GET /students/roster`, `GET /students/roster/export` with `format=csv|xlsx|pdf`) and
 adds nullable per-school unique `registration_number` to the Student API resource, search
-and OpenAPI Student schema (41 migrations = 38 application + 3 framework, 102 tables, 90
-permissions / 17 roles, 164 Blade views). Pass 78 full local suite: 452 tests / 14503
-assertions across 80 classes; pass 77 docs CI run `53090757970` on `5ddea91` passed all four
-jobs including MariaDB 10.11; pass 78 CI pending.
+and OpenAPI Student schema; pass 79 adds controlled duplicate student review and merging
+(`GET /students/duplicates`, `GET /students/duplicates/preview`, `POST /students/merge` under
+`students.view` + new `students.merge` permission granted to `registrar` plus wildcard
+admins; 42 migrations = 39 application + 3 framework, 103 tables, 91 permissions / 17 roles,
+166 Blade views). Pass 79 full local suite: 456 tests / 14644 assertions across 81 classes;
+pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f`
+passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91`
+passed all four jobs; pass 79 CI pending.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -148,13 +152,20 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **422 routes** (364 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 78 adds 2 web routes `GET /students/roster`
-(`students.roster`) and `GET /students/roster/export` (`students.roster.export`,
-`students.view` + `students.export` + `throttle:exports`, `format=csv|xlsx|pdf`) and migration 41
+Authoritative non-vendor route totals: **425 routes** (367 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint). Pass 79 adds 3 web routes `GET /students/duplicates`
+(`students.duplicates`), `GET /students/duplicates/preview` (`students.merge.preview`) and
+`POST /students/merge` (`students.merge`, guarded by `students.view` + new `students.merge`)
+and migration 42
+`2027_01_01_175633_add_merge_tracking_to_students_and_create_student_merges_table.php`
+(`students.merged_into_student_id` plus `student_merges`; 42 migrations = 39 application + 3
+framework, 103 tables, 91 permissions / 17 roles, 166 Blade views); pass 78 adds 2 web routes
+`GET /students/roster` (`students.roster`) and `GET /students/roster/export`
+(`students.roster.export`, `students.view` + `students.export` + `throttle:exports`,
+`format=csv|xlsx|pdf`) and migration 41
 `2027_01_01_094932_add_registration_number_to_students_table.php` (`students.registration_number`
-nullable string 40 with per-school unique index; 41 migrations, 102 tables, 90 permissions /
-17 roles, 164 Blade views); passes 73-77 added 10 web routes as listed above. Pass 69 adds 1 web route `GET /results/roster/export`
+nullable string 40 with per-school unique index); passes 73-77 added 10 web routes as listed
+above. Pass 69 adds 1 web route `GET /results/roster/export`
 (`results.roster.export`, `can:results.view` + `throttle:exports`) for filter-preserving
 Excel/PDF transcript-preparation roster exports (35 migrations = 32 application + 3
 framework, 99 tables, 89 permissions / 17 roles, 157 Blade views, 55 OpenAPI/SDK operations
@@ -625,6 +636,9 @@ on both create and update.
 | GET | `/students` | `students.index` | students.view |
 | GET | `/students/roster` | `students.roster` | students.view (pass 78 printable/filterable authoritative master roster) |
 | GET | `/students/roster/export` | `students.roster.export` | students.view + students.export + `throttle:exports`; `format=csv|xlsx|pdf`, same roster filters (pass 78) |
+| GET | `/students/duplicates` | `students.duplicates` | students.view + students.merge (pass 79 duplicate candidate review) |
+| GET | `/students/duplicates/preview` | `students.merge.preview` | students.view + students.merge (`source_student_id`, `target_student_id`; non-mutating preview) |
+| POST | `/students/merge` | `students.merge` | students.view + students.merge (`source_student_id`, `target_student_id`, nullable `reason` max 500, accepted `confirm_merge`; controlled merge) |
 | GET/POST | `/students/create/form`, `/students` | `students.create/store` | students.create |
 | GET | `/students/export` | `students.export` | students.export |
 | GET | `/students/import` | `students.import.form` | students.import (upload screen; `?token=` resumes mapping/preview) |

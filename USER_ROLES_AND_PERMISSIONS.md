@@ -176,7 +176,7 @@ one school.
 | `principal` | Principal | School | Dashboard, academic view, students/guardians/teachers/staff view, staff attendance lock/approve, attendance view/reports, SMS view + campaigns, exams view/approve/publish/correct, results, promotion view/approve, certificates view, reports/export/custom, analytics + indicators manage, LMS view/publish, announcements, users view, messages + oversight, audit view/export, timetable view |
 | `vice_principal` | Vice Principal | School | Dashboard, academic/students/teachers view, attendance view/reports, SMS view, exams view, results, promotion view, certificates view, reports, analytics, LMS view, announcements, timetable view |
 | `academic_director` | Academic Director | School | Academic + timetable manage/substitutions, students/teachers view, exam create/approve/publish/correct/invigilation/item analysis, question bank, results, promotion view, reports/export/custom, analytics + indicators manage, LMS view/publish, certificates view, announcements |
-| `registrar` | Registrar | School | Students create/edit/import/export, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports/export/custom, LMS enrol, announcements, timetable view |
+| `registrar` | Registrar | School | Students create/edit/import/export/duplicate review and merge, guardians manage, attendance view, results, promotion view, certificates issue/verify, reports/export/custom, LMS enrol, announcements, timetable view |
 | `teacher` | Teacher | School | Attendance mark/correct, exams create/marks/item analysis, question bank, results, LMS view/create/grade/library, messages, reports, announcements, timetable view |
 | `instructor` | Subject Instructor | School | Exams view/marks, results, LMS view/create/grade/library, messages |
 | `exam_officer` | Examination Officer | School | Exam create/marks/approve/publish/lock/correct/invigilation/item analysis, question bank, results, promotion view, certificates view, reports/export/custom, analytics, timetable view |
@@ -209,7 +209,7 @@ guarded by the existing `students.import` permission; temporary upload state is 
 uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
-## 3. Permission catalogue (90 entries)
+## 3. Permission catalogue (91 entries)
 
 ### Platform
 `platform.dashboard.view`, `platform.schools.view`, `platform.schools.manage`,
@@ -241,7 +241,13 @@ substitutions on `/timetable/substitutions`; listing the substitution screen use
 
 ### Students
 `students.view`, `students.create`, `students.edit`, `students.delete`, `students.import`,
-`students.export`, `guardians.view`, `guardians.manage`
+`students.export`, `students.merge`, `guardians.view`, `guardians.manage`
+
+`students.merge` (pass 79) guards controlled duplicate review, non-mutating merge preview and
+transactional merge (`GET /students/duplicates`, `GET /students/duplicates/preview`,
+`POST /students/merge`), which also require `students.view`; it is held by `registrar` and
+wildcard admins. Existing databases must re-run `AccessControlSeeder` to create the
+permission and grant it (catalogue 90 -> 91, roles unchanged at 17).
 
 ### Staff
 `teachers.view`, `teachers.manage`, `staff.view`, `staff.manage`,
@@ -275,7 +281,7 @@ edited on the Settings school form and require `settings.manage` (held by `schoo
 via wildcard and `ict_admin`); no new permission was added in pass 9.
 
 ### Students
-`students.view` guards the student directory, profile, ID card/registration form/ID card PDF and export links; `students.edit` guards profile edits, portal account creation, new/transfer/re-admission enrolment recordings (`POST /students/{student}/enrollment` and `POST /students/{student}/transfer`), including transfer/re-admission history shown on the student profile. Certificates: `certificates.view` guards certificate list/show/PDF/ID card viewing while `certificates.issue` guards manual admission/enrollment/promotion/other certificate issuance and replacement reissues (`POST /certificates/{certificate}/reissue`, route name `certificates.reissue`), including reason validation, one reissue per certificate and tenant/cross-school guards; public verification remains unauthenticated. No new permissions were added in passes 76-77.
+`students.view` guards the student directory, profile, ID card/registration form/ID card PDF and export links; `students.edit` guards profile edits, portal account creation, new/transfer/re-admission enrolment recordings (`POST /students/{student}/enrollment` and `POST /students/{student}/transfer`), including transfer/re-admission history shown on the student profile; `students.merge` (with `students.view`) guards duplicate review, merge preview and merge execution (`GET /students/duplicates`, `GET /students/duplicates/preview`, `POST /students/merge`) and is granted to `registrar` plus wildcard admins. Certificates: `certificates.view` guards certificate list/show/PDF/ID card viewing while `certificates.issue` guards manual admission/enrollment/promotion/other certificate issuance and replacement reissues (`POST /certificates/{certificate}/reissue`, route name `certificates.reissue`), including reason validation, one reissue per certificate and tenant/cross-school guards; public verification remains unauthenticated. Passes 76-78 added no permissions; pass 79 adds `students.merge` as described above.
 
 ### Examinations
 `exams.view`, `exams.create`, `exams.marks`, `exams.approve`, `exams.publish`, `exams.lock`,

@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2027-01-01 (feature pass 78 - student master register, authoritative roster generation and registration numbers)
+Last updated: 2027-01-01 (feature pass 79 - controlled duplicate student detection and record merging)
 
 ## 1. Vision
 
@@ -2722,3 +2722,23 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     452/14503 across 80 classes, 422 routes (364 web + 55 API v1 + 2 callbacks + 1 CSP
     report), 88 models, 43 factories, 164 Blade views, 81 controllers, permissions/roles/
     schedules unchanged (90/17/10).
+41. Controlled duplicate student detection and record merging (pass 79) add migration
+    `2027_01_01_175633_add_merge_tracking_to_students_and_create_student_merges_table.php`
+    (nullable indexed `students.merged_into_student_id` self FK `nullOnDelete` outside SQLite;
+    `student_merges` with unique `source_student_id`, school-scoped `target_student_id`,
+    JSON snapshots/moved fields/record counts/conflicts, reason, merger and timestamp;
+    42 migrations = 39 application + 3 framework, 103 tables), `StudentMerge` model,
+    `Student` merge helpers and `StudentMergeService` identity-signal candidate detection,
+    non-mutating preview and transactional merge. Merges lock both records, fill blank
+    target profile fields, dedupe guardian links, move or suspend portal accounts, move 23
+    related record groups while preserving conflicting unique/same-year rows on the archived
+    source, snapshot both records, soft-delete the source with its merge pointer and audit
+    `student.merged`. Routes `GET /students/duplicates`, `GET /students/duplicates/preview`
+    and `POST /students/merge` use `students.view` plus new `students.merge` permission
+    (91 permissions, 17 roles unchanged; granted to `registrar` and wildcard admins) with
+    duplicate review/preview views, merged-source redirect to the surviving master profile,
+    merge history, read-only archived profiles and exclusion of merged records from roster,
+    default and duplicate queries. `StudentDuplicateMergeTest` 4/124; full suite
+    456/14644 across 81 classes, 425 routes (367 web + 55 API v1 + 2 callbacks + 1 CSP
+    report), 42 migrations, 103 tables, 89 models, 43 factories, 166 Blade views, 82
+    controllers, 91 permissions, 17 roles and 10 schedules.
