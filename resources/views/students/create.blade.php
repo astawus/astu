@@ -51,6 +51,7 @@
                         <div class="col-md-4"><label class="form-label">Date of birth</label><input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" class="form-control" aria-label="Date of birth"></div>
                         <div class="col-md-4"><label class="form-label">Nationality</label><input name="nationality" value="{{ old('nationality', 'Ethiopian') }}" class="form-control" aria-label="Nationality"></div>
                         <div class="col-md-4"><label class="form-label">National ID</label><input name="national_id" value="{{ old('national_id') }}" class="form-control" aria-label="National ID"></div>
+                        <div class="col-md-4"><label class="form-label">Registration number</label><input name="registration_number" value="{{ old('registration_number') }}" class="form-control" maxlength="40" aria-label="Registration number"><div class="form-text">Optional school registration number. Defaults to the student ID on rosters.</div></div>
                         <div class="col-md-4"><label class="form-label">Language</label><input name="language" value="{{ old('language', 'English') }}" class="form-control" aria-label="Language"></div>
                         <div class="col-md-4"><label class="form-label">Photo</label><input type="file" name="photo" accept="image/*" class="form-control" aria-label="Photo"></div>
                         <div class="col-md-4"><label class="form-label">Region</label><input name="region" value="{{ old('region') }}" class="form-control" aria-label="Region"></div>

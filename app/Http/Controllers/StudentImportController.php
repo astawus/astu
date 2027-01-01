@@ -214,8 +214,8 @@ class StudentImportController extends Controller
 
         return response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'grade', 'section', 'admission_category', 'roll_number', 'guardian_name', 'guardian_phone', 'guardian_relationship']);
-            fputcsv($out, ['Abebe', 'Kebede', 'Tesfaye', 'male', '2011-04-12', '9', 'A', 'regular', '001', 'Almaz Tesfaye', '+251911000000', 'mother']);
+            fputcsv($out, ['first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'grade', 'section', 'admission_category', 'roll_number', 'guardian_name', 'guardian_phone', 'guardian_relationship', 'registration_number']);
+            fputcsv($out, ['Abebe', 'Kebede', 'Tesfaye', 'male', '2011-04-12', '9', 'A', 'regular', '001', 'Almaz Tesfaye', '+251911000000', 'mother', 'REG-0001']);
             fclose($out);
         }, 'students-import-template.csv', ['Content-Type' => 'text/csv']);
     }

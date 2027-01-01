@@ -1265,6 +1265,7 @@ class OpenApiSpecification
                 'school_id' => ['type' => 'integer'],
                 'user_id' => $this->nullable('integer'),
                 'student_number' => ['type' => 'string'],
+                'registration_number' => $this->nullable('string'),
                 'first_name' => ['type' => 'string'],
                 'middle_name' => $this->nullable('string'),
                 'last_name' => ['type' => 'string'],
@@ -1285,7 +1286,7 @@ class OpenApiSpecification
                 'created_at' => $nullableDateTime,
                 'updated_at' => $nullableDateTime,
             ], [
-                'id', 'school_id', 'user_id', 'student_number', 'first_name', 'middle_name',
+                'id', 'school_id', 'user_id', 'student_number', 'registration_number', 'first_name', 'middle_name',
                 'last_name', 'full_name', 'gender', 'date_of_birth', 'nationality', 'region',
                 'city', 'address', 'admission_date', 'status', 'created_at', 'updated_at',
             ]),

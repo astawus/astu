@@ -48,7 +48,8 @@
                 <div class="col-md-9">
                     <h5 class="mb-2">{{ $student->fullName() }}</h5>
                     <div class="row g-2 small">
-                        <div class="col-sm-6"><span class="text-muted">Student ID / registration no.:</span> <strong>{{ $student->student_number }}</strong></div>
+                        <div class="col-sm-6"><span class="text-muted">Student ID:</span> <strong>{{ $student->student_number }}</strong></div>
+                        <div class="col-sm-6"><span class="text-muted">Registration no.:</span> <strong>{{ $student->displayRegistrationNumber() }}</strong></div>
                         <div class="col-sm-6"><span class="text-muted">Status:</span> <span class="badge-soft {{ $student->status === 'active' ? 'green' : 'gray' }}">{{ ucfirst($student->status) }}</span></div>
                         <div class="col-sm-6"><span class="text-muted">Gender:</span> {{ ucfirst($student->gender) }}</div>
                         <div class="col-sm-6"><span class="text-muted">Date of birth / age:</span> {{ $student->date_of_birth?->format('d M Y') ?? '—' }} ({{ $student->age() ?? '—' }})</div>

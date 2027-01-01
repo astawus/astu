@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class StudentAdmissionTest extends TestCase
@@ -163,6 +164,145 @@ class StudentAdmissionTest extends TestCase
         $this->assertSame($school->id, $user->school_id);
         $this->assertTrue($user->must_change_password);
         $this->assertTrue($user->hasRole('parent'));
+    }
+
+    public function test_admission_update_api_and_export_handle_registration_number_and_uniqueness(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create(['code' => 'REG-01']);
+        $otherSchool = School::factory()->create(['code' => 'REG-02']);
+        $registrar = $this->userWithRole($school, 'registrar');
+        $otherRegistrar = $this->userWithRole($otherSchool, 'registrar');
+        $structure = $this->academicSetup($school);
+        $otherStructure = $this->academicSetup($otherSchool);
+
+        $admission = [
+            'first_name' => 'Selam',
+            'last_name' => 'Bekele',
+            'gender' => 'female',
+            'registration_number' => '  REG-A-001  ',
+            'academic_year_id' => $structure['year']->id,
+            'grade_level_id' => $structure['grade']->id,
+            'section_id' => $structure['section']->id,
+            'guardian_name' => 'Bekele Tadesse',
+            'guardian_phone' => '+251911223344',
+            'guardian_relationship' => 'father',
+        ];
+
+        $this->actingAs($registrar)->post(route('students.store'), $admission)->assertRedirect();
+
+        $student = Student::query()->where('first_name', 'Selam')->firstOrFail();
+        $this->assertSame('REG-A-001', $student->registration_number);
+        $this->assertSame('REG-A-001', $student->displayRegistrationNumber());
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'student.admitted',
+            'school_id' => $school->id,
+            'model_id' => $student->id,
+        ]);
+
+        // Duplicate registration numbers are rejected within a school, including soft-deleted records.
+        $this->actingAs($registrar)->post(route('students.store'), [
+            ...$admission,
+            'first_name' => 'Duplicate',
+            'date_of_birth' => '2010-01-01',
+        ])->assertSessionHasErrors('registration_number');
+
+        $this->assertSame(1, Student::query()->where('registration_number', 'REG-A-001')->count());
+
+        $archived = Student::factory()->forSchool($school)->create(['registration_number' => 'REG-ARCHIVED']);
+        $archived->delete();
+
+        $this->actingAs($registrar)->post(route('students.store'), [
+            ...$admission,
+            'first_name' => 'ArchivedConflict',
+            'date_of_birth' => '2010-02-02',
+            'registration_number' => 'REG-ARCHIVED',
+        ])->assertSessionHasErrors('registration_number');
+
+        // Another school may reuse the registration number, and blank input is stored as null.
+        $this->actingAs($otherRegistrar)->post(route('students.store'), [
+            ...$admission,
+            'academic_year_id' => $otherStructure['year']->id,
+            'grade_level_id' => $otherStructure['grade']->id,
+            'section_id' => $otherStructure['section']->id,
+        ])->assertRedirect();
+
+        $otherStudent = Student::withoutGlobalScopes()->where('school_id', $otherSchool->id)->firstOrFail();
+        $this->assertSame('REG-A-001', $otherStudent->registration_number);
+
+        $this->actingAs($registrar)->post(route('students.store'), [
+            ...$admission,
+            'first_name' => 'Blank',
+            'date_of_birth' => '2010-03-03',
+            'registration_number' => '   ',
+        ])->assertRedirect();
+
+        $blank = Student::query()->where('first_name', 'Blank')->firstOrFail();
+        $this->assertNull($blank->registration_number);
+        $this->assertSame($blank->student_number, $blank->displayRegistrationNumber());
+
+        // Editing enforces uniqueness, lets a student keep their own value and clears blank input.
+        $update = [
+            'first_name' => 'Selam',
+            'middle_name' => null,
+            'last_name' => 'Bekele',
+            'gender' => 'female',
+            'status' => 'active',
+            'registration_number' => 'REG-A-001',
+        ];
+        $this->actingAs($registrar)->put(route('students.update', $student), $update)->assertRedirect(route('students.show', $student));
+        $this->assertSame('REG-A-001', $student->fresh()->registration_number);
+
+        $this->actingAs($registrar)->put(route('students.update', $blank), [
+            ...$update,
+            'first_name' => 'Blank',
+            'registration_number' => 'REG-A-001',
+        ])->assertSessionHasErrors('registration_number');
+
+        $this->actingAs($registrar)->put(route('students.update', $blank), [
+            ...$update,
+            'first_name' => 'Blank',
+            'registration_number' => '   ',
+        ])->assertRedirect(route('students.show', $blank));
+        $this->assertNull($blank->fresh()->registration_number);
+
+        $this->actingAs($registrar)
+            ->get(route('students.show', $student))
+            ->assertOk()
+            ->assertSee('Registration number')
+            ->assertSee('REG-A-001');
+
+        $this->actingAs($registrar)
+            ->get(route('students.registration-form', $student))
+            ->assertOk()
+            ->assertSee('Registration no.:')
+            ->assertSee('REG-A-001');
+
+        $export = $this->actingAs($registrar)->get(route('students.export'));
+        $export->assertOk();
+        $csv = $export->streamedContent();
+        $this->assertStringContainsString('"Student ID","Registration number","First name"', $csv);
+        $this->assertStringContainsString($student->student_number.',REG-A-001,Selam', $csv);
+        $this->assertStringContainsString($blank->student_number.','.$blank->student_number.',Blank', $csv);
+
+        // API search matches registration numbers and the resource exposes them.
+        Sanctum::actingAs($registrar, ['api']);
+
+        $this->getJson('/api/v1/students?q=REG-A-001')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $student->id)
+            ->assertJsonPath('data.0.student_number', $student->student_number)
+            ->assertJsonPath('data.0.registration_number', 'REG-A-001');
+
+        $this->getJson('/api/v1/students/'.$student->id)
+            ->assertOk()
+            ->assertJsonPath('data.registration_number', 'REG-A-001');
+
+        $this->getJson('/api/v1/students/'.$blank->id)
+            ->assertOk()
+            ->assertJsonPath('data.registration_number', null);
     }
 
     public function test_student_portal_account_uses_the_student_number_as_username(): void

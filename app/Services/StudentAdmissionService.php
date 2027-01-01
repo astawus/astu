@@ -28,6 +28,7 @@ class StudentAdmissionService
             $student = Student::query()->create([
                 'school_id' => $schoolId,
                 'student_number' => $this->numbers->next($school),
+                'registration_number' => filled($data['registration_number'] ?? null) ? trim((string) $data['registration_number']) : null,
                 'first_name' => $data['first_name'],
                 'middle_name' => $data['middle_name'] ?? null,
                 'last_name' => $data['last_name'],
@@ -66,6 +67,7 @@ class StudentAdmissionService
 
             Audit::log('student.admitted', $student, "Student {$student->fullName()} admitted ({$student->student_number})", [], [
                 'student_number' => $student->student_number,
+                'registration_number' => $student->registration_number,
                 'grade_level_id' => $data['grade_level_id'],
                 'section_id' => $data['section_id'] ?? null,
             ]);

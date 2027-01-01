@@ -8,6 +8,7 @@
     @can('students.create')
         <a href="{{ route('students.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Admit student</a>
     @endcan
+    <a href="{{ route('students.roster') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-list-columns-reverse me-1" aria-hidden="true"></i>Master roster</a>
     @can('students.export')
         <a href="{{ route('students.export', request()->query()) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i>Export CSV</a>
     @endcan

@@ -55,6 +55,8 @@ class StudentImportWizardTest extends TestCase
         $templateCsv = $template->streamedContent();
         $this->assertStringContainsString('first_name,middle_name,last_name,gender,date_of_birth,grade,section', $templateCsv);
         $this->assertStringContainsString('Abebe,Kebede,Tesfaye,male', $templateCsv);
+        $this->assertStringContainsString('guardian_relationship,registration_number', $templateCsv);
+        $this->assertStringContainsString('mother,REG-0001', $templateCsv);
 
         $csv = "first_name,last_name,gender,grade,section\n"
             ."Wizard,Learner,female,{$structure['grade']->name},{$structure['section']->name}\n";
@@ -304,6 +306,81 @@ class StudentImportWizardTest extends TestCase
         $this->assertStringContainsString('1 row(s) failed.', $warning);
         $this->assertStringContainsString('configured capacity', $warning);
         $this->assertSame(0, Student::withoutGlobalScopes()->where('first_name', 'Late')->count());
+    }
+
+    public function test_import_wizard_persists_registration_numbers_and_rejects_duplicates_including_trashed_records(): void
+    {
+        $this->seedAccessControl();
+
+        $school = School::factory()->create();
+        $structure = $this->academicSetup($school);
+        $registrar = $this->userWithRole($school, 'registrar');
+
+        $existing = Student::factory()->forSchool($school)->create([
+            'first_name' => 'Existing',
+            'last_name' => 'Record',
+            'registration_number' => 'REG-EXIST',
+        ]);
+        $trashed = Student::factory()->forSchool($school)->create([
+            'first_name' => 'Trashed',
+            'last_name' => 'Record',
+            'registration_number' => 'REG-GONE',
+        ]);
+        $trashed->delete();
+
+        $csv = "first_name,last_name,gender,grade,section,registration_number\n"
+            ."Imported,One,female,{$structure['grade']->name},{$structure['section']->name}, REG-NEW-1 \n"
+            ."Duplicate,File,male,{$structure['grade']->name},{$structure['section']->name},REG-NEW-1\n"
+            ."Existing,Conflict,male,{$structure['grade']->name},{$structure['section']->name},REG-EXIST\n"
+            ."Trashed,Conflict,male,{$structure['grade']->name},{$structure['section']->name},REG-GONE\n"
+            ."Imported,Two,male,{$structure['grade']->name},{$structure['section']->name},REG-NEW-2\n";
+
+        $analyze = $this->actingAs($registrar)->post(route('students.import.analyze'), [
+            'academic_year_id' => $structure['year']->id,
+            'file' => UploadedFile::fake()->createWithContent('registrations.csv', $csv),
+        ]);
+        $analyze->assertRedirect();
+        $token = $this->tokenFromLocation((string) $analyze->headers->get('Location'));
+
+        $this->actingAs($registrar)->post(route('students.import.preview'), [
+            'token' => $token,
+            'mapping' => [
+                0 => 'first_name',
+                1 => 'last_name',
+                2 => 'gender',
+                3 => 'grade',
+                4 => 'section',
+                5 => 'registration_number',
+            ],
+        ])->assertRedirect(route('students.import.form', ['token' => $token]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(0, Student::withoutGlobalScopes()->where('registration_number', 'REG-NEW-1')->count());
+
+        $this->actingAs($registrar)->get(route('students.import.form', ['token' => $token]))
+            ->assertOk()
+            ->assertSee('registration_number appears more than once in this file.')
+            ->assertSee('registration_number has already been taken for this school.')
+            ->assertSee('Import 2 valid student(s)');
+
+        $this->actingAs($registrar)->post(route('students.import.confirm'), ['token' => $token])
+            ->assertRedirect(route('students.index'))
+            ->assertSessionHas('warning');
+
+        $warning = (string) session('warning');
+        $this->assertStringContainsString('2 student(s) imported.', $warning);
+        $this->assertStringContainsString('3 row(s) failed.', $warning);
+
+        $first = Student::withoutGlobalScopes()->where('first_name', 'Imported')->where('last_name', 'One')->firstOrFail();
+        $this->assertSame('REG-NEW-1', $first->registration_number);
+        $this->assertSame('REG-NEW-1', $first->displayRegistrationNumber());
+
+        $second = Student::withoutGlobalScopes()->where('first_name', 'Imported')->where('last_name', 'Two')->firstOrFail();
+        $this->assertSame('REG-NEW-2', $second->registration_number);
+
+        $this->assertSame(0, Student::withoutGlobalScopes()->whereIn('last_name', ['File', 'Conflict'])->count());
+        $this->assertSame('REG-EXIST', $existing->fresh()->registration_number);
+        $this->assertSame('REG-GONE', Student::withoutGlobalScopes()->withTrashed()->findOrFail($trashed->id)->registration_number);
     }
 
     private function tokenFromLocation(string $location): string

@@ -783,6 +783,7 @@ class AccessibilityTest extends TestCase
             'finance/payments/receipt-pdf.blade.php' => false,
             'library/pdf/labels.blade.php' => false,
             'students/pdf/id-card.blade.php' => false,
+            'students/pdf/roster.blade.php' => true,
         ];
 
         foreach ($templates as $template => $hasDataTable) {
@@ -812,6 +813,7 @@ class AccessibilityTest extends TestCase
             'timetable/pdf/timetable.blade.php',
             'finance/payments/receipt-pdf.blade.php',
             'library/pdf/labels.blade.php',
+            'students/pdf/roster.blade.php',
         ];
 
         foreach ($templates as $template) {

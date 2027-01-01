@@ -9,7 +9,6 @@ use App\Models\AttendanceSession;
 use App\Models\AttendanceSyncSubmission;
 use App\Models\Section;
 use App\Models\Student;
-use App\Models\StudentEnrollment;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
@@ -160,16 +159,17 @@ class AttendanceSyncService
                         );
                     }
 
-                    $enrolledIds = StudentEnrollment::query()
-                        ->where('school_id', $schoolId)
-                        ->where('section_id', $section->id)
-                        ->where('status', 'active')
-                        ->whereIn('student_id', $studentIds)
-                        ->whereHas('student', fn ($query) => $query->where('status', 'active'))
-                        ->pluck('student_id')
-                        ->map(fn ($id) => (int) $id)
-                        ->all();
-                    $missingIds = array_values(array_diff($studentIds, $enrolledIds));
+                    $enrolledIds = app(StudentRosterService::class)->studentIds([
+                        'academic_year_id' => $year->id,
+                        'grade_level_id' => $section->grade_level_id,
+                        'section_id' => $section->id,
+                        'enrollment_status' => 'active',
+                        'student_status' => 'active',
+                    ], $schoolId)->all();
+                    $missingIds = array_values(array_diff(
+                        array_map('intval', $studentIds),
+                        array_intersect($enrolledIds, array_map('intval', $studentIds))
+                    ));
 
                     if ($missingIds !== []) {
                         return $this->storeConflict(

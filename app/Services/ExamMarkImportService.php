@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\Exam;
 use App\Models\ExamMark;
-use App\Models\Student;
-use App\Models\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -374,25 +372,20 @@ class ExamMarkImportService
      */
     private function buildRoster(Exam $exam): array
     {
-        $enrollments = StudentEnrollment::withoutGlobalScopes()
-            ->where('school_id', $exam->school_id)
-            ->where('section_id', $exam->section_id)
-            ->where('status', 'active')
-            ->get();
-
-        $students = Student::withoutGlobalScopes()
-            ->where('school_id', $exam->school_id)
-            ->where('status', 'active')
-            ->whereIn('id', $enrollments->pluck('student_id')->unique()->all())
-            ->get()
-            ->keyBy('id');
+        $enrollments = app(StudentRosterService::class)->enrollments([
+            'academic_year_id' => $exam->academic_year_id,
+            'grade_level_id' => $exam->grade_level_id,
+            'section_id' => $exam->section_id,
+            'enrollment_status' => 'active',
+            'student_status' => 'active',
+        ], (int) $exam->school_id);
 
         $byNumber = [];
         $byRoll = [];
         $included = [];
 
         foreach ($enrollments as $enrollment) {
-            $student = $students->get($enrollment->student_id);
+            $student = $enrollment->student;
             if (! $student || isset($included[$student->id])) {
                 continue;
             }

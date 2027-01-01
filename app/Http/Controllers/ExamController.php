@@ -12,7 +12,6 @@ use App\Models\QuestionOption;
 use App\Models\ResultApproval;
 use App\Models\Section;
 use App\Models\Student;
-use App\Models\StudentEnrollment;
 use App\Models\StudentResponse;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -20,6 +19,7 @@ use App\Models\TeacherAssignment;
 use App\Rules\ValidUpload;
 use App\Services\AikenExamImporter;
 use App\Services\ItemAnalysisService;
+use App\Services\StudentRosterService;
 use App\Services\UploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -159,14 +159,10 @@ class ExamController extends Controller
 
         $exam->load(['subject', 'gradeLevel', 'section', 'academicTerm', 'academicYear', 'questions.options']);
 
-        $roster = StudentEnrollment::withoutGlobalScopes()
-            ->where('section_id', $exam->section_id)
-            ->where('status', 'active')
-            ->with('student')
-            ->get()
+        $roster = app(StudentRosterService::class)
+            ->enrollments($this->examRosterFilters($exam), (int) $exam->school_id)
             ->pluck('student')
-            ->filter(fn ($student) => $student && $student->status === 'active')
-            ->sortBy(fn ($student) => $student->last_name)
+            ->filter()
             ->values();
 
         $marks = ExamMark::query()->where('exam_id', $exam->id)->get()->keyBy('student_id');
@@ -214,10 +210,8 @@ class ExamController extends Controller
             'marks.*.marks.lte' => 'Marks cannot exceed the exam maximum of '.$exam->max_marks.'.',
         ]);
 
-        $validStudents = StudentEnrollment::withoutGlobalScopes()
-            ->where('section_id', $exam->section_id)
-            ->where('status', 'active')
-            ->pluck('student_id')
+        $validStudents = app(StudentRosterService::class)
+            ->studentIds($this->examRosterFilters($exam), (int) $exam->school_id)
             ->all();
 
         DB::transaction(function () use ($data, $exam, $validStudents) {
@@ -347,10 +341,8 @@ class ExamController extends Controller
             return back()->with('error', 'Only draft examinations can be submitted for approval.');
         }
 
-        $rosterIds = StudentEnrollment::withoutGlobalScopes()
-            ->where('section_id', $exam->section_id)
-            ->where('status', 'active')
-            ->pluck('student_id');
+        $rosterIds = app(StudentRosterService::class)
+            ->studentIds($this->examRosterFilters($exam), (int) $exam->school_id);
 
         if ($rosterIds->isEmpty()) {
             return back()->with('error', 'This section has no active students to grade.');
@@ -687,9 +679,12 @@ class ExamController extends Controller
         $exam->load(['questions.options', 'section.gradeLevel', 'subject']);
         $studentId = $request->integer('student_id');
 
-        $roster = StudentEnrollment::withoutGlobalScopes()
-            ->where('section_id', $exam->section_id)->where('status', 'active')
-            ->with('student')->get()->pluck('student')->filter()->sortBy('first_name')->values();
+        $roster = app(StudentRosterService::class)
+            ->enrollments($this->examRosterFilters($exam), (int) $exam->school_id)
+            ->pluck('student')
+            ->filter()
+            ->sortBy('first_name')
+            ->values();
 
         $student = $studentId ? $roster->firstWhere('id', $studentId) : null;
 
@@ -714,8 +709,9 @@ class ExamController extends Controller
 
         $this->validateResponseMarks($exam, $data['answers']);
 
-        $enrolled = StudentEnrollment::withoutGlobalScopes()
-            ->where('section_id', $exam->section_id)->where('student_id', $data['student_id'])->where('status', 'active')->exists();
+        $enrolled = app(StudentRosterService::class)
+            ->studentIds($this->examRosterFilters($exam), (int) $exam->school_id)
+            ->contains((int) $data['student_id']);
         abort_unless($enrolled, 422, 'The student is not actively enrolled in the examination section.');
 
         DB::transaction(function () use ($exam, $data) {
@@ -815,6 +811,20 @@ class ExamController extends Controller
     protected function teacherProfile(Request $request): ?Teacher
     {
         return Teacher::query()->where('user_id', $request->user()->id)->first();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function examRosterFilters(Exam $exam): array
+    {
+        return [
+            'academic_year_id' => $exam->academic_year_id,
+            'grade_level_id' => $exam->grade_level_id,
+            'section_id' => $exam->section_id,
+            'enrollment_status' => 'active',
+            'student_status' => 'active',
+        ];
     }
 
     protected function authorizeSection(Request $request, int $sectionId): void

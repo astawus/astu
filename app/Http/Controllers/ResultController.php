@@ -10,6 +10,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Services\PdfExportService;
 use App\Services\ResultService;
+use App\Services\StudentRosterService;
 use App\Services\XlsxWriterService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +32,7 @@ class ResultController extends Controller
         $terms = $yearId ? AcademicTerm::query()->where('academic_year_id', $yearId)->orderBy('sequence')->get() : collect();
         $termId = $request->integer('academic_term_id') ?: null;
 
-        $filteredQuery = $this->filteredStudentsQuery($request);
+        $filteredQuery = $this->filteredStudentsQuery($request, $yearId);
         $rankedIds = (clone $filteredQuery)->pluck('id')->all();
         $students = $filteredQuery
             ->orderBy('last_name')
@@ -80,7 +81,7 @@ class ResultController extends Controller
         $format = strtolower((string) $request->query('format', 'xlsx'));
         abort_unless(in_array($format, ['xlsx', 'pdf'], true), 404);
 
-        $students = $this->filteredStudentsQuery($request)
+        $students = $this->filteredStudentsQuery($request, $year?->id)
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
@@ -167,29 +168,16 @@ class ResultController extends Controller
         ]);
     }
 
-    protected function filteredStudentsQuery(Request $request): Builder
+    protected function filteredStudentsQuery(Request $request, ?int $yearId = null): Builder
     {
-        $query = Student::query()
-            ->where('status', 'active')
-            ->with(['activeEnrollment.gradeLevel', 'activeEnrollment.section']);
-
-        if ($request->filled('grade_level_id')) {
-            $query->whereHas('enrollments', fn ($q) => $q->where('grade_level_id', $request->integer('grade_level_id'))->where('status', 'active'));
-        }
-
-        if ($request->filled('section_id')) {
-            $query->whereHas('enrollments', fn ($q) => $q->where('section_id', $request->integer('section_id'))->where('status', 'active'));
-        }
-
-        if ($search = trim((string) $request->string('q'))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('student_number', 'like', "%{$search}%");
-            });
-        }
-
-        return $query;
+        return app(StudentRosterService::class)->activeStudentsQuery([
+            'academic_year_id' => $yearId,
+            'grade_level_id' => $request->filled('grade_level_id') ? $request->integer('grade_level_id') : null,
+            'section_id' => $request->filled('section_id') ? $request->integer('section_id') : null,
+            'q' => trim((string) $request->string('q')) ?: null,
+            'enrollment_status' => 'active',
+            'student_status' => 'active',
+        ], $this->schoolId());
     }
 
     public function student(Request $request, Student $student, ResultService $results, PdfExportService $exports): View

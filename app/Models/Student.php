@@ -17,7 +17,7 @@ class Student extends Model
     use BelongsToSchool, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'school_id', 'user_id', 'student_number', 'first_name', 'middle_name', 'last_name',
+        'school_id', 'user_id', 'student_number', 'registration_number', 'first_name', 'middle_name', 'last_name',
         'gender', 'date_of_birth', 'photo_path', 'nationality', 'national_id', 'language',
         'region', 'zone', 'woreda', 'city', 'address', 'sociodemographic', 'support_needs',
         'admission_date', 'status', 'created_by',
@@ -109,6 +109,13 @@ class Student extends Model
             [$this->first_name, $this->middle_name, $this->last_name],
             fn ($part) => filled($part)
         ));
+    }
+
+    public function displayRegistrationNumber(): string
+    {
+        return filled($this->registration_number)
+            ? (string) $this->registration_number
+            : (string) $this->student_number;
     }
 
     public function age(): ?int

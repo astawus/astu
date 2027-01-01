@@ -21,6 +21,7 @@ class StudentResource extends JsonResource
             'school_id' => $this->school_id,
             'user_id' => $this->user_id,
             'student_number' => $this->student_number,
+            'registration_number' => $this->registration_number,
             'first_name' => $this->first_name,
             'middle_name' => $this->middle_name,
             'last_name' => $this->last_name,

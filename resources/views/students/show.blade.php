@@ -55,6 +55,7 @@
                 <div class="row g-3 small">
                     <div class="col-md-4"><div class="text-muted">Nationality</div><div>{{ $student->nationality ?? '—' }}</div></div>
                     <div class="col-md-4"><div class="text-muted">National ID</div><div>{{ $student->national_id ?? '—' }}</div></div>
+                    <div class="col-md-4"><div class="text-muted">Registration number</div><div>{{ $student->displayRegistrationNumber() }}</div></div>
                     <div class="col-md-4"><div class="text-muted">Language</div><div>{{ $student->language ?? '—' }}</div></div>
                     <div class="col-md-8"><div class="text-muted">Address</div><div>{{ collect([$student->address, $student->city, $student->woreda, $student->zone, $student->region])->filter()->implode(', ') ?: '—' }}</div></div>
                     <div class="col-md-4"><div class="text-muted">Living with</div><div>{{ data_get($student->sociodemographic, 'living_with', '—') }}</div></div>

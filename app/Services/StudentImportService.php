@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GradeLevel;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class StudentImportService
         'first_name' => 'First name',
         'middle_name' => 'Middle name',
         'last_name' => 'Last name',
+        'registration_number' => 'Registration number',
         'gender' => 'Gender (male / female / other)',
         'date_of_birth' => 'Date of birth (YYYY-MM-DD)',
         'grade' => 'Grade name or level',
@@ -47,6 +49,7 @@ class StudentImportService
         'first_name' => ['first_name', 'firstname', 'given_name', 'givenname'],
         'middle_name' => ['middle_name', 'middlename'],
         'last_name' => ['last_name', 'lastname', 'surname', 'family_name'],
+        'registration_number' => ['registration_number', 'registration_no', 'registrationno', 'reg_no', 'regno', 'registration'],
         'gender' => ['gender', 'sex'],
         'date_of_birth' => ['date_of_birth', 'dob', 'birth_date', 'birthdate'],
         'grade' => ['grade', 'grade_level', 'level', 'class_grade'],
@@ -282,7 +285,7 @@ class StudentImportService
      */
     public function dryRun(string $contents, array $mapping, int $schoolId, int $yearId, ?int $limit = null): array
     {
-        $context = ['grades' => [], 'sections' => [], 'capacity' => []];
+        $context = ['grades' => [], 'sections' => [], 'capacity' => [], 'registration_numbers' => []];
         $plannedBySection = [];
         $total = 0;
         $valid = 0;
@@ -308,6 +311,7 @@ class StudentImportService
                 'first_name' => $item['record']['first_name'] ?? '',
                 'middle_name' => $item['record']['middle_name'] ?? '',
                 'last_name' => $item['record']['last_name'] ?? '',
+                'registration_number' => $item['record']['registration_number'] ?? '',
                 'gender' => $item['record']['gender'] ?? '',
                 'date_of_birth' => $item['record']['date_of_birth'] ?? '',
                 'grade' => $item['record']['grade'] ?? '',
@@ -343,7 +347,7 @@ class StudentImportService
      */
     public function import(string $contents, array $mapping, int $schoolId, int $yearId): array
     {
-        $context = ['grades' => [], 'sections' => [], 'capacity' => []];
+        $context = ['grades' => [], 'sections' => [], 'capacity' => [], 'registration_numbers' => []];
         $plannedBySection = [];
         $imported = 0;
         $errors = [];
@@ -373,6 +377,7 @@ class StudentImportService
                         'first_name' => $data['first_name'],
                         'middle_name' => $data['middle_name'],
                         'last_name' => $data['last_name'],
+                        'registration_number' => $data['registration_number'],
                         'gender' => $data['gender'],
                         'date_of_birth' => $data['date_of_birth'],
                         'academic_year_id' => $yearId,
@@ -399,6 +404,9 @@ class StudentImportService
                     $sectionId = (int) $data['section_id'];
                     $plannedBySection[$sectionId] = max(0, ($plannedBySection[$sectionId] ?? 1) - 1);
                 }
+                if (! empty($data['registration_number'])) {
+                    unset($context['registration_numbers'][mb_strtolower(trim((string) $data['registration_number']))]);
+                }
                 $errors[] = "Row {$item['row']}: ".$e->getMessage();
             }
         }
@@ -423,33 +431,46 @@ class StudentImportService
         array &$context,
         array &$plannedBySection
     ): array {
-        if ($errors !== [] || empty($data['section_id'])) {
+        if ($errors !== []) {
             return $errors;
         }
 
-        $sectionId = (int) $data['section_id'];
-        if (! isset($context['capacity'][$sectionId])) {
-            $section = Section::query()->where('school_id', $schoolId)->find($sectionId);
-            $context['capacity'][$sectionId] = [
-                'capacity' => $section?->capacity,
-                'current' => StudentEnrollment::withoutGlobalScopes()
-                    ->where('school_id', $schoolId)
-                    ->where('academic_year_id', $yearId)
-                    ->where('section_id', $sectionId)
-                    ->where('status', 'active')
-                    ->count(),
-            ];
-        }
-
-        $capacity = $context['capacity'][$sectionId]['capacity'];
-        $used = $context['capacity'][$sectionId]['current'] + ($plannedBySection[$sectionId] ?? 0);
-        if ($capacity && $used >= (int) $capacity) {
-            $errors[] = 'The selected section has reached its configured capacity.';
+        $registrationNumber = mb_strtolower(trim((string) ($data['registration_number'] ?? '')));
+        if ($registrationNumber !== '' && isset($context['registration_numbers'][$registrationNumber])) {
+            $errors[] = 'registration_number appears more than once in this file.';
 
             return $errors;
         }
 
-        $plannedBySection[$sectionId] = ($plannedBySection[$sectionId] ?? 0) + 1;
+        if (! empty($data['section_id'])) {
+            $sectionId = (int) $data['section_id'];
+            if (! isset($context['capacity'][$sectionId])) {
+                $section = Section::query()->where('school_id', $schoolId)->find($sectionId);
+                $context['capacity'][$sectionId] = [
+                    'capacity' => $section?->capacity,
+                    'current' => StudentEnrollment::withoutGlobalScopes()
+                        ->where('school_id', $schoolId)
+                        ->where('academic_year_id', $yearId)
+                        ->where('section_id', $sectionId)
+                        ->where('status', 'active')
+                        ->count(),
+                ];
+            }
+
+            $capacity = $context['capacity'][$sectionId]['capacity'];
+            $used = $context['capacity'][$sectionId]['current'] + ($plannedBySection[$sectionId] ?? 0);
+            if ($capacity && $used >= (int) $capacity) {
+                $errors[] = 'The selected section has reached its configured capacity.';
+
+                return $errors;
+            }
+
+            $plannedBySection[$sectionId] = ($plannedBySection[$sectionId] ?? 0) + 1;
+        }
+
+        if ($registrationNumber !== '') {
+            $context['registration_numbers'][$registrationNumber] = true;
+        }
 
         return $errors;
     }
@@ -498,6 +519,7 @@ class StudentImportService
         $lastName = trim($record['last_name'] ?? '');
         $middleName = trim($record['middle_name'] ?? '');
         $gender = strtolower(trim($record['gender'] ?? ''));
+        $registrationNumber = trim($record['registration_number'] ?? '');
 
         if ($firstName === '') {
             $errors[] = 'first_name is required.';
@@ -511,6 +533,15 @@ class StudentImportService
             $errors[] = 'last_name is required.';
         } elseif (mb_strlen($lastName) > 100) {
             $errors[] = 'last_name may not be greater than 100 characters.';
+        }
+        if (mb_strlen($registrationNumber) > 40) {
+            $errors[] = 'registration_number may not be greater than 40 characters.';
+        } elseif ($registrationNumber !== '' && Student::withoutGlobalScopes()
+            ->withTrashed()
+            ->where('school_id', $schoolId)
+            ->where('registration_number', $registrationNumber)
+            ->exists()) {
+            $errors[] = 'registration_number has already been taken for this school.';
         }
         if (! in_array($gender, ['male', 'female', 'other'], true)) {
             $errors[] = 'gender must be male, female or other.';
@@ -604,6 +635,7 @@ class StudentImportService
                 'first_name' => $firstName,
                 'middle_name' => $middleName !== '' ? $middleName : null,
                 'last_name' => $lastName,
+                'registration_number' => $registrationNumber !== '' ? $registrationNumber : null,
                 'gender' => $gender,
                 'date_of_birth' => $dob,
                 'grade_level_id' => $grade?->id,

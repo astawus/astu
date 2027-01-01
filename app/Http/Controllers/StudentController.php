@@ -12,10 +12,14 @@ use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\StudentReadmission;
 use App\Models\StudentTransfer;
+use App\Models\Subject;
+use App\Models\Teacher;
 use App\Services\AccountProvisioner;
 use App\Services\StudentAdmissionService;
 use App\Services\StudentImportService;
+use App\Services\StudentRosterService;
 use App\Services\UploadService;
+use App\Services\XlsxWriterService;
 use App\Support\Audit;
 use App\Support\TenantContext;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,6 +30,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -43,6 +48,7 @@ class StudentController extends Controller
         if ($search = trim((string) $request->string('q'))) {
             $query->where(function (Builder $builder) use ($search) {
                 $builder->where('student_number', 'like', "%{$search}%")
+                    ->orWhere('registration_number', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('middle_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%");
@@ -78,6 +84,145 @@ class StudentController extends Controller
                     ->whereDoesntHave('guardians', fn ($q) => $q->whereNotNull('phone_verified_at'))->count(),
             ],
             'currentYear' => $year,
+        ]);
+    }
+
+    public function roster(Request $request, StudentRosterService $roster): View
+    {
+        $schoolId = $this->schoolId();
+        $school = $this->currentSchool();
+
+        $filters = $roster->resolveFilters($this->rosterFilterInput($request), $schoolId);
+        $rows = $roster->paginatedRows($filters, $schoolId, 25);
+
+        $classTeacherIds = Section::withoutGlobalScopes()
+            ->where('school_id', $schoolId)
+            ->whereNotNull('class_teacher_id')
+            ->pluck('class_teacher_id');
+
+        return view('students.roster', [
+            'school' => $school,
+            'filters' => $filters,
+            'filterSummary' => $roster->filterSummary($filters),
+            'rows' => $rows,
+            'years' => AcademicYear::withoutGlobalScopes()
+                ->where('school_id', $schoolId)
+                ->orderByDesc('is_current')
+                ->orderByDesc('start_date')
+                ->orderByDesc('id')
+                ->get(),
+            'grades' => GradeLevel::withoutGlobalScopes()->where('school_id', $schoolId)->orderBy('level')->get(),
+            'sections' => Section::withoutGlobalScopes()->where('school_id', $schoolId)->with('gradeLevel')->orderBy('name')->get(),
+            'subjects' => Subject::withoutGlobalScopes()->where('school_id', $schoolId)->with('gradeLevel')->orderBy('name')->get(),
+            'classTeachers' => Teacher::withoutGlobalScopes()
+                ->where('school_id', $schoolId)
+                ->whereIn('id', $classTeacherIds)
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->get(),
+            'enrollmentStatuses' => StudentRosterService::ENROLLMENT_STATUSES,
+            'studentStatuses' => StudentRosterService::STUDENT_STATUSES,
+            'genders' => StudentRosterService::GENDERS,
+        ]);
+    }
+
+    public function rosterExport(Request $request, StudentRosterService $roster, XlsxWriterService $xlsx): Response|StreamedResponse
+    {
+        $schoolId = $this->schoolId();
+        $school = $this->currentSchool();
+
+        $filters = $roster->resolveFilters($this->rosterFilterInput($request), $schoolId);
+        $format = strtolower((string) $request->query('format', 'csv'));
+        abort_unless(in_array($format, ['csv', 'xlsx', 'pdf'], true), 404);
+
+        $rows = $roster->rows($filters, $schoolId);
+        $filterSummary = $roster->filterSummary($filters);
+        $baseName = 'student-roster-'.Str::slug($filters['academic_year']?->name ?? 'all-years');
+        $headers = [
+            'Student identification number',
+            'Registration number',
+            'Full name',
+            'Gender',
+            'Grade',
+            'Section',
+            'Guardian name',
+            'Guardian telephone',
+            'Academic status',
+            'Enrollment status',
+            'Academic year',
+            'Roll number',
+            'Photograph',
+        ];
+
+        $exportRows = $rows->map(fn (array $row): array => [
+            $row['student_number'],
+            $row['registration_number'],
+            $row['full_name'],
+            $row['gender_label'] ?? '',
+            $row['grade'] ?? '',
+            $row['section'] ?? '',
+            $row['guardian_name'] ?? '',
+            $row['guardian_telephone'] ?? '',
+            $row['academic_status_label'] ?? '',
+            $row['enrollment_status_label'],
+            $row['academic_year'] ?? '',
+            $row['roll_number'] ?? '',
+            $row['has_photo'] ? 'Yes' : 'No',
+        ])->all();
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($headers, $exportRows) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, $headers);
+                foreach ($exportRows as $row) {
+                    fputcsv($out, $row);
+                }
+                fclose($out);
+            }, $baseName.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        if ($format === 'xlsx') {
+            $contents = $xlsx->build($headers, $exportRows, 'Student roster');
+
+            return response($contents, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="'.$baseName.'.xlsx"',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            ]);
+        }
+
+        $photoFiles = [];
+        foreach ($rows as $row) {
+            if ($row['photo_path'] && Storage::disk('local')->exists($row['photo_path'])) {
+                $photoFiles[$row['student_id']] = Storage::disk('local')->path($row['photo_path']);
+            }
+        }
+
+        $logoPath = $school?->logo_path && Storage::disk('public')->exists($school->logo_path)
+            ? Storage::disk('public')->path($school->logo_path)
+            : null;
+
+        $pdf = Pdf::loadView('students.pdf.roster', [
+            'school' => $school,
+            'filters' => $filters,
+            'filterSummary' => $filterSummary,
+            'rows' => $rows,
+            'photoFiles' => $photoFiles,
+            'logoPath' => $logoPath,
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download($baseName.'.pdf');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function rosterFilterInput(Request $request): array
+    {
+        return $request->only([
+            'academic_year_id', 'grade_level_id', 'section_id', 'subject_id',
+            'class_teacher_id', 'gender', 'enrollment_status', 'student_status', 'q',
         ]);
     }
 
@@ -195,6 +340,7 @@ class StudentController extends Controller
     {
         $this->ensureTenant($student);
         $schoolId = $this->schoolId();
+        $this->normalizeRegistrationNumberInput($request);
 
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
@@ -214,9 +360,14 @@ class StudentController extends Controller
             'household_size' => ['nullable', 'integer', 'min:1', 'max:40'],
             'residence_type' => ['nullable', 'string', 'max:60'],
             'support_needs' => ['nullable', 'string', 'max:1000'],
+            'registration_number' => ['nullable', 'string', 'max:40', Rule::unique('students', 'registration_number')->where('school_id', $schoolId)->ignore($student->id)],
             'status' => ['required', Rule::in(['active', 'transferred', 'graduated', 'archived'])],
             'photo' => $uploads->rules('student_photo'),
         ]);
+
+        $data['registration_number'] = filled($data['registration_number'] ?? null)
+            ? trim((string) $data['registration_number'])
+            : null;
 
         if ($request->hasFile('photo')) {
             $stored = $uploads->store($request->file('photo'), 'student_photo', 'students/photos');
@@ -236,10 +387,10 @@ class StudentController extends Controller
 
         $data['support_needs'] = $request->filled('support_needs') ? ['notes' => $request->input('support_needs')] : null;
 
-        $old = $student->only(['first_name', 'middle_name', 'last_name', 'status']);
+        $old = $student->only(['first_name', 'middle_name', 'last_name', 'registration_number', 'status']);
         $student->update($data);
 
-        $this->audit('student.updated', $student, "Student {$student->fullName()} updated", $old, $student->only(['first_name', 'middle_name', 'last_name', 'status']));
+        $this->audit('student.updated', $student, "Student {$student->fullName()} updated", $old, $student->only(['first_name', 'middle_name', 'last_name', 'registration_number', 'status']));
 
         return redirect()->route('students.show', $student)->with('success', 'Student record updated.');
     }
@@ -271,7 +422,7 @@ class StudentController extends Controller
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Student ID', 'First name', 'Middle name', 'Last name', 'Gender', 'Date of birth', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Status']);
+            fputcsv($out, ['Student ID', 'Registration number', 'First name', 'Middle name', 'Last name', 'Gender', 'Date of birth', 'Grade', 'Section', 'Guardian', 'Guardian phone', 'Status']);
 
             $query->chunk(200, function ($students) use ($out) {
                 foreach ($students as $student) {
@@ -279,6 +430,7 @@ class StudentController extends Controller
                     $guardian = $student->primaryGuardian();
                     fputcsv($out, [
                         $student->student_number,
+                        $student->displayRegistrationNumber(),
                         $student->first_name,
                         $student->middle_name,
                         $student->last_name,
@@ -650,12 +802,25 @@ class StudentController extends Controller
     /**
      * @return array<string, mixed>
      */
+    protected function normalizeRegistrationNumberInput(Request $request): void
+    {
+        $value = $request->input('registration_number');
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            $request->merge(['registration_number' => $trimmed !== '' ? $trimmed : null]);
+        }
+    }
+
     protected function validateStudent(Request $request, int $schoolId, UploadService $uploads): array
     {
+        $this->normalizeRegistrationNumberInput($request);
+
         return $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
+            'registration_number' => ['nullable', 'string', 'max:40', Rule::unique('students', 'registration_number')->where('school_id', $schoolId)],
             'gender' => ['required', Rule::in(['male', 'female', 'other'])],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'nationality' => ['nullable', 'string', 'max:60'],

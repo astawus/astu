@@ -198,9 +198,11 @@ Route::middleware('auth')->group(function () {
     });
     Route::middleware('can:students.view')->group(function () {
         Route::get('/students', [StudentController::class, 'index'])->name('students.index');
+        Route::get('/students/roster', [StudentController::class, 'roster'])->name('students.roster');
+        Route::get('/students/roster/export', [StudentController::class, 'rosterExport'])->middleware(['can:students.export', 'throttle:exports'])->name('students.roster.export');
         Route::get('/students/export', [StudentController::class, 'export'])->middleware(['can:students.export', 'throttle:exports'])->name('students.export');
         Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
-        Route::get('/students/{student}/photo', [StudentController::class, 'photo'])->name('students.photo');
+        Route::get('/students/{student}/photo', [StudentController::class, 'photo'])->withTrashed()->name('students.photo');
         Route::get('/students/{student}/id-card', [StudentController::class, 'idCard'])->name('students.id-card');
         Route::get('/students/{student}/id-card/pdf', [StudentController::class, 'idCardPdf'])->name('students.id-card.pdf');
         Route::get('/students/{student}/registration-form', [StudentController::class, 'registrationForm'])->name('students.registration-form');

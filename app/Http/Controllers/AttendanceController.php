@@ -13,13 +13,13 @@ use App\Models\NotificationOutbox;
 use App\Models\School;
 use App\Models\Section;
 use App\Models\Student;
-use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\AttendanceAlertService;
 use App\Services\AttendanceAnalysisService;
 use App\Services\AttendanceSyncService;
+use App\Services\StudentRosterService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceController extends Controller
 {
-    public function mark(Request $request): View
+    public function mark(Request $request, StudentRosterService $rosterService): View
     {
         $schoolId = $this->schoolId();
         $teacher = $this->teacherProfile($request);
@@ -68,14 +68,20 @@ class AttendanceController extends Controller
                 abort_unless($assignments->contains(fn ($a) => (int) $a->section_id === $section->id && (int) $a->subject_id === $selectedSubject), 403);
             }
 
-            $roster = StudentEnrollment::query()
-                ->where('section_id', $section->id)
-                ->where('status', 'active')
-                ->with('student')
-                ->get()
-                ->filter(fn ($enrollment) => $enrollment->student && $enrollment->student->status === 'active')
-                ->sortBy(fn ($enrollment) => $enrollment->student->last_name)
-                ->values();
+            $currentYearId = AcademicYear::query()
+                ->where('school_id', $schoolId)
+                ->where('is_current', true)
+                ->value('id');
+
+            $roster = $currentYearId
+                ? $rosterService->enrollments([
+                    'academic_year_id' => $currentYearId,
+                    'grade_level_id' => $section->grade_level_id,
+                    'section_id' => $section->id,
+                    'enrollment_status' => 'active',
+                    'student_status' => 'active',
+                ], $schoolId)
+                : collect();
 
             $session = AttendanceSession::query()
                 ->where('section_id', $section->id)
@@ -107,7 +113,7 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function store(Request $request, AttendanceAlertService $alerts): RedirectResponse
+    public function store(Request $request, AttendanceAlertService $alerts, StudentRosterService $rosterService): RedirectResponse
     {
         $schoolId = $this->schoolId();
         $teacher = $this->teacherProfile($request);
@@ -151,7 +157,22 @@ class AttendanceController extends Controller
 
         abort_if($existing?->isLocked(), 423, 'This attendance register is locked.');
 
-        $session = DB::transaction(function () use ($data, $schoolId, $section, $year, $teacher, $existing) {
+        $validStudentIds = $rosterService->studentIds([
+            'academic_year_id' => $year->id,
+            'grade_level_id' => $section->grade_level_id,
+            'section_id' => $section->id,
+            'enrollment_status' => 'active',
+            'student_status' => 'active',
+        ], $schoolId)->all();
+
+        $submittedStudentIds = array_map('intval', array_keys($data['statuses']));
+        abort_if(
+            array_intersect($submittedStudentIds, $validStudentIds) === [],
+            422,
+            'No submitted students are actively enrolled in this section.'
+        );
+
+        $session = DB::transaction(function () use ($data, $schoolId, $section, $year, $teacher, $existing, $validStudentIds) {
             if ($existing) {
                 $session = $existing;
                 $session->forceFill([
@@ -180,6 +201,10 @@ class AttendanceController extends Controller
             }
 
             foreach ($data['statuses'] as $studentId => $status) {
+                if (! in_array((int) $studentId, $validStudentIds, true)) {
+                    continue;
+                }
+
                 AttendanceRecord::withoutGlobalScopes()->updateOrCreate(
                     ['attendance_session_id' => $session->id, 'student_id' => $studentId],
                     [
