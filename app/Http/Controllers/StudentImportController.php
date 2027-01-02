@@ -5,15 +5,34 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use App\Services\StudentImportService;
 use App\Services\UploadService;
+use App\Services\XlsxWriterService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentImportController extends Controller
 {
+    /**
+     * @var list<string>
+     */
+    private const TEMPLATE_HEADERS = [
+        'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'grade', 'section',
+        'admission_category', 'roll_number', 'guardian_name', 'guardian_phone',
+        'guardian_relationship', 'registration_number',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const TEMPLATE_EXAMPLE = [
+        'Abebe', 'Kebede', 'Tesfaye', 'male', '2011-04-12', '9', 'A', 'regular', '001',
+        'Almaz Tesfaye', '+251911000000', 'mother', 'REG-0001',
+    ];
+
     public function create(Request $request, StudentImportService $service): View
     {
         $schoolId = $this->schoolId();
@@ -50,6 +69,7 @@ class StudentImportController extends Controller
             'preview' => $state['preview'] ?? null,
             'fields' => StudentImportService::FIELDS,
             'requiredFields' => StudentImportService::REQUIRED_FIELDS,
+            'sourceFormat' => $state['source_format'] ?? null,
         ]);
     }
 
@@ -76,8 +96,10 @@ class StudentImportController extends Controller
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
         }
 
+        $formatLabel = ($state['source_format'] ?? 'csv') === 'xlsx' ? 'Excel' : 'CSV';
+
         return redirect()->route('students.import.form', ['token' => $state['token']])
-            ->with('success', 'CSV uploaded. Map each column to a student field, then preview the import.');
+            ->with('success', "{$formatLabel} uploaded. Map each column to a student field, then preview the import.");
     }
 
     public function preview(Request $request, StudentImportService $service): RedirectResponse
@@ -135,13 +157,13 @@ class StudentImportController extends Controller
 
         if (($state['stage'] ?? '') !== 'preview' || empty($state['mapping'])) {
             return redirect()->route('students.import.form', ['token' => $state['token']])
-                ->with('error', 'Preview the CSV import before confirming.');
+                ->with('error', 'Preview the import before confirming.');
         }
 
         $mapping = $service->normalizeMapping((array) $state['mapping'], count($state['headers']));
         if ($service->mappingErrors($mapping) !== []) {
             return redirect()->route('students.import.form', ['token' => $state['token']])
-                ->with('error', 'The saved column mapping is incomplete. Upload the CSV again.');
+                ->with('error', 'The saved column mapping is incomplete. Upload the file again.');
         }
 
         $result = $service->import(
@@ -153,11 +175,14 @@ class StudentImportController extends Controller
 
         $service->deleteState($state['token'], $schoolId);
 
-        Audit::log('student.imported', null, "Imported {$result['imported']} student(s) from CSV", [], [
+        $format = ($state['source_format'] ?? 'csv') === 'xlsx' ? 'Excel' : 'CSV';
+
+        Audit::log('student.imported', null, "Imported {$result['imported']} student(s) from {$format}", [], [
             'imported' => $result['imported'],
             'failed' => count($result['errors']),
             'academic_year_id' => (int) $state['academic_year_id'],
             'original_name' => $state['original_name'] ?? null,
+            'source_format' => $state['source_format'] ?? 'csv',
         ], $schoolId);
 
         $message = "{$result['imported']} student(s) imported.";
@@ -208,14 +233,23 @@ class StudentImportController extends Controller
         }, 'student-import-errors-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function template(): StreamedResponse
+    public function template(Request $request, XlsxWriterService $xlsx): Response
     {
         $this->schoolId();
 
+        if (strtolower(trim((string) $request->query('format', 'csv'))) === 'xlsx') {
+            $contents = $xlsx->build(self::TEMPLATE_HEADERS, [self::TEMPLATE_EXAMPLE], 'Students');
+
+            return response($contents, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="students-import-template.xlsx"',
+            ]);
+        }
+
         return response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'grade', 'section', 'admission_category', 'roll_number', 'guardian_name', 'guardian_phone', 'guardian_relationship', 'registration_number']);
-            fputcsv($out, ['Abebe', 'Kebede', 'Tesfaye', 'male', '2011-04-12', '9', 'A', 'regular', '001', 'Almaz Tesfaye', '+251911000000', 'mother', 'REG-0001']);
+            fputcsv($out, self::TEMPLATE_HEADERS);
+            fputcsv($out, self::TEMPLATE_EXAMPLE);
             fclose($out);
         }, 'students-import-template.csv', ['Content-Type' => 'text/csv']);
     }

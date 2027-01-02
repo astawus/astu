@@ -47,7 +47,7 @@ class StudentImportWizardTest extends TestCase
         $this->actingAs($registrar)
             ->get(route('students.import.form'))
             ->assertOk()
-            ->assertSee('Upload CSV file');
+            ->assertSee('Upload CSV or Excel file');
 
         $template = $this->actingAs($registrar)->get(route('students.import.template'));
         $template->assertOk();
@@ -84,7 +84,7 @@ class StudentImportWizardTest extends TestCase
         $this->actingAs($registrar)
             ->get(route('students.import.form', ['token' => $token]))
             ->assertOk()
-            ->assertSee('Map CSV columns')
+            ->assertSee('Map columns')
             ->assertSee('Wizard')
             ->assertSee('value="first_name" selected', false);
 

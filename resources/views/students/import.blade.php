@@ -1,31 +1,33 @@
 @extends('layouts.app')
 
 @section('title', 'Import students')
-@section('header', 'Import students from CSV')
-@section('subtitle', 'Upload, map columns, dry-run validation and confirm.')
+@section('header', 'Import students from CSV or Excel')
+@section('subtitle', 'Upload a CSV or XLSX file, map columns, dry-run validation and confirm.')
 
 @section('actions')
     <a href="{{ route('students.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to students</a>
     <a href="{{ route('students.import.template') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV template</a>
+    <a href="{{ route('students.import.template', ['format' => 'xlsx']) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel template</a>
 @endsection
 
 @section('content')
 <div class="d-flex flex-wrap gap-2 mb-4">
-    <span class="badge-soft {{ $stage === 'upload' ? 'blue' : 'green' }} px-3 py-2">1. Upload CSV</span>
+    <span class="badge-soft {{ $stage === 'upload' ? 'blue' : 'green' }} px-3 py-2">1. Upload file</span>
     <span class="badge-soft {{ $stage === 'mapping' ? 'blue' : ($stage === 'preview' ? 'green' : 'gray') }} px-3 py-2">2. Map columns</span>
     <span class="badge-soft {{ $stage === 'preview' ? 'blue' : 'gray' }} px-3 py-2">3. Preview &amp; import</span>
 </div>
 
 @if ($stage === 'upload' || ! $token)
     <div class="card">
-        <div class="card-header"><i class="bi bi-upload me-1" aria-hidden="true"></i> Upload CSV file</div>
+        <div class="card-header"><i class="bi bi-upload me-1" aria-hidden="true"></i> Upload CSV or Excel file</div>
         <div class="card-body">
             <p class="small text-muted mb-3">
                 Required fields: <code>first_name</code>, <code>last_name</code>, <code>gender</code> and <code>grade</code>.
                 Optional: <code>middle_name</code>, <code>date_of_birth</code>, <code>section</code>,
                 <code>admission_category</code>, <code>roll_number</code>, <code>guardian_name</code>,
-                <code>guardian_phone</code>, <code>guardian_relationship</code>. You can upload an exported CSV
-                and ignore columns such as Student ID or Status during mapping.
+                <code>guardian_phone</code>, <code>guardian_relationship</code>, <code>registration_number</code>.
+                You can upload UTF-8 CSV or modern Excel <code>.xlsx</code> workbooks and ignore columns such as
+                Student ID or Status during mapping.
             </p>
 
             <form method="POST" action="{{ route('students.import.analyze') }}" enctype="multipart/form-data">
@@ -42,12 +44,12 @@
                         </select>
                     </div>
                     <div class="col-md-5">
-                        <label class="form-label">CSV file *</label>
-                        <input type="file" name="file" accept=".csv,text/csv" class="form-control" required aria-label="CSV file">
-                        <div class="form-text">UTF-8 CSV up to 4 MB. First row must be a header row.</div>
+                        <label class="form-label">CSV or Excel file *</label>
+                        <input type="file" name="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control" required aria-label="CSV or Excel file">
+                        <div class="form-text">UTF-8 CSV or XLSX up to 4 MB. First row must be a header row.</div>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
-                        <button class="btn btn-primary w-100"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Analyze CSV</button>
+                        <button class="btn btn-primary w-100"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Analyze file</button>
                     </div>
                 </div>
             </form>
@@ -60,12 +62,12 @@
 @elseif ($stage === 'mapping')
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Map CSV columns</span>
+            <span><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Map columns</span>
             <span class="badge-soft blue">{{ $academicYear?->name }}</span>
         </div>
         <div class="card-body">
             <p class="small text-muted">
-                Match each CSV column to a student field. Required fields are marked with *.
+                Match each column to a student field. Required fields are marked with *.
                 Leave unused columns as <strong>Ignore</strong>.
             </p>
 
@@ -75,7 +77,7 @@
                 <div class="table-responsive">
                     <table class="table align-middle mb-3">
                         <thead>
-                            <tr><th scope="col">CSV column</th><th scope="col">Sample values</th><th scope="col" class="iems-minw-260">Map to field</th></tr>
+                            <tr><th scope="col">Column</th><th scope="col">Sample values</th><th scope="col" class="iems-minw-260">Map to field</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($headers as $index => $header)
@@ -102,7 +104,7 @@
                     </table>
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="{{ route('students.import.form') }}" class="btn btn-outline-secondary">Upload a different CSV</a>
+                    <a href="{{ route('students.import.form') }}" class="btn btn-outline-secondary">Upload a different file</a>
                     <button class="btn btn-primary"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Preview import (no records saved)</button>
                 </div>
             </form>
@@ -159,7 +161,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><x-empty-state icon="table">No data rows found in this CSV.</x-empty-state></td></tr>
+                        <tr><td colspan="5"><x-empty-state icon="table">No data rows found in this file.</x-empty-state></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -177,9 +179,9 @@
                     <button class="btn btn-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Import {{ $preview['valid'] }} valid student(s)</button>
                 </form>
             @else
-                <span class="text-danger small align-self-center">No valid rows to import. Fix the CSV or mapping and upload again.</span>
+                <span class="text-danger small align-self-center">No valid rows to import. Fix the file or mapping and upload again.</span>
             @endif
-            <a href="{{ route('students.import.form') }}" class="btn btn-outline-secondary">Upload a different CSV</a>
+            <a href="{{ route('students.import.form') }}" class="btn btn-outline-secondary">Upload a different file</a>
         </div>
     </div>
 @else

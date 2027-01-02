@@ -61,10 +61,35 @@ class StudentImportService
         'guardian_relationship' => ['guardian_relationship', 'relationship'],
     ];
 
-    public function __construct(protected StudentAdmissionService $admissions) {}
+    public function __construct(
+        protected StudentAdmissionService $admissions,
+        protected XlsxReaderService $xlsx,
+    ) {}
 
     /**
-     * Parse and normalize the header row of a CSV upload.
+     * Normalize an uploaded CSV/text or XLSX file into CSV text.
+     *
+     * @return array{contents: string, source_format: string}
+     */
+    public function normalizeUploadContents(string $contents, string $originalName): array
+    {
+        $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+        if ($extension === 'xlsx') {
+            return [
+                'contents' => $this->xlsxContentsToCsv($contents),
+                'source_format' => 'xlsx',
+            ];
+        }
+
+        return [
+            'contents' => $this->stripBom($contents),
+            'source_format' => 'csv',
+        ];
+    }
+
+    /**
+     * Parse and normalize the header row of an import file.
      *
      * @return list<string>
      */
@@ -73,7 +98,7 @@ class StudentImportService
         $contents = $this->stripBom($contents);
 
         if (trim($contents) === '') {
-            throw new \InvalidArgumentException('The CSV file is empty or has no header row.');
+            throw new \InvalidArgumentException('The import file is empty or has no header row.');
         }
 
         $stream = fopen('php://temp', 'r+');
@@ -83,7 +108,7 @@ class StudentImportService
         fclose($stream);
 
         if (! is_array($header) || count(array_filter($header, fn ($value) => trim((string) $value) !== '')) === 0) {
-            throw new \InvalidArgumentException('The CSV file is empty or has no header row.');
+            throw new \InvalidArgumentException('The import file is empty or has no header row.');
         }
 
         return array_values(array_map(
@@ -154,7 +179,7 @@ class StudentImportService
         }
 
         foreach ($this->missingRequiredFields($mapping) as $field) {
-            $errors[] = 'Map a CSV column to the required field: '.self::FIELDS[$field].'.';
+            $errors[] = 'Map a column to the required field: '.self::FIELDS[$field].'.';
         }
 
         return $errors;
@@ -172,13 +197,14 @@ class StudentImportService
     }
 
     /**
-     * Store an uploaded CSV temporarily for a single user and school.
+     * Store an uploaded CSV or XLSX file temporarily for a single user and school.
      *
      * @return array<string, mixed>
      */
     public function createUpload(string $contents, string $originalName, int $schoolId, int $userId, int $yearId): array
     {
-        $contents = $this->stripBom($contents);
+        $normalized = $this->normalizeUploadContents($contents, $originalName);
+        $contents = $normalized['contents'];
         $headers = $this->parseHeaders($contents);
         $this->pruneExpiredUploads($schoolId);
 
@@ -190,6 +216,7 @@ class StudentImportService
             'user_id' => $userId,
             'academic_year_id' => $yearId,
             'original_name' => $originalName,
+            'source_format' => $normalized['source_format'],
             'headers' => $headers,
             'mapping' => $this->suggestMapping($headers),
             'stage' => 'mapping',
@@ -670,6 +697,25 @@ class StudentImportService
         }
 
         return null;
+    }
+
+    private function xlsxContentsToCsv(string $contents): string
+    {
+        $rows = $this->xlsx->parse($contents);
+
+        if ($rows === []) {
+            throw new \InvalidArgumentException('The Excel file is empty or has no header row.');
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        foreach ($rows as $row) {
+            fputcsv($stream, $row);
+        }
+        rewind($stream);
+        $csv = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        return $csv;
     }
 
     private function stripBom(string $contents): string

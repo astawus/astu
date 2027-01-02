@@ -469,8 +469,11 @@ class StudentController extends Controller
         ]);
 
         $contents = (string) $request->file('file')->get();
+        $originalName = $request->file('file')->getClientOriginalName();
 
         try {
+            $normalized = $importService->normalizeUploadContents($contents, $originalName);
+            $contents = $normalized['contents'];
             $headers = $importService->parseHeaders($contents);
         } catch (\InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
@@ -479,16 +482,18 @@ class StudentController extends Controller
         $mapping = $importService->suggestMapping($headers);
         $missing = $importService->missingRequiredFields($mapping);
         if ($missing !== []) {
-            return back()->with('error', "The CSV is missing the required column: {$missing[0]}.");
+            return back()->with('error', "The import file is missing the required column: {$missing[0]}.");
         }
 
         $result = $importService->import($contents, $mapping, $schoolId, (int) $request->integer('academic_year_id'));
+        $format = $normalized['source_format'] === 'xlsx' ? 'Excel' : 'CSV';
 
-        Audit::log('student.imported', null, "Imported {$result['imported']} student(s) from CSV", [], [
+        Audit::log('student.imported', null, "Imported {$result['imported']} student(s) from {$format}", [], [
             'imported' => $result['imported'],
             'failed' => count($result['errors']),
             'academic_year_id' => $request->integer('academic_year_id'),
-            'original_name' => $request->file('file')->getClientOriginalName(),
+            'original_name' => $originalName,
+            'source_format' => $normalized['source_format'],
         ], $schoolId);
 
         $message = "{$result['imported']} student(s) imported.";

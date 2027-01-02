@@ -80,8 +80,8 @@ return [
             'disk' => 'local',
         ],
         'student_csv' => [
-            'label' => 'Student CSV',
-            'extensions' => ['csv', 'txt'],
+            'label' => 'Student import file',
+            'extensions' => ['csv', 'txt', 'xlsx'],
             'max_kb' => 4096,
             'disk' => 'local',
         ],
