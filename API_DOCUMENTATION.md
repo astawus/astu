@@ -146,7 +146,7 @@ payload, OpenAPI/SDK, permission, role or schema changes. Pass 81 full local sui
 pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7`
 passed all four jobs including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit
 `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11;
-pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 81 CI pending.
+pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 81 code commit `64839d8` / docs commit `7be3a87` CI run `53233387260` on `7be3a87` passed all four jobs including MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and

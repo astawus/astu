@@ -1135,7 +1135,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. `vendor/bin/pint --dirty
 > --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 80 code commit
 > `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs
-> including MariaDB 10.11; pass 81 CI pending; guardian UI is automated-test verified only
+> including MariaDB 10.11; pass 81 code commit `64839d8` / docs commit `7be3a87` CI run
+> `53233387260` on `7be3a87` passed all four jobs including MariaDB 10.11; guardian UI is
+> automated-test verified only
 > (manual browser/screen-reader walkthrough remains K-71).
 >
 > Feature pass 80 (2027-01-01) added student Excel/XLSX import support to the existing

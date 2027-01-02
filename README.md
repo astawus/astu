@@ -11,7 +11,8 @@ analytics.
 > authentication for privileged accounts. The automated test suite
 > passes (**467 tests / 15148 assertions**, 83 classes locally on SQLite; pass 80 code
 > commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all
-> four jobs including MariaDB 10.11; pass 81 CI pending; pass 79 code commit
+> four jobs including MariaDB 10.11; pass 81 code commit `64839d8` / docs commit `7be3a87` CI
+> run `53233387260` on `7be3a87` passed all four jobs including MariaDB 10.11; pass 79 code commit
 > `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs
 > including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run
 > `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs
@@ -994,9 +995,11 @@ absence SMS and email templates, the student number format and an audit row.
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
   runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
-  pass is pass 80: code commit `0b05409` / docs commit `76f2061`, CI run `53227910767` on
-  `76f2061`, all four jobs including MariaDB 10.11, local suite 459/14723 across 82 classes;
-  pass 81 local suite 467/15148 across 83 classes, CI pending; pass 79 code commit `d56a98b`
+  pass is pass 81: code commit `64839d8` / docs commit `7be3a87`, CI run `53233387260` on
+  `7be3a87`, all four jobs including MariaDB 10.11, local suite 467/15148 across 83 classes;
+  pass 80 code commit `0b05409` / docs commit `76f2061`, CI run `53227910767` on `76f2061`,
+  all four jobs including MariaDB 10.11, local suite 459/14723 across 82 classes; pass 79
+  code commit `d56a98b`
   / docs commit `5cb20c7`, CI run `53184144071` on `5cb20c7`, all four jobs including
   MariaDB 10.11, local suite 456/14644 across 81 classes; pass 78 code commit `c2e6ce2`
   / docs commit `023165f`, CI run `53175980168` on `023165f`, all four jobs including
