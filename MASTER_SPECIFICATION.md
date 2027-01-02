@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2027-01-01 (feature pass 79 - controlled duplicate student detection and record merging)
+Last updated: 2027-01-01 (feature pass 80 - student Excel/XLSX import support)
 
 ## 1. Vision
 
@@ -67,11 +67,15 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`{CODE}-{YEAR}-{SEQ:N}`) with a locked, incrementing sequence.
 - Duplicate detection (name + date of birth) requires explicit confirmation.
 - Guardian records with relationship, primary/emergency flags, phone verification state.
-- Student CSV import wizard (F-28): upload a CSV for an academic year, map columns to student
-  fields (with header alias suggestions), dry-run preview with per-row validation and section
-  capacity checks, download an error report and confirm importing only valid rows; the legacy
-  direct import endpoint remains available and delegates to the same service. Temporary
-  uploads are private to the school and uploading user, and imports are audited.
+- Student CSV/Excel import wizard (F-28; pass 13, Excel support pass 80): upload a CSV, TXT
+  or Excel (`.xlsx`) file for an academic year, map columns to student fields (with header
+  alias suggestions), dry-run preview with per-row validation and section capacity checks,
+  download an error report and confirm importing only valid rows; the legacy direct import
+  endpoint remains available and delegates to the same service. Downloadable CSV and XLSX
+  templates use the same headers/example. `.xlsx` files are read dependency-free through
+  `XlsxReaderService` (first worksheet, shared/inline/formula strings, sparse cells, date
+  formats) and normalized into the same CSV import pipeline; temporary uploads are private to
+  the school and uploading user, and imports are audited with their `source_format`.
 - Guardians CSV import wizard (pass 48): upload a CSV, map columns to `student_number`,
   `full_name` and `phone` plus optional guardian fields, preview validated rows without
   writing, download row errors as CSV and confirm linking guardians to active same-school
@@ -488,8 +492,9 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   canonical MIME type per extension. `App\Rules\ValidUpload` delegates to
   `App\Services\UploadService`, which is used by both validation and storage.
 - Every existing upload surface adopts the profiles: student admission/update photo and
-  legacy CSV import (`StudentController`), CSV wizard analyze (`StudentImportController`,
-  pass 47 `ExamMarkImportController` and pass 48 `GuardianImportController`), school logo
+  legacy CSV/Excel import (`StudentController`), CSV/Excel wizard analyze
+  (`StudentImportController`, pass 47 `ExamMarkImportController` and pass 48
+  `GuardianImportController`), school logo
   (`SettingsController`), LMS library
   material and lesson file (`LibraryController`, `CourseController`), assignment attachment
   and student submission (`AssignmentController`).
@@ -2742,3 +2747,17 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     456/14644 across 81 classes, 425 routes (367 web + 55 API v1 + 2 callbacks + 1 CSP
     report), 42 migrations, 103 tables, 89 models, 43 factories, 166 Blade views, 82
     controllers, 91 permissions, 17 roles and 10 schedules.
+42. Student Excel/XLSX import support (pass 80) adds dependency-free `XlsxReaderService`
+    (`ZipArchive`/DOM/XML; first worksheet via relationships/fallback, shared/inline/formula
+    strings, sparse cells, row/column caps, DOCTYPE/XML rejection, built-in/custom dates and
+    1900/1904 date systems) with no new Composer dependency. `StudentImportService`
+    normalizes `.xlsx` uploads to CSV rows and records `source_format`; `StudentImportController`
+    and legacy `POST /students/import` accept CSV/TXT/XLSX, show Excel/CSV copy and audit
+    `Imported N student(s) from Excel|CSV` with `source_format`; the template route accepts
+    `?format=xlsx` (same headers/example, `students-import-template.xlsx` via `XlsxWriterService`)
+    alongside the CSV default; `config/uploads.php` `student_csv` allows `csv`, `txt`, `xlsx`
+    (4 MB unchanged) and the wizard/index views accept/import CSV or Excel with both template
+    links. `XlsxStudentImportTest` 3/79 and `StudentImportWizardTest` 5/113; full suite
+    459/14723 across 82 classes, 425 routes (367 web + 55 API v1 + 2 callbacks + 1 CSP
+    report), 42 migrations, 103 tables, 89 models, 43 factories, 166 Blade views, 82
+    controllers, 91 permissions, 17 roles and 10 schedules unchanged.

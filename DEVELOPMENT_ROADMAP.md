@@ -20,7 +20,7 @@ test.
   audit entry.
 - Platform school context switching.
 - `TenantContext`, `BelongsToSchool`, `ResolveTenant`, `ensureTenant` boundary.
-- Custom RBAC (89 permissions, 17 roles) with scope-stripping so school roles never hold
+- Custom RBAC (91 permissions, 17 roles) with scope-stripping so school roles never hold
   platform permissions.
 - Username/email login, forced password change, suspension handling, and TOTP two-factor
   authentication (mandatory web enrolment for privileged/platform roles, throttled web/API
@@ -37,6 +37,9 @@ test.
   (pass 14, F-29).
 - Admissions with permanent numbers, duplicate detection, guardian linking and phone
   verification, student/parent portal accounts.
+- Student CSV/Excel import wizard (pass 13; Excel/XLSX support pass 80: upload CSV/TXT/XLSX,
+  CSV/XLSX template download, column mapping, dry-run preview, error report and confirm with
+  guardian/enrollment creation, using dependency-free `XlsxReaderService`).
 - Guardians CSV import wizard (pass 48: upload, column mapping, dry-run preview, error report
   and confirm linking guardians to active students through the admission service).
 - Attendance registers, locking, corrections with approval.
@@ -1432,6 +1435,19 @@ Priority order for remaining work:
 - Second demo school and roster exports (pass 69): local-only, production-guarded, idempotent `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` share `SeedsAnalyticsDemoData` for matching historical/current terms, enrollments, exams, attendance, LMS and promotions (manual fixtures, not production data migration); `XlsxWriterService` (`ZipArchive`, single-sheet inline strings) and `ResultService::rosterRows()`/`ResultController::exportRoster()` add filter-preserving `GET /results/roster/export` (`format=xlsx|pdf`) plus Results-index export actions and landscape roster PDF; `DemoSchoolSeedersTest` (2/90), `ResultRosterExportTest` (5/69) and expanded `AttendanceAnalysisTest` (8/183, daily/weekly/monthly/custom PDF exports) cover it. Full suite 417/13231 across 73 classes, 410 routes, 157 views, no schema/permission/role/dependency/config/env/API v1 change; pass 69 CI run `52752073745` on `5df1723` passed all four jobs including MariaDB 10.11 and manual Excel/LibreOffice review of XLSX workbooks remains outstanding.
 - Custom report export formats (pass 70): `GET /reports/custom/{definition}/export` now accepts `format=csv|xlsx|pdf|html` (default/empty `csv`, unknown formats 404) under existing `reports.export`/`throttle:exports`; XLSX reuses `XlsxWriterService`, PDF/HTML share `resources/views/reports/custom/pdf/export.blade.php` (landscape A4, filter/row-count metadata, scoped headers, empty state, page-break protection, data-protection footer) and HTML is a self-contained attachment; preview/index views keep CSV and add XLSX/PDF/HTML options; snapshots/scheduled delivery remained CSV-only in pass 70. `CustomReportBuilderTest` (5/292) covers it; full suite 418/13298 across 73 classes, 410 routes, 158 views, no schema/permission/role/dependency/config/env/API v1 change; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets and PDF/HTML review remains outstanding (K-67).
 - Configurable custom-report snapshot and scheduled-delivery formats (pass 71): new migration `2026_12_31_040356_add_snapshot_format_to_report_definitions_table.php` adds `report_definitions.snapshot_format` (`string(10)` default `csv` after `schedule`; 36 migrations = 33 application + 3 framework, 99 tables); `ReportDefinition` adds `SNAPSHOT_FORMATS`/`snapshotFormat()`/`snapshotFormatLabel()` (CSV fallback for legacy/unknown values), `ReportBuilderService` adds `formatMeta()` and format-aware snapshot path/generation/download/audit (CSV keeps `writeCsv()`/`definition-{id}.csv`; XLSX via `XlsxWriterService`; PDF/HTML via the shared template), `ReportDefinitionController` validates nullable `snapshot_format`, defaults omitted/blank to the existing format or `csv`, audits it and clears stale snapshot/delivery state on type/filter/format changes, views show the selector/status/preview labels, and `ReportDeliveryService` plus `SchoolNotificationMail`/`EmailManager`/`EmailNotifier`/`SendEmailJob` send format-specific attachment extensions/MIME/body and upload any snapshot format plus `.sha256` sidecar with optional `attachmentMime` defaulting to `text/csv` across retries. `CustomReportBuilderTest` (6/370) and `ReportDeliveryTest` (4/152) cover it; full suite 420/13396 across 73 classes, 410 routes, 158 views, no route/permission/role/schedule/dependency/config/env/API v1 change (still 55 operations); migration applied/rolled back/re-applied on local MariaDB; pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; manual Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker verification remain outstanding (K-68).
+- Student Excel/XLSX import support (pass 80): dependency-free `App\Services\XlsxReaderService`
+  parses `.xlsx` workbooks via PHP `ZipArchive`/DOM/XML (first worksheet via relationships
+  or fallback, shared/inline/formula strings, sparse cells, row/column caps, `DOCTYPE` and
+  invalid-index rejection, built-in/custom date formats with 1900/1904 systems) with no new
+  dependency. `StudentImportService::normalizeUploadContents()` converts XLSX to CSV rows and
+  records `source_format`; the existing wizard and legacy `POST /students/import` accept
+  CSV/TXT/XLSX with Excel/CSV copy and `Imported N student(s) from Excel|CSV` audit;
+  `GET /students/import/template?format=xlsx` returns `students-import-template.xlsx` with the
+  same headers/example via `XlsxWriterService`; `config/uploads.php` `student_csv` allows
+  `csv`, `txt`, `xlsx` (4 MB unchanged); wizard/index views accept/import CSV or Excel. New
+  `XlsxStudentImportTest` 3/79; `StudentImportWizardTest` 5/113; full suite 459/14723 across
+  82 classes; no route/schema/model/factory/permission/role/API/OpenAPI/SDK/dependency/env/JS
+  change; manual Excel/LibreOffice/Google Sheets review remains K-70.
 - Additional custom-report data sources (pass 72): `ReportDefinition::TYPES` adds `library` (Library circulation), `staff_attendance` (Staff attendance) and `staff_leave` (Staff leave); `ReportBuilderService` adds `LOAN_STATUSES`, `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`, `LEAVE_STATUSES`, `DATE_RANGE_TYPES`, school-scoped filter keys/rules/options and queries/columns/rows for library loans (title, barcode, borrowed/due/returned dates, status, fine, renewals, accrued fine days), staff attendance (date, employee number, name, department, position, status, remarks) and staff leave (employee number, name, department, leave type, start/end dates, inclusive days, status, reason, approved by) with date-range/overlap filtering and filter descriptions; the builder view adds accessible library/staff selectors and shared date-range inputs. `CustomReportBuilderTest` (7/488) covers new sources/filters/validation/tenant isolation; full suite 421/13520 across 73 classes, 410 routes, 36 migrations/99 tables/84 models/38 factories/158 views/81 controllers, no permission/role/schedule/dependency/config/env/API v1/OpenAPI/SDK/JS change; `pint`, `view:cache`/`view:clear`, `git diff --check` clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11, and manual spreadsheet/PDF/HTML review plus live delivery verification remain outstanding (K-67/K-68).
 
 ## Milestones and exit criteria

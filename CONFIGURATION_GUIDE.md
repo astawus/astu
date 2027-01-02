@@ -531,7 +531,7 @@ MIME type; profiles set allowed extensions, maximum size and disk:
 | `lesson_material` | LMS lesson file | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `mp4`, `jpg`, `jpeg`, `png` | 50 MB | `local` (private) |
 | `assignment_attachment` | LMS assignment attachment | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
 | `assignment_submission` | Student assignment submission | `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, `jpg`, `jpeg`, `png` | 20 MB | `local` (private) |
-| `student_csv` | Legacy CSV import and CSV import wizard analyze | `csv`, `txt` | 4 MB | validated in place |
+| `student_csv` | Legacy CSV/Excel import and CSV/Excel import wizard analyze (pass 80 adds XLSX) | `csv`, `txt`, `xlsx` | 4 MB | validated in place |
 | `exam_paper` | Exam paper upload/replace (pass 53) | `pdf`, `doc`, `docx` | 20 MB | `local` (private, `exams/papers`) |
 | `exam_aiken` | Aiken question import `.txt` upload (pass 53) | `txt` | 1 MB | `local` (private, temporary import state) |
 | `scorm_package` | SCORM 1.2 lesson package upload (pass 53) | `zip` | 50 MB | `local` (private, extracted safely) |
@@ -737,6 +737,14 @@ optional `.env` settings are commented in `.env.example`:
   day), dry-runs validation with no writes, downloads row errors as CSV, then links existing
   or new guardians to active students via `StudentAdmissionService::linkGuardian()` on
   confirm; no new config/env keys, table, permission or role.
+- Student Excel/XLSX import (pass 80; no `.env` options): the CSV import wizard and legacy
+  `POST /students/import` route also accept `.xlsx` files through the existing `student_csv`
+  upload profile (`csv`, `txt`, `xlsx`; 4 MB unchanged). `XlsxReaderService` parses workbook
+  packages with PHP `ZipArchive`/DOM/XML and no new Composer dependency; `StudentImportService`
+  normalizes rows to the existing CSV pipeline and records `source_format`. `GET
+  /students/import/template?format=xlsx` returns an XLSX template with the same headers and
+  example; temporary import state remains on the existing local disk. No new config/env
+  keys, table, permission or role.
 - Custom report builder (pass 49; no `.env` options): 8 web routes for saved school-scoped
   report definitions (`students|attendance|finance|results`) with validated filters,
   dry-run previews (first 25 rows) and filtered streaming CSV exports. Snapshots are written

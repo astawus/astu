@@ -132,10 +132,16 @@ and OpenAPI Student schema; pass 79 adds controlled duplicate student review and
 (`GET /students/duplicates`, `GET /students/duplicates/preview`, `POST /students/merge` under
 `students.view` + new `students.merge` permission granted to `registrar` plus wildcard
 admins; 42 migrations = 39 application + 3 framework, 103 tables, 91 permissions / 17 roles,
-166 Blade views). Pass 79 full local suite: 456 tests / 14644 assertions across 81 classes;
+166 Blade views); pass 80 adds student Excel/XLSX import support (`XlsxReaderService`,
+`StudentImportService::normalizeUploadContents()` with `source_format`, `.xlsx` acceptance
+in the existing wizard and legacy web import routes, `GET /students/import/template?format=xlsx`
+returning `students-import-template.xlsx`, `student_csv` extensions `csv`/`txt`/`xlsx`) with
+no API v1 route, payload, permission, role or schema changes. Pass 80 full local suite:
+459 tests / 14723 assertions across 82 classes; pass 79 code commit `d56a98b` / docs commit
+`5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11;
 pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f`
 passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91`
-passed all four jobs; pass 79 CI pending.
+passed all four jobs; pass 80 CI pending.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -153,7 +159,9 @@ Web JSON is only produced automatically for error responses when the request exp
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
 Authoritative non-vendor route totals: **425 routes** (367 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint). Pass 79 adds 3 web routes `GET /students/duplicates`
+callbacks + 1 CSP report endpoint); pass 80 changes no routes (student Excel/XLSX import
+extends existing web wizard/template/legacy routes and `student_csv` upload profile only).
+Pass 79 adds 3 web routes `GET /students/duplicates`
 (`students.duplicates`), `GET /students/duplicates/preview` (`students.merge.preview`) and
 `POST /students/merge` (`students.merge`, guarded by `students.view` + new `students.merge`)
 and migration 42

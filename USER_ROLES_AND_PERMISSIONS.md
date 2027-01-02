@@ -202,11 +202,12 @@ notice stored in `system_settings` and rendered in the layout). `principal` hold
 is available on the Users & roles screen
 (create role, edit permissions, delete unused non-system roles); the deletion is blocked for
 system roles, platform roles for non-platform admins, and roles assigned to users. User-role
-removal is not implemented. Student archive, CSV export and CSV import are implemented behind
-`students.delete`, `students.export` and `students.import`. The pass 13 CSV import wizard
-(`GET /students/import`, template, `analyze`, `preview`, `confirm` and `{token}/errors`) is
-guarded by the existing `students.import` permission; temporary upload state is private to the
-uploading user and active school. Users can edit their own name/email/phone on the profile
+removal is not implemented. Student archive/import/export are implemented behind
+`students.delete`, `students.export` and `students.import`. The pass 13 CSV/Excel import wizard
+(`GET /students/import`, template with optional `?format=xlsx`, `analyze`, `preview`, `confirm`
+and `{token}/errors`) is guarded by the existing `students.import` permission; pass 80 adds
+Excel/XLSX upload and XLSX template support through the same permission with no new permission,
+role or route; temporary upload state is private to the uploading user and active school. Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
 ## 3. Permission catalogue (91 entries)
@@ -247,7 +248,10 @@ substitutions on `/timetable/substitutions`; listing the substitution screen use
 transactional merge (`GET /students/duplicates`, `GET /students/duplicates/preview`,
 `POST /students/merge`), which also require `students.view`; it is held by `registrar` and
 wildcard admins. Existing databases must re-run `AccessControlSeeder` to create the
-permission and grant it (catalogue 90 -> 91, roles unchanged at 17).
+permission and grant it (catalogue 90 -> 91, roles unchanged at 17). Pass 80 adds student
+Excel/XLSX import support to the existing wizard and legacy import routes under the existing
+`students.import` permission, with no permission, role, route or seeder change (catalogue
+remains 91 permissions / 17 roles; no seeder re-run required for pass 80).
 
 ### Staff
 `teachers.view`, `teachers.manage`, `staff.view`, `staff.manage`,
@@ -596,7 +600,10 @@ is required. See `API_DOCUMENTATION.md` §8-9.
 
 Pass 66 adds no permission, role or API change and one web route `POST /finance/invoices/bulk`
 under existing `finance.manage`; the browser SDK remains at 55 operations and no seeder re-run
-is required.
+is required. Pass 80 adds no permission, role, grant, API or route change either: student
+Excel/XLSX import/template support extends existing `students.import`-guarded web routes and
+the `student_csv` upload profile only; the browser SDK remains at 55 operations and no seeder
+re-run is required.
 
 ## 5. Adding or changing access
 

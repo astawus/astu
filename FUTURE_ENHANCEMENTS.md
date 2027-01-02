@@ -1111,6 +1111,32 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
 > verification remain outstanding (K-67/K-68).
 >
+> Feature pass 80 (2027-01-01) added student Excel/XLSX import support to the existing
+> `students.import`-guarded wizard and legacy `POST /students/import` route: new
+> dependency-free `App\Services\XlsxReaderService` parses `.xlsx` packages with PHP
+> `ZipArchive`/DOM/XML (first worksheet via workbook relationships with fallback,
+> shared/inline/formula cached strings, sparse cell references, 10,000-row/256-column caps,
+> `DOCTYPE`/invalid-index rejection, built-in/custom date formats and 1900/1904 date
+> systems) with no new Composer dependency. `StudentImportService::normalizeUploadContents()`
+> converts XLSX uploads to CSV rows and returns `source_format` stored in wizard temporary
+> state, reusing mapping/preview/validation/error-report/confirm/guardian/enrollment/
+> registration-number handling. `StudentImportController` and `StudentController@import`
+> accept CSV/TXT/XLSX with Excel/CSV messages and `Imported N student(s) from Excel|CSV`
+> audit including `source_format`; `GET /students/import/template?format=xlsx` returns
+> `students-import-template.xlsx` with the same headers/example via `XlsxWriterService`
+> (CSV remains default); `config/uploads.php` `student_csv` extensions are `csv`, `txt`,
+> `xlsx` (4 MB unchanged); wizard/index views accept `.xlsx`, link both templates and use
+> format-neutral copy. New `XlsxStudentImportTest` **3 tests / 79 assertions**;
+> `StudentImportWizardTest` **5 tests / 113 assertions**; full suite **459 tests / 14723
+> assertions** across 82 classes; **425 routes** (367 web + 55 API v1 + 2 callbacks + 1 CSP
+> report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories,
+> 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules unchanged; no
+> route/schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change.
+> `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
+> clean; pass 79 CI run `53184144071` on `5cb20c7` (code `d56a98b`) passed all four jobs
+> including MariaDB 10.11; pass 80 CI pending; manual Excel/LibreOffice/Google Sheets review
+> of XLSX import/template remains outstanding (K-70).
+>
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster
 > exports: local-only, production-guarded, idempotent `AbokerSecondarySchoolSeeder`
 > (`ABOKER`, `Aboker@Demo2026`, Sidama/Hawassa branding, `aboker.*` accounts) and
@@ -1525,7 +1551,10 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    review plus live SMTP/off-site/queue-worker verification remain outstanding (K-67/K-68).
    Pass 72 adds library circulation, staff attendance and staff leave sources to the same
    builder/export/snapshot/delivery paths with automated school-scoped filter/row/tenant
-   coverage; the manual review limits above still apply.
+   coverage; the manual review limits above still apply. Pass 80 adds student Excel/XLSX
+   import support and an XLSX import template using dependency-free reader/writer services
+   with reader/structural tests only; manual Excel/LibreOffice/Google Sheets review remains
+   outstanding (K-70).
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

@@ -3,6 +3,20 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 80 (2027-01-01)
+
+### Added
+
+- **Student Excel/XLSX import support (pass 80)**:
+  - New `App\Services\XlsxReaderService` parses dependency-free XLSX workbooks using PHP `ZipArchive`, `DOMDocument` and `DOMXPath` (no PhpSpreadsheet/Composer dependency). It resolves the first worksheet through workbook relationships with a `sheet1.xml` fallback, reads shared strings, inline strings, formula cached string values and sparse cell references, caps worksheets at 10,000 rows/256 columns, rejects XML containing `DOCTYPE` and invalid shared-string indexes, and converts built-in/custom date number formats using the 1900 or 1904 date system.
+  - `App\Services\StudentImportService` injects `XlsxReaderService`; `normalizeUploadContents()` converts `.xlsx` uploads to CSV rows and returns `source_format`, while CSV/TXT uploads keep BOM stripping. The existing wizard mapping, dry-run preview, row validation, error report, confirm import, guardian linking, enrollment creation and audit pipeline is reused unchanged; temporary upload state records `source_format`.
+  - `App\Http\Controllers\StudentImportController` and the legacy `POST /students/import` handler in `StudentController` accept CSV/TXT/XLSX uploads, show Excel/CSV-specific upload messages and audit `Imported N student(s) from Excel|CSV` with `source_format`. `GET /students/import/template?format=xlsx` returns `students-import-template.xlsx` with the same headers/example and XLSX MIME via the existing `XlsxWriterService`; the default template remains CSV. `config/uploads.php` `student_csv` allows `csv`, `txt`, `xlsx` (4 MB unchanged); the wizard view accepts `.xlsx`, links both templates and uses format-neutral copy, and the students index button reads `Import CSV/Excel`.
+  - New `XlsxStudentImportTest` **3 tests / 79 assertions** covers reader parsing (shared/inline/sparse/formula/date/custom sheet relationships), XLSX template download, the full wizard import flow (Excel date/number cells, mapping, preview, validation, confirm, guardian/enrollment/registration number, audit, state cleanup, 404s), the legacy route and malformed/missing-sheet/invalid-XML/empty/unsupported `.xls` rejection without writing records. `StudentImportWizardTest` updated copy assertions remains **5 tests / 113 assertions**.
+
+### Tests
+
+- Full suite **459 tests / 14723 assertions** across 82 classes; 425 non-vendor routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules unchanged. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; no route/schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. Pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 80 CI pending.
+
 ## [Unreleased] - feature pass 79 (2027-01-01)
 
 ### Added
@@ -15,7 +29,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 
 ### Tests
 
-- Full suite **456 tests / 14644 assertions** across 81 classes; 425 non-vendor routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB migration applied and `AccessControlSeeder` re-seeded; no API v1/OpenAPI/SDK/dependency/config/env/JS change. Pass 78 CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 79 CI pending.
+- Full suite **456 tests / 14644 assertions** across 81 classes; 425 non-vendor routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; local MariaDB migration applied and `AccessControlSeeder` re-seeded; no API v1/OpenAPI/SDK/dependency/config/env/JS change. Pass 78 CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 78 (2027-01-01)
 

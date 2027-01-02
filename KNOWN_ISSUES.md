@@ -66,6 +66,7 @@ The High items below are blocked external integrations, not regressions.
 | K-67 | Low | Custom report-builder XLSX/PDF/HTML exports (pass 70) are structurally tested only and were not manually opened/reviewed | `CustomReportBuilderTest` validates XLSX ZIP entries/XML/header/filter/school isolation (reusing the small dependency-free `XlsxWriterService`: single worksheet, inline strings, bold/frozen header, no formulas/advanced styling), PDF content type/filename/`%PDF-` and empty state, and standalone HTML attachment markup/scoped headers/filters/tenant isolation/empty state; generated `.xlsx` workbooks were not opened in Microsoft Excel/LibreOffice Calc/Google Sheets, and PDF/HTML visual layout, print pagination and screen-reader accessibility were not manually reviewed. Snapshots and scheduled delivery remained CSV-only in pass 70 (pass 71 later made their formats configurable) | Manually open exported custom-report workbooks in Excel/LibreOffice/Google Sheets and review/print the PDF and HTML exports before relying on them; replace `XlsxWriterService` with a full library only if formatting/formula needs grow (requires dependency approval) |
 | K-68 | Low | Formatted custom-report snapshots and scheduled-delivery artifacts (pass 71 XLSX/PDF/HTML) are structurally tested only, and real email/off-site/queue delivery was not verified live | `CustomReportBuilderTest` and `ReportDeliveryTest` validate `snapshot_format` storage/defaults/validation, format-specific snapshot paths/extensions/MIME types/downloads/audits, format-change invalidation, XLSX ZIP/XML content, PDF `%PDF-` content and standalone HTML markup, email attachment name/MIME/body and off-site upload plus `.sha256` sidecar under `Storage::fake('offsite')`/`Mail::fake()`; generated snapshot/delivery XLSX/PDF/HTML files were not manually opened/reviewed in Microsoft Excel/LibreOffice Calc/Google Sheets or for PDF/HTML visual/print/screen-reader accessibility, and no live SMTP/remote-storage upload or real database-queue worker run was performed | Manually generate and review XLSX/PDF/HTML snapshots in spreadsheet/PDF/HTML viewers, exercise scheduled delivery with a configured live mailer/off-site disk and running queue worker before relying on formatted delivery in production; keep CSV as default or fall back to CSV if a viewer/delivery target is incompatible |
 | K-69 | Low | Controlled duplicate merge and archived-profile UI (pass 79) are automated-test-verified only and there is no unmerge/undo workflow | `StudentDuplicateMergeTest` covers candidate signals, preview, transactional transfer of 23 related record groups with conflicting unique/same-year rows preserved on the archived source, guardian/portal/profile handling, snapshots, audit, merge history, read-only archived profiles, merged-source redirect, roster/default/duplicate exclusion and endpoint guards; no manual multi-tab/browser merge drill was performed and recovery relies on stored `student_merges` snapshots/audit rather than an automated restore command | Perform a manual browser drill; add an explicit snapshot-based restore tool if operational needs require undo |
+| K-70 | Low | Student Excel/XLSX import and the XLSX import template (pass 80) are reader/structural-test verified only, not manually reviewed in Excel, LibreOffice, Google Sheets or similar spreadsheet software | `XlsxStudentImportTest` builds and parses real ZIP/XML workbooks through `XlsxWriterService`/`XlsxReaderService` (shared/inline/formula strings, sparse cells, custom worksheet relationships, built-in/custom date formats and 1900/1904 dates), exercises the full wizard/legacy import paths and rejects malformed/missing-sheet/invalid-XML/empty/unsupported `.xls` input without writing records; manual opening/editing/saving of generated templates and real spreadsheets, formula/format edge cases in other producers and very large workbook performance were not verified in desktop/online spreadsheet applications | Download and round-trip the XLSX template in Excel/LibreOffice/Google Sheets and import a real school workbook in a manual QA pass |
 | K-63 | Low | Analytics cache freshness depends on Eloquent model events and TTL fallback for raw SQL writes | Pass 40 caches the web `/analytics` dashboard summary per school/academic year via `AnalyticsSummaryService` for `ANALYTICS_CACHE_TTL` seconds (default 300; `0` disables caching). Pass 41 adds event-driven invalidation: `AnalyticsCacheInvalidator` listens to `saved`/`deleted` on the analytics-relevant models (pass 42 adds `Course`, now 18 models: academic years, assignment submissions, attendance records/sessions, course enrolments, courses, exams/marks, grade levels, invoices, lesson progress, payments, quiz attempts, sections, students/enrolments, subjects and teachers); a write bumps the per-school generation in `analytics.summary.version.school.{schoolId}` (UUID) so the next request recomputes live, while other schools keep their cache. Dashboard cache keys include the generation: `analytics.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`); pass 42 caches `GET /api/v1/analytics/overview` with the same TTL/generation and an `analytics.overview.v1` key (`.year.none.version.{generation}` when no year), exposes `data.cached` and `data.generated_at` (= `computed_at`), and accepts `?refresh=1`. Old-generation entries are unreachable and expire by TTL. Cached pages show their computed time, a lag warning and a **Refresh now** link (`?refresh=1`) that forgets the current key and recomputes; cache-store `get`/`put`/`forget`/invalidation exceptions fall back to live computation/TTL expiry, and pass 42 `AnalyticsCachingTest` (8 tests / 106 assertions) forces cache-store `get`/`put`/`forget`/`forever` failures to cover web/API live fallback and ignored invalidation write failure. Pass 44 adds `AnalyticsSummaryService::reportSummary()` caching the reports index summary per school/academic year under key `reports.summary.v1.school.{schoolId}.year.{yearId}-{year.updated_at timestamp\|0}.version.{generation}` (or `.year.none.version.{generation}`) with the same `ANALYTICS_CACHE_TTL` and per-school generation; `ReportController@index` passes freshness state and the reports view shows computed time, cached/live/disabled/unavailable notices, a TTL lag warning and **Refresh now** (`?refresh=1`, preserving `academic_year_id`) only when caching is enabled and healthy, falling back live with "Reports cache unavailable" on cache-store failure. `AnalyticsCachingTest` is now 11 tests / 153 assertions (report cache hit/invalidation and finance-write refresh, report failure fallback without Refresh link, report permission denial not populating cache, TTL `0` report assertions). Raw SQL or query-builder bulk writes bypass Eloquent events, so they can lag until TTL expiry or Refresh; CSV exports remain live/uncached by design; real-volume tuning remains F-41/F-44 | Prefer Eloquent writes or use Refresh/`ANALYTICS_CACHE_TTL=0` for immediate freshness after bulk SQL; event invalidation is in place for normal writes, API overview and reports index summary are cached, failure paths are tested, while raw-write lag and real-volume tuning remain F-41/F-44 |
 
 ## 6. Resolved issues (kept for history)
@@ -122,8 +123,8 @@ The High items below are blocked external integrations, not regressions.
   89 models and 43 factories, and summarises framework tables including Sanctum
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
-  should match it (456 tests / 14644 assertions / 81 test classes at last local
-  verification on SQLite; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 79 CI pending; historical: pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  should match it (459 tests / 14723 assertions / 82 test classes at last local
+  verification on SQLite; pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 80 CI pending; historical: pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
   `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
@@ -1499,12 +1500,42 @@ The High items below are blocked external integrations, not regressions.
   89 models, 43 factories, 10 schedules; no API v1/OpenAPI/SDK/dependency/config/env/JS
   change. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and
   `git diff --check` clean; local MariaDB migration applied and `AccessControlSeeder`
-  re-seeded; pass 78 CI run `53175980168` on `023165f` passed all four jobs; pass 79 CI
-  pending. Limits: duplicate detection/merge and archived-profile UI are automated-test-
-  verified only (K-69); manual PDF visual review for passes 73-78 and a manual
-  multi-tab/browser merge drill for pass 79 remain outstanding; manual WCAG/PDF audits (K-61/K-40), live provider
-  credentials (K-01/K-03/K-43/K-52), real-volume tuning and restore drills remain
-  outstanding.
+  re-seeded; pass 78 CI run `53175980168` on `023165f` passed all four jobs; pass 79 code
+  commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all
+  four jobs including MariaDB 10.11. Limits: duplicate detection/merge and archived-profile
+  UI are automated-test-verified only (K-69); manual PDF visual review for passes 73-78 and
+  a manual multi-tab/browser merge drill for pass 79 remain outstanding; manual WCAG/PDF
+  audits (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning
+  and restore drills remain outstanding.
+
+- Feature pass 80 (2027-01-01) delivered student Excel/XLSX import support (K-70 recorded):
+  new dependency-free `App\Services\XlsxReaderService` parses `.xlsx` packages with PHP
+  `ZipArchive`/DOM/XML (first worksheet via workbook relationships with `sheet1.xml`
+  fallback, shared/inline/formula cached strings, sparse cell references, 10,000-row/256-
+  column caps, `DOCTYPE`/invalid-index rejection, built-in/custom date formats and
+  1900/1904 date systems) with no new Composer dependency. `StudentImportService` injects
+  the reader; `normalizeUploadContents()` returns normalized CSV plus `source_format`,
+  stored in wizard temporary state, and reuses the existing mapping/preview/validation/
+  error-report/confirm/guardian/enrollment/registration-number pipeline.
+  `StudentImportController` and legacy `StudentController@import` accept CSV/TXT/XLSX,
+  show Excel/CSV-specific messages and audit `Imported N student(s) from Excel|CSV` with
+  `source_format`; `GET /students/import/template?format=xlsx` returns
+  `students-import-template.xlsx` (Excel MIME) with the same `TEMPLATE_HEADERS`/
+  `TEMPLATE_EXAMPLE` via `XlsxWriterService`, while CSV remains the default. `config/uploads.php`
+  `student_csv` extensions are `csv`, `txt`, `xlsx` (4 MB unchanged); the import wizard
+  accepts `.xlsx`, links both templates and uses format-neutral copy, and the students index
+  button reads `Import CSV/Excel`. New `XlsxStudentImportTest` **3 tests / 79 assertions**;
+  `StudentImportWizardTest` **5 tests / 113 assertions** (updated copy assertions); full
+  local suite **459 tests / 14723 assertions** across 82 classes; 425 routes (367 web + 55
+  API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103
+  tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17
+  roles and 10 schedules unchanged; no route/schema/model/factory/permission/role/API
+  v1/OpenAPI/SDK/dependency/env/JS change. `vendor/bin/pint --dirty --format agent`,
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 80 CI pending. Limits:
+  XLSX parsing/template are reader/structural-test verified only (K-70); manual
+  Excel/LibreOffice/Google Sheets review remains outstanding; manual WCAG/PDF audits
+  (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and
+  restore drills remain outstanding.
 
 ## 8. How to report a new issue
 

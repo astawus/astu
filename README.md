@@ -9,9 +9,11 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**456 tests / 14644 assertions**, 81 classes locally on SQLite; pass 78 code commit
-> `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs
-> including MariaDB 10.11; pass 77 docs
+> passes (**459 tests / 14723 assertions**, 82 classes locally on SQLite; pass 79 code commit
+> `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs
+> including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run
+> `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 80 CI
+> pending; pass 77 docs
 > CI run `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 76 docs
 > CI run `53021524453` on `75e42f4` passed all four jobs including MariaDB 10.11; passes
 > 73-75 docs CI run `53019640557` on commit `b8cbd0a` passed all four jobs including
@@ -39,7 +41,7 @@ analytics.
 | Database | MariaDB 10.11 / MySQL 8 (SQLite in-memory for tests) |
 | UI | Blade templates, Bootstrap 5.3.3 + Bootstrap Icons + Chart.js served locally from `public/vendor` (plus vendored MIT `h5p-standalone` 3.8.2 for H5P runtime) and app assets in `public/assets` (`app.css`, delegated `app.js` including pass 64 responsive-table labels/scroll regions, pass 55 browser SDK `iems-api-client.js`, pass 63 `attendance-offline.js`, package player scripts) plus pass 55 static PWA files (`public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/pwa/`) and pass 65 server-rendered `<x-empty-state>` inline SVG illustrations plus the permission-filtered school onboarding checklist pass 66 bulk-action toolbars/selection helpers for marks, attendance and invoices, pass 67 CSP-safe early theme bootstrap `assets/theme.js` with accessible light/dark toggles and `data-bs-theme` styling, and pass 68 server-rendered PDF downloads panel (`partials/pdf-exports` on staff/parent results and analytics student dashboard), and pass 69 Results-index `Export Excel`/`Export PDF` transcript-preparation roster links preserving filters; no npm build required. Every response carries a per-request nonce CSP (with `report-uri`/`report-to`/`Reporting-Endpoints` and a throttled, sanitised, log-only report collector at `POST /security/csp-report`) and browser security headers; successful token-authorised package runtime assets use the `package_runtime` profile so sandboxed SCORM/H5P frames can run while normal pages keep strict `X-Frame-Options: DENY`/`frame-ancestors 'none'` |
 | PDF | `barryvdh/laravel-dompdf` 3.1 |
-| XLSX | Dependency-free `App\Services\XlsxWriterService` using PHP `ZipArchive` (single-sheet inline-string workbooks with bold/frozen header; pass 69 roster export; no Composer package) |
+| XLSX | Dependency-free `App\Services\XlsxWriterService` using PHP `ZipArchive` (single-sheet inline-string workbooks with bold/frozen header; pass 69 roster export; no Composer package) and `App\Services\XlsxReaderService` (pass 80 student import: first worksheet, shared/inline/formula strings, sparse cells, date formats, 10,000-row/256-column caps, `ZipArchive`/DOM/XML only) |
 | Auth | Session authentication (web) + Laravel Sanctum bearer tokens (REST API v1; expiring tokens with `api` ability, default 30 days via `SANCTUM_TOKEN_EXPIRATION`), TOTP two-factor authentication (mandatory for privileged roles), custom RBAC, school-level tenancy |
 | Queue | Database queue (required for SMS delivery, campaigns, email notifications and pass 68 queued report-card/transcript PDF exports) |
 | Scheduler | `db:backup` daily 01:30 (encrypted + checksummed database dumps), `backup:files` daily 01:45, `queue:health` every 15 minutes (read-only warning log / monitor exit), `library:accrue-fines` daily 02:00, `audit:prune` daily 02:15, `payments:reconcile` hourly at :15, `sms:dispatch-scheduled` every minute, `sanctum:prune-expired --hours=24` daily 02:30, `pdf-exports:prune` daily 02:40 (pass 68 expired/stale PDF export cleanup with `--dry-run`), `reports:run-scheduled` daily 02:45 (scheduled snapshots with opt-in delivery) |
@@ -119,12 +121,15 @@ absence SMS and email templates, the student number format and an audit row.
   `student.merged`, soft-deletes the source with a merge pointer, redirects merged profiles to
   the surviving master profile, shows merge history and hides mutating forms on archived
   profiles; merged rows are excluded from roster/default/duplicate queries.
-- Student CSV import wizard (`/students/import`, `students.import` permission): download a
-  template, upload a CSV for an academic year, map arbitrary columns to student fields with
-  header alias suggestions, dry-run preview with per-row validation and section capacity
-  checks, download an error report for invalid rows and confirm transactional import of valid
-  rows (guardians linked as unverified primary); temporary uploads are private to the school
-  and uploading user, imports are audited and the legacy import endpoint delegates to the same
+- Student CSV/Excel import wizard (`/students/import`, `students.import` permission; Excel
+  support pass 80): download a CSV or XLSX template, upload a CSV/TXT/XLSX file for an
+  academic year, map arbitrary columns to student fields with header alias suggestions,
+  dry-run preview with per-row validation and section capacity checks, download an error
+  report for invalid rows and confirm transactional import of valid rows (guardians linked
+  as unverified primary); `.xlsx` files are parsed dependency-free by `XlsxReaderService`
+  and normalized into the same CSV pipeline (dates/numbers handled, format recorded as
+  `source_format`); temporary uploads are private to the school and uploading user, imports
+  are audited and the legacy import endpoint accepts CSV/TXT/XLSX and delegates to the same
   service.
 - Guardians CSV import wizard (`/students/guardians/import`, `guardians.manage` permission):
   download a template, upload a CSV, map columns to student number and guardian fields,
@@ -829,7 +834,7 @@ absence SMS and email templates, the student number format and an audit row.
   `50386256365` with `tests` 189/3356, commit `e628589`; post-pass 19 dashboard routing fix
   run `50389841652` passed with `tests` 194/3411, commit `816adb1`);
   **421 tests / 13520 assertions** across 73 classes covering tenancy, RBAC, two-factor
-  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
+  authentication, recovery-code regeneration, credential/session revocation, admissions, the student CSV/Excel import wizard, the guardians CSV import wizard, the exam marks CSV import wizard, the custom report builder, exam paper uploads/downloads and Aiken question import (pass 53), SCORM 1.2 / H5P package installation, validation, sandboxed runtime token assets, progress and cleanup (pass 53), the public OpenAPI 3.1 contract generated from registered
   `api.v1.*` routes with live error/success schema checks (pass 54), browser SDK
   operation/auth/error/timeout behavior and PWA manifest/service-worker/offline shell coverage
   (pass 55), item analysis response recording, statistics, distractors, edge cases and
@@ -967,14 +972,18 @@ absence SMS and email templates, the student number format and an audit row.
   corrections, registration forms/transfers/re-admissions, certificates/reissues/ID cards,
   roster/registration numbers and duplicate detection/merge) are automated-test-verified only:
   manual PDF visual review for passes 73-78 and a manual multi-tab/browser duplicate-merge
-  drill for pass 79 remain outstanding. Only the local-only
+  drill for pass 79 remain outstanding; pass 80 XLSX student import/template parsing is
+  structural/reader-tested only and manual Excel/LibreOffice/Google Sheets review remains
+  outstanding (K-70). Only the local-only
   `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` supply sample school data
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
   runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
-  pass is pass 78: code commit `c2e6ce2` / docs commit `023165f`, CI run `53175980168` on
-  `023165f`, all four jobs including MariaDB 10.11, local suite 452/14503 across 80 classes;
-  pass 79 local suite 456/14644 across 81 classes, CI pending; pass 77 CI run `53090757970`
+  pass is pass 79: code commit `d56a98b` / docs commit `5cb20c7`, CI run `53184144071` on
+  `5cb20c7`, all four jobs including MariaDB 10.11, local suite 456/14644 across 81 classes;
+  pass 80 local suite 459/14723 across 82 classes, CI pending; pass 78 code commit `c2e6ce2`
+  / docs commit `023165f`, CI run `53175980168` on `023165f`, all four jobs including
+  MariaDB 10.11, local suite 452/14503 across 80 classes; pass 77 CI run `53090757970`
   on `5ddea91` passed all four jobs; pass 72 verified
   in CI run `52954576878` on commit `f6b9908` (code commit `88048bb`), all four jobs
   including MariaDB 10.11, local suite 421/13520 across 73 classes; pass 70 verified in CI
