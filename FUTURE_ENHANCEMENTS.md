@@ -1111,6 +1111,33 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > Excel/LibreOffice/Google Sheets/PDF/HTML review and live SMTP/off-site/queue-worker
 > verification remain outstanding (K-67/K-68).
 >
+> Feature pass 81 (2027-01-02) added dedicated parent/guardian management under `/guardians`:
+> new `App\Services\GuardianManagementService` centralizes contact normalization/validation
+> (combined `phone`/`alt_phone` errors, blank `alt_phone` to null, preferred-channel check),
+> create/update with global phone uniqueness (creation refuses a duplicate phone and points
+> staff to the guardian directory; phone changes reset verification), primary/emergency
+> student link/unlink handling, idempotent verify/unverify and transactional idempotent
+> parent-portal account provisioning, with audits `guardian.created|updated|linked|unlinked|
+> phone_verified|phone_unverified|account_created`. New `App\Http\Controllers\GuardianController`
+> and 11 web routes under `guardians.*`: index/show under `guardians.view`; create/store/edit/
+> update/verify/unverify/account/student-link/student-unlink under `guardians.manage`,
+> preserving existing `students.guardians.*` routes. Tenant visibility is scoped through
+> `student_guardians` links to current-school students (including soft-deleted/merged history
+> for review); `guardians` remains globally shared with no `school_id`; archived/merged links
+> are review-only (unlink disabled, portal account creation blocked without a current active
+> link). New views `guardians/{index,create,edit,show}`, sidebar `Guardians` link and
+> students-index directory link. New `GuardianManagementTest` **8 tests / 341 assertions**;
+> updated `AccessibilityTest` 18/2286, `ResponsiveTablesTest` 4/328, `SecurityHeadersTest`
+> 13/513 and `OnboardingAndEmptyStatesTest` 4/284; full suite **467 tests / 15148 assertions**
+> across 83 classes; **436 routes** (378 web + 55 API v1 + 2 callbacks + 1 CSP report), 42
+> migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 170 Blade
+> views, 83 controllers, 91 permissions, 17 roles and 10 schedules; no schema/model/factory/
+> permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. `vendor/bin/pint --dirty
+> --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; pass 80 code commit
+> `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs
+> including MariaDB 10.11; pass 81 CI pending; guardian UI is automated-test verified only
+> (manual browser/screen-reader walkthrough remains K-71).
+>
 > Feature pass 80 (2027-01-01) added student Excel/XLSX import support to the existing
 > `students.import`-guarded wizard and legacy `POST /students/import` route: new
 > dependency-free `App\Services\XlsxReaderService` parses `.xlsx` packages with PHP
@@ -1556,7 +1583,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
    coverage; the manual review limits above still apply. Pass 80 adds student Excel/XLSX
    import support and an XLSX import template using dependency-free reader/writer services
    with reader/structural tests only; manual Excel/LibreOffice/Google Sheets review remains
-   outstanding (K-70).
+   outstanding (K-70). Pass 81 adds dedicated guardian directory/profile/management
+   views and actions with automated permission/tenant/workflow tests; manual browser and
+   screen-reader walkthrough of those screens remains outstanding (K-71).
 
 Every enhancement should ship with: permissions if new actions, audit rows for privileged
 mutations, tenant scoping tests, honest failure states, and documentation updates in the same

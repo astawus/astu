@@ -42,6 +42,11 @@ test.
   guardian/enrollment creation, using dependency-free `XlsxReaderService`).
 - Guardians CSV import wizard (pass 48: upload, column mapping, dry-run preview, error report
   and confirm linking guardians to active students through the admission service).
+- Dedicated parent/guardian management (pass 81): `/guardians` directory/profile under
+  `guardians.view` and create/update/verify/unverify/portal-account/link/unlink under
+  `guardians.manage`, scoped through local student links with global phone uniqueness,
+  idempotent verification/account provisioning, audited actions and review-only
+  archived/merged links (`GuardianManagementTest` 8/341).
 - Attendance registers, locking, corrections with approval.
 - Absence SMS outbox with idempotency and honest provider states.
 - Tests: `StudentAdmissionTest`, `AttendanceAbsenceAlertTest`, `AcademicOperationsTest`,
@@ -1448,6 +1453,26 @@ Priority order for remaining work:
   `XlsxStudentImportTest` 3/79; `StudentImportWizardTest` 5/113; full suite 459/14723 across
   82 classes; no route/schema/model/factory/permission/role/API/OpenAPI/SDK/dependency/env/JS
   change; manual Excel/LibreOffice/Google Sheets review remains K-70.
+- Dedicated parent/guardian management (pass 81): new `App\Services\GuardianManagementService`
+  (contact normalization/combined validation, global phone uniqueness on create/update,
+  verification reset on phone change, primary/emergency link handling, idempotent
+  verify/unverify and transactional idempotent parent-portal account provisioning, audited
+  `guardian.created|updated|linked|unlinked|phone_verified|phone_unverified|account_created`)
+  and `App\Http\Controllers\GuardianController` with 11 web routes under `guardians.*`:
+  directory/profile under `guardians.view`, create/update/verify/unverify/account/link/unlink
+  under `guardians.manage`, preserving existing `students.guardians.*` contracts. Visibility
+  and actions are scoped via `student_guardians` links to current-school students (including
+  soft-deleted/merged history); `guardians` remains globally shared without `school_id`;
+  archived/merged links are review-only and portal account creation requires a current active
+  student link. New views `guardians/{index,create,edit,show}`, sidebar `Guardians` link and
+  students-index directory link. New `GuardianManagementTest` 8/341; `AccessibilityTest`
+  18/2286; `ResponsiveTablesTest` 4/328; `SecurityHeadersTest` 13/513;
+  `OnboardingAndEmptyStatesTest` 4/284; full suite 467/15148 across 83 classes; 436 routes
+  (378 web + 55 API v1 + 2 callbacks + 1 CSP report), 170 Blade views, 83 controllers, 42
+  migrations, 103 tables, 89 models, 43 factories, 91 permissions, 17 roles and 10 schedules;
+  no schema/model/factory/permission/role/API/OpenAPI/SDK/dependency/env/JS change; pass 81
+  CI pending; guardian UI is automated-test verified only (manual browser/screen-reader
+  walkthrough remains K-71).
 - Additional custom-report data sources (pass 72): `ReportDefinition::TYPES` adds `library` (Library circulation), `staff_attendance` (Staff attendance) and `staff_leave` (Staff leave); `ReportBuilderService` adds `LOAN_STATUSES`, `STAFF_ATTENDANCE_STATUSES`, `LEAVE_TYPES`, `LEAVE_STATUSES`, `DATE_RANGE_TYPES`, school-scoped filter keys/rules/options and queries/columns/rows for library loans (title, barcode, borrowed/due/returned dates, status, fine, renewals, accrued fine days), staff attendance (date, employee number, name, department, position, status, remarks) and staff leave (employee number, name, department, leave type, start/end dates, inclusive days, status, reason, approved by) with date-range/overlap filtering and filter descriptions; the builder view adds accessible library/staff selectors and shared date-range inputs. `CustomReportBuilderTest` (7/488) covers new sources/filters/validation/tenant isolation; full suite 421/13520 across 73 classes, 410 routes, 36 migrations/99 tables/84 models/38 factories/158 views/81 controllers, no permission/role/schedule/dependency/config/env/API v1/OpenAPI/SDK/JS change; `pint`, `view:cache`/`view:clear`, `git diff --check` clean; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11, and manual spreadsheet/PDF/HTML review plus live delivery verification remain outstanding (K-67/K-68).
 
 ## Milestones and exit criteria

@@ -207,7 +207,13 @@ removal is not implemented. Student archive/import/export are implemented behind
 (`GET /students/import`, template with optional `?format=xlsx`, `analyze`, `preview`, `confirm`
 and `{token}/errors`) is guarded by the existing `students.import` permission; pass 80 adds
 Excel/XLSX upload and XLSX template support through the same permission with no new permission,
-role or route; temporary upload state is private to the uploading user and active school. Users can edit their own name/email/phone on the profile
+role or route; temporary upload state is private to the uploading user and active school. Pass
+81 adds dedicated parent/guardian management under `/guardians` reusing existing
+`guardians.view` (directory/profile) and `guardians.manage` (create/edit/verify/unverify/
+portal account/student link-unlink) permissions, preserving existing `students.guardians.*`
+routes; visibility and actions are tenant-scoped through active-school student links, global
+guardian phones stay unique, and there is no new permission, role or seeder change (91
+permissions / 17 roles unchanged). Users can edit their own name/email/phone on the profile
 page (`profile.update`).
 
 ## 3. Permission catalogue (91 entries)
@@ -251,7 +257,13 @@ wildcard admins. Existing databases must re-run `AccessControlSeeder` to create 
 permission and grant it (catalogue 90 -> 91, roles unchanged at 17). Pass 80 adds student
 Excel/XLSX import support to the existing wizard and legacy import routes under the existing
 `students.import` permission, with no permission, role, route or seeder change (catalogue
-remains 91 permissions / 17 roles; no seeder re-run required for pass 80).
+remains 91 permissions / 17 roles; no seeder re-run required for pass 80). Pass 81 adds 11 web
+routes under `guardians.*` guarded by the existing `guardians.view` (directory `GET
+/guardians`, profile `GET /guardians/{guardian}`) and `guardians.manage` (create, store, edit,
+update, verify, unverify, portal account, student link and unlink) permissions; existing
+`students.guardians.*` routes/contracts remain unchanged, and there is no permission, role,
+grant or seeder change (catalogue remains 91 permissions / 17 roles; no seeder re-run required
+for pass 81).
 
 ### Staff
 `teachers.view`, `teachers.manage`, `staff.view`, `staff.manage`,
@@ -402,6 +414,8 @@ only IDs present in the allowed-recipient list.
 | View school dashboard | `school.dashboard` | `school.dashboard.view` (or platform) |
 | Admit students | `students.create`, `students.store` | `students.create` |
 | Verify guardian | `students.guardians.verify` | `guardians.manage` |
+| View guardian directory/profiles | `guardians.index`, `guardians.show` (`/guardians`, `/guardians/{guardian}`) | `guardians.view` (pass 81; tenant-scoped through active-school student links including archived/merged review-only records) |
+| Manage guardians | `guardians.create/store/edit/update/verify/unverify/account/students.store/students.destroy` | `guardians.manage` (pass 81; global phone uniqueness, idempotent verification/portal provisioning, audited link/unlink; preserves `students.guardians.*`; no seeder change, 91 permissions / 17 roles) |
 | Create student portal account | `students.account` | `students.edit` |
 | Mark attendance | `attendance.mark`, `attendance.store` | `attendance.mark` |
 | Sync offline attendance (web) | `attendance.sync` (`POST /attendance/sync`, JSON, CSRF) | `attendance.mark` (pass 63; same contract as API sync, teacher assignment or `attendance.approve`/`attendance.lock`/`school.settings.manage`) |
@@ -603,7 +617,10 @@ under existing `finance.manage`; the browser SDK remains at 55 operations and no
 is required. Pass 80 adds no permission, role, grant, API or route change either: student
 Excel/XLSX import/template support extends existing `students.import`-guarded web routes and
 the `student_csv` upload profile only; the browser SDK remains at 55 operations and no seeder
-re-run is required.
+re-run is required. Pass 81 adds no permission, role, grant or API change either: the 11
+dedicated guardian web routes reuse existing `guardians.view`/`guardians.manage` permissions,
+the browser SDK remains at 55 operations and no seeder re-run is required (91 permissions / 17
+roles unchanged).
 
 ## 5. Adding or changing access
 

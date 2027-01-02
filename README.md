@@ -9,12 +9,12 @@ analytics.
 > **Honest status:** the application runs locally with a server-rendered Blade UI **and a
 > bearer-token REST/JSON API v1** (`/api/v1`, Laravel Sanctum) and TOTP two-factor
 > authentication for privileged accounts. The automated test suite
-> passes (**459 tests / 14723 assertions**, 82 classes locally on SQLite; pass 79 code commit
+> passes (**467 tests / 15148 assertions**, 83 classes locally on SQLite; pass 80 code
+> commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all
+> four jobs including MariaDB 10.11; pass 81 CI pending; pass 79 code commit
 > `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs
 > including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run
-> `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 80 code
-> commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all
-> four jobs including MariaDB 10.11; pass 77 docs
+> `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs
 > CI run `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 76 docs
 > CI run `53021524453` on `75e42f4` passed all four jobs including MariaDB 10.11; passes
 > 73-75 docs CI run `53019640557` on commit `b8cbd0a` passed all four jobs including
@@ -138,6 +138,15 @@ absence SMS and email templates, the student number format and an audit row.
   guardians to active same-school students via the admission service (existing guardians are
   reused by phone, the first guardian stays primary, phone verification is not bypassed);
   temporary uploads are private to the school and uploading user and the batch is audited.
+- Dedicated parent/guardian management (`/guardians`, pass 81; `guardians.view` for directory
+  and profiles, `guardians.manage` for create/edit/verify/unverify/portal account/student
+  link-unlink; existing `students.guardians.*` routes preserved): global shared guardians are
+  scoped through active-school `student_guardians` links (including archived/merged history,
+  shown review-only), contact data is normalized and validated with global phone uniqueness
+  (duplicate creates are refused with direction to the directory; phone changes reset
+  verification), verify/unverify toggles and portal-account provisioning are idempotent and
+  audited, links carry primary/emergency flags, and portal accounts require a current active
+  student link. Sidebar and students-index directory links are exposed under `guardians.view`.
 - Custom report builder (`/reports/custom`, pass 49) with opt-in scheduled delivery (pass 50):
   saved school-scoped definitions for students, attendance, finance, results, library
   circulation, staff attendance and staff leave (pass 72) with validated
@@ -879,7 +888,10 @@ absence SMS and email templates, the student number format and an audit row.
   registration forms/transfers/re-admissions, admission/enrollment certificates with QR
   verification/reissues, student ID card PDFs, the authoritative student master register and
   roster exports with registration numbers (passes 73-78), and controlled duplicate student
-  detection/merging with archived read-only profiles (pass 79), file upload safety and
+  detection/merging with archived read-only profiles (pass 79), dedicated guardian
+  directory/management with tenant-scoped shared guardians, global phone uniqueness,
+  verification toggles, portal account provisioning, link/unlink rules and archived
+  review-only profiles (pass 81), file upload safety and
   archive entry scanning, browser security headers, CSP enforcement, report-only rollout, violation report collection and trusted-proxy HTTPS detection, API token expiry/ability enforcement/pruning, role-aware dashboard routing,
   authenticated encrypted backups and decrypt/verify drills, platform queue health counts,
   failed-job retry/forget controls and the scheduled `queue:health` command (including
@@ -975,16 +987,18 @@ absence SMS and email templates, the student number format and an audit row.
   manual PDF visual review for passes 73-78 and a manual multi-tab/browser duplicate-merge
   drill for pass 79 remain outstanding; pass 80 XLSX student import/template parsing is
   structural/reader-tested only and manual Excel/LibreOffice/Google Sheets review remains
-  outstanding (K-70). Only the local-only
+  outstanding (K-70); pass 81 dedicated guardian directory/management UI is
+  automated-test-verified only and a manual browser/screen-reader walkthrough remains
+  outstanding (K-71). Only the local-only
   `AbadirSecondarySchoolSeeder` and `AbokerSecondarySchoolSeeder` supply sample school data
   for local exploration. The REST/JSON API v1 (`/api/v1`) and its public OpenAPI 3.1 contract
   (`/api/v1/openapi.json`) are implemented for future clients. The CI workflow (K-44 closed)
   runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
-  pass is pass 79: code commit `d56a98b` / docs commit `5cb20c7`, CI run `53184144071` on
-  `5cb20c7`, all four jobs including MariaDB 10.11, local suite 456/14644 across 81 classes;
-  pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061`
-  passed all four jobs including MariaDB 10.11, local suite 459/14723 across 82 classes;
-  pass 78 code commit `c2e6ce2`
+  pass is pass 80: code commit `0b05409` / docs commit `76f2061`, CI run `53227910767` on
+  `76f2061`, all four jobs including MariaDB 10.11, local suite 459/14723 across 82 classes;
+  pass 81 local suite 467/15148 across 83 classes, CI pending; pass 79 code commit `d56a98b`
+  / docs commit `5cb20c7`, CI run `53184144071` on `5cb20c7`, all four jobs including
+  MariaDB 10.11, local suite 456/14644 across 81 classes; pass 78 code commit `c2e6ce2`
   / docs commit `023165f`, CI run `53175980168` on `023165f`, all four jobs including
   MariaDB 10.11, local suite 452/14503 across 80 classes; pass 77 CI run `53090757970`
   on `5ddea91` passed all four jobs; pass 72 verified

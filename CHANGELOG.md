@@ -3,6 +3,20 @@
 All notable changes to IEMS. Format loosely follows Keep a Changelog; versions are
 project-internal. Dates are ISO (`YYYY-MM-DD`).
 
+## [Unreleased] - feature pass 81 (2027-01-02)
+
+### Added
+
+- **Dedicated parent/guardian management (pass 81)**:
+  - New `App\Services\GuardianManagementService` centralizes guardian contact normalization/validation (collecting `phone` and `alt_phone` errors together, blank `alt_phone` to null, preferred-channel validation), create/update with global phone uniqueness (creation refuses a duplicate phone and directs staff to the existing guardian directory, updates reset phone verification when the phone changes), student link/unlink with primary/emergency pivot handling, idempotent verify/unverify, and transactional idempotent parent-portal account provisioning. Audit events: `guardian.created`, `guardian.updated`, `guardian.phone_verified`, `guardian.phone_unverified`, `guardian.account_created`, `guardian.linked`, `guardian.unlinked`.
+  - New `App\Http\Controllers\GuardianController` and 11 web routes under `guardians.*`: index/show (`guardians.index`, `guardians.show`) guarded by `guardians.view`; create/store/edit/update/verify/unverify/account/student-link/student-unlink (`guardians.create`, `guardians.store`, `guardians.edit`, `guardians.update`, `guardians.verify`, `guardians.unverify`, `guardians.account`, `guardians.students.store`, `guardians.students.destroy`) guarded by `guardians.manage`. Existing `students.guardians.*` routes/contracts are preserved unchanged.
+  - Tenant visibility is scoped through `student_guardians` links to students in the active school (including soft-deleted/merged students for history); `guardians` remains globally shared with no `school_id`. Guardian directory search/filters/stats show local links only. New views `resources/views/guardians/{index,create,edit,show}.blade.php`; sidebar `Guardians` link under `guardians.view` and students index link to the guardian directory. Archived/merged student links are review-only (unlink disabled, portal account creation blocked unless a current active student link exists in the school).
+  - New `GuardianManagementTest` **8 tests / 341 assertions** covers directory permissions/navigation, tenant scoping and shared guardians, search/filters/stats/archived links, create/update normalization/validation/audits, verify/unverify idempotence, portal account creation collision/idempotence/archived-only block, link/unlink rules/audits and archived/merged review-only profiles. `AccessibilityTest` (18/2286), `ResponsiveTablesTest` (4/328), `SecurityHeadersTest` (13/513) and `OnboardingAndEmptyStatesTest` (4/284) were updated for the new views/routes.
+
+### Tests
+
+- Full suite **467 tests / 15148 assertions** across 83 classes; 436 non-vendor routes (378 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 170 Blade views, 83 controllers, 91 permissions, 17 roles and 10 schedules. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; no schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. Pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11; pass 81 CI pending.
+
 ## [Unreleased] - feature pass 80 (2027-01-01)
 
 ### Added

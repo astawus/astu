@@ -2,7 +2,7 @@
 
 Version: 1.0
 Status: Implemented core (see `MODULE_IMPLEMENTATION_STATUS.md` for per-module truth)
-Last updated: 2027-01-01 (feature pass 80 - student Excel/XLSX import support)
+Last updated: 2027-01-02 (feature pass 81 - dedicated parent/guardian management)
 
 ## 1. Vision
 
@@ -67,6 +67,16 @@ replaces disconnected spreadsheets and paper registers. The platform must:
   (`{CODE}-{YEAR}-{SEQ:N}`) with a locked, incrementing sequence.
 - Duplicate detection (name + date of birth) requires explicit confirmation.
 - Guardian records with relationship, primary/emergency flags, phone verification state.
+- Dedicated parent/guardian management (pass 81): school-scoped guardian directory and
+  profile (`guardians.view`) plus create/edit, phone verify/unverify, parent-portal account
+  provisioning and student link/unlink actions (`guardians.manage`) preserving existing
+  student guardian routes. Guardians remain globally shared by phone (creation refuses a
+  duplicate global phone and directs staff to the existing directory); visibility and
+  actions are scoped through `student_guardians` links to current-school students, including
+  soft-deleted/merged students for review. Contact data is normalized/validated, phone
+  changes reset verification, verification/account provisioning are idempotent and audited,
+  archived/merged links are review-only, and portal accounts require a current active
+  student link.
 - Student CSV/Excel import wizard (F-28; pass 13, Excel support pass 80): upload a CSV, TXT
   or Excel (`.xlsx`) file for an academic year, map columns to student fields (with header
   alias suggestions), dry-run preview with per-row validation and section capacity checks,
@@ -2761,3 +2771,23 @@ authenticated data storage and push notifications — pass 55 adds a zero-depend
     459/14723 across 82 classes, 425 routes (367 web + 55 API v1 + 2 callbacks + 1 CSP
     report), 42 migrations, 103 tables, 89 models, 43 factories, 166 Blade views, 82
     controllers, 91 permissions, 17 roles and 10 schedules unchanged.
+43. Dedicated parent/guardian management (pass 81) adds `GuardianManagementService`
+    (contact normalization with combined phone/alternate-phone/preferred-channel validation,
+    global phone uniqueness on create/update, verification reset on phone change,
+    primary/emergency link/unlink handling, idempotent verify/unverify and transactional
+    idempotent portal account provisioning, audited `guardian.created`, `guardian.updated`,
+    `guardian.phone_verified`, `guardian.phone_unverified`, `guardian.account_created`,
+    `guardian.linked` and `guardian.unlinked`) and `GuardianController` with 11 web routes
+    under `guardians.*`: directory/profile guarded by `guardians.view`, create/update/
+    verify/unverify/account/student-link/student-unlink guarded by `guardians.manage`,
+    preserving existing `students.guardians.*` routes. Visibility and actions are scoped
+    through `student_guardians` links to active-school students including soft-deleted/merged
+    history; `guardians` remains globally shared without `school_id`; archived/merged links
+    are review-only and portal account creation is blocked without a current active student
+    link. Views `guardians/{index,create,edit,show}`, sidebar `Guardians` link and
+    students-index directory link. `GuardianManagementTest` 8/341; updated `AccessibilityTest`
+    18/2286, `ResponsiveTablesTest` 4/328, `SecurityHeadersTest` 13/513 and
+    `OnboardingAndEmptyStatesTest` 4/284; full suite 467/15148 across 83 classes, 436 routes
+    (378 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations, 103 tables, 89 models,
+    43 factories, 170 Blade views, 83 controllers, 91 permissions, 17 roles and 10 schedules
+    unchanged.

@@ -5,7 +5,7 @@
 IEMS exposes two HTTP interfaces:
 
 1. **Web interface** - server-rendered Blade forms and redirects/PDFs defined in
-   `routes/web.php` (367 routes; JSON responses are also returned by the web attendance
+   `routes/web.php` (378 routes; JSON responses are also returned by the web attendance
    sync route `POST /attendance/sync`). Sections 4-7 of this document are its contract.
 2. **REST/JSON API v1** - token-authenticated JSON endpoints under `/api/v1` defined in
    `routes/api.php` (55 routes), documented in Section 8. It uses Laravel Sanctum
@@ -136,12 +136,17 @@ admins; 42 migrations = 39 application + 3 framework, 103 tables, 91 permissions
 `StudentImportService::normalizeUploadContents()` with `source_format`, `.xlsx` acceptance
 in the existing wizard and legacy web import routes, `GET /students/import/template?format=xlsx`
 returning `students-import-template.xlsx`, `student_csv` extensions `csv`/`txt`/`xlsx`) with
-no API v1 route, payload, permission, role or schema changes. Pass 80 full local suite:
-459 tests / 14723 assertions across 82 classes; pass 79 code commit `d56a98b` / docs commit
-`5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11;
-pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f`
-passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91`
-passed all four jobs; pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11.
+no API v1 route, payload, permission, role or schema changes; pass 81 adds dedicated
+parent/guardian management (11 web routes under `guardians.*`: directory/profile under
+`guardians.view`, create/update/verify/unverify/account/link/unlink under `guardians.manage`,
+reusing existing permissions and preserving `students.guardians.*`) with no API v1 route,
+payload, OpenAPI/SDK, permission, role or schema changes. Pass 81 full local suite:
+467 tests / 15148 assertions across 83 classes; pass 80 code commit `0b05409` / docs commit
+`76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11;
+pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7`
+passed all four jobs including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit
+`023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11;
+pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 81 CI pending.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
@@ -158,9 +163,12 @@ php artisan route:list --path=api --except-vendor
 Web JSON is only produced automatically for error responses when the request expects JSON
 (`Accept: application/json`). All `/api/v1` responses are JSON.
 
-Authoritative non-vendor route totals: **425 routes** (367 web + 55 API v1 + 2 provider
-callbacks + 1 CSP report endpoint); pass 80 changes no routes (student Excel/XLSX import
-extends existing web wizard/template/legacy routes and `student_csv` upload profile only).
+Authoritative non-vendor route totals: **436 routes** (378 web + 55 API v1 + 2 provider
+callbacks + 1 CSP report endpoint); pass 81 adds 11 web routes under `guardians.*` for the
+dedicated guardian directory/profile/create/edit/verify/unverify/account/link/unlink flow
+(no API v1 route, OpenAPI/SDK or permission change; 170 Blade views, 83 controllers);
+pass 80 changes no routes (student Excel/XLSX import extends existing
+web wizard/template/legacy routes and `student_csv` upload profile only).
 Pass 79 adds 3 web routes `GET /students/duplicates`
 (`students.duplicates`), `GET /students/duplicates/preview` (`students.merge.preview`) and
 `POST /students/merge` (`students.merge`, guarded by `students.view` + new `students.merge`)
@@ -641,6 +649,14 @@ on both create and update.
 
 | Method | URI | Name | Permission |
 | --- | --- | --- | --- |
+| GET | `/guardians` | `guardians.index` | guardians.view (pass 81 dedicated guardian directory; search/filters/stats scoped to local student links) |
+| GET | `/guardians/{guardian}` | `guardians.show` | guardians.view (pass 81 guardian profile with local student links and review-only archived/merged history) |
+| GET | `/guardians/create`, `/guardians/{guardian}/edit` | `guardians.create`, `guardians.edit` | guardians.manage (pass 81 create/edit forms) |
+| POST/PUT | `/guardians`, `/guardians/{guardian}` | `guardians.store`, `guardians.update` | guardians.manage (pass 81 contact normalization/validation; create refuses duplicate global phone; phone change resets verification) |
+| POST | `/guardians/{guardian}/verify`, `/guardians/{guardian}/unverify` | `guardians.verify`, `guardians.unverify` | guardians.manage (pass 81 idempotent phone verification toggles) |
+| POST | `/guardians/{guardian}/account` | `guardians.account` | guardians.manage (pass 81 idempotent parent portal account provisioning; requires a current active student link in the school) |
+| POST | `/guardians/{guardian}/students` | `guardians.students.store` | guardians.manage (pass 81 link guardian to active same-school student with primary/emergency flags) |
+| DELETE | `/guardians/{guardian}/students/{student}` | `guardians.students.destroy` | guardians.manage (pass 81 unlink; archived/merged links are review-only) |
 | GET | `/students` | `students.index` | students.view |
 | GET | `/students/roster` | `students.roster` | students.view (pass 78 printable/filterable authoritative master roster) |
 | GET | `/students/roster/export` | `students.roster.export` | students.view + students.export + `throttle:exports`; `format=csv|xlsx|pdf`, same roster filters (pass 78) |

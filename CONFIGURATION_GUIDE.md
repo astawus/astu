@@ -745,6 +745,13 @@ optional `.env` settings are commented in `.env.example`:
   /students/import/template?format=xlsx` returns an XLSX template with the same headers and
   example; temporary import state remains on the existing local disk. No new config/env
   keys, table, permission or role.
+- Dedicated parent/guardian management (pass 81; no `.env` options): 11 web routes under
+  `/guardians` (`guardians.*`) using existing `guardians.view` (directory/profile) and
+  `guardians.manage` (create/update/verify/unverify/account/link/unlink). Guardian records
+  remain globally shared without `school_id`; visibility and actions are scoped through
+  `student_guardians` links to students in the active school, including archived/merged
+  history. No new config/env keys, table, migration, dependency, permission or role; no
+  seeder re-run required.
 - Custom report builder (pass 49; no `.env` options): 8 web routes for saved school-scoped
   report definitions (`students|attendance|finance|results`) with validated filters,
   dry-run previews (first 25 rows) and filtered streaming CSV exports. Snapshots are written
