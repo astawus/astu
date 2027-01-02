@@ -18,6 +18,9 @@
     @can('students.import')
         <a href="{{ route('students.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Import CSV/Excel</a>
     @endcan
+    @can('guardians.view')
+        <a href="{{ route('guardians.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-telephone me-1" aria-hidden="true"></i>Guardian directory</a>
+    @endcan
     @can('guardians.manage')
         <a href="{{ route('students.guardians.import.form') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Import guardians</a>
     @endcan

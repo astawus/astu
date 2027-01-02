@@ -343,6 +343,7 @@ class AccessibilityTest extends TestCase
         $urls = [
             'users' => route('users.index'),
             'students' => route('students.index'),
+            'guardians' => route('guardians.index'),
             'staff' => route('staff.index'),
             'teachers' => route('teachers.index'),
             'finance invoices' => route('finance.invoices.index'),
@@ -366,6 +367,7 @@ class AccessibilityTest extends TestCase
             'settings' => route('settings.index'),
             'academic' => route('academic.index'),
             'students create' => route('students.create'),
+            'guardians create' => route('guardians.create'),
             'staff' => route('staff.index'),
             'teachers create' => route('teachers.create'),
             'users' => route('users.index'),

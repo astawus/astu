@@ -121,6 +121,7 @@ class ResponsiveTablesTest extends TestCase
         $urls = [
             'users' => route('users.index'),
             'students' => route('students.index'),
+            'guardians' => route('guardians.index'),
             'staff' => route('staff.index'),
             'teachers' => route('teachers.index'),
             'finance invoices' => route('finance.invoices.index'),

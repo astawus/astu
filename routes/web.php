@@ -20,6 +20,7 @@ use App\Http\Controllers\Finance\PaymentController;
 use App\Http\Controllers\Finance\RefundController;
 use App\Http\Controllers\Finance\ScholarshipController;
 use App\Http\Controllers\Finance\SettingsController as FinanceSettingsController;
+use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\GuardianImportController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\IndicatorDefinitionController;
@@ -196,6 +197,21 @@ Route::middleware('auth')->group(function () {
         Route::post('/students/guardians/import/preview', [GuardianImportController::class, 'preview'])->name('students.guardians.import.preview');
         Route::post('/students/guardians/import/confirm', [GuardianImportController::class, 'confirm'])->name('students.guardians.import.confirm');
         Route::get('/students/guardians/import/{token}/errors', [GuardianImportController::class, 'errors'])->name('students.guardians.import.errors');
+    });
+    Route::middleware('can:guardians.manage')->group(function () {
+        Route::get('/guardians/create', [GuardianController::class, 'create'])->name('guardians.create');
+        Route::post('/guardians', [GuardianController::class, 'store'])->name('guardians.store');
+        Route::get('/guardians/{guardian}/edit', [GuardianController::class, 'edit'])->whereNumber('guardian')->name('guardians.edit');
+        Route::put('/guardians/{guardian}', [GuardianController::class, 'update'])->whereNumber('guardian')->name('guardians.update');
+        Route::post('/guardians/{guardian}/verify', [GuardianController::class, 'verifyPhone'])->whereNumber('guardian')->name('guardians.verify');
+        Route::post('/guardians/{guardian}/unverify', [GuardianController::class, 'unverifyPhone'])->whereNumber('guardian')->name('guardians.unverify');
+        Route::post('/guardians/{guardian}/account', [GuardianController::class, 'createAccount'])->whereNumber('guardian')->name('guardians.account');
+        Route::post('/guardians/{guardian}/students', [GuardianController::class, 'linkStudent'])->whereNumber('guardian')->name('guardians.students.store');
+        Route::delete('/guardians/{guardian}/students/{student}', [GuardianController::class, 'unlinkStudent'])->whereNumber(['guardian', 'student'])->name('guardians.students.destroy');
+    });
+    Route::middleware('can:guardians.view')->group(function () {
+        Route::get('/guardians', [GuardianController::class, 'index'])->name('guardians.index');
+        Route::get('/guardians/{guardian}', [GuardianController::class, 'show'])->whereNumber('guardian')->name('guardians.show');
     });
     Route::middleware(['can:students.view', 'can:students.merge'])->group(function () {
         Route::get('/students/duplicates', [StudentMergeController::class, 'index'])->name('students.duplicates');

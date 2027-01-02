@@ -48,6 +48,11 @@
                     <i class="bi bi-people" aria-hidden="true"></i> Students
                 </a>
             @endcan
+            @can('guardians.view')
+                <a class="nav-link {{ request()->routeIs('guardians.*') ? 'active' : '' }}" @if (request()->routeIs('guardians.*')) aria-current="page" @endif href="{{ route('guardians.index') }}">
+                    <i class="bi bi-telephone" aria-hidden="true"></i> Guardians
+                </a>
+            @endcan
             @can('teachers.view')
                 <a class="nav-link {{ request()->routeIs('teachers.*') ? 'active' : '' }}" @if (request()->routeIs('teachers.*')) aria-current="page" @endif href="{{ route('teachers.index') }}">
                     <i class="bi bi-person-video3" aria-hidden="true"></i> Teachers
