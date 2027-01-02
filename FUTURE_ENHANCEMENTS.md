@@ -1134,7 +1134,9 @@ Anything already built is in `MODULE_IMPLEMENTATION_STATUS.md`.
 > route/schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change.
 > `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check`
 > clean; pass 79 CI run `53184144071` on `5cb20c7` (code `d56a98b`) passed all four jobs
-> including MariaDB 10.11; pass 80 CI pending; manual Excel/LibreOffice/Google Sheets review
+> including MariaDB 10.11; pass 80 code commit `0b05409` / docs commit `76f2061` CI run
+> `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11; manual
+> Excel/LibreOffice/Google Sheets review
 > of XLSX import/template remains outstanding (K-70).
 >
 > Feature pass 69 (2026-12-27) added a second demo school and transcript-preparation roster

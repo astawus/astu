@@ -12,8 +12,9 @@ analytics.
 > passes (**459 tests / 14723 assertions**, 82 classes locally on SQLite; pass 79 code commit
 > `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs
 > including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run
-> `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 80 CI
-> pending; pass 77 docs
+> `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 80 code
+> commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all
+> four jobs including MariaDB 10.11; pass 77 docs
 > CI run `53090757970` on `5ddea91` passed all four jobs including MariaDB 10.11; pass 76 docs
 > CI run `53021524453` on `75e42f4` passed all four jobs including MariaDB 10.11; passes
 > 73-75 docs CI run `53019640557` on commit `b8cbd0a` passed all four jobs including
@@ -981,7 +982,9 @@ absence SMS and email templates, the student number format and an audit row.
   runs on GitHub in `astawus/astu` and passes all jobs (latest completed verified feature
   pass is pass 79: code commit `d56a98b` / docs commit `5cb20c7`, CI run `53184144071` on
   `5cb20c7`, all four jobs including MariaDB 10.11, local suite 456/14644 across 81 classes;
-  pass 80 local suite 459/14723 across 82 classes, CI pending; pass 78 code commit `c2e6ce2`
+  pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061`
+  passed all four jobs including MariaDB 10.11, local suite 459/14723 across 82 classes;
+  pass 78 code commit `c2e6ce2`
   / docs commit `023165f`, CI run `53175980168` on `023165f`, all four jobs including
   MariaDB 10.11, local suite 452/14503 across 80 classes; pass 77 CI run `53090757970`
   on `5ddea91` passed all four jobs; pass 72 verified

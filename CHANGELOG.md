@@ -15,7 +15,7 @@ project-internal. Dates are ISO (`YYYY-MM-DD`).
 
 ### Tests
 
-- Full suite **459 tests / 14723 assertions** across 82 classes; 425 non-vendor routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules unchanged. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; no route/schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. Pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 80 CI pending.
+- Full suite **459 tests / 14723 assertions** across 82 classes; 425 non-vendor routes (367 web + 55 API v1 + 2 callbacks + 1 CSP report), 42 migrations (39 application + 3 framework), 103 tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17 roles and 10 schedules unchanged. `vendor/bin/pint --dirty --format agent`, `view:cache`/`view:clear` and `git diff --check` clean; no route/schema/model/factory/permission/role/API v1/OpenAPI/SDK/dependency/env/JS change. Pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11.
 
 ## [Unreleased] - feature pass 79 (2027-01-01)
 

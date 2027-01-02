@@ -124,7 +124,7 @@ The High items below are blocked external integrations, not regressions.
   `personal_access_tokens`.
 - `TESTING_REPORT.md` is the source of truth for the passing suite; numbers in other docs
   should match it (459 tests / 14723 assertions / 82 test classes at last local
-  verification on SQLite; pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 80 CI pending; historical: pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
+  verification on SQLite; pass 79 code commit `d56a98b` / docs commit `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11; pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f` passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91` passed all four jobs; pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11; historical: pass 71 CI run `52901932091` on commit `f1f98b0` (code commit `3e7c943`) passed all four jobs including MariaDB 10.11; pass 72 CI run `52954576878` on commit `f6b9908` (code commit `88048bb`) passed all four jobs including MariaDB 10.11; pass 68 CI run `52098582400` on `9e41cd1` passed all four jobs
   including MariaDB 10.11; pass 69 CI run `52752073745` on commit `5df1723` (code commit
   `4f96dac`) passed all four jobs including MariaDB 10.11; pass 70 CI run `52836667699` on commit `e1666d3` (code commit `cadfbff`) passed all four jobs including MariaDB 10.11).
 - Pass 7 added `laravel/sanctum` 4.5.0 as an approved dependency; composer.lock/composer.json
@@ -1531,7 +1531,9 @@ The High items below are blocked external integrations, not regressions.
   tables, 89 models, 43 factories, 166 Blade views, 82 controllers, 91 permissions, 17
   roles and 10 schedules unchanged; no route/schema/model/factory/permission/role/API
   v1/OpenAPI/SDK/dependency/env/JS change. `vendor/bin/pint --dirty --format agent`,
-  `view:cache`/`view:clear` and `git diff --check` clean; pass 80 CI pending. Limits:
+  `view:cache`/`view:clear` and `git diff --check` clean; pass 80 code commit `0b05409` /
+  docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including
+  MariaDB 10.11. Limits:
   XLSX parsing/template are reader/structural-test verified only (K-70); manual
   Excel/LibreOffice/Google Sheets review remains outstanding; manual WCAG/PDF audits
   (K-61/K-40), live provider credentials (K-01/K-03/K-43/K-52), real-volume tuning and

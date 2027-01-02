@@ -141,7 +141,7 @@ no API v1 route, payload, permission, role or schema changes. Pass 80 full local
 `5cb20c7` CI run `53184144071` on `5cb20c7` passed all four jobs including MariaDB 10.11;
 pass 78 code commit `c2e6ce2` / docs commit `023165f` CI run `53175980168` on `023165f`
 passed all four jobs including MariaDB 10.11; pass 77 docs CI run `53090757970` on `5ddea91`
-passed all four jobs; pass 80 CI pending.
+passed all four jobs; pass 80 code commit `0b05409` / docs commit `76f2061` CI run `53227910767` on `76f2061` passed all four jobs including MariaDB 10.11.
 
 Three routes are registered outside the web and API groups (Section 9): two
 server-to-server provider callbacks (`POST /sms/callback/{provider}` and
